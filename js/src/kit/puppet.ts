@@ -228,7 +228,10 @@ export class Puppet {
     return this.tickAt
   }
 
-  /** rate is the playback speed: 1 is real time, 0.5 half speed, negative runs backward. */
+  /**
+   * rate is the playback speed: 1 is real time, 0.5 half speed, negative runs
+   * backward.
+   */
   get rate(): number {
     return this.rateNow
   }

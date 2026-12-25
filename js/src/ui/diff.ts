@@ -99,7 +99,10 @@ export interface Placed {
   readonly nodes: NodeEntry[]
   /** extras lists the ids of the subtree's nodes with handlers or a list. */
   readonly extras: string[]
-  /** elementsAt lists the places of the elements inside the subtree, and elementsRecord their records. */
+  /**
+   * elementsAt lists the places of the elements inside the subtree, and
+   * elementsRecord their records.
+   */
   readonly elementsAt: string[]
   readonly elementsRecord: Placed[]
 }

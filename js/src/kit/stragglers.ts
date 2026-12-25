@@ -35,7 +35,10 @@ export interface StragglersOptions {
 export class Stragglers {
   private readonly connectSeconds: number
   private readonly strays: Strays | undefined
-  /** joining maps each connecting human's slot to its generation and when it was first seen. */
+  /**
+   * joining maps each connecting human's slot to its generation and when it was
+   * first seen.
+   */
   private joining = new Map<number, { generation: number; since: number }>()
   /** kicked holds the generation each slot had when this kicked it. */
   private readonly kicked = new Map<number, number>()

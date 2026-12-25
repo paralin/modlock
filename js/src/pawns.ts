@@ -55,7 +55,10 @@ export function resetPawnBatchReads(): void {
   frameBatchReads = 0
 }
 
-/** pawnCacheRebuilds returns extra Pawns batch fetches in the current frame beyond the first. */
+/**
+ * pawnCacheRebuilds returns extra Pawns batch fetches in the current frame
+ * beyond the first.
+ */
 export function pawnCacheRebuilds(): number {
   return frameBatchReads > 1 ? frameBatchReads - 1 : 0
 }

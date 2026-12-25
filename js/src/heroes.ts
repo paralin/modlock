@@ -9,7 +9,10 @@ export interface Titled {
   readonly title: string
 }
 
-/** Hero is one released hero: its game name, such as 'hero_atlas', its title and its fixed id. */
+/**
+ * Hero is one released hero: its game name, such as 'hero_atlas', its title and
+ * its fixed id.
+ */
 export interface Hero extends Titled {
   readonly id: number
   /** portrait is the hero's small stock portrait, as an image's src. */

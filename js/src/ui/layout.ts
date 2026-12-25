@@ -81,7 +81,10 @@ export class Layout {
     return this.part
   }
 
-  /** finishLayer sets the top-level ids, fills list windows, and returns the built part. */
+  /**
+   * finishLayer sets the top-level ids, fills list windows, and returns the
+   * built part.
+   */
   finishLayer(slot: number, top: string[]): Part {
     this.part.top = top
     fillLists(slot, this.part)

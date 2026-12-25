@@ -69,12 +69,12 @@
 // health and stats, which fades after a few seconds; a mod answers a command
 // or refuses one with it.
 //
-// hideHud hides parts of the game's own HUD from a player, such as their
-// health bar or the notice for each boon, until the mod lists them no more,
-// hides the player's interface, or stops. hideHudForAll hides parts from
-// every player, those who join later included, on top of each player's own. Modlock gives them back on its own
-// when the player leaves, by the menu, to the hideout or with a server that
-// goes away, so a mod has nothing to clean up.
+// hideHud hides parts of the game's own HUD from a player, such as their health
+// bar or the notice for each boon, until the mod lists them no more, hides the
+// player's interface, or stops. hideHudForAll hides parts from every player,
+// those who join later included, on top of each player's own. Modlock gives
+// them back on its own when the player leaves, by the menu, to the hideout or
+// with a server that goes away, so a mod has nothing to clean up.
 //
 // uiSound plays one of the game's sound events, such as
 // 'UI.ItemDraft.Start', in one player's game alone, once, with or without a
@@ -263,13 +263,13 @@ export function abilityBarPresses(
 
 /**
  * followAction calls onPhase with each phase of action, a game action such as
- * 'scoreboard' or 'extraInfo', each time player uses it, on whichever key they bound it to:
- * 'pressed' once, then 'released' or 'cancelled' once. The game still does
- * what the action does. A press made while a stock overlay, such as chat, the
- * shop or the escape menu, has the player's input reports nothing, and one
- * held as such an overlay opens is cancelled. Without onPhase the mod stops
- * following. Actions reach the mod only while its screen holds the player's
- * HUD.
+ * 'scoreboard' or 'extraInfo', each time player uses it, on whichever key they
+ * bound it to: 'pressed' once, then 'released' or 'cancelled' once. The game
+ * still does what the action does. A press made while a stock overlay, such as
+ * chat, the shop or the escape menu, has the player's input reports nothing,
+ * and one held as such an overlay opens is cancelled. Without onPhase the mod
+ * stops following. Actions reach the mod only while its screen holds the
+ * player's HUD.
  */
 export function followAction(
   player: Player,
@@ -517,7 +517,10 @@ export function left(player: Player): void {
   if (forgetChat(player.slot)) drawAll(['chat'])
 }
 
-/** heard shows a chat line to every player who may read it, if the mod shows chat lines. */
+/**
+ * heard shows a chat line to every player who may read it, if the mod shows
+ * chat lines.
+ */
 export function heard(line: ChatEvent): void {
   if (hearChat(line, now)) drawAll(['chat'])
 }
