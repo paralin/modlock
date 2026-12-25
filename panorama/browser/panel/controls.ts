@@ -27,39 +27,8 @@ export function control(
         Number(properties.increment) > 0 ? properties.increment! : 'any'
       return slider
     }
-    case 'NumberEntry': {
-      // The game's entry is a text field with stacked + and - buttons, blank
-      // until a value is set. Its bounds and increment are kept as data.
-      const entry = document.createElement('div')
-      const field = document.createElement('input')
-      field.type = 'text'
-      field.inputMode = 'numeric'
-      field.className = 'p-NumberEntryField'
-      field.value = properties.value ?? ''
-      if (properties.min !== undefined) field.dataset.min = properties.min
-      if (properties.max !== undefined) field.dataset.max = properties.max
-      field.dataset.increment =
-        Number(properties.increment) > 0 ? properties.increment! : '1'
-      const buttons = document.createElement('span')
-      buttons.className = 'p-NumberEntryButtons'
-      for (const [sign, label] of [
-        [1, '+'],
-        [-1, '\u2212'],
-      ] as const) {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.className = 'p-NumberEntryStep'
-        button.tabIndex = -1
-        button.textContent = label
-        button.addEventListener('click', (event) => {
-          event.stopPropagation()
-          stepNumberEntry(field, sign)
-        })
-        buttons.append(button)
-      }
-      entry.append(field, buttons)
-      return entry
-    }
+    case 'NumberEntry':
+      return numberEntry(properties)
     case 'ToggleButton': {
       const toggle = document.createElement('button')
       toggle.textContent = properties.text ?? ''
@@ -72,9 +41,53 @@ export function control(
   }
 }
 
-// stepNumberEntry moves a number entry's field by its increment, within its
-// bounds, and raises the input event a typed edit raises. A blank field
-// starts from its minimum, or zero.
+/**
+ * numberEntry returns the game's number entry: a text field with stacked + and
+ * - buttons, blank until a value is set, whose bounds and increment are kept as
+ * data.
+ */
+function numberEntry(properties: Record<string, string>): HTMLElement {
+  // Make the field and keep its bounds and increment.
+  const field = document.createElement('input')
+  field.type = 'text'
+  field.inputMode = 'numeric'
+  field.className = 'p-NumberEntryField'
+  field.value = properties.value ?? ''
+  if (properties.min !== undefined) field.dataset.min = properties.min
+  if (properties.max !== undefined) field.dataset.max = properties.max
+  field.dataset.increment =
+    Number(properties.increment) > 0 ? properties.increment! : '1'
+
+  // Make the buttons, which step the field and are no click on the entry.
+  const buttons = document.createElement('span')
+  buttons.className = 'p-NumberEntryButtons'
+  for (const [sign, label] of [
+    [1, '+'],
+    [-1, '\u2212'],
+  ] as const) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'p-NumberEntryStep'
+    button.tabIndex = -1
+    button.textContent = label
+    button.addEventListener('click', (event) => {
+      event.stopPropagation()
+      stepNumberEntry(field, sign)
+    })
+    buttons.append(button)
+  }
+
+  // Lay the buttons beside the field.
+  const entry = document.createElement('div')
+  entry.append(field, buttons)
+  return entry
+}
+
+/**
+ * stepNumberEntry moves a number entry's field by its increment, within its
+ * bounds, and raises the input event a typed edit raises. A blank field
+ * starts from its minimum, or zero.
+ */
 function stepNumberEntry(field: HTMLInputElement, sign: 1 | -1) {
   // Read the step, the bounds and the current value from the field.
   const increment = Number(field.dataset.increment) || 1

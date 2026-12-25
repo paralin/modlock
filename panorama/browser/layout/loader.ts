@@ -112,67 +112,14 @@ export class LayoutLoader {
     // An event attribute, such as onactivate="RollDice()", is a handler; any
     // other describes the panel.
     for (const { name, value } of source.attributes) {
-      switch (name) {
-        case 'class':
-          for (const each of value.split(/\s+/)) if (each) panel.AddClass(each)
-          break
-        case 'style':
-          for (const declaration of value.split(';')) {
-            // Build the panels inside it.
-            const [property = '', ...rest] = declaration.split(':')
-            const key = camel(property.trim())
-            if (key && !kept.has(key)) panel.style[key] = rest.join(':').trim()
-          }
-          break
-        case 'text':
-          panel.text = value
-          break
-        case 'html':
-          panel.html = value !== 'false'
-          break
-        case 'src':
-          panel.SetImage(value)
-          break
-        case 'heroid':
-          panel.SetHeroID(Number(value))
-          break
-        case 'heroname':
-          panel.heroname = value
-          break
-        case 'steamid':
-          panel.steamid = value
-          break
-        case 'hittest':
-        case 'visible':
-        case 'enabled':
-          panel[name] = value !== 'false'
-          break
-        case 'draggable':
-          panel.SetDraggable(value !== 'false')
-          break
-        default:
-          // An event attribute, such as onactivate="RollDice()", runs its
-          // code in the layout's script scope, and one that names tooltip
-          // events, such as onmouseover="UIShowTextTooltip( #Hint )",
-          // dispatches them on this panel.
-          if (/^on[a-z]+$/i.test(name)) {
-            const event = name.toLowerCase()
-            const calls = panelEvents(value)
-            if (calls?.every((call) => tooltipEvents.has(call.event))) {
-              panel.SetPanelEvent(event, () => {
-                for (const call of calls) {
-                  this.dispatch(call.event, panel, call.values)
-                }
-              })
-            } else {
-              scope.bind(value, (handler) =>
-                panel.SetPanelEvent(event, handler),
-              )
-            }
-          }
-          break
+      if (/^on[a-z]+$/i.test(name)) {
+        this.bindEvent(panel, name.toLowerCase(), value, scope)
+      } else {
+        setAttribute(panel, name, value, kept)
       }
     }
+
+    // Build the panels inside it.
     for (const child of source.children) {
       if (nonPanels.has(child.tagName.toLowerCase())) continue
       const properties: Record<string, string> = {}
@@ -187,12 +134,38 @@ export class LayoutLoader {
     }
   }
 
-  // runScripts runs the scripts a layout's scripts elements include, fetched
-  // from the page beside the layout at url, in order and in one scope, as the
-  // game runs a layout's scripts in one context: the layout library's Modlock
-  // is the next script's. It then readies the layout's event scope. A script
-  // the page does not serve leaves the rest unrun, since a later one leans on
-  // it, and a layout whose scripts do not run binds its events with $ alone.
+  /**
+   * bindEvent runs an event attribute's code in the layout's script scope. One
+   * that names tooltip events, such as
+   * onmouseover="UIShowTextTooltip( #Hint )", dispatches them on this panel.
+   */
+  private bindEvent(
+    panel: DomPanel,
+    event: string,
+    code: string,
+    scope: LayoutScope,
+  ) {
+    // Leave anything but tooltip events to the layout's scripts.
+    const calls = panelEvents(code)
+    if (!calls?.every((call) => tooltipEvents.has(call.event))) {
+      scope.bind(code, (handler) => panel.SetPanelEvent(event, handler))
+      return
+    }
+
+    // Dispatch each tooltip event in turn.
+    panel.SetPanelEvent(event, () => {
+      for (const call of calls) this.dispatch(call.event, panel, call.values)
+    })
+  }
+
+  /**
+   * runScripts runs the scripts a layout's scripts elements include, fetched
+   * from the page beside the layout at url, in order and in one scope, as the
+   * game runs a layout's scripts in one context: the layout library's Modlock
+   * is the next script's. It then readies the layout's event scope. A script
+   * the page does not serve leaves the rest unrun, since a later one leans on
+   * it, and a layout whose scripts do not run binds its events with $ alone.
+   */
   private runScripts(
     panel: DomPanel,
     root: Element,
@@ -224,8 +197,60 @@ export class LayoutLoader {
   }
 }
 
-// loadSheets styles panel's subtree with each sheet a layout's styles element
-// includes, fetched from the page beside the layout at url.
+/**
+ * setAttribute gives panel one attribute of its layout element, except the
+ * style properties in kept. One the stand-in does not draw is dropped.
+ */
+function setAttribute(
+  panel: DomPanel,
+  name: string,
+  value: string,
+  kept: ReadonlySet<string>,
+): void {
+  switch (name) {
+    case 'class':
+      for (const each of value.split(/\s+/)) if (each) panel.AddClass(each)
+      break
+    case 'style':
+      for (const declaration of value.split(';')) {
+        const [property = '', ...rest] = declaration.split(':')
+        const key = camel(property.trim())
+        if (key && !kept.has(key)) panel.style[key] = rest.join(':').trim()
+      }
+      break
+    case 'text':
+      panel.text = value
+      break
+    case 'html':
+      panel.html = value !== 'false'
+      break
+    case 'src':
+      panel.SetImage(value)
+      break
+    case 'heroid':
+      panel.SetHeroID(Number(value))
+      break
+    case 'heroname':
+      panel.heroname = value
+      break
+    case 'steamid':
+      panel.steamid = value
+      break
+    case 'hittest':
+    case 'visible':
+    case 'enabled':
+      panel[name] = value !== 'false'
+      break
+    case 'draggable':
+      panel.SetDraggable(value !== 'false')
+      break
+  }
+}
+
+/**
+ * loadSheets styles panel's subtree with each sheet a layout's styles element
+ * includes, fetched from the page beside the layout at url.
+ */
 function loadSheets(panel: DomPanel, styles: Element, url: string): void {
   const build = new URL(url, location.href).search
   for (const include of styles.children) {
