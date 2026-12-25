@@ -54,6 +54,8 @@ type View = {
 	placement: PlacementHandler?,
 	-- hudFrame is true while the interface is drawn in the HUD's frame.
 	hudFrame: boolean,
+	-- overShop is true while the interface stays up over the stock shop.
+	overShop: boolean,
 	-- display is the abilities shown on Tab's rows and the ability bar.
 	display: { AbilityRow },
 	-- notices are the toasts showing, oldest first.
@@ -221,6 +223,7 @@ local function render(previous: Screen?, current: View, display: { Node }): Scre
 		followsOverlay = current.overlay ~= nil,
 		followsPlacement = current.placement ~= nil,
 		frame = if current.hudFrame then "hud" else "screen",
+		overShop = current.overShop,
 		abilityDisplay = display,
 	})
 
@@ -270,6 +273,7 @@ local function view(player: Player): View
 		timelines = {},
 		actions = {},
 		hudFrame = false,
+		overShop = false,
 		display = {},
 		notices = {},
 		windows = {},
@@ -397,6 +401,16 @@ end
 -- interface aligned to the frame's edges lines up with the game's HUD.
 function ui.inHudFrame(player: Player, on: boolean): boolean
 	view(player).hudFrame = on
+	return draw(player)
+end
+
+-- overShop keeps player's interface visible and clickable while the player
+-- has the stock shop open, in a client that otherwise hides interfaces under
+-- it. It covers the whole interface, so show only what belongs beside the
+-- shop while followOverlay reports 'shop'. The escape menu and popups still
+-- hide it.
+function ui.overShop(player: Player, on: boolean): boolean
+	view(player).overShop = on
 	return draw(player)
 end
 
