@@ -94,6 +94,17 @@ export class Layout {
     return this.part
   }
 
+  /**
+   * holds reports whether the previous part is all that root, laid out at
+   * place, would draw: the part's own root was the same element. The layer
+   * can then keep that part, lists included, since a new list window is drawn
+   * into the part when the player's screen asks for it.
+   */
+  holds(root: UiElement, place: string): boolean {
+    const placed = this.previous?.placed.get(place)
+    return placed !== undefined && this.same(root, placed.element)
+  }
+
   /** nodes returns the nodes recorded in this layout's part. */
   nodes(): Node[] {
     return [...this.part.nodes.values()].map(({ node }) => node)

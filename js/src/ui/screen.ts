@@ -34,7 +34,7 @@ import { Layout } from './layout.js'
 import { place } from './place.js'
 import { everyone, notices, type View, view, views } from './view.js'
 import { fillLists, keepWindow, trimWindows } from './window.js'
-import { gameActions, hudParts } from './wire.js'
+import { gameActions, hudParts, isElement } from './wire.js'
 
 /** screens holds each player's interface by slot. */
 const screens = new Map<number, Screen>()
@@ -177,14 +177,17 @@ function compose(
   }
   for (const layer of changed) {
     const layout = new Layout(previous?.parts.get(layer), screen)
-    const part =
-      layer === 'routes'
-        ? layout.finishRoutes(current.routes)
-        : layout.finishLayer(
-            player.slot,
-            place(layout, content(layer, current), '/'),
-          )
-    screen.parts.set(layer, part)
+    if (layer === 'routes') {
+      screen.parts.set(layer, layout.finishRoutes(current.routes))
+      continue
+    }
+
+    // A layer that draws what it did last time keeps its part, which diff
+    // then skips.
+    const root = content(layer, current)
+    if (isElement(root) && layout.holds(root, '/')) continue
+    const top = place(layout, root, '/')
+    screen.parts.set(layer, layout.finishLayer(player.slot, top))
   }
 
   // The root is the full-screen panel the layers hang from, and it lists the
