@@ -9,6 +9,8 @@
 
 #if defined(_WIN32)
 #include <safetyhook.hpp>
+
+#include "gameinterop/combat/attack_sites.h"
 #endif
 
 #include "gameinterop/code_site.h"
@@ -274,275 +276,24 @@ void CollisionThunk(void* entity, bool keep_own_team) {
   g_collision->call<void>(entity, keep_own_team || g_enabled);
 }
 
-// Some attacks decide for themselves who is on the attacker's team, past every
-// check above. kPairSites has a row for each place that asks about two heroes,
-// and kTraceSites one for each trace that names the teams it visits. When a
-// game update moves one, the log names what the match loses, and its signature
-// and its row are all there is to mend.
+// The hooks below run at the places attack_sites.h lists.
 
 using Context = safetyhook::Context;
-using Register = uintptr_t Context::*;
-
-// Holds is what a register points at: a hero, an ability it owns, a modifier it
-// cast, or the start of the path to a hero that no register holds.
-enum class Holds { kHero, kAbility, kModifier, kEntry };
-
-struct Operand {
-  Register reg;
-  Holds holds = Holds::kHero;
-  // For kEntry. A signature covers the game's own read along the same path.
-  EntryPath<Context> path = {};
-};
 
 // kModifierCaster is where a modifier keeps its caster's handle. A signature
 // that needs it covers the game's own read.
 constexpr size_t kModifierCaster = 0x38;
 
-// Answer is what PairThunk makes of the register that decides. The game reads
-// that value for nothing but this decision.
-enum class Answer {
-  // For rivals. The low byte is one of two teams about to be compared: make
-  // them differ.
-  kDiffer,
-  // For rivals. The register is a friend's yes, or whom the game is about to
-  // ask about: clear it, because nobody is a friend of null.
-  kClear,
-  // For an attacker that found itself. The register is null unless the game has
-  // a reason to spare the target: give it one.
-  kSpare,
-};
-
-struct PairSite {
-  CodeSite site;
-  Operand attacker;
-  Operand target;
-  Register decides;
-  Answer answer;
-  const char* loss;
-};
-
-constexpr PairSite kPairSites[] = {
-    // cmp [rsi+?], al
-    {{"team.melee-compare", 0, "38 86"},
-     {&Context::rdi},
-     {&Context::rsi},
-     &Context::rax,
-     Answer::kDiffer,
-     "melee does not hurt a rival"},
-    // cmp bl, [rax+?]
-    {{"team.uppercut-search", 0x10, "3A 98"},
-     {&Context::rax},
-     {&Context::rdi},
-     &Context::rbx,
-     Answer::kDiffer,
-     "Bebop's uppercut leaves out rivals"},
-    // cmp [rsi+?], al
-    {{"team.uppercut-damage", 0xb0, "38 86"},
-     {&Context::rbx},
-     {&Context::rsi},
-     &Context::rax,
-     Answer::kDiffer,
-     "Bebop's uppercut does not hurt a rival"},
-    // cmp bl, [rax+?]
-    {{"team.uppercut-toss", 0xf, "3A 98"},
-     {&Context::rax},
-     {&Context::rsi},
-     &Context::rbx,
-     Answer::kDiffer,
-     "Bebop's uppercut tosses a rival like a friend"},
-    // mov rcx, r10; call r11
-    {{"team.uppercut-landing", 0x7f, "49 8B CA 41 FF D3"},
-     {&Context::rdx},
-     {&Context::r10},
-     &Context::rdx,
-     Answer::kClear,
-     "Bebop's uppercut leaves no debuff on a rival"},
-    // test rax, rax; jne rel32
-    {{"team.uppercut-blast", 0x24, "48 85 C0 0F 85"},
-     {&Context::rsi, Holds::kModifier},
-     {&Context::r14},
-     &Context::rax,
-     Answer::kSpare,
-     "Bebop's uppercut may hurt Bebop where its target lands"},
-    // cmp [rdi+?], al
-    {{"team.sticky-bomb-compare", 0x6d, "38 87"},
-     {&Context::rdx},
-     {&Context::rdi},
-     &Context::rax,
-     Answer::kDiffer,
-     "Bebop's bomb does not hurt a rival"},
-    // mov rdx, [r14]; mov rcx, r14; movzx r12d, al
-    {{"team.hook-friend", 0xf, "49 8B 16 49 8B CE 44 0F B6 E0"},
-     {&Context::r15, Holds::kAbility},
-     {&Context::r14},
-     &Context::rax,
-     Answer::kClear,
-     "Bebop's hook misses a rival"},
-    // cmp bl, [rax+?]
-    {{"team.hook-target", 0x7e, "3A 98"},
-     {&Context::rsi, Holds::kModifier},
-     {&Context::rax},
-     &Context::rbx,
-     Answer::kDiffer,
-     "Bebop's hook does not hurt a rival"},
-    // mov rdx, rax; mov rcx, rsi; call rbx
-    {{"team.hook-states", 0x12, "48 8B D0 48 8B CE FF D3"},
-     {&Context::rsi},
-     {&Context::rax},
-     &Context::rax,
-     Answer::kClear,
-     "Bebop's hook pulls a rival like a friend"},
-    // cmp sil, [rax+?]
-    {{"team.ice-beam-hits", 0x2e, "40 3A B0"},
-     {&Context::rax},
-     {&Context::rbp, Holds::kEntry, {0x750, &Context::r15, 8}},
-     &Context::rsi,
-     Answer::kDiffer,
-     "Kelvin's beam does not hurt a rival"},
-    // cmp bl, [rax+?]
-    {{"team.flame-hits", 0x1a, "3A 98"},
-     {&Context::rax},
-     {&Context::rdi, Holds::kEntry, {.field = 8}},
-     &Context::rbx,
-     Answer::kDiffer,
-     "Deadman Danny's flames hardly hurt a rival"},
-    // cmp bl, [rax+?]
-    {{"team.bomb-hit", 0x17, "3A 98"},
-     {&Context::rax},
-     {&Context::rdi, Holds::kEntry, {.field = 0x20}},
-     &Context::rbx,
-     Answer::kDiffer,
-     "The Doorman's bomb does not hurt a rival it touches"},
-    // cmp bl, [rax+?]
-    {{"team.bomb-blast", 0xf, "3A 98"},
-     {&Context::rax},
-     {&Context::rdi},
-     &Context::rbx,
-     Answer::kDiffer,
-     "The Doorman's bomb does not hurt a rival when it explodes"},
-    // cmp bl, [rax+?]
-    {{"team.flashbang-blast", 0xf, "3A 98"},
-     {&Context::rax},
-     {&Context::rdi},
-     &Context::rbx,
-     Answer::kDiffer,
-     "Venator's flashbang burns a rival, but its blast does not hurt him"},
-    // call rel32; cmp [rax+?], bl
-    {{"team.static-charge-blast", 0x20, "E8 ?? ?? ?? ?? 38 98"},
-     {&Context::rax},
-     {&Context::rsi},
-     &Context::rbx,
-     Answer::kDiffer,
-     "Seven's static charge does not hurt the rival that carries it"},
-    // cmp bl, [rax+?]
-    {{"team.cart-hit", 0x22, "3A 98"},
-     {&Context::rax},
-     {&Context::r13},
-     &Context::rbx,
-     Answer::kDiffer,
-     "The Doorman's cart does not hurt a rival"},
-    // cmp [rbx+?], al
-    {{"team.time-wall-target", 0x34, "38 83"},
-     {&Context::r8},
-     {&Context::rbx},
-     &Context::rax,
-     Answer::kDiffer,
-     "Paradox's wall does not affect a rival"},
-};
-
-// TraceSite is where an attack that belongs to a hero sets up a trace. The game
-// lists the enemy teams' collision layers to visit, and may list the attacker's
-// own to skip. The trace ignores the attacker, and the game checks what it hits
-// against the ability's target types, which drops the team's troopers and
-// summons.
-struct TraceSite {
-  CodeSite site;
-  Operand attacker;
-  // A register whose bits join the layers visited.
-  Register visits;
-  // A register whose bits join the layers skipped, or null.
-  Register skips;
-  const char* loss;
-};
-
-constexpr TraceSite kTraceSites[] = {
-    // mov rcx, r14; or rbx, 2
-    {{"team.strike-layers", 0x1b, "49 8B CE 48 83 CB 02"},
-     {&Context::r14, Holds::kAbility},
-     &Context::rbx,
-     nullptr,
-     "Lash's ground strike does not hurt a rival"},
-    // or [rbp-8], rax; or rcx, rdx
-    {{"team.lunge-layers", 0x2e, "48 09 45 F8 48 0B CA"},
-     {&Context::rsi, Holds::kAbility},
-     &Context::rax,
-     &Context::rcx,
-     "Apollo's lunge does not hurt a rival"},
-    // or rbx, rax; mov byte [rsp+0x78], 3
-    {{"team.dash-layers", 0x5f, "48 0B D8 C6 44 24 78 03"},
-     {&Context::r15, Holds::kAbility},
-     &Context::rbx,
-     nullptr,
-     "Shiv's dash does not hurt a rival"},
-};
-
-// SearchSite is where an ability has just searched an area by itself, without a
-// word about its own user. Lifting the team skip makes such a search find the
-// user, so the row takes that hero out of the results. Whom the game told the
-// search to ignore stays ignored.
-//
-// The list is a count, and at +8 the address of the entries. An entry starts
-// with the entity's handle.
-struct SearchSite {
-  CodeSite site;
-  Operand user;
-  // The register and the offset from it that lead to the list on the stack.
-  Register frame;
-  int32_t list;
-  size_t stride;
-  // Holds the target types the search named, or null when it always names enemy
-  // types only.
-  Register types;
-  const char* loss;
-};
-
-constexpr SearchSite kSearchSites[] = {
-    // cmp [rbp-0x10], r15d; je rel32
-    {{"team.pulse-search", 0x1f, "44 39 7D F0 0F 84"},
-     {&Context::r14, Holds::kAbility},
-     &Context::rbp,
-     -0x10,
-     12,
-     &Context::rdi,
-     "Torment Pulse finds its own user"},
-    // mov rcx, rsi; call rel32
-    {{"team.pulse-grenade-search", 0x24, "48 8B CE E8"},
-     {&Context::rsi, Holds::kModifier},
-     &Context::rbp,
-     -0x60,
-     4,
-     nullptr,
-     "Paradox's grenade finds Paradox"},
-    // movsd xmm0, [rbx+?]
-    {{"team.scrap-grenade-search", 0x30, "F2 0F 10 83"},
-     {&Context::rbx, Holds::kAbility},
-     &Context::rbp,
-     -0x70,
-     4,
-     nullptr,
-     "Rat King's grenade flies back to Rat King"},
-};
-
-void* HeroIn(const Context& context, const Operand& operand) {
+void* HeroIn(const Context& context, const attack_sites::Operand& operand) {
   auto* object = reinterpret_cast<void*>(context.*operand.reg);
   switch (operand.holds) {
-    case Holds::kHero:
+    case attack_sites::Holds::kHero:
       return object;
-    case Holds::kAbility:
+    case attack_sites::Holds::kAbility:
       return OwnerOf(object);
-    case Holds::kModifier:
+    case attack_sites::Holds::kModifier:
       return EntityAt(object, kModifierCaster);
-    case Holds::kEntry:
+    case attack_sites::Holds::kEntry:
       return ReadEntry(context, context.*operand.reg, operand.path);
   }
   return nullptr;
@@ -550,7 +301,7 @@ void* HeroIn(const Context& context, const Operand& operand) {
 
 template <size_t Row>
 void PairThunk(Context& context) {
-  constexpr const PairSite& row = kPairSites[Row];
+  constexpr const attack_sites::PairSite& row = attack_sites::kPairSites[Row];
   if (!g_enabled) {
     return;
   }
@@ -558,18 +309,18 @@ void PairThunk(Context& context) {
   auto* attacker = HeroIn(context, row.attacker);
   auto* target = HeroIn(context, row.target);
   auto& decides = context.*row.decides;
-  if constexpr (row.answer == Answer::kSpare) {
+  if constexpr (row.answer == attack_sites::Answer::kSpare) {
     if (attacker != nullptr && attacker == target) {
       decides = 1;
     }
   } else if (IsRival(attacker, target)) {
-    decides = row.answer == Answer::kDiffer ? decides ^ 0xff : 0;
+    decides = row.answer == attack_sites::Answer::kDiffer ? decides ^ 0xff : 0;
   }
 }
 
 template <size_t Row>
 void TraceThunk(Context& context) {
-  constexpr const TraceSite& row = kTraceSites[Row];
+  constexpr const attack_sites::TraceSite& row = attack_sites::kTraceSites[Row];
   if (!g_enabled) {
     return;
   }
@@ -587,7 +338,7 @@ void TraceThunk(Context& context) {
 
 template <size_t Row>
 void SearchThunk(Context& context) {
-  constexpr const SearchSite& row = kSearchSites[Row];
+  constexpr const attack_sites::SearchSite& row = attack_sites::kSearchSites[Row];
   if (!g_enabled) {
     return;
   }
@@ -616,13 +367,13 @@ void SearchThunk(Context& context) {
 // Each of these has the thunk of each row.
 constexpr auto kPairThunks = []<size_t... Row>(std::index_sequence<Row...>) {
   return std::array<safetyhook::MidHookFn, sizeof...(Row)>{&PairThunk<Row>...};
-}(std::make_index_sequence<std::size(kPairSites)>{});
+}(std::make_index_sequence<std::size(attack_sites::kPairSites)>{});
 constexpr auto kTraceThunks = []<size_t... Row>(std::index_sequence<Row...>) {
   return std::array<safetyhook::MidHookFn, sizeof...(Row)>{&TraceThunk<Row>...};
-}(std::make_index_sequence<std::size(kTraceSites)>{});
+}(std::make_index_sequence<std::size(attack_sites::kTraceSites)>{});
 constexpr auto kSearchThunks = []<size_t... Row>(std::index_sequence<Row...>) {
   return std::array<safetyhook::MidHookFn, sizeof...(Row)>{&SearchThunk<Row>...};
-}(std::make_index_sequence<std::size(kSearchSites)>{});
+}(std::make_index_sequence<std::size(attack_sites::kSearchSites)>{});
 
 constexpr CodeSite kAbilityQuerySite{"team.ability-query-ignored", 0xf4,
                                      // mov rcx, [rip+?]; mov edx, eax; cmp byte [rcx+0x58], 0
@@ -671,9 +422,9 @@ struct FreeForAllRelations::Impl {
   // The rest tell one teammate from another. Each is empty when the game does
   // not support it.
   safetyhook::InlineHook check;
-  std::array<safetyhook::MidHook, std::size(kPairSites)> pairs;
-  std::array<safetyhook::MidHook, std::size(kTraceSites)> traces;
-  std::array<safetyhook::MidHook, std::size(kSearchSites)> searches;
+  std::array<safetyhook::MidHook, std::size(attack_sites::kPairSites)> pairs;
+  std::array<safetyhook::MidHook, std::size(attack_sites::kTraceSites)> traces;
+  std::array<safetyhook::MidHook, std::size(attack_sites::kSearchSites)> searches;
   safetyhook::MidHook ability_query;
   safetyhook::MidHook ability_results;
   safetyhook::MidHook aura_query;
@@ -865,9 +616,9 @@ std::expected<FreeForAllRelations, std::string> FreeForAllRelations::Install(
       return fields ? InstallAt(server, rows[row].site, thunks[row], hooks[row]) : fields;
     });
   };
-  install(kPairSites, kPairThunks, impl->pairs);
-  install(kTraceSites, kTraceThunks, impl->traces);
-  install(kSearchSites, kSearchThunks, impl->searches);
+  install(attack_sites::kPairSites, kPairThunks, impl->pairs);
+  install(attack_sites::kTraceSites, kTraceThunks, impl->traces);
+  install(attack_sites::kSearchSites, kSearchThunks, impl->searches);
   const auto query =
       fields ? InstallAt(server, kAbilityQuerySite, &AbilityQueryThunk, impl->ability_query)
              : fields;
