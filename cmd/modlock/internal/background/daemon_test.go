@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -90,6 +91,24 @@ func TestDaemonStartsWhenNeeded(t *testing.T) {
 	}
 	if printed := command("stop"); printed != "no modlock daemon is running\n" {
 		t.Errorf("the second stop printed %q", printed)
+	}
+}
+
+// TestStopWithoutAStateDirectory finds nothing to stop on a PC that never ran a
+// daemon, and leaves no directory behind.
+func TestStopWithoutAStateDirectory(t *testing.T) {
+	// Name a directory nobody has made.
+	useState(t)
+	dir := filepath.Join(t.TempDir(), "modlock", "state")
+	t.Setenv(daemon.StateEnv, dir)
+
+	// Stopping says so and makes nothing.
+	printed, _ := outputtest.Capture(t, func() (string, error) { return "", run(&output.Printer{Version: "dev"}, "stop") })
+	if printed != "no modlock daemon is running\n" {
+		t.Errorf("stop printed %q", printed)
+	}
+	if _, err := os.Stat(filepath.Dir(dir)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("stop made the state directory: %v", err)
 	}
 }
 

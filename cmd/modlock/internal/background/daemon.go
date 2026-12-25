@@ -159,6 +159,12 @@ func stop(ctx context.Context, out *output.Printer) error {
 		return err
 	}
 
+	// A PC that never ran a daemon has no state directory.
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		out.Note("no modlock daemon is running")
+		return nil
+	}
+
 	// Stop its daemon.
 	running, err := daemon.Stop(ctx, dir)
 	if err == nil && !running {
