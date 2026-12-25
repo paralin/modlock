@@ -23,7 +23,16 @@ type Map struct {
 // segment maps a generated column to a place in a source, all from zero.
 // name is -1 when the segment carries no symbol name.
 type segment struct {
-	column, source, line, sourceColumn, name int
+	// column is the column in the generated line.
+	column int
+	// source is the source's place in the map's list.
+	source int
+	// line is the line in the source.
+	line int
+	// sourceColumn is the column in that line.
+	sourceColumn int
+	// name is the symbol name's place in the map's list.
+	name int
 }
 
 // Parse decodes a source map. It skips a segment that names no source, and
@@ -53,45 +62,81 @@ func Parse(data []byte) (*Map, error) {
 		}
 	}
 
-	// Each line's segments are separated by commas and the lines by
-	// semicolons. A segment's fields add to the previous segment's; the
-	// generated column starts again at zero on each line.
-	var source, line, sourceColumn, name int
+	// Read the segments of each line, which semicolons separate.
+	d := &decoder{m: m}
 	for _, text := range strings.Split(raw.Mappings, ";") {
-		var segments []segment
-		column := 0
-		for _, field := range strings.Split(text, ",") {
-			if field == "" {
-				continue
-			}
-			values, err := decodeVLQ(field)
-			if err != nil {
-				return nil, err
-			}
-			column += values[0]
-			if len(values) < 4 {
-				continue
-			}
-			source += values[1]
-			line += values[2]
-			sourceColumn += values[3]
-			if source < 0 || source >= len(m.sources) {
-				return nil, errors.Errorf("a mapping names source %d of %d", source, len(m.sources))
-			}
-			segName := -1
-			if len(values) >= 5 {
-				name += values[4]
-				if name < 0 || name >= len(m.names) {
-					return nil, errors.Errorf("a mapping names symbol %d of %d", name, len(m.names))
-				}
-				segName = name
-			}
-			segments = append(segments, segment{column: column, source: source, line: line, sourceColumn: sourceColumn, name: segName})
+		segments, err := d.line(text)
+		if err != nil {
+			return nil, err
 		}
-		sort.SliceStable(segments, func(i, j int) bool { return segments[i].column < segments[j].column })
 		m.lines = append(m.lines, segments)
 	}
 	return m, nil
+}
+
+// decoder reads a map's segments in order. A segment's fields add to the
+// previous segment's, across lines for all but the generated column.
+type decoder struct {
+	// m is the map the segments belong to.
+	m *Map
+	// last is the previous segment that named a source.
+	last segment
+	// name is the last symbol name a segment carried.
+	name int
+}
+
+// line returns the segments of one generated line, by column.
+func (d *decoder) line(text string) ([]segment, error) {
+	// Read each segment, which commas separate. The generated column starts
+	// again at zero on each line, and a segment that names no source still
+	// moves it.
+	var segments []segment
+	d.last.column = 0
+	for _, field := range strings.Split(text, ",") {
+		if field == "" {
+			continue
+		}
+		values, err := decodeVLQ(field)
+		if err != nil {
+			return nil, err
+		}
+		d.last.column += values[0]
+		if len(values) < 4 {
+			continue
+		}
+		if err := d.place(values[1:]); err != nil {
+			return nil, err
+		}
+		segments = append(segments, d.last)
+	}
+
+	// A map may list a line's segments in any order.
+	sort.SliceStable(segments, func(i, j int) bool { return segments[i].column < segments[j].column })
+	return segments, nil
+}
+
+// place moves last by a segment's fields after its column: the source, the
+// line and column in it, and the symbol name when the segment carries one.
+func (d *decoder) place(values []int) error {
+	// Move to the segment's source and place.
+	d.last.source += values[0]
+	d.last.line += values[1]
+	d.last.sourceColumn += values[2]
+	if d.last.source < 0 || d.last.source >= len(d.m.sources) {
+		return errors.Errorf("a mapping names source %d of %d", d.last.source, len(d.m.sources))
+	}
+
+	// Take its symbol name.
+	d.last.name = -1
+	if len(values) < 4 {
+		return nil
+	}
+	d.name += values[3]
+	if d.name < 0 || d.name >= len(d.m.names) {
+		return errors.Errorf("a mapping names symbol %d of %d", d.name, len(d.m.names))
+	}
+	d.last.name = d.name
+	return nil
 }
 
 // Locate returns where the generated line and column, from 1, came from: the
