@@ -39,9 +39,11 @@ export class Layout {
   private readonly extrasLog: string[]
   private readonly elementsAt: string[]
   private readonly elementsRecord: Placed[]
-  // compared holds each element same compared, with the element it was
-  // compared to and the answer, so an element compared while its parent was
-  // is not compared again when it is placed: each pair is walked once.
+  /**
+   * compared holds each element same compared, with the element it was
+   * compared to and the answer, so an element compared while its parent was
+   * is not compared again when it is placed: each pair is walked once.
+   */
   private readonly compared: Map<
     UiElement,
     { readonly last: UiElement; readonly same: boolean }

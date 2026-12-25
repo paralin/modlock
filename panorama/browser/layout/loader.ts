@@ -98,15 +98,19 @@ export class LayoutLoader {
     return false
   }
 
-  // build gives panel a layout element's attributes, except the style
-  // properties in kept, binding its event attributes in scope, then adds a
-  // panel for each of its child elements.
+  /**
+   * build gives panel a layout element's attributes, except the style
+   * properties in kept, binding its event attributes in scope, then adds a
+   * panel for each of its child elements.
+   */
   private build(
     panel: DomPanel,
     source: Element,
     scope: LayoutScope,
     kept = new Set<string>(),
   ) {
+    // An event attribute, such as onactivate="RollDice()", is a handler; any
+    // other describes the panel.
     for (const { name, value } of source.attributes) {
       switch (name) {
         case 'class':
@@ -114,6 +118,7 @@ export class LayoutLoader {
           break
         case 'style':
           for (const declaration of value.split(';')) {
+            // Build the panels inside it.
             const [property = '', ...rest] = declaration.split(':')
             const key = camel(property.trim())
             if (key && !kept.has(key)) panel.style[key] = rest.join(':').trim()
@@ -232,8 +237,10 @@ function loadSheets(panel: DomPanel, styles: Element, url: string): void {
   }
 }
 
-// readSnippets returns the named snippet roots under a layout's snippets
-// elements. A snippet's first panel describes the panel that loads it.
+/**
+ * readSnippets returns the named snippet roots under a layout's snippets
+ * elements. A snippet's first panel describes the panel that loads it.
+ */
 function readSnippets(root: Element): Map<string, Element> {
   const snippets = new Map<string, Element>()
   for (const child of root.children) {
@@ -250,10 +257,12 @@ function readSnippets(root: Element): Map<string, Element> {
   return snippets
 }
 
-// compileIn runs a layout's scripts in one scope with $ as their Panorama,
-// and returns the compile that runs an event attribute's code in that scope,
-// where it sees the functions the scripts declared. A script that throws
-// leaves a scope that holds only $.
+/**
+ * compileIn runs a layout's scripts in one scope with $ as their Panorama,
+ * and returns the compile that runs an event attribute's code in that scope,
+ * where it sees the functions the scripts declared. A script that throws
+ * leaves a scope that holds only $.
+ */
 function compileIn(sources: readonly string[], $: unknown): Compile {
   // A mod's layout script is code by design; the page runs what the game
   // would, and its last line hands back the scope's own eval.
@@ -274,11 +283,13 @@ function compileIn(sources: readonly string[], $: unknown): Compile {
   return compile ?? compileIn([], $)
 }
 
-// fetched holds each page path's parsed answer, so every panel that loads
-// the same layout or sheet shares one fetch, and a panel loaded again, such as
-// a screen drawn anew, gets it before the browser paints. A path carries its
-// build, so a new build fetches anew; a failed fetch leaves the cache, so a
-// later load tries again.
+/**
+ * fetched holds each page path's parsed answer, so every panel that loads
+ * the same layout or sheet shares one fetch, and a panel loaded again, such as
+ * a screen drawn anew, gets it before the browser paints. A path carries its
+ * build, so a new build fetches anew; a failed fetch leaves the cache, so a
+ * later load tries again.
+ */
 const fetched = new Map<string, Promise<unknown>>()
 function fetchOnce<T>(path: string, parse: (text: string) => T): Promise<T> {
   let answer = fetched.get(path) as Promise<T> | undefined
@@ -293,7 +304,7 @@ function fetchOnce<T>(path: string, parse: (text: string) => T): Promise<T> {
   return answer
 }
 
-// fetchSheet returns a sheet's rules; one that fails to load has none.
+/** fetchSheet returns a sheet's rules; one that fails to load has none. */
 function fetchSheet(path: string): Promise<Rule[]> {
   return fetchOnce(path, parseSheet).catch((error: unknown) => {
     console.debug(`style sheet ${path}:`, error)

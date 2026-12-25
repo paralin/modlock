@@ -90,8 +90,10 @@ export class Tooltips {
     }
   }
 
-  // custom shows the tooltip with id, loading layout into its contents with
-  // the parameters as attributes its scripts read, once per layout.
+  /**
+   * custom shows the tooltip with id, loading layout into its contents with
+   * the parameters as attributes its scripts read, once per layout.
+   */
   private custom(owner: DomPanel, id: string, layout: string, query: string) {
     // Give the contents the parameters before its scripts run.
     const shown = this.show(`custom:${id}`, owner, '')
@@ -106,8 +108,10 @@ export class Tooltips {
     shown.contents.BLoadLayout(layout)
   }
 
-  // show returns the tooltip key names, built on first use, moved to owner
-  // and made visible.
+  /**
+   * show returns the tooltip key names, built on first use, moved to owner
+   * and made visible.
+   */
   private show(key: string, owner: DomPanel, contentsClass: string): Shown {
     // Build the tooltip the first time, in the page's top panel.
     let shown = this.shown.get(key)
@@ -126,14 +130,16 @@ export class Tooltips {
     return shown
   }
 
-  // hide hides the tooltip key names, keeping it for the next show.
+  /** hide hides the tooltip key names, keeping it for the next show. */
   private hide(key: string): void {
     const shown = this.shown.get(key)
     if (shown) conceal(shown)
   }
 
-  // build makes a tooltip's panels as tooltip_base lays them out, with the
-  // look the game's tooltip sheets give them.
+  /**
+   * build makes a tooltip's panels as tooltip_base lays them out, with the
+   * look the game's tooltip sheets give them.
+   */
   private build(owner: DomPanel, contentsClass: string): Shown {
     // The container takes no pointer and fades in and out.
     const container = new DomPanel('TooltipBase', '')
@@ -177,8 +183,10 @@ export class Tooltips {
     return { container, contents, owner }
   }
 
-  // label returns the contents' label with id, made the first time with the
-  // look the game's text and title text tooltips give it.
+  /**
+   * label returns the contents' label with id, made the first time with the
+   * look the game's text and title text tooltips give it.
+   */
   private label(contents: DomPanel, id: string): DomPanel {
     // Reuse the label once made.
     const found = contents.FindChild(id)
@@ -196,8 +204,10 @@ export class Tooltips {
     return label
   }
 
-  // follow places each visible tooltip beside its panel every frame, and
-  // hides one whose panel left the page, until none is visible.
+  /**
+   * follow places each visible tooltip beside its panel every frame, and
+   * hides one whose panel left the page, until none is visible.
+   */
   private follow(): void {
     if (this.frame) return
     const tick = () => {
@@ -217,9 +227,11 @@ export class Tooltips {
     this.frame = requestAnimationFrame(tick)
   }
 
-  // place puts a tooltip to the right of its panel, or to its left where
-  // the right has no room, centered on it and kept on the screen, with the
-  // arrow toward the panel.
+  /**
+   * place puts a tooltip to the right of its panel, or to its left where
+   * the right has no room, centered on it and kept on the screen, with the
+   * arrow toward the panel.
+   */
   private place(shown: Shown): void {
     // Measure the panel and the tooltip in the top panel's units.
     const screen = shown.owner.top().element
@@ -247,7 +259,7 @@ export class Tooltips {
   }
 }
 
-// conceal fades a tooltip out, as the game's TooltipVisible class does.
+/** conceal fades a tooltip out, as the game's TooltipVisible class does. */
 function conceal(shown: Shown): void {
   shown.container.RemoveClass('TooltipVisible')
   shown.container.applyStyle({ opacity: '0' })

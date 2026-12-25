@@ -35,8 +35,10 @@ export function lineRatio(element: HTMLElement, family: string): void {
   })
 }
 
-// faceRatio returns a loaded family's ascent plus descent plus half its line
-// gap, per unit of font size.
+/**
+ * faceRatio returns a loaded family's ascent plus descent plus half its line
+ * gap, per unit of font size.
+ */
 function faceRatio(family: string): number {
   // Canvas gives the face's ascent and descent.
   const context = document.createElement('canvas').getContext('2d')

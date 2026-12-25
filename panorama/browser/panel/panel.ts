@@ -121,8 +121,10 @@ export class DomPanel implements Panel {
     }
   }
 
-  // listen runs this panel's handlers for native activation, context menu,
-  // hover, focus and wheel events, from their DOM equivalents.
+  /**
+   * listen runs this panel's handlers for native activation, context menu,
+   * hover, focus and wheel events, from their DOM equivalents.
+   */
   private listen(): void {
     // A click activates the innermost panel that takes it.
     this.element.addEventListener('click', (event) => {
@@ -290,7 +292,7 @@ export class DomPanel implements Panel {
     this.showHero()
   }
 
-  // showHero writes the hero stand-in's text: the hero's name, else its id.
+  /** showHero writes the hero stand-in's text: the hero's name, else its id. */
   private showHero() {
     const { id, name } = this.hero
     const label = name || (id === undefined ? '' : `hero ${id}`)
@@ -698,8 +700,10 @@ export class DomPanel implements Panel {
   }
 }
 
-// targetPanel is the panel an event's target belongs to, or the nearest one
-// above it. A text node belongs to its element.
+/**
+ * targetPanel is the panel an event's target belongs to, or the nearest one
+ * above it. A text node belongs to its element.
+ */
 function targetPanel(target: EventTarget | null): DomPanel | null {
   const element =
     target instanceof Element

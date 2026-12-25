@@ -30,7 +30,9 @@ export function gradient(value: string): string {
   return `radial-gradient(ellipse ${rx} ${ry} at ${x} ${y}, ${colorStops(stops)})`
 }
 
-// colorStops maps Panorama's from, color-stop and to stops to CSS color stops.
+/**
+ * colorStops maps Panorama's from, color-stop and to stops to CSS color stops.
+ */
 function colorStops(stops: string): string {
   return [
     ...stops.matchAll(

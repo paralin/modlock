@@ -74,8 +74,10 @@ export function parseSheet(source: string): Rule[] {
   return rules
 }
 
-// base maps each of the game's base defines to its value, each value read
-// with the defines before it, as the game reads them.
+/**
+ * base maps each of the game's base defines to its value, each value read
+ * with the defines before it, as the game reads them.
+ */
 const base = new Map<string, string>()
 for (const [name, value] of baseDefines) base.set(name, define(base, value))
 

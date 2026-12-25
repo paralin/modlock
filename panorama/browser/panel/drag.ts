@@ -172,8 +172,10 @@ export class Drag<P> {
     if (state.kind === 'dragging') this.end(state)
   }
 
-  // start asks the pressed source's handlers to take the drag, and lifts the
-  // display panel they give at the pointer's x, y, over panel.
+  /**
+   * start asks the pressed source's handlers to take the drag, and lifts the
+   * display panel they give at the pointer's x, y, over panel.
+   */
   private start(
     pressed: Extract<DragState<P>, { kind: 'pressed' }>,
     panel: P | null,
@@ -215,14 +217,14 @@ export class Drag<P> {
     this.hover(state, panel)
   }
 
-  // end leaves the panel under the drag, then tells the source it is over.
+  /** end leaves the panel under the drag, then tells the source it is over. */
   private end(state: Dragging<P>): void {
     this.current = { kind: 'idle' }
     this.hover(state, null)
     this.host.fire(state.source, 'DragEnd', state.display)
   }
 
-  // hover moves the drag onto panel, leaving the panel it was over first.
+  /** hover moves the drag onto panel, leaving the panel it was over first. */
   private hover(state: Dragging<P>, panel: P | null): void {
     // Leave the old panel before entering the new one.
     if (panel === state.over) return
@@ -312,7 +314,7 @@ export class Drags {
     })
   }
 
-  // down presses the nearest enabled draggable panel under the pointer.
+  /** down presses the nearest enabled draggable panel under the pointer. */
   private down(event: PointerEvent): void {
     // The primary and right buttons can drag, and only when no drag runs.
     // A right press that stays inside the slop is a context menu instead.
@@ -349,7 +351,7 @@ export class Drags {
       event.preventDefault()
   }
 
-  // move carries the drag with the pointer that pressed.
+  /** move carries the drag with the pointer that pressed. */
   private move(event: PointerEvent): void {
     // Follow only the pointer that pressed.
     this.point(event)
@@ -361,8 +363,10 @@ export class Drags {
     if (this.drag.state.kind === 'dragging') clearTextSelection(this.pressed)
   }
 
-  // up drops where the pointer is, and keeps the release from clicking
-  // there after a drag.
+  /**
+   * up drops where the pointer is, and keeps the release from clicking
+   * there after a drag.
+   */
   private up(event: PointerEvent): void {
     // Follow only the pointer that pressed.
     this.point(event)
@@ -380,8 +384,10 @@ export class Drags {
     this.pressed = null
   }
 
-  // cancel ends a drag with no drop, as when the pointer is lost or the
-  // player presses Escape.
+  /**
+   * cancel ends a drag with no drop, as when the pointer is lost or the
+   * player presses Escape.
+   */
   private cancel(): void {
     // End the drag, clear its text selection, and forget the press.
     const wasDragging = this.drag.state.kind === 'dragging'
@@ -391,29 +397,33 @@ export class Drags {
     this.pressed = null
   }
 
-  // under returns the panel under the pointer, past the display panel.
+  /** under returns the panel under the pointer, past the display panel. */
   private under(event: PointerEvent): DomPanel | null {
     return this.panelAt(document.elementFromPoint(event.clientX, event.clientY))
   }
 
-  // point keeps mouse at the pointer.
+  /** point keeps mouse at the pointer. */
   private point(event: PointerEvent): void {
     this.mouse.x = event.clientX
     this.mouse.y = event.clientY
   }
 }
 
-// stage converts a window position to the units of root, the page's top
-// panel, which may be scaled on the page.
+/**
+ * stage converts a window position to the units of root, the page's top
+ * panel, which may be scaled on the page.
+ */
 function stage(root: DomPanel, x: number, y: number): { x: number; y: number } {
   const bounds = root.element.getBoundingClientRect()
   const scale = bounds.width / (root.element.offsetWidth || 1)
   return { x: (x - bounds.left) / scale, y: (y - bounds.top) / scale }
 }
 
-// clearTextSelection drops any text the browser selected in a text field of
-// the dragged panel, so it does not stay highlighted and the next press does
-// not drag the text itself. The field keeps focus, so typing still works.
+/**
+ * clearTextSelection drops any text the browser selected in a text field of
+ * the dragged panel, so it does not stay highlighted and the next press does
+ * not drag the text itself. The field keeps focus, so typing still works.
+ */
 function clearTextSelection(pressed: DomPanel | null): void {
   // Find the dragged panel and the focused field.
   if (typeof document === 'undefined') return
@@ -436,7 +446,7 @@ function clearTextSelection(pressed: DomPanel | null): void {
   document.getSelection()?.removeAllRanges()
 }
 
-// swallowClick drops the click the browser sends after a drag's release.
+/** swallowClick drops the click the browser sends after a drag's release. */
 function swallowClick(): void {
   const swallow = (event: Event) => event.stopPropagation()
   document.addEventListener('click', swallow, { capture: true, once: true })
@@ -444,8 +454,10 @@ function swallowClick(): void {
   setTimeout(() => document.removeEventListener('click', swallow, true), 0)
 }
 
-// swallowContextMenu drops the context menu the browser sends after a right
-// drag's release, so the drag is not also an oncontextmenu.
+/**
+ * swallowContextMenu drops the context menu the browser sends after a right
+ * drag's release, so the drag is not also an oncontextmenu.
+ */
 function swallowContextMenu(): void {
   const swallow = (event: Event) => {
     event.preventDefault()
