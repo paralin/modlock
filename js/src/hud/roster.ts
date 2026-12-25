@@ -3,7 +3,6 @@
 // so all of them fit.
 
 import { clip } from '../format.js'
-import { heroes } from '../heroes.js'
 import type { Player } from '../host.gen.js'
 import {
   fpsReadoutBottom,
@@ -17,6 +16,7 @@ import {
 } from '../theme.js'
 import type { UiElement } from '../ui/element-types.js'
 import type { Style } from '../ui/style-types.js'
+import { portraitImage, portraits } from './portrait.js'
 import { arriving, element, Text } from './text.js'
 
 /** RosterRow is one player as the roster shows them. */
@@ -137,7 +137,10 @@ const rosterName = 24
  */
 const rosterCell = 150
 
-/** rosterColumnGap is the space a dense cell keeps clear on its left, between its name and the column before it. */
+/**
+ * rosterColumnGap is the space a dense cell keeps clear on its left, between
+ * its name and the column before it.
+ */
 const rosterColumnGap = 12
 
 /** rosterHeading is a group heading's height, its gap to the rows included. */
@@ -151,9 +154,6 @@ const rosterMenuGap = 8
 
 /** rosterGap is the space between the roster's end and what it must clear. */
 const rosterGap = 12
-
-/** portraits maps each hero's id to its small portrait. */
-const portraits = new Map(heroes.map((hero) => [hero.id, hero.portrait]))
 
 /** rosterKey is what the roster shows, to redraw only when it changes. */
 export function rosterKey(groups: readonly RosterGroup[]): string {
@@ -186,11 +186,17 @@ export interface RosterProps {
   bottom?: number
 }
 
-/** RosterLayout is the density and columns a roster draws at, and how many lines each group keeps. */
+/**
+ * RosterLayout is the density and columns a roster draws at, and how many lines
+ * each group keeps.
+ */
 interface RosterLayout {
   density: RosterDensity
   columns: number
-  /** lines is each group's lines of rows; a group cut short ends in a count of the rest. */
+  /**
+   * lines is each group's lines of rows; a group cut short ends in a count of
+   * the rest.
+   */
   lines: readonly number[]
   /** height is the roster's drawn height, headings and gaps included. */
   height: number
@@ -402,32 +408,6 @@ function rosterGroup(
             `line-${line}`,
           ),
         )
-  const heading =
-    group.title === undefined
-      ? false
-      : element(
-          'panel',
-          {
-            flow: 'right',
-            horizontalAlign: 'right',
-            height: rosterHeading,
-          },
-          [
-            Text({
-              role: 'label',
-              tone: group.tone ?? 'muted',
-              style: { letterSpacing: 1, horizontalAlign: undefined },
-              children: group.title,
-            }),
-            group.note !== undefined &&
-              Text({
-                role: 'label',
-                tone: 'muted',
-                style: { margin: [0, 0, 0, 8], horizontalAlign: undefined },
-                children: group.note,
-              }),
-          ],
-        )
   return element(
     'panel',
     {
@@ -435,8 +415,31 @@ function rosterGroup(
       horizontalAlign: 'right',
       margin: [index > 0 ? rosterGroupGap : 0, 0, 0, 0],
     },
-    [heading, ...body],
+    [group.title !== undefined && groupHeading(group), ...body],
     `group-${group.key}`,
+  )
+}
+
+/** groupHeading is a group's title and the note beside it. */
+function groupHeading(group: RosterGroup): UiElement {
+  return element(
+    'panel',
+    { flow: 'right', horizontalAlign: 'right', height: rosterHeading },
+    [
+      Text({
+        role: 'label',
+        tone: group.tone ?? 'muted',
+        style: { letterSpacing: 1, horizontalAlign: undefined },
+        children: group.title,
+      }),
+      group.note !== undefined &&
+        Text({
+          role: 'label',
+          tone: 'muted',
+          style: { margin: [0, 0, 0, 8], horizontalAlign: undefined },
+          children: group.note,
+        }),
+    ],
   )
 }
 
@@ -451,12 +454,53 @@ function rosterRow(
   density: RosterDensity,
   cell: boolean,
 ): UiElement {
+  // A player who joins slides in from the edge. A pressable row is a button
+  // whose ground lifts under the pointer.
+  const style: Style = {
+    flow: 'right',
+    horizontalAlign: 'right',
+    height: density.pitch,
+    opacity: row.out ? 0.55 : 1,
+    ...(cell ? { width: rosterCell } : {}),
+  }
+  const key = `row-${row.key ?? index}`
+  const content = [rowText(row, density, cell), rowPortrait(row, density)]
+  const line: UiElement = row.onPress
+    ? {
+        type: 'button',
+        props: {
+          style: {
+            ...style,
+            borderRadius: sizes.radius,
+            transition: motion.hover,
+          },
+          hover: { background: shades.raised },
+          hoverSound: sounds.hover,
+          sound: sounds.press,
+          onPress: row.onPress,
+          children: content,
+        },
+        key,
+      }
+    : element('panel', style, content, key)
+  return arriving(line, { translate: [16, 0] })
+}
+
+/**
+ * rowText is a row's name with the player's activity under it, where the
+ * roster has room for one.
+ */
+function rowText(
+  row: RosterRow,
+  density: RosterDensity,
+  cell: boolean,
+): UiElement {
   // The name and its line align right, against the portrait.
   const right = { horizontalAlign: 'right', textAlign: 'right' } as const
   const nameWidth = cell
     ? rosterCell - density.portrait - 8 - rosterColumnGap
     : undefined
-  const text = element(
+  return element(
     'panel',
     { flow: 'down', verticalAlign: 'center', margin: [0, 8, 0, 0] },
     [
@@ -483,7 +527,13 @@ function rosterRow(
         }),
     ],
   )
+}
 
+/**
+ * rowPortrait is a row's picture in an edge, which reads in the accent on the
+ * viewing player's own row and on a selected one.
+ */
+function rowPortrait(row: RosterRow, density: RosterDensity): UiElement {
   // The portrait sits in a 1px edge on a raised square: the hero with the
   // player's avatar on its lower left corner, the avatar alone without a
   // hero, or empty without either. An out player's picture loses its color.
@@ -499,7 +549,7 @@ function rosterRow(
       : row.steamId !== undefined
         ? [avatarFill(row.steamId)]
         : []
-  const portrait = element(
+  return element(
     'panel',
     {
       width: density.portrait,
@@ -519,36 +569,6 @@ function rosterRow(
       picture,
     ),
   )
-
-  // A player who joins slides in from the edge. A pressable row is a button
-  // whose ground lifts under the pointer.
-  const style: Style = {
-    flow: 'right',
-    horizontalAlign: 'right',
-    height: density.pitch,
-    opacity: row.out ? 0.55 : 1,
-    ...(cell ? { width: rosterCell } : {}),
-  }
-  const key = `row-${row.key ?? index}`
-  const line: UiElement = row.onPress
-    ? {
-        type: 'button',
-        props: {
-          style: {
-            ...style,
-            borderRadius: sizes.radius,
-            transition: motion.hover,
-          },
-          hover: { background: shades.raised },
-          hoverSound: sounds.hover,
-          sound: sounds.press,
-          onPress: row.onPress,
-          children: [text, portrait],
-        },
-        key,
-      }
-    : element('panel', style, [text, portrait], key)
-  return arriving(line, { translate: [16, 0] })
 }
 
 /** rosterRest is the count of a group's players the roster had no room for. */
@@ -569,19 +589,6 @@ function rosterRest(count: number, density: RosterDensity): UiElement {
     }),
     'rest',
   )
-}
-
-/**
- * portraitImage is a hero's portrait filling its square. It is built in a
- * function with a declared result: a literal element with a nested style,
- * held as a UiElement | false through &&, is not representable in a scriptc
- * build's Child union.
- */
-function portraitImage(src: string): UiElement {
-  return {
-    type: 'image',
-    props: { src, style: { width: '100%', height: '100%' } },
-  }
 }
 
 /** avatarFill is a player's avatar filling the portrait's square. */

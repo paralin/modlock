@@ -19,8 +19,8 @@
 //   hideHudForAll(['topBar'])
 //   showChatLines()
 
-import { heroes } from './heroes.js'
 import type { ChatEvent, Player } from './host.gen.js'
+import { portraitImage, portraits } from './hud/portrait.js'
 import { connection } from './players.js'
 import { shades, teamTones, tones } from './theme.js'
 import type { Child, UiElement } from './ui/element-types.js'
@@ -249,9 +249,6 @@ const words: Style = {
   textAlign: 'left',
 }
 
-/** portraits finds each hero's portrait by id. */
-const portraits = new Map(heroes.map((hero) => [hero.id, hero.portrait]))
-
 /** SpeakerLook is a speaker as one viewer sees them, ready to draw. */
 export interface SpeakerLook {
   /** name is the player's name, with the mod's note in brackets. */
@@ -304,32 +301,6 @@ function subtitle(
   // The speaker's look, with a team line noted.
   const seen = speakerLook(line.speaker, viewer, shown?.speaker)
   const name = line.team !== 0 ? `${seen.name} (team)` : seen.name
-  const { color, src } = seen
-
-  // The portrait sits on a raised square, empty for a hidden or missing hero.
-  const portrait: UiElement = {
-    type: 'panel',
-    props: {
-      style: {
-        width: size.portrait,
-        height: size.portrait,
-        verticalAlign: 'top',
-        borderRadius: Math.max(1, size.radius - 1),
-        background: shades.raised,
-        saturation: seen.out ? 0 : 1,
-      },
-      // A ternary to undefined, not a && to false: the WebAssembly build traps
-      // on `src !== undefined && { ... }` here, as a value not representable
-      // in the child union, where QuickJS draws it.
-      children:
-        src === undefined
-          ? undefined
-          : {
-              type: 'image',
-              props: { src, style: { width: '100%', height: '100%' } },
-            },
-    },
-  }
 
   // The name and the line, which wraps inside the band.
   const speaker: UiElement = {
@@ -339,7 +310,7 @@ function subtitle(
         ...words,
         fontSize: size.name,
         lineHeight: size.lineHeight,
-        color,
+        color: seen.color,
         margin: [1, 0, 0, size.gap[0]],
         maxWidth: size.nameWidth,
       },
@@ -376,7 +347,31 @@ function subtitle(
       },
       enter: { opacity: 0, translate: [0, 8] },
       exit: { opacity: 0 },
-      children: size.portrait > 0 ? [portrait, speaker, said] : [speaker, said],
+      children:
+        size.portrait > 0
+          ? [portrait(seen, size), speaker, said]
+          : [speaker, said],
+    },
+  }
+}
+
+/**
+ * portrait is a speaker's portrait on a raised square, empty for a hidden or
+ * missing hero.
+ */
+function portrait(seen: SpeakerLook, size: Sizes): UiElement {
+  return {
+    type: 'panel',
+    props: {
+      style: {
+        width: size.portrait,
+        height: size.portrait,
+        verticalAlign: 'top',
+        borderRadius: Math.max(1, size.radius - 1),
+        background: shades.raised,
+        saturation: seen.out ? 0 : 1,
+      },
+      children: seen.src === undefined ? undefined : portraitImage(seen.src),
     },
   }
 }

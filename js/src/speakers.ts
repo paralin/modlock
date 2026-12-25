@@ -17,6 +17,7 @@
 
 import { type ChatSpeaker, speakerLook } from './chat.js'
 import type { Player } from './host.gen.js'
+import { portraitImage } from './hud/portrait.js'
 import { players } from './players.js'
 import { tones } from './theme.js'
 import type { Child, UiElement } from './ui/element-types.js'
@@ -118,35 +119,8 @@ export function speakers(viewer: Player): Child {
 /** voiceIcon is the stock top bar's voice chat icon. */
 const voiceIcon = 'file://{images}/icons/voice_chat_icon.psd'
 
-/** speakerRow is one row: the portrait in a green ring, the name and the icon. */
+/** speakerRow is one row: the portrait, the name and the voice icon. */
 function speakerRow(row: Row, px: (n: number) => number): UiElement {
-  // The portrait sits in the ring, empty for a hidden or missing hero.
-  const face = px(28)
-  const portrait: UiElement = {
-    type: 'panel',
-    props: {
-      style: {
-        width: face,
-        height: face,
-        verticalAlign: 'center',
-        borderRadius: px(3),
-        borderWidth: 2,
-        borderColor: tones.success,
-        background: '#1c201a',
-        saturation: row.out ? 0 : 1,
-      },
-      children:
-        row.src === undefined
-          ? undefined
-          : {
-              type: 'image',
-              props: {
-                src: row.src,
-                style: { width: '100%', height: '100%' },
-              },
-            },
-    },
-  }
   const name: UiElement = {
     type: 'label',
     props: {
@@ -188,7 +162,30 @@ function speakerRow(row: Row, px: (n: number) => number): UiElement {
         padding: [px(4), px(12), px(4), px(4)],
         margin: [0, 0, px(4), 0],
       },
-      children: [portrait, name, icon],
+      children: [portrait(row, px), name, icon],
+    },
+  }
+}
+
+/**
+ * portrait is a row's portrait in a green ring, empty for a hidden or missing
+ * hero.
+ */
+function portrait(row: Row, px: (n: number) => number): UiElement {
+  return {
+    type: 'panel',
+    props: {
+      style: {
+        width: px(28),
+        height: px(28),
+        verticalAlign: 'center',
+        borderRadius: px(3),
+        borderWidth: 2,
+        borderColor: tones.success,
+        background: '#1c201a',
+        saturation: row.out ? 0 : 1,
+      },
+      children: row.src === undefined ? undefined : portraitImage(row.src),
     },
   }
 }
