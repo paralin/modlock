@@ -427,6 +427,13 @@ constexpr PairSite kPairSites[] = {
      &Context::rbx,
      Answer::kDiffer,
      "Venator's flashbang burns a rival, but its blast does not hurt him"},
+    // call rel32; cmp [rax+?], bl
+    {{"team.static-charge-blast", 0x20, "E8 ?? ?? ?? ?? 38 98"},
+     {&Context::rax},
+     {&Context::rsi},
+     &Context::rbx,
+     Answer::kDiffer,
+     "Seven's static charge does not hurt the rival that carries it"},
     // cmp bl, [rax+?]
     {{"team.cart-hit", 0x22, "3A 98"},
      {&Context::rax},
