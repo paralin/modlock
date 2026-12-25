@@ -691,6 +691,7 @@ if(BUILD_TESTING)
     tests/gameinterop/messages/native_ping_filter_test.cc
     tests/net/listen_boot_test.cc
     tests/gameinterop/pawn/pawn_observer_ability_test.cc
+    tests/gameinterop/pawn/pawn_observer_hero_change_test.cc
     tests/gameinterop/pawn/pawn_observer_items_test.cc
     tests/gameinterop/pawn/pawn_observer_stamina_test.cc
     tests/gameinterop/pawn/pawn_observer_selection_test.cc
