@@ -9,84 +9,113 @@ import (
 
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/persist"
-	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
 	persistpb "github.com/paralin/modlock/src/wasm/persist"
 )
 
-// TestLocalPersist answers a game session's persist calls from the project's
-// files for the player the host says is in each slot, even when the session
-// forwards its other services, and keeps the records past the session.
-func TestLocalPersist(t *testing.T) {
-	// A project declares a record type and another service.
-	dir := t.TempDir()
-	build := filepath.Join(dir, "build")
-	manifest := `{"slug":"prophunt","services":[{"name":"persist"},{"name":"example.drills.v1"}],` +
+// statsManifest is a mod called slug that keeps a count of each player's wins.
+func statsManifest(slug string) string {
+	return `{"slug":"` + slug + `","services":[{"name":"persist"}],` +
 		`"persist":[{"name":"stats","writers":"WRITERS_SERVERS","fields":{"roundsWon":{"kind":"KIND_COUNT"}}}]}`
-	for _, file := range []string{filepath.Join(dir, "mod.json"), filepath.Join(build, "mod.json")} {
-		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(file, []byte(manifest), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+}
 
-	// The fixtures forward persist to this computer, the rest to the origin.
+// useConfig gives the test a configuration directory of its own.
+func useConfig(t *testing.T) string {
+	t.Helper()
+	config := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "AppData"} {
+		t.Setenv(name, config)
+	}
+	return config
+}
+
+// follow opens the records of the mod built at build, and returns them with
+// what passes on the host's events to them.
+func follow(t *testing.T, build string) (*localPersist, func(*control.HostEvent)) {
+	t.Helper()
 	records, err := newLocalPersist(&output.Printer{Brief: true}, []string{build})
 	if err != nil {
 		t.Fatal(err)
 	}
+	return records, records.follow(func(*control.HostEvent) {})
+}
+
+// enters is the event of the player of account who takes slot on the
+// connection numbered generation. A bot has no account.
+func enters(slot int32, account uint64, generation uint32) *control.HostEvent {
+	return &control.HostEvent{Body: &control.HostEvent_Joined{Joined: &control.PlayerJoined{Slot: slot, SteamId: account, Generation: generation}}}
+}
+
+// leaves is the event of the player in slot who leaves.
+func leaves(slot int32) *control.HostEvent {
+	return &control.HostEvent{Body: &control.HostEvent_Left{Left: &control.PlayerLeft{Slot: slot}}}
+}
+
+// win asks answer to count one win, once for key, for the player in slot on the
+// connection numbered generation.
+func win(t *testing.T, answer answerer, slot int32, generation uint32, key string) error {
+	t.Helper()
+	payload, err := (&persistpb.UpdateRequest{Player: slot, Generation: generation, Type: "stats", UpdateKey: key, Ops: []*persistpb.Op{{Field: "roundsWon", Op: &persistpb.Op_Add{Add: 1}}}}).MarshalVT()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = answer(t.Context(), &control.ServiceCall{Mod: "prophunt", Service: "persist", Method: "Update", Payload: payload})
+	return err
+}
+
+// TestLocalPersist answers a game session's persist calls from the project's
+// files for the player the host says is in each slot, and keeps the records
+// past the session.
+func TestLocalPersist(t *testing.T) {
+	// A player joins slot 2 and a bot slot 3.
+	dir, build := writeProject(t, statsManifest("prophunt"))
+	records, events := follow(t, build)
+	events(enters(2, 76561197960265729, 1))
+	events(enters(3, 0, 1))
+	answer := records.answer(refuseCall)
+
+	// The player's update lands in the project's file; the bot's is refused.
+	if err := win(t, answer, 2, 1, "round-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".modlock", "persist", "76561197960265729.json")); err != nil {
+		t.Fatal(err)
+	}
+	if err := win(t, answer, 3, 1, "round-1"); err == nil || !strings.Contains(err.Error(), "no player is in slot 3") {
+		t.Fatalf("bot: %v", err)
+	}
+
+	// After the player leaves, the slot is empty again.
+	events(leaves(2))
+	if err := win(t, answer, 2, 1, "round-1"); err == nil {
+		t.Fatal("a left player's slot still reaches their record")
+	}
+}
+
+// TestLocalPersistForwardsTheRest keeps persist on this computer when a session
+// forwards its other services.
+func TestLocalPersistForwardsTheRest(t *testing.T) {
+	// The fixtures send persist here and the rest to the origin.
+	_, build := writeProject(t, strings.Replace(statsManifest("prophunt"), `{"name":"persist"}`, `{"name":"persist"},{"name":"example.drills.v1"}`, 1))
+	records, _ := follow(t, build)
 	path := filepath.Join(t.TempDir(), "fixtures.pb")
 	if _, err := writeFixtures(&output.Printer{Brief: true}, []string{build}, path, "http://127.0.0.1:9", records, &localScores{}); err != nil {
 		t.Fatal(err)
 	}
-	data, _ := os.ReadFile(path)
-	fixtures := &control.Fixtures{}
-	if err := fixtures.UnmarshalVT(data); err != nil {
-		t.Fatal(err)
-	}
 	var targets []string
-	for _, forward := range fixtures.GetForwards() {
+	for _, forward := range readFixtures(t, path).GetForwards() {
 		targets = append(targets, forward.GetService()+" "+forward.GetTarget())
 	}
 	if strings.Join(targets, ", ") != "persist this computer, example.drills.v1 http://127.0.0.1:9" {
 		t.Fatalf("forwards %v", targets)
 	}
 
-	// A player joins slot 2 and a bot slot 3.
-	events := records.follow(func(*control.HostEvent) {})
-	events(&control.HostEvent{Body: &control.HostEvent_Joined{Joined: &control.PlayerJoined{Slot: 2, SteamId: 76561197960265729, Generation: 1}}})
-	events(&control.HostEvent{Body: &control.HostEvent_Joined{Joined: &control.PlayerJoined{Slot: 3, Generation: 1}}})
+	// Another service's call goes to the forwarder.
 	var passed []string
 	answer := records.answer(func(_ context.Context, call *control.ServiceCall) ([]byte, error) {
 		passed = append(passed, call.GetService())
 		return nil, nil
 	})
-	update := func(slot int32) error {
-		payload, _ := (&persistpb.UpdateRequest{Player: slot, Generation: 1, Type: "stats", UpdateKey: "round-1", Ops: []*persistpb.Op{{Field: "roundsWon", Op: &persistpb.Op_Add{Add: 1}}}}).MarshalVT()
-		_, err := answer(t.Context(), &control.ServiceCall{Mod: "prophunt", Service: "persist", Method: "Update", Payload: payload})
-		return err
-	}
-
-	// The player's update lands in the project's file; the bot's is refused.
-	if err := update(2); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, ".modlock", "persist", "76561197960265729.json")); err != nil {
-		t.Fatal(err)
-	}
-	if err := update(3); err == nil || !strings.Contains(err.Error(), "no player is in slot 3") {
-		t.Fatalf("bot: %v", err)
-	}
-
-	// After the player leaves, the slot is empty again.
-	events(&control.HostEvent{Body: &control.HostEvent_Left{Left: &control.PlayerLeft{Slot: 2}}})
-	if err := update(2); err == nil {
-		t.Fatal("a left player's slot still reaches their record")
-	}
-
-	// Other services go to the forwarder.
 	if _, err := answer(t.Context(), &control.ServiceCall{Mod: "prophunt", Service: "example.drills.v1"}); err != nil || len(passed) != 1 {
 		t.Fatalf("forwarded %v %v", passed, err)
 	}
@@ -96,41 +125,20 @@ func TestLocalPersist(t *testing.T) {
 // since left, when it reaches the session after the next player took the
 // slot, so it cannot write that player's record.
 func TestLocalPersistDelayedRequest(t *testing.T) {
-	// A project declares a record type.
-	dir := t.TempDir()
-	manifest := `{"slug":"prophunt","services":[{"name":"persist"}],` +
-		`"persist":[{"name":"stats","writers":"WRITERS_SERVERS","fields":{"roundsWon":{"kind":"KIND_COUNT"}}}]}`
-	build := filepath.Join(dir, "build")
-	for _, file := range []string{filepath.Join(dir, "mod.json"), filepath.Join(build, "mod.json")} {
-		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(file, []byte(manifest), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	records, err := newLocalPersist(&output.Printer{Brief: true}, []string{build})
-	if err != nil {
-		t.Fatal(err)
-	}
-	events := records.follow(func(*control.HostEvent) {})
+	dir, build := writeProject(t, statsManifest("prophunt"))
+	records, events := follow(t, build)
 	answer := records.answer(refuseCall)
-	update := func(generation uint32, key string) error {
-		payload, _ := (&persistpb.UpdateRequest{Player: 2, Generation: generation, Type: "stats", UpdateKey: key, Ops: []*persistpb.Op{{Field: "roundsWon", Op: &persistpb.Op_Add{Add: 1}}}}).MarshalVT()
-		_, err := answer(t.Context(), &control.ServiceCall{Mod: "prophunt", Service: "persist", Method: "Update", Payload: payload})
-		return err
-	}
 
 	// A holds slot 2 on connection 1 and a request is made for them; A
 	// leaves and B takes the slot on connection 2 before it arrives.
 	const a, b = 76561197960265729, 76561197960265730
-	events(&control.HostEvent{Body: &control.HostEvent_Joined{Joined: &control.PlayerJoined{Slot: 2, SteamId: a, Generation: 1}}})
-	events(&control.HostEvent{Body: &control.HostEvent_Left{Left: &control.PlayerLeft{Slot: 2}}})
-	events(&control.HostEvent{Body: &control.HostEvent_Joined{Joined: &control.PlayerJoined{Slot: 2, SteamId: b, Generation: 2}}})
+	events(enters(2, a, 1))
+	events(leaves(2))
+	events(enters(2, b, 2))
 
 	// The delayed request is refused and B's record is never written.
 	bFile := filepath.Join(dir, ".modlock", "persist", "76561197960265730.json")
-	if err := update(1, "round-1"); err == nil {
+	if err := win(t, answer, 2, 1, "round-1"); err == nil {
 		t.Fatal("a request made for the slot's earlier player wrote the next player's record")
 	}
 	if _, err := os.Stat(bFile); !os.IsNotExist(err) {
@@ -138,7 +146,7 @@ func TestLocalPersistDelayedRequest(t *testing.T) {
 	}
 
 	// B's own request lands.
-	if err := update(2, "round-2"); err != nil {
+	if err := win(t, answer, 2, 2, "round-2"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(bFile); err != nil {
@@ -146,8 +154,8 @@ func TestLocalPersistDelayedRequest(t *testing.T) {
 	}
 
 	// A host that names no generation has every call refused.
-	events(&control.HostEvent{Body: &control.HostEvent_Joined{Joined: &control.PlayerJoined{Slot: 2, SteamId: b}}})
-	if err := update(2, "round-3"); err == nil || !strings.Contains(err.Error(), "left slot 2") {
+	events(enters(2, b, 0))
+	if err := win(t, answer, 2, 2, "round-3"); err == nil || !strings.Contains(err.Error(), "left slot 2") {
 		t.Fatalf("a slot with no generation: %v", err)
 	}
 }
@@ -157,10 +165,7 @@ func TestLocalPersistDelayedRequest(t *testing.T) {
 // before any file is made through it.
 func TestPersistSlugSymlinkRefused(t *testing.T) {
 	// The persist directory holds a link named for the mod's slug.
-	config := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", config)
-	t.Setenv("HOME", config)
-	t.Setenv("AppData", config)
+	useConfig(t)
 	root := configPath("persist")
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
@@ -173,9 +178,7 @@ func TestPersistSlugSymlinkRefused(t *testing.T) {
 	if err := os.MkdirAll(build, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"slug":"review-mod","services":[{"name":"persist"}],` +
-		`"persist":[{"name":"stats","writers":"WRITERS_SERVERS","fields":{"roundsWon":{"kind":"KIND_COUNT"}}}]}`
-	if err := os.WriteFile(filepath.Join(build, "mod.json"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(build, "mod.json"), []byte(statsManifest("review-mod")), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -196,17 +199,12 @@ func TestPersistSlugSymlinkRefused(t *testing.T) {
 // is made, on the session's path and the sandbox's.
 func TestPersistSlugStaysInside(t *testing.T) {
 	// A built mod outside any project names a slug that climbs out.
-	config := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", config)
-	t.Setenv("HOME", config)
-	t.Setenv("AppData", config)
+	config := useConfig(t)
 	build := filepath.Join(t.TempDir(), "built")
 	if err := os.MkdirAll(build, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"slug":"../../escaped","services":[{"name":"persist"}],` +
-		`"persist":[{"name":"stats","writers":"WRITERS_SERVERS","fields":{"roundsWon":{"kind":"KIND_COUNT"}}}]}`
-	if err := os.WriteFile(filepath.Join(build, "mod.json"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(build, "mod.json"), []byte(statsManifest("../../escaped")), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	root := configPath("persist")
@@ -239,20 +237,9 @@ func TestPersistSlugStaysInside(t *testing.T) {
 func TestPersistProjectLinkRefused(t *testing.T) {
 	for _, link := range []string{".modlock", persist.Dir} {
 		// The project's build sits beside its manifest, and link leads out.
-		dir := t.TempDir()
-		build := filepath.Join(dir, project.BuildDir)
+		dir, build := writeProject(t, statsManifest("review-mod"))
 		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(link)), 0o755); err != nil {
 			t.Fatal(err)
-		}
-		if err := os.MkdirAll(build, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		manifest := `{"slug":"review-mod","services":[{"name":"persist"}],` +
-			`"persist":[{"name":"stats","writers":"WRITERS_SERVERS","fields":{"roundsWon":{"kind":"KIND_COUNT"}}}]}`
-		for _, file := range []string{filepath.Join(dir, project.ManifestFile), filepath.Join(build, project.ManifestFile)} {
-			if err := os.WriteFile(file, []byte(manifest), 0o644); err != nil {
-				t.Fatal(err)
-			}
 		}
 		outside := t.TempDir()
 		if err := os.Symlink(outside, filepath.Join(dir, link)); err != nil {
