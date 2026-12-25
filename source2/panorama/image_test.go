@@ -2,12 +2,12 @@ package panorama
 
 import (
 	"bytes"
-	"fmt"
 	"hash/crc32"
 	"image"
 	"image/color"
 	"image/png"
-	"slices"
+	"io/fs"
+	"reflect"
 	"testing"
 	"testing/fstest"
 
@@ -63,12 +63,20 @@ func TestCompileImages(t *testing.T) {
 	}
 
 	// The sheet's table holds the entries the game's own compiler would write.
-	want := []string{
-		fmt.Sprintf("panorama/images/mymod/mark_png.vtex 6x4 %08x", crc32.ChecksumIEEE(mark.Bytes())),
-		fmt.Sprintf("panorama/images/mymod/star.vsvg 0x0 %08x", crc32.ChecksumIEEE(vector)),
+	want := []imageEntry{{6, 4, crc32.ChecksumIEEE(mark.Bytes())}, {0, 0, crc32.ChecksumIEEE(vector)}}
+	var got []imageEntry
+	for _, name := range []string{"panorama/images/mymod/mark_png.vtex", "panorama/images/mymod/star.vsvg"} {
+		entry, ok := findImage(func(name string) ([]byte, error) { return fs.ReadFile(tree, name) }, name)
+		if !ok {
+			t.Fatalf("%s has no entry", name)
+		}
+		got = append(got, entry)
 	}
-	if got := styleTable(t, tree["panorama/a.vcss_c"].Data); !slices.Equal(got, want) {
-		t.Fatalf("the sheet records %v, want %v", got, want)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("the images' entries are %v, want %v", got, want)
+	}
+	if table := styleTable(t, tree["panorama/a.vcss_c"].Data); len(table) != 2 {
+		t.Fatalf("the sheet records %v, want both images", table)
 	}
 }
 

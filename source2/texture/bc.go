@@ -1,11 +1,9 @@
 package texture
 
-import "encoding/binary"
-
 // decodeBC1 decodes a BC1 (DXT1) block, whose endpoint order selects the
 // three color mode with transparent black.
 func decodeBC1(block []byte, texels *[64]byte) {
-	colorBlock(block, texels, binary.LittleEndian.Uint16(block) <= binary.LittleEndian.Uint16(block[2:]))
+	colorBlock(block, texels, true)
 }
 
 // decodeBC3 decodes a BC3 (DXT5) block: an alpha block, then a color block
@@ -32,47 +30,58 @@ func decodeBC5(block []byte, texels *[64]byte) {
 	}
 }
 
-// colorBlock decodes the 8 byte color half of a BC1 or BC3 block, whose fourth
-// color is transparent black when it has three.
+// colorBlock decodes the 8 byte color half of a BC1 or BC3 block.
 func colorBlock(block []byte, texels *[64]byte, threeColor bool) {
 	// Build the palette from the two 565 endpoints.
-	var palette [4][4]byte
-	for i := range 2 {
-		c := int(binary.LittleEndian.Uint16(block[i*2:]))
-		palette[i] = [4]byte{expand(c>>11, 5), expand(c>>5&63, 6), expand(c&31, 5), 255}
+	c0 := int(block[0]) | int(block[1])<<8
+	c1 := int(block[2]) | int(block[3])<<8
+	rgb := func(c int) [3]int {
+		return [3]int{int(expand(c>>11&31, 5)), int(expand(c>>5&63, 6)), int(expand(c&31, 5))}
 	}
-	for i := range 4 {
-		a, b := int(palette[0][i]), int(palette[1][i])
-		if threeColor {
-			palette[2][i] = byte((a + b) / 2)
-			continue
+	a, b := rgb(c0), rgb(c1)
+	var palette [4][4]byte
+	for i := range 3 {
+		palette[0][i], palette[1][i] = byte(a[i]), byte(b[i])
+		if c0 > c1 || !threeColor {
+			palette[2][i] = byte((2*a[i] + b[i]) / 3)
+			palette[3][i] = byte((a[i] + 2*b[i]) / 3)
+		} else {
+			palette[2][i] = byte((a[i] + b[i]) / 2)
 		}
-		palette[2][i], palette[3][i] = byte((2*a+b)/3), byte((a+2*b)/3)
+	}
+	palette[0][3], palette[1][3], palette[2][3] = 255, 255, 255
+	if c0 > c1 || !threeColor {
+		palette[3][3] = 255
 	}
 
-	// Sixteen 2 bit indexes follow, low bits first.
-	indexes := binary.LittleEndian.Uint32(block[4:])
+	// Sixteen 2 bit indexes follow, one byte per row, low bits first.
 	for t := range 16 {
-		copy(texels[t*4:], palette[indexes>>(2*t)&3][:])
+		index := block[4+t>>2] >> (t & 3 * 2) & 3
+		copy(texels[t*4:t*4+4], palette[index][:])
 	}
 }
 
 // channelBlock decodes an 8 byte BC4 block into one channel of texels.
 func channelBlock(block []byte, texels *[64]byte, channel int) {
-	// Build the eight value palette from the two endpoints: six steps between
-	// them, or four and then the ends of the range.
+	// Build the eight value palette from the two endpoints.
 	a, b := int(block[0]), int(block[1])
-	values := [8]byte{byte(a), byte(b), 7: 255}
-	steps := 5
+	values := [8]byte{byte(a), byte(b)}
 	if a > b {
-		steps = 7
-	}
-	for i := 1; i < steps; i++ {
-		values[i+1] = byte(((steps-i)*a + i*b) / steps)
+		for i := 1; i < 7; i++ {
+			values[i+1] = byte(((7-i)*a + i*b) / 7)
+		}
+	} else {
+		for i := 1; i < 5; i++ {
+			values[i+1] = byte(((5-i)*a + i*b) / 5)
+		}
+		values[6], values[7] = 0, 255
 	}
 
 	// Sixteen 3 bit indexes follow in 48 bits, low bits first.
-	indexes := binary.LittleEndian.Uint64(block) >> 16
+	var indexes uint64
+	for i := range 6 {
+		indexes |= uint64(block[2+i]) << (8 * i)
+	}
 	for t := range 16 {
 		texels[t*4+channel] = values[indexes>>(3*t)&7]
 	}

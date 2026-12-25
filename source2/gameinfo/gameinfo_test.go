@@ -63,11 +63,42 @@ func TestMount(t *testing.T) {
 	}
 }
 
-// TestUnmountSharedLines removes a block whose entries share lines, keeping
-// the file around it.
-func TestUnmountSharedLines(t *testing.T) {
-	source := "a\n\t// T BEGIN\n\tGame x Mod y\n\t// T END\n\tGame citadel\n"
-	if got, err := Unmount([]byte(source), "T"); err != nil || string(got) != "a\n\tGame citadel\n" {
-		t.Fatalf("unmount left %q: %v", got, err)
+// TestSharedLine removes and replaces a block another program rewrote with
+// several of its entries, or its closing marker, on one line. The line goes
+// once and every line after the block stays.
+func TestSharedLine(t *testing.T) {
+	// Mount the block the other program starts from.
+	source := []byte(stockFile)
+	paths := []string{"citadel/modlock_dev", "citadel/addons/modlock_dev_shared_content"}
+	mounted, err := Mount(source, "MODLOCK DEV", paths...)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Join each line of the block that starts with one of these words to the
+	// line before it. The last line is longer than the rest of the file.
+	second := "Game\t\t\t" + paths[1]
+	for _, joined := range [][]string{
+		{"Mod\t"},
+		{"Mod\t", "Write\t"},
+		{"// MODLOCK DEV END"},
+		{second, "Mod\t", "Write\t", "// MODLOCK DEV END"},
+	} {
+		rewritten := string(mounted)
+		for _, word := range joined {
+			rewritten = strings.Replace(rewritten, "\r\n\t\t\t"+word, " "+word, 1)
+		}
+		if strings.Count(rewritten, "\n") != bytes.Count(mounted, []byte("\n"))-len(joined) {
+			t.Fatalf("%q joined no line:\n%s", joined, rewritten)
+		}
+
+		// Removing it restores the file, and mounting again writes the block
+		// a line for each entry.
+		if restored, err := Unmount([]byte(rewritten), "MODLOCK DEV"); err != nil || !bytes.Equal(restored, source) {
+			t.Errorf("unmount with %q joined left:\n%s\n%v", joined, restored, err)
+		}
+		if again, err := Mount([]byte(rewritten), "MODLOCK DEV", paths...); err != nil || !bytes.Equal(again, mounted) {
+			t.Errorf("mount with %q joined wrote:\n%s\n%v", joined, again, err)
+		}
 	}
 }

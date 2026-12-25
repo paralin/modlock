@@ -1,6 +1,7 @@
 package panorama
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/paralin/modlock/source2/kv3"
@@ -8,13 +9,22 @@ import (
 	"github.com/pkg/errors"
 )
 
+// layoutLimit is the memory Decompile may take to read a layout, over ten
+// times what the game's largest needs.
+const layoutLimit kv3.Limit = 64 << 20
+
+// maxSource is about how long the source Decompile prints may grow. A layout
+// stores a string once however many nodes use it, and its source repeats it
+// for each.
+const maxSource = 16 << 20
+
 // Source returns the source path of a compiled Panorama resource path, such
 // as panorama/layout/hud.xml for panorama/layout/hud.vxml_c, and whether
 // DecompileFile prints that kind of resource. It inverts Compiled.
 func Source(compiled string) (string, bool) {
-	for _, ext := range []string{"xml", "js", "css"} {
-		if base, ok := strings.CutSuffix(compiled, ".v"+ext+"_c"); ok {
-			return base + "." + ext, true
+	for _, ext := range []string{".xml", ".js", ".css"} {
+		if suffix := ".v" + ext[1:] + "_c"; strings.HasSuffix(compiled, suffix) {
+			return strings.TrimSuffix(compiled, suffix) + ext, true
 		}
 	}
 	return "", false
@@ -24,112 +34,136 @@ func Source(compiled string) (string, bool) {
 // builds it from: a layout as XML, a style sheet as CSS and a script as its
 // stored text.
 func DecompileFile(path string, compiled []byte) ([]byte, error) {
-	decompile := Decompile
 	switch {
 	case strings.HasSuffix(path, ".vjs_c"):
 		return resource.ReadBlock(compiled, "DATA")
 	case strings.HasSuffix(path, ".vcss_c"):
-		decompile = DecompileStyle
+		text, err := DecompileStyle(compiled)
+		return []byte(text), err
+	default:
+		text, err := Decompile(compiled)
+		return []byte(text), err
 	}
-	text, err := decompile(compiled)
-	return []byte(text), err
 }
 
 // Decompile prints a compiled .vxml_c layout as XML that Compile builds back
 // to the same tree, apart from source positions. A layout is the only
 // Panorama resource that needs it; a compiled script's DATA block is its
-// source.
+// source. A layout whose source would be longer than maxSource is an error.
 func Decompile(compiled []byte) (string, error) {
-	// Read the layout tree.
-	tree, err := resource.ReadBlock(compiled, "LaCo")
+	// Read the tree and print it from its root.
+	limit := layoutLimit
+	root, err := layoutRoot(compiled, &limit)
 	if err != nil {
 		return "", err
 	}
-	value, err := kv3.Decode(tree)
-	if err != nil {
-		return "", err
-	}
-	root := member(member(value, "m_AST"), "m_pRoot")
-	if root == nil {
-		return "", errors.New("The layout tree has no root")
-	}
-
-	// Print from the root.
 	var out strings.Builder
-	if err := printNode(&out, root, ""); err != nil {
+	if err := printNode(&out, root, 0); err != nil {
 		return "", err
 	}
 	return out.String(), nil
 }
 
-// member returns a member of a decoded object as an object, or nil.
-func member(value any, key string) map[string]any {
-	outer, _ := value.(map[string]any)
-	inner, _ := outer[key].(map[string]any)
-	return inner
+// layoutRoot decodes a compiled layout's tree within limit and returns its
+// root node.
+func layoutRoot(compiled []byte, limit *kv3.Limit) (map[string]any, error) {
+	// Decode the tree.
+	tree, err := resource.ReadBlock(compiled, "LaCo")
+	if err != nil {
+		return nil, err
+	}
+	value, err := limit.Decode(tree)
+	if err != nil {
+		return nil, err
+	}
+
+	// The root sits inside the syntax tree.
+	top, _ := value.(map[string]any)
+	ast, _ := top["m_AST"].(map[string]any)
+	root, _ := ast["m_pRoot"].(map[string]any)
+	if root == nil {
+		return nil, errors.New("The layout tree has no root")
+	}
+	return root, nil
 }
 
-// printNode writes a node with its attributes, then its children indented.
-func printNode(out *strings.Builder, node map[string]any, indent string) error {
-	// Name the element by the node.
+// printNode writes a node with its attributes, then its children indented. It
+// stops once the source passes maxSource.
+func printNode(out *strings.Builder, node map[string]any, depth int) error {
+	// Split the attributes from the child nodes.
+	indent := strings.Repeat("\t", depth)
 	kind, _ := node["eType"].(string)
-	name, _ := node["name"].(string)
-	tag, attributes := strings.ToLower(kind), ""
+	var attributes strings.Builder
+	var children []map[string]any
+	for _, child := range nested(node) {
+		if out.Len()+attributes.Len() > maxSource {
+			return errors.New("The layout's source is too long to print")
+		}
+		if child["eType"] == "PANEL_ATTRIBUTE" {
+			fmt.Fprintf(&attributes, " %s=\"%s\"", child["name"], escape(target(child["child"])))
+			continue
+		}
+		children = append(children, child)
+	}
+
+	// Name the element by the node.
+	name := strings.ToLower(kind)
 	switch kind {
 	case "INCLUDE":
-		out.WriteString(indent + "<include" + attribute("src", target(node)) + " />\n")
+		fmt.Fprintf(out, "%s<include src=\"%s\" />\n", indent, escape(target(node["child"])))
 		return nil
 	case "SCRIPT_BODY":
-		out.WriteString(indent + "<script><![CDATA[" + name + "]]></script>\n")
+		fmt.Fprintf(out, "%s<script><![CDATA[%s]]></script>\n", indent, node["name"])
 		return nil
 	case "PANEL":
-		tag = name
+		name, _ = node["name"].(string)
 	case "SNIPPET":
-		attributes = attribute("name", name)
+		name = fmt.Sprintf("snippet name=\"%s\"", escape(fmt.Sprint(node["name"])))
 	case "ROOT", "STYLES", "SCRIPTS", "SNIPPETS":
 	default:
 		return errors.Errorf("Unknown layout node %q", kind)
 	}
-
-	// Split the attributes from the child nodes.
-	children := kv3.List(node["vecChildren"])
-	if child := node["child"]; child != nil {
-		children = append([]any{child}, children...)
-	}
-	var nested []map[string]any
-	for _, child := range children {
-		child, _ := child.(map[string]any)
-		switch {
-		case child == nil:
-		case child["eType"] == "PANEL_ATTRIBUTE":
-			name, _ := child["name"].(string)
-			attributes += attribute(name, target(child))
-		default:
-			nested = append(nested, child)
-		}
+	tag := strings.Fields(name)
+	if len(tag) == 0 {
+		return errors.New("A layout panel has no name")
 	}
 
 	// Print an empty element closed, or its children between its tags.
-	if len(nested) == 0 {
-		out.WriteString(indent + "<" + tag + attributes + " />\n")
+	if len(children) == 0 {
+		fmt.Fprintf(out, "%s<%s%s />\n", indent, name, attributes.String())
 		return nil
 	}
-	out.WriteString(indent + "<" + tag + attributes + ">\n")
-	for _, child := range nested {
-		if err := printNode(out, child, indent+"\t"); err != nil {
+	fmt.Fprintf(out, "%s<%s%s>\n", indent, name, attributes.String())
+	for _, child := range children {
+		if err := printNode(out, child, depth+1); err != nil {
 			return err
 		}
 	}
-	out.WriteString(indent + "</" + tag + ">\n")
+	fmt.Fprintf(out, "%s</%s>\n", indent, tag[0])
 	return nil
 }
 
-// target returns the text the value an include or attribute node holds was
-// compiled from.
-func target(node map[string]any) string {
-	value := member(node, "child")
-	name, _ := value["name"].(string)
-	switch value["eType"] {
+// nested returns a node's child or children.
+func nested(node map[string]any) []map[string]any {
+	// A node holds one child, a list of them, or both.
+	var out []map[string]any
+	if child, ok := node["child"].(map[string]any); ok {
+		out = append(out, child)
+	}
+	list, _ := node["vecChildren"].([]any)
+	for _, item := range list {
+		if child, ok := item.(map[string]any); ok {
+			out = append(out, child)
+		}
+	}
+	return out
+}
+
+// target returns the text a reference or attribute value was compiled from.
+func target(value any) string {
+	node, _ := value.(map[string]any)
+	name, _ := node["name"].(string)
+	switch node["eType"] {
 	case "REFERENCE_COMPILED":
 		return "s2r://" + name
 	case "REFERENCE_PASSTHROUGH":
@@ -139,8 +173,7 @@ func target(node map[string]any) string {
 	}
 }
 
-// escaper writes the characters XML reserves as character references.
-var escaper = strings.NewReplacer("&", "&#38;", "<", "&#60;", ">", "&#62;", `"`, "&#34;", "'", "&#39;")
-
-// attribute prints an attribute after a space.
-func attribute(name, value string) string { return " " + name + `="` + escaper.Replace(value) + `"` }
+// escape writes the characters XML reserves as character references.
+func escape(text string) string {
+	return strings.NewReplacer("&", "&#38;", "<", "&#60;", ">", "&#62;", `"`, "&#34;", "'", "&#39;").Replace(text)
+}

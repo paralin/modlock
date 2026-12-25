@@ -6,6 +6,7 @@
 package gameinfo
 
 import (
+	"bytes"
 	"slices"
 	"strings"
 
@@ -30,34 +31,36 @@ func Mount(source []byte, name string, paths ...string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	text := string(source)
-	place, err := readSearch(text)
+	search, err := readSearch(source)
 	if err != nil {
 		return nil, err
 	}
 
-	// List the block's lines.
-	begin, end := markers(name)
-	lines := []string{begin}
-	for _, path := range paths {
-		lines = append(lines, "Game\t\t\t"+path)
-	}
-	if place.mod != "" {
-		lines = append(lines, "Mod\t\t\t\""+place.mod+"\"", "Write\t\t\t\""+place.write+"\"")
-	}
-	lines = append(lines, end)
-
-	// Insert them in the file's own line endings.
+	// Write the block in the file's own line endings.
 	newline := "\n"
-	if strings.Contains(text, "\r\n") {
+	if bytes.Contains(source, []byte("\r\n")) {
 		newline = "\r\n"
 	}
-	indent := newline + "\t\t\t"
-	before, after := text[:place.insertion], text[place.insertion:]
-	if after != "" && after[0] != '\r' && after[0] != '\n' {
-		after = newline + after
+
+	// Name the paths between the block's markers, then the roles they take.
+	begin, end := markers(name)
+	line := newline + "\t\t\t"
+	var block strings.Builder
+	block.WriteString(line + begin)
+	for _, path := range paths {
+		block.WriteString(line + "Game\t\t\t" + path)
 	}
-	return []byte(before + indent + strings.Join(lines, indent) + after), nil
+	for _, role := range search.roles {
+		block.WriteString(line + role[0] + "\t\t\t\"" + role[1] + "\"")
+	}
+	block.WriteString(line + end)
+
+	// Insert it, ending its last line when the file does not go on with one.
+	at := search.insertion
+	if at < len(source) && source[at] != '\r' && source[at] != '\n' {
+		block.WriteString(newline)
+	}
+	return slices.Concat(source[:at], []byte(block.String()), source[at:]), nil
 }
 
 // Unmount returns source without the block of the tool named name: its
@@ -67,11 +70,10 @@ func Unmount(source []byte, name string) ([]byte, error) {
 	// Find the block, if the file has one.
 	text := string(source)
 	beginMarker, endMarker := markers(name)
-	begins, ends := strings.Count(text, beginMarker), strings.Count(text, endMarker)
-	if begins == 0 && ends == 0 {
+	if !strings.Contains(text, beginMarker) && !strings.Contains(text, endMarker) {
 		return source, nil
 	}
-	if begins != 1 || ends != 1 {
+	if strings.Count(text, beginMarker) != 1 || strings.Count(text, endMarker) != 1 {
 		return nil, errors.Errorf("gameinfo.gi has more or fewer than one %s block; it was left unchanged", name)
 	}
 	begin, end := strings.Index(text, beginMarker), strings.Index(text, endMarker)
@@ -79,37 +81,39 @@ func Unmount(source []byte, name string) ([]byte, error) {
 		return nil, errors.Errorf("gameinfo.gi's %s markers are out of order; it was left unchanged", name)
 	}
 
-	// Collect the starts of the block's own lines: the markers and each search
-	// path entry, several of which may share a line.
+	// Collect where the block's own lines start: the markers' and each search
+	// path entry's. A line may hold several of them and goes once.
 	found, err := tokens(text[begin:end])
 	if err != nil {
 		return nil, err
 	}
-	starts := []int{lineStart(text, begin), lineStart(text, end)}
-	for entry := range slices.Chunk(found, 2) {
-		kind := strings.ToLower(entry[0].value)
-		if len(entry) == 2 && (kind == "game" || kind == "mod" || kind == "write") {
-			starts = append(starts, lineStart(text, begin+entry[0].start))
+	lineStart := func(at int) int { return strings.LastIndexByte(text[:at], '\n') + 1 }
+	starts := []int{lineStart(begin), lineStart(end)}
+	for index := 0; index+1 < len(found); index += 2 {
+		switch strings.ToLower(found[index].value) {
+		case "game", "mod", "write":
+			starts = append(starts, lineStart(begin+found[index].start))
 		}
 	}
 	slices.Sort(starts)
+	starts = slices.Compact(starts)
 
 	// Remove each line with the newline before it, the reverse of Mount.
-	for _, start := range slices.Backward(slices.Compact(starts)) {
-		rest := ""
-		if newline := strings.IndexByte(text[start:], '\n'); newline >= 0 {
-			rest = text[previousLineEnd(text, start+newline+1):]
+	for _, from := range slices.Backward(starts) {
+		to := len(text)
+		if newline := strings.IndexByte(text[from:], '\n'); newline >= 0 {
+			to = from + newline
+			if text[to-1] == '\r' {
+				to--
+			}
 		}
-		text = text[:previousLineEnd(text, start)] + rest
+		if from > 0 {
+			from--
+			if from > 0 && text[from-1] == '\r' {
+				from--
+			}
+		}
+		text = text[:from] + text[to:]
 	}
 	return []byte(text), nil
-}
-
-// lineStart returns where the line holding the byte at starts.
-func lineStart(text string, at int) int { return strings.LastIndexByte(text[:at], '\n') + 1 }
-
-// previousLineEnd returns where the line before the one starting at start
-// ends, ahead of its newline and any carriage return.
-func previousLineEnd(text string, start int) int {
-	return len(strings.TrimSuffix(strings.TrimSuffix(text[:start], "\n"), "\r"))
 }

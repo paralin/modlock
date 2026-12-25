@@ -6,6 +6,7 @@
 package panorama
 
 import (
+	"encoding/binary"
 	"hash/crc32"
 	"path"
 	"strings"
@@ -27,25 +28,7 @@ func Compiled(source string) (string, bool) {
 	}
 }
 
-// compiledName returns the name the game gives the resource a Panorama source
-// compiles to, without the _c every compiled file ends with: a layout x.xml
-// to x.vxml, a script x.js to x.vjs, a sheet x.css to x.vcss, a vector image
-// x.svg to x.vsvg, and a raster image x.png to x_png.vtex. Any other name is
-// kept.
-func compiledName(name string) string {
-	stored := path.Ext(name)
-	base, ext := strings.TrimSuffix(name, stored), strings.ToLower(stored)
-	switch ext {
-	case ".xml", ".js", ".css", ".svg":
-		return base + ".v" + ext[1:]
-	case ".png", ".jpg", ".jpeg", ".tga", ".psd":
-		return base + "_" + ext[1:] + ".vtex"
-	default:
-		return name
-	}
-}
-
-// Compile builds the source at file, such as panorama/layout/hud.xml,
+// Compile builds the source at path, such as panorama/layout/hud.xml,
 // panorama/scripts/hud.js or panorama/styles/hud.css inside the addon named
 // addon, into its compiled resource. A layout is parsed into the tree the game
 // reads, a style sheet is minified with its paths rewritten, a script and a
@@ -53,119 +36,108 @@ func compiledName(name string) string {
 // returns a compiled resource by its path, such as
 // panorama/images/x_png.vtex_c, so a sheet records the size of each image it
 // names; a nil read records none, which the game accepts.
-func Compile(addon, file string, source []byte, read func(name string) ([]byte, error)) ([]byte, error) {
-	in := input{addon: addon, file: file, data: source}
-	switch path.Ext(file) {
-	case ".xml":
-		return layout(in)
-	case ".js":
-		return scriptCompiler.write([]any{in.present(), in.absent()}, resource.Block{Tag: "DATA", Data: source})
-	case ".css":
-		return style(in, read)
-	case ".svg":
-		return vectorImage(in)
-	case ".png":
-		return rasterImage(in)
+func Compile(addon, path string, source []byte, read func(name string) ([]byte, error)) ([]byte, error) {
+	switch {
+	case strings.HasSuffix(path, ".xml"):
+		return layout(addon, path, source)
+	case strings.HasSuffix(path, ".js"):
+		return script(addon, path, source)
+	case strings.HasSuffix(path, ".css"):
+		return style(addon, path, source, read)
+	case strings.HasSuffix(path, ".svg"):
+		return vectorImage(addon, path, source)
+	case strings.HasSuffix(path, ".png"):
+		return rasterImage(addon, path, source)
 	default:
-		return nil, errors.Errorf("%s is not a Panorama layout, script, style sheet, .svg or .png", file)
+		return nil, errors.Errorf("%s is not a Panorama layout, script, style sheet, .svg or .png", path)
 	}
 }
 
-// input is a source file to compile.
-type input struct {
-	// addon is the name of the addon the file belongs to.
-	addon string
-	// file is the source's path in the addon.
-	file string
-	// data is the source.
-	data []byte
-}
-
-// crc returns the checksum of the source.
-func (in input) crc() uint32 { return crc32.ChecksumIEEE(in.data) }
-
-// present is the source in an edit record.
-func (in input) present() kv3.Object { return dependency(in.addon, in.file, in.crc(), true) }
-
-// absent is the compiled file, which the resource compiler lists as a missing
-// input of a layout, script or sheet.
-func (in input) absent() kv3.Object { return dependency(in.addon, compiledName(in.file), 0, false) }
-
-// dependency is one input file in a resource's edit record.
-func dependency(addon, file string, crc uint32, exists bool) kv3.Object {
-	return object(
-		"m_RelativeFilename", file,
-		"m_SearchPath", "citadel_addons/"+addon,
-		"m_nFileCRC", crc,
-		"m_bOptional", !exists,
-		"m_bFileExists", exists,
-		"m_bIsGameFile", false,
-	)
-}
-
-// compiler is one of the resource compiler's own compilers, as the resources
-// it builds name it.
-type compiler struct {
-	// id is the compiler's identifier.
-	id string
-	// name describes the compiler's version in an edit record.
-	name string
-	// version is the compiler's version.
-	version int
-	// format is the type version of the resources it writes.
-	format uint16
-}
-
-// The compilers of Panorama's sources.
-var (
-	layoutCompiler = compiler{"CompilePanorama", "Panorama Layout Compiler Version", 14, 3}
-	styleCompiler  = compiler{"CompilePanorama", "Panorama Style Compiler Version", 11, 3}
-	scriptCompiler = compiler{"CompileJavaScript", "JavaScript Compiler Version", 4, 4}
-	vectorCompiler = compiler{"CompileVectorGraphic", "Vector Graphic Version", 2, 2}
-	imageCompiler  = compiler{"CompileTexture", "Texture Compiler Version Image", 1, 1}
-)
-
-// write encodes a resource of the blocks after the record of its inputs.
-func (c compiler) write(inputs []any, blocks ...resource.Block) ([]byte, error) {
-	record, err := c.record(inputs)
+// script compiles a script to its .vjs_c resource, which stores the text.
+func script(addon, path string, source []byte) ([]byte, error) {
+	red2, err := editInfo([]kv3.Object{
+		dependency(addon, path, crc32.ChecksumIEEE(source), true),
+		dependency(addon, strings.TrimSuffix(path, ".js")+".vjs", 0, false),
+	}, "CompileJavaScript", "JavaScript Compiler Version", 4)
 	if err != nil {
 		return nil, err
 	}
-	return resource.Write(c.format, append([]resource.Block{record}, blocks...))
+	return resource.Write(4, []resource.Block{{Tag: "RED2", Data: red2}, {Tag: "DATA", Data: source}})
 }
 
-// record encodes the edit record, the RED2 block that lists what the compiler
-// built a resource from.
-func (c compiler) record(inputs []any) (resource.Block, error) {
+// layout compiles a layout to its .vxml_c resource, which stores the parsed
+// layout tree.
+func layout(addon, path string, source []byte) ([]byte, error) {
+	// Parse the tree first, so a malformed layout names its error.
+	root, err := parse(source)
+	if err != nil {
+		return nil, errors.Wrap(err, path)
+	}
+	tree, err := kv3.Encode(kv3.Object{{Key: "m_AST", Value: kv3.Object{{Key: "m_pRoot", Value: root.node()}}}})
+	if err != nil {
+		return nil, err
+	}
+
+	// Record the source's checksum in the edit record and the data block.
+	crc := crc32.ChecksumIEEE(source)
+	red2, err := editInfo([]kv3.Object{
+		dependency(addon, strings.TrimSuffix(path, ".xml")+".vxml", 0, false),
+		dependency(addon, path, crc, true),
+	}, "CompilePanorama", "Panorama Layout Compiler Version", 14)
+	if err != nil {
+		return nil, err
+	}
+	data := binary.LittleEndian.AppendUint32(nil, crc)
+	data = binary.LittleEndian.AppendUint16(data, 0)
+	return resource.Write(3, []resource.Block{{Tag: "RED2", Data: red2}, {Tag: "DATA", Data: data}, {Tag: "LaCo", Data: tree}})
+}
+
+// dependency is one input file in a resource's edit record.
+func dependency(addon, path string, crc uint32, exists bool) kv3.Object {
+	return kv3.Object{
+		{Key: "m_RelativeFilename", Value: path},
+		{Key: "m_SearchPath", Value: "citadel_addons/" + addon},
+		{Key: "m_nFileCRC", Value: crc},
+		{Key: "m_bOptional", Value: !exists},
+		{Key: "m_bFileExists", Value: exists},
+		{Key: "m_bIsGameFile", Value: false},
+	}
+}
+
+// editInfo encodes the RED2 block recording what a compiled resource was
+// built from, by which compiler.
+func editInfo(inputs []kv3.Object, compiler, name string, version int) ([]byte, error) {
 	special := func(text string, fingerprint int) kv3.Object {
-		return object("m_String", text, "m_CompilerIdentifier", c.id, "m_nFingerprint", fingerprint, "m_nUserData", 0)
+		return kv3.Object{
+			{Key: "m_String", Value: text},
+			{Key: "m_CompilerIdentifier", Value: compiler},
+			{Key: "m_nFingerprint", Value: fingerprint},
+			{Key: "m_nUserData", Value: 0},
+		}
 	}
-	data, err := kv3.Encode(object(
-		"m_InputDependencies", inputs,
-		"m_AdditionalInputDependencies", []any{},
-		"m_ArgumentDependencies", []any{object(
-			"m_ParameterName", "___OverrideInputData___",
-			"m_ParameterType", "BinaryBlobArg",
-			"m_nFingerprint", 0,
-			"m_nFingerprintDefault", 0,
-		)},
-		"m_SpecialDependencies", []any{special(c.name, c.version), special("Panorama Preprocessor Presence/Version", 0)},
-		"m_SpecialInputDependencies", []any{},
-		"m_AdditionalRelatedFiles", []any{},
-		"m_ChildResourceList", []any{},
-		"m_WeakReferenceList", []any{},
-		"m_SearchableUserData", object("IsChildResource", 0),
-		"m_SubassetReferences", nil,
-		"m_SubassetDefinitions", nil,
-	))
-	return resource.Block{Tag: "RED2", Data: data}, err
-}
-
-// object returns the ordered object of alternating keys and values.
-func object(pairs ...any) kv3.Object {
-	out := make(kv3.Object, 0, len(pairs)/2)
-	for i := 0; i < len(pairs); i += 2 {
-		out = append(out, kv3.Member{Key: pairs[i].(string), Value: pairs[i+1]})
+	dependencies := make([]any, len(inputs))
+	for i, input := range inputs {
+		dependencies[i] = input
 	}
-	return out
+	return kv3.Encode(kv3.Object{
+		{Key: "m_InputDependencies", Value: dependencies},
+		{Key: "m_AdditionalInputDependencies", Value: []any{}},
+		{Key: "m_ArgumentDependencies", Value: []any{kv3.Object{
+			{Key: "m_ParameterName", Value: "___OverrideInputData___"},
+			{Key: "m_ParameterType", Value: "BinaryBlobArg"},
+			{Key: "m_nFingerprint", Value: 0},
+			{Key: "m_nFingerprintDefault", Value: 0},
+		}}},
+		{Key: "m_SpecialDependencies", Value: []any{
+			special(name, version),
+			special("Panorama Preprocessor Presence/Version", 0),
+		}},
+		{Key: "m_SpecialInputDependencies", Value: []any{}},
+		{Key: "m_AdditionalRelatedFiles", Value: []any{}},
+		{Key: "m_ChildResourceList", Value: []any{}},
+		{Key: "m_WeakReferenceList", Value: []any{}},
+		{Key: "m_SearchableUserData", Value: kv3.Object{{Key: "IsChildResource", Value: 0}}},
+		{Key: "m_SubassetReferences", Value: nil},
+		{Key: "m_SubassetDefinitions", Value: nil},
+	})
 }

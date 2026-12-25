@@ -70,11 +70,89 @@ func TestCubeArray(t *testing.T) {
 	if _, err := a.Compile(nil); err == nil {
 		t.Error("a short mip was written")
 	}
+}
 
-	// So is one whose second mip is not whole blocks.
-	narrow := &CubeArray{Size: 12, Light: make([]Harmonics, 1), Mips: [][][3]float32{make([][3]float32, 6*12*12), make([][3]float32, 6*6*6)}}
-	if _, err := narrow.Compile(nil); err == nil {
-		t.Error("a mip 6 wide was written")
+// TestCubePartialBlocks checks an array whose smaller mip ends inside its last
+// blocks: a face 6 wide takes two blocks across, and the texels past its edge
+// are not part of it.
+func TestCubePartialBlocks(t *testing.T) {
+	// Store one cube 12 wide with two mips, smallest first, each block in a
+	// color of its own.
+	const size = 12
+	a := &CubeArray{Size: size, Mips: [][][3]float32{make([][3]float32, 6*size*size), nil}, Light: make([]Harmonics, 1)}
+	data, err := a.header()
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiled, err := resource.Write(1, []resource.Block{{Tag: "DATA", Data: data}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, across := range []int{2, 3} {
+		for n := range 6 * across * across {
+			var texels [16][3]float32
+			for i := range texels {
+				texels[i] = [3]float32{float32(n + 1), 1, 2}
+			}
+			var block [16]byte
+			EncodeBC6H(&texels, block[:])
+			compiled = append(compiled, block[:]...)
+		}
+	}
+
+	// Each texel has the color of the block that covers it.
+	back, err := ReadCubes(compiled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for mip, texels := range back.Mips {
+		across := size >> mip
+		if len(texels) != 6*across*across {
+			t.Fatalf("mip %d holds %d texels", mip, len(texels))
+		}
+		blocks := (across + 3) / 4
+		for i, got := range texels {
+			face, y, x := i/(across*across), i/across%across, i%across
+			want := float64((face*blocks+y/4)*blocks + x/4 + 1)
+			if math.Abs(float64(got[0])/want-1) > 0.002 {
+				t.Fatalf("mip %d face %d texel %d,%d = %v, want %v", mip, face, x, y, got[0], want)
+			}
+		}
+	}
+
+	// Written again it takes as many bytes and reads back the same.
+	run := func(count int, work func(int)) {
+		for i := range count {
+			work(i)
+		}
+	}
+	again, err := back.Compile(run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(again) != len(compiled) {
+		t.Fatalf("wrote %d bytes, want %d", len(again), len(compiled))
+	}
+	reread, err := ReadCubes(again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for mip, texels := range back.Mips {
+		for i, want := range texels {
+			if got := reread.Mips[mip][i]; math.Abs(float64(got[0]/want[0]-1)) > 0.002 {
+				t.Fatalf("mip %d texel %d was written as %v, want %v", mip, i, got, want)
+			}
+		}
+	}
+
+	// A texture that ends early is refused, and so is a largest mip that is
+	// not whole blocks, which ReadCubes does not take.
+	if _, err := ReadCubes(compiled[:len(compiled)-1]); err == nil {
+		t.Error("a short texture was read")
+	}
+	odd := &CubeArray{Size: 6, Mips: back.Mips[1:], Light: back.Light}
+	if _, err := odd.Compile(run); err == nil {
+		t.Error("an array 6 wide was written")
 	}
 }
 

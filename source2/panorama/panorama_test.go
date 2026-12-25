@@ -271,7 +271,7 @@ func styleData(t *testing.T, compiled []byte) ([]byte, int) {
 // nil.
 func testImage(t *testing.T, source string, crc uint32, size []uint16) []byte {
 	t.Helper()
-	record, err := imageCompiler.record([]any{dependency("mymod", source, crc, true)})
+	red2, err := editInfo([]kv3.Object{dependency("mymod", source, crc, true)}, "CompileTexture", "Texture Compiler Version", 11)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func testImage(t *testing.T, source string, crc uint32, size []uint16) []byte {
 		data = binary.LittleEndian.AppendUint16(data, size[0])
 		data = binary.LittleEndian.AppendUint16(data, size[1])
 	}
-	image, err := resource.Write(1, []resource.Block{record, {Tag: "DATA", Data: data}})
+	image, err := resource.Write(1, []resource.Block{{Tag: "RED2", Data: red2}, {Tag: "DATA", Data: data}})
 	if err != nil {
 		t.Fatal(err)
 	}

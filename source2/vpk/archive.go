@@ -1,11 +1,10 @@
 package vpk
 
 import (
+	"fmt"
 	"io"
-	"maps"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/pkg/errors"
@@ -25,16 +24,18 @@ type Archive struct {
 
 // OpenArchive reads the directory of the archive at path.
 func OpenArchive(path string) (*Archive, error) {
-	// Open the directory file only while reading its records.
+	// Open the directory file.
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
 
-	// Index the records by name.
+	// Keep each file's record by its name.
 	archive := &Archive{path: path, entries: make(map[string]entry)}
-	archive.dataStart, err = walk(f, func(file entry) { archive.entries[file.name] = file })
+	archive.dataStart, err = walk(f, func(file entry) {
+		archive.entries[file.name] = file
+	})
 	if err != nil {
 		return nil, errors.Wrap(err, path)
 	}
@@ -43,13 +44,18 @@ func OpenArchive(path string) (*Archive, error) {
 
 // Names returns the archive's file names in order.
 func (a *Archive) Names() []string {
-	return slices.Sorted(maps.Keys(a.entries))
+	names := make([]string, 0, len(a.entries))
+	for name := range a.entries {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names
 }
 
 // Size returns the length of the file name, and whether the archive holds it.
 func (a *Archive) Size(name string) (int64, bool) {
 	file, ok := a.entries[name]
-	return file.size(), ok
+	return int64(len(file.preload)) + int64(file.length), ok
 }
 
 // ReadFile reads the file name: its preload bytes, then the rest from the
@@ -65,9 +71,8 @@ func (a *Archive) ReadFile(name string) ([]byte, error) {
 	}
 	part, offset := a.path, a.dataStart+int64(file.offset)
 	if file.archive != embedded {
-		number := strconv.Itoa(int(file.archive))
-		number = strings.Repeat("0", max(0, 3-len(number))) + number
-		part, offset = strings.TrimSuffix(a.path, "_dir.vpk")+"_"+number+".vpk", int64(file.offset)
+		part = fmt.Sprintf("%s_%03d.vpk", strings.TrimSuffix(a.path, "_dir.vpk"), file.archive)
+		offset = int64(file.offset)
 	}
 
 	// Read the data after the preload bytes.
@@ -76,9 +81,9 @@ func (a *Archive) ReadFile(name string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	data := make([]byte, file.size())
-	rest := data[copy(data, file.preload):]
-	if _, err := io.ReadFull(io.NewSectionReader(f, offset, int64(len(rest))), rest); err != nil {
+	data := make([]byte, len(file.preload)+int(file.length))
+	copy(data, file.preload)
+	if _, err := io.ReadFull(io.NewSectionReader(f, offset, int64(file.length)), data[len(file.preload):]); err != nil {
 		return nil, errors.Wrapf(err, "read %s from %s", name, part)
 	}
 	return data, nil

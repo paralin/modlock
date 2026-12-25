@@ -32,50 +32,49 @@ const (
 	FormatBGRA8888 Format = 28
 )
 
-// formatInfo is what the package knows about a format.
-type formatInfo struct {
-	// name is the format's name.
-	name string
-	// block is the bytes in each 4x4 block, or zero when the format has none.
-	block int
-	// texel is the bytes in each texel of an uncompressed format, or zero.
-	texel int
-	// decode decodes one block, or is nil when no 8-bit image can hold it.
-	decode blockDecoder
-}
-
-// formats describes the formats Deadlock ships.
-var formats = map[Format]formatInfo{
-	FormatDXT1:     {name: "DXT1", block: 8, decode: decodeBC1},
-	FormatDXT5:     {name: "DXT5", block: 16, decode: decodeBC3},
-	FormatRGBA8888: {name: "RGBA8888", texel: 4},
-	FormatPNG:      {name: "PNG"},
-	FormatPNGDXT5:  {name: "PNG as DXT5"},
-	FormatBC6H:     {name: "BC6H", block: 16},
-	FormatBC7:      {name: "BC7", block: 16, decode: decodeBC7},
-	FormatATI2N:    {name: "BC5", block: 16, decode: decodeBC5},
-	FormatATI1N:    {name: "BC4", block: 8, decode: decodeBC4},
-	FormatBGRA8888: {name: "BGRA8888", texel: 4},
+// formatNames names the formats Deadlock ships.
+var formatNames = map[Format]string{
+	FormatDXT1:     "DXT1",
+	FormatDXT5:     "DXT5",
+	FormatRGBA8888: "RGBA8888",
+	FormatPNG:      "PNG",
+	FormatPNGDXT5:  "PNG as DXT5",
+	FormatBC6H:     "BC6H",
+	FormatBC7:      "BC7",
+	FormatATI2N:    "BC5",
+	FormatATI1N:    "BC4",
+	FormatBGRA8888: "BGRA8888",
 }
 
 // String names the format, or gives its number.
 func (f Format) String() string {
-	if info, ok := formats[f]; ok {
-		return info.name
+	if name, ok := formatNames[f]; ok {
+		return name
 	}
 	return "format " + strconv.Itoa(int(f))
 }
 
 // BlockBytes returns the bytes in each 4x4 block of a block-compressed
 // format, and zero for any other.
-func (f Format) BlockBytes() int { return formats[f].block }
+func (f Format) BlockBytes() int {
+	switch f {
+	case FormatDXT1, FormatATI1N:
+		return 8
+	case FormatDXT5, FormatBC6H, FormatBC7, FormatATI2N:
+		return 16
+	default:
+		return 0
+	}
+}
 
 // Size returns the bytes one w by h image takes in the format, and false
 // for a format whose size is unknown.
 func (f Format) Size(w, h int) (int, bool) {
-	info := formats[f]
-	if info.block != 0 {
-		return (w + 3) / 4 * ((h + 3) / 4) * info.block, true
+	if block := f.BlockBytes(); block != 0 {
+		return (w + 3) / 4 * ((h + 3) / 4) * block, true
 	}
-	return w * h * info.texel, info.texel != 0
+	if f == FormatRGBA8888 || f == FormatBGRA8888 {
+		return w * h * 4, true
+	}
+	return 0, false
 }

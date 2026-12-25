@@ -1,12 +1,23 @@
 package texture
 
 import (
+	"bytes"
 	"encoding/binary"
 	"math"
-	"slices"
 
 	"github.com/paralin/modlock/source2/resource"
 	"github.com/pkg/errors"
+)
+
+const (
+	// FlagArray marks an array of textures, whose depth counts them.
+	FlagArray = 0x40
+
+	// extraHarmonics is the extra data entry of a cube map that holds its
+	// light as spherical harmonics.
+	extraHarmonics = 5
+	// harmonicFloats is how many floats a cube's light takes.
+	harmonicFloats = 27
 )
 
 // Harmonics is a cube map's light as the first nine spherical harmonics of
@@ -27,109 +38,117 @@ type CubeArray struct {
 // ReadCubes decodes a compiled BC6H array of cube maps.
 func ReadCubes(compiled []byte) (*CubeArray, error) {
 	// Check that it is one.
-	t, header, err := readHeader(compiled)
+	t, err := Read(compiled)
 	if err != nil {
 		return nil, err
 	}
-	if t.Flags&(FlagCube|FlagArray) != FlagCube|FlagArray || t.Format != FormatBC6H || t.Width != t.Height {
+	if t.Flags&(FlagCube|FlagArray) != FlagCube|FlagArray || t.Format != FormatBC6H || t.Width != t.Height || t.Width%4 != 0 {
 		return nil, errors.New("The texture is not a BC6H array of cube maps")
 	}
 
-	// Read each mip, smallest first. An array keeps its length in every mip,
-	// and a block takes a byte for each of its texels.
-	a := &CubeArray{Size: t.Width, Mips: make([][][3]float32, t.Mips), Light: make([]Harmonics, t.Depth)}
-	pixels := t.Pixels
-	for mip := t.Mips - 1; mip >= 0; mip-- {
-		size, err := a.mipSize(mip)
-		if err != nil {
-			return nil, err
-		}
-		count := t.Depth * 6 * size * size
-		if count > len(pixels) {
-			return nil, errors.New("The texture is shorter than its mips")
-		}
-		a.Mips[mip] = make([][3]float32, count)
-		var texels [16][3]float32
-		for n := range count / 16 {
-			DecodeBC6H(pixels[n*16:], &texels)
-			for i, color := range texels {
-				a.Mips[mip][texelOf(n, i, size)] = color
-			}
-		}
-		pixels = pixels[count:]
+	// Decode its mips, then its light, when that is stored.
+	mips, err := t.cubeMips()
+	if err != nil {
+		return nil, err
 	}
-
-	// Read the light, when it is stored whole. Its data opens with an offset
-	// to the floats, counted from the offset itself.
-	for kind, extra := range extraData(header) {
-		if kind != extraHarmonics || len(extra) < 8 {
-			continue
-		}
-		start := int(binary.LittleEndian.Uint32(extra))
-		if start >= 0 && start+binary.Size(a.Light) <= len(extra) {
-			_, _ = binary.Decode(extra[start:], binary.LittleEndian, a.Light)
-		}
+	data, err := resource.ReadBlock(compiled, "DATA")
+	if err != nil {
+		return nil, err
 	}
+	a := &CubeArray{Size: t.Width, Mips: mips, Light: make([]Harmonics, t.Depth)}
+	readHarmonics(data, a.Light)
 	return a, nil
 }
 
-// mipSize returns the width of a face of a mip, which must be whole blocks.
-func (a *CubeArray) mipSize(mip int) (int, error) {
-	size := a.Size >> mip
-	if size < 4 || size%4 != 0 {
-		return 0, errors.Errorf("Mip %d is %d wide, which is not whole blocks", mip, size)
+// cubeMips decodes the mips of a BC6H array of cube maps, largest first. An
+// array keeps its length in every mip.
+func (t *Texture) cubeMips() ([][][3]float32, error) {
+	mips := make([][][3]float32, t.Mips)
+	at := 0
+	for mip := t.Mips - 1; mip >= 0; mip-- {
+		// Find the mip's blocks.
+		size := t.Width >> mip
+		if size < 4 {
+			return nil, errors.Errorf("Mip %d is smaller than a block", mip)
+		}
+		blocks := cubeBlocks(t.Depth, size)
+		if at+blocks*16 > len(t.Pixels) {
+			return nil, errors.New("The texture is shorter than its mips")
+		}
+
+		// Decode each block and put its texels in their faces' rows, leaving
+		// out those past a face's edge.
+		mips[mip] = make([][3]float32, t.Depth*6*size*size)
+		var texels [16][3]float32
+		for n := range blocks {
+			DecodeBC6H(t.Pixels[at+n*16:], &texels)
+			for i, c := range texels {
+				if texel, inside := texelOf(n, i, size); inside {
+					mips[mip][texel] = c
+				}
+			}
+		}
+		at += blocks * 16
 	}
-	return size, nil
+	return mips, nil
+}
+
+// readHarmonics reads each cube's light from the header d, leaving light as it
+// is when the header does not hold it all.
+func readHarmonics(d []byte, light []Harmonics) {
+	for start := range extras(d, extraHarmonics) {
+		// The entry is an array: the offset of its floats, then their count.
+		if start+8 > len(d) {
+			return
+		}
+		start += int(binary.LittleEndian.Uint32(d[start:]))
+		if start+len(light)*harmonicFloats*4 > len(d) {
+			return
+		}
+		_ = binary.Read(bytes.NewReader(d[start:]), binary.LittleEndian, light)
+	}
+}
+
+// cubeBlocks returns how many blocks of 16 bytes a mip of cubes takes, for
+// faces of the given size. A face that is not whole blocks wide ends inside its
+// last ones.
+func cubeBlocks(cubes, size int) int {
+	across := (size + 3) / 4
+	return cubes * 6 * across * across
 }
 
 // texelOf returns where texel i of a mip's block n lies among its texels, for
-// faces of the given size.
-func texelOf(n, i, size int) int {
-	across := size / 4
+// faces of the given size, and whether it is inside its face. For a texel past
+// the edge it returns the nearest one inside.
+func texelOf(n, i, size int) (texel int, inside bool) {
+	across := (size + 3) / 4
 	face, in := n/(across*across), n%(across*across)
 	x, y := in%across*4+i%4, in/across*4+i/4
-	return (face*size+y)*size + x
+	return (face*size+min(y, size-1))*size + min(x, size-1), x < size && y < size
 }
 
 // Compile encodes the array as a compiled texture. run calls work for every
 // block number below count, in any order and on as many threads as it likes.
 func (a *CubeArray) Compile(run func(count int, work func(block int))) ([]byte, error) {
-	// The header stores the sizes in 16 bits.
+	// The header stores the sizes in 16 bits, and the largest mip is whole
+	// blocks.
 	cubes := len(a.Light)
-	if a.Size > math.MaxUint16 || cubes == 0 || cubes > math.MaxUint16 || len(a.Mips) == 0 {
+	if a.Size < 4 || a.Size%4 != 0 || a.Size > math.MaxUint16 || cubes == 0 || cubes > math.MaxUint16 || len(a.Mips) == 0 || a.Size>>(len(a.Mips)-1) < 4 {
 		return nil, errors.Errorf("%d cubes %d wide with %d mips cannot be a texture", cubes, a.Size, len(a.Mips))
 	}
-	total := 0
+
+	// Each mip holds every cube's faces, stored in blocks.
+	blocks := 0
 	for mip, texels := range a.Mips {
-		size, err := a.mipSize(mip)
-		if err != nil {
-			return nil, err
-		}
+		size := a.Size >> mip
 		if len(texels) != cubes*6*size*size {
 			return nil, errors.Errorf("Mip %d holds %d texels for %d cubes %d wide", mip, len(texels), cubes, size)
 		}
-		total += len(texels)
+		blocks += cubeBlocks(cubes, size)
 	}
 
-	// Average the first mip's color.
-	var sum [3]float64
-	for _, color := range a.Mips[0] {
-		for c := range sum {
-			sum[c] += float64(color[c])
-		}
-	}
-	color := [4]float32{3: 1}
-	for c := range sum {
-		color[c] = float32(sum[c] / float64(len(a.Mips[0])))
-	}
-
-	// The table of extra data has one entry, the light: its kind, offset and
-	// size, then the offset and count of its floats.
-	data := fixedHeader(FlagCube|FlagArray, color, a.Size, a.Size, cubes, FormatBC6H, len(a.Mips))
-	for _, word := range []int{8, 1, extraHarmonics, 8, 8, 8, binary.Size(a.Light) / 4} {
-		data = binary.LittleEndian.AppendUint32(data, uint32(word))
-	}
-	data, err := binary.Append(data, binary.LittleEndian, a.Light)
+	// The mips follow the resource, smallest first.
+	data, err := a.header()
 	if err != nil {
 		return nil, err
 	}
@@ -137,20 +156,52 @@ func (a *CubeArray) Compile(run func(count int, work func(block int))) ([]byte, 
 	if err != nil {
 		return nil, err
 	}
-
-	// The mips follow the resource, smallest first.
 	at := len(out)
-	out = append(out, make([]byte, total)...)
-	for mip, texels := range slices.Backward(a.Mips) {
-		size, pixels := a.Size>>mip, out[at:]
-		run(len(texels)/16, func(n int) {
+	out = append(out, make([]byte, blocks*16)...)
+	for mip := len(a.Mips) - 1; mip >= 0; mip-- {
+		texels, size, pixels := a.Mips[mip], a.Size>>mip, out[at:]
+		count := cubeBlocks(cubes, size)
+		run(count, func(n int) {
 			var block [16][3]float32
 			for i := range block {
-				block[i] = texels[texelOf(n, i, size)]
+				texel, _ := texelOf(n, i, size)
+				block[i] = texels[texel]
 			}
 			EncodeBC6H(&block, pixels[n*16:n*16+16])
 		})
-		at += len(texels)
+		at += count * 16
 	}
 	return out, nil
+}
+
+// header writes the array's DATA block: the fixed header, then one entry of
+// extra data, the light.
+func (a *CubeArray) header() ([]byte, error) {
+	// Find the average color of the largest mip.
+	var mean [3]float64
+	for _, c := range a.Mips[0] {
+		for k := range mean {
+			mean[k] += float64(c[k])
+		}
+	}
+
+	// Write the version, flags, average color, size, format and mips.
+	data := binary.LittleEndian.AppendUint16(nil, 1)
+	data = binary.LittleEndian.AppendUint16(data, FlagCube|FlagArray)
+	for _, sum := range mean {
+		data = binary.LittleEndian.AppendUint32(data, math.Float32bits(float32(sum/float64(len(a.Mips[0])))))
+	}
+	data = binary.LittleEndian.AppendUint32(data, math.Float32bits(1))
+	for _, n := range []int{a.Size, a.Size, len(a.Light)} {
+		data = binary.LittleEndian.AppendUint16(data, uint16(n))
+	}
+	data = append(data, byte(FormatBC6H), byte(len(a.Mips)))
+
+	// Write where the table of extra data starts and its length, the entry's
+	// type, offset and size, and the array's offset and length. Each offset
+	// counts from its own field.
+	for _, word := range []int{0, 8, 1, extraHarmonics, 8, 8, 8, len(a.Light) * harmonicFloats} {
+		data = binary.LittleEndian.AppendUint32(data, uint32(word))
+	}
+	return binary.Append(data, binary.LittleEndian, a.Light)
 }

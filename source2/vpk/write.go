@@ -46,24 +46,27 @@ func Write(w io.Writer, tree fs.FS) error {
 		return err
 	}
 	for i := range members {
-		sum := crc32.NewIEEE()
-		if err := members[i].copy(sum, tree); err != nil {
+		if err := checksum(tree, &members[i]); err != nil {
 			return err
 		}
-		members[i].crc = sum.Sum32()
 	}
 
-	// Write the header and the directory, then each file's data in
-	// directory order.
-	head, err := encodeDirectory(members)
+	// Write the header and the directory.
+	dir, err := directory(members)
 	if err != nil {
 		return err
 	}
-	if _, err := w.Write(head); err != nil {
+	var header [headerSize]byte
+	binary.LittleEndian.PutUint32(header[0:4], signature)
+	binary.LittleEndian.PutUint32(header[4:8], 1)
+	binary.LittleEndian.PutUint32(header[8:12], uint32(len(dir)))
+	if _, err := w.Write(append(header[:], dir...)); err != nil {
 		return err
 	}
+
+	// Copy each file's data in directory order.
 	for _, file := range members {
-		if err := file.copy(w, tree); err != nil {
+		if err := copyMember(w, tree, file); err != nil {
 			return err
 		}
 	}
@@ -78,117 +81,137 @@ func Size(tree fs.FS) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	head, err := encodeDirectory(members)
-	size := int64(len(head))
+	dir, err := directory(members)
+	if err != nil {
+		return 0, err
+	}
+	size := int64(headerSize + len(dir))
 	for _, file := range members {
 		size += file.size
 	}
-	return size, err
+	return size, nil
 }
 
 // list returns every regular file in tree as a member without its checksum,
 // sorted by extension, directory and name.
 func list(tree fs.FS) ([]member, error) {
-	// Split each file's path into the groups the directory names it by.
 	var members []member
 	err := fs.WalkDir(tree, ".", func(file string, entry fs.DirEntry, err error) error {
 		// Skip directories and anything else that holds no bytes.
 		if err != nil || !entry.Type().IsRegular() {
 			return err
 		}
-		stored, err := entry.Info()
+		info, err := entry.Info()
 		if err != nil {
 			return err
 		}
 
 		// Refuse a name the directory cannot hold: an empty name ends a group.
-		directory, name := path.Split(file)
-		dotted := path.Ext(name)
-		name = strings.TrimSuffix(name, dotted)
-		if name == "" {
+		packed := newMember(file, info.Size(), 0)
+		if packed.name == "" {
 			return errors.Errorf("%s has no name before its extension", file)
 		}
-		members = append(members, member{
-			file:      file,
-			extension: cmp.Or(strings.TrimPrefix(dotted, "."), " "),
-			directory: cmp.Or(strings.TrimSuffix(directory, "/"), " "),
-			name:      name,
-			size:      stored.Size(),
-		})
+		members = append(members, packed)
 		return nil
 	})
-
-	// Order the files as the directory groups them.
 	slices.SortFunc(members, func(a, b member) int {
 		return cmp.Or(cmp.Compare(a.extension, b.extension), cmp.Compare(a.directory, b.directory), cmp.Compare(a.name, b.name))
 	})
 	return members, err
 }
 
-// copy copies the member's bytes from tree to w, failing if its size changed
+// checksum reads file's bytes into its checksum, failing if its size changed
 // since list read it.
-func (m member) copy(w io.Writer, tree fs.FS) error {
-	// Copy at most one byte more than the listed size.
-	f, err := tree.Open(m.file)
+func checksum(tree fs.FS, file *member) error {
+	// Read the file through the checksum.
+	f, err := tree.Open(file.file)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	copied, err := io.Copy(w, io.LimitReader(f, m.size+1))
+	sum := crc32.NewIEEE()
+	size, err := io.Copy(sum, f)
 	if err != nil {
-		return errors.Wrap(err, m.file)
+		return errors.Wrap(err, file.file)
 	}
 
-	// Refuse a file that grew or shrank.
-	if copied != m.size {
-		return errors.Errorf("%s changed while packing", m.file)
+	// Refuse a file whose size changed since list read it.
+	if size != file.size {
+		return errors.Errorf("%s changed while packing", file.file)
 	}
+	file.crc = sum.Sum32()
 	return nil
 }
 
-// encodeDirectory encodes the header and directory of an archive of sorted
-// members: each extension, then each directory in it, then each name with its
-// record, every list ended by an empty string. Data offsets follow directory
-// order.
-func encodeDirectory(members []member) ([]byte, error) {
+// directory encodes the archive directory of sorted members: each extension,
+// then each directory in it, then each name with its record, every list ended
+// by an empty string. Data offsets follow directory order.
+func directory(members []member) ([]byte, error) {
 	// Encode each member after the group it opens.
-	var tree bytes.Buffer
+	var dir bytes.Buffer
 	var offset int64
 	for i, file := range members {
 		// Open a new extension or directory group when the file starts one.
 		switch {
 		case i == 0:
-			tree.WriteString(file.extension + "\x00" + file.directory + "\x00")
+			dir.WriteString(file.extension + "\x00" + file.directory + "\x00")
 		case file.extension != members[i-1].extension:
-			tree.WriteString("\x00\x00" + file.extension + "\x00" + file.directory + "\x00")
+			dir.WriteString("\x00\x00" + file.extension + "\x00" + file.directory + "\x00")
 		case file.directory != members[i-1].directory:
-			tree.WriteString("\x00" + file.directory + "\x00")
+			dir.WriteString("\x00" + file.directory + "\x00")
 		}
 
 		// Write the name and its record, pointing at the next data offset.
 		if offset+file.size > math.MaxUint32 {
 			return nil, errors.New("archive data exceeds 4 GiB")
 		}
-		var record [18]byte
-		binary.LittleEndian.PutUint32(record[0:], file.crc)
-		binary.LittleEndian.PutUint16(record[6:], embedded)
-		binary.LittleEndian.PutUint32(record[8:], uint32(offset))
-		binary.LittleEndian.PutUint32(record[12:], uint32(file.size))
-		binary.LittleEndian.PutUint16(record[16:], terminator)
-		tree.WriteString(file.name + "\x00")
-		tree.Write(record[:])
+		var record [recordSize]byte
+		binary.LittleEndian.PutUint32(record[0:4], file.crc)
+		binary.LittleEndian.PutUint16(record[6:8], embedded)
+		binary.LittleEndian.PutUint32(record[8:12], uint32(offset))
+		binary.LittleEndian.PutUint32(record[12:16], uint32(file.size))
+		binary.LittleEndian.PutUint16(record[16:18], recordEnd)
+		dir.WriteString(file.name + "\x00")
+		dir.Write(record[:])
 		offset += file.size
 	}
 
 	// End the last name and directory lists, then the extensions.
 	if len(members) != 0 {
-		tree.WriteString("\x00\x00")
+		dir.WriteString("\x00\x00")
 	}
-	tree.WriteByte(0)
+	dir.WriteByte(0)
+	return dir.Bytes(), nil
+}
 
-	// Put the header before the directory.
-	head := binary.LittleEndian.AppendUint32(nil, signature)
-	head = binary.LittleEndian.AppendUint32(head, 1)
-	head = binary.LittleEndian.AppendUint32(head, uint32(tree.Len()))
-	return append(head, tree.Bytes()...), nil
+// newMember splits file into the extension, directory and name the archive
+// directory groups it by.
+func newMember(file string, size int64, crc uint32) member {
+	// Split the path; the archive writes " " for an empty directory or extension.
+	directory, name := path.Split(file)
+	directory = cmp.Or(strings.TrimSuffix(directory, "/"), " ")
+	extension := strings.TrimPrefix(path.Ext(name), ".")
+	name = strings.TrimSuffix(name, "."+extension)
+	return member{file: file, extension: cmp.Or(extension, " "), directory: directory, name: name, size: size, crc: crc}
+}
+
+// copyMember copies file's bytes to w, failing if its size changed since
+// list read it.
+func copyMember(w io.Writer, tree fs.FS, file member) error {
+	// Copy at most one byte more than the checksummed size.
+	f, err := tree.Open(file.file)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	copied, err := io.Copy(w, io.LimitReader(f, file.size+1))
+	if err != nil {
+		return errors.Wrap(err, file.file)
+	}
+
+	// Refuse a file whose size changed since its checksum.
+	if copied != file.size {
+		return errors.Errorf("%s changed while packing", file.file)
+	}
+	return nil
 }

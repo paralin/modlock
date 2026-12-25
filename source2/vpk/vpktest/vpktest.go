@@ -11,8 +11,8 @@ import (
 // Archive packs an archive of paths, each holding three bytes.
 func Archive(paths ...string) []byte {
 	contents := make(map[string][]byte, len(paths))
-	for _, name := range paths {
-		contents[name] = []byte("abc")
+	for _, resource := range paths {
+		contents[resource] = []byte("abc")
 	}
 	return Files(contents)
 }
@@ -20,7 +20,7 @@ func Archive(paths ...string) []byte {
 // Files packs contents into an archive with vpk.Write.
 func Files(contents map[string][]byte) []byte {
 	// Place the contents in a tree, then pack it.
-	tree := make(fstest.MapFS, len(contents))
+	tree := fstest.MapFS{}
 	for name, body := range contents {
 		tree[name] = &fstest.MapFile{Data: body}
 	}

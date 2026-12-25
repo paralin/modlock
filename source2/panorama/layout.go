@@ -2,34 +2,14 @@ package panorama
 
 import (
 	"bytes"
-	"encoding/binary"
 	"encoding/xml"
 	"io"
 	"regexp"
 	"strings"
 
 	"github.com/paralin/modlock/source2/kv3"
-	"github.com/paralin/modlock/source2/resource"
 	"github.com/pkg/errors"
 )
-
-// layout compiles a layout to its .vxml_c resource, which stores the parsed
-// layout tree.
-func layout(in input) ([]byte, error) {
-	// Parse the tree first, so a malformed layout names its error.
-	root, err := parse(in.data)
-	if err != nil {
-		return nil, errors.Wrap(err, in.file)
-	}
-	tree, err := kv3.Encode(object("m_AST", object("m_pRoot", root.node())))
-	if err != nil {
-		return nil, err
-	}
-
-	// The data block holds the source's checksum and an empty table.
-	data := append(binary.LittleEndian.AppendUint32(nil, in.crc()), 0, 0)
-	return layoutCompiler.write([]any{in.absent(), in.present()}, resource.Block{Tag: "DATA", Data: data}, resource.Block{Tag: "LaCo", Data: tree})
-}
 
 // element is one parsed layout element.
 type element struct {
@@ -41,26 +21,25 @@ type element struct {
 	children []*element
 	// text is the body of an inline script.
 	text string
-	// line is the 1-based line of the element's name.
-	line int
-	// column is the 1-based column of the element's name.
-	column int
+	// line and column are the 1-based position of the element's name.
+	line, column int
 }
 
 // parse reads a layout's single root element. Comments, declarations and
 // text outside inline scripts are ignored, and HTML entities such as &nbsp;
 // are accepted.
 func parse(source []byte) (*element, error) {
-	// Read elements, keeping the stack of open ones under a holder for the
-	// root.
+	// Read the XML, tracking each token's position.
 	decoder := xml.NewDecoder(bytes.NewReader(source))
 	decoder.Entity = xml.HTMLEntity
 	at := position(source)
+
+	// Read elements, keeping the stack of open ones under a holder for the
+	// root.
 	holder := &element{}
 	stack := []*element{holder}
 	for {
-		// Read the next token, noting where it starts.
-		offset := int(decoder.InputOffset())
+		offset := decoder.InputOffset()
 		token, err := decoder.Token()
 		if err == io.EOF {
 			break
@@ -68,14 +47,15 @@ func parse(source []byte) (*element, error) {
 		if err != nil {
 			return nil, err
 		}
-
-		// Open or close an element, or keep a script's text.
 		top := stack[len(stack)-1]
 		switch token := token.(type) {
 		case xml.StartElement:
 			// The name follows the opening bracket.
-			child := &element{name: qualified(token.Name), attributes: token.Attr}
-			child.line, child.column = at(offset + 1)
+			line, column := at(int(offset) + 1)
+			child := &element{name: qualified(token.Name), attributes: token.Attr, line: line, column: column}
+			for i, attribute := range child.attributes {
+				child.attributes[i].Name = xml.Name{Local: qualified(attribute.Name)}
+			}
 			top.children = append(top.children, child)
 			stack = append(stack, child)
 		case xml.EndElement:
@@ -85,6 +65,9 @@ func parse(source []byte) (*element, error) {
 				top.text += string(token)
 			}
 		}
+	}
+	if len(stack) != 1 {
+		return nil, errors.Errorf("<%s> is not closed", stack[len(stack)-1].name)
 	}
 	if len(holder.children) != 1 {
 		return nil, errors.New("A layout has exactly one root element")
@@ -115,80 +98,83 @@ func position(source []byte) func(offset int) (int, int) {
 	}
 }
 
-// node converts an element to its layout tree node.
+// node converts an element to its layout tree node. A node holds one child
+// as child and several as vecChildren.
 func (e *element) node() kv3.Object {
-	// Name the node by its element.
-	at := []any{e.line, e.column}
-	var node kv3.Object
-	var children []any
-	switch e.name {
-	case "include":
-		return object("eType", "INCLUDE", "child", reference(e.attribute("src")), "sourceLineColumn", at)
-	case "script":
-		return object("eType", "SCRIPT_BODY", "name", e.text, "sourceLineColumn", at)
-	case "root":
-		node, at = object("eType", "ROOT"), []any{}
-	case "styles", "scripts", "snippets":
-		node = object("eType", strings.ToUpper(e.name))
-	case "snippet":
-		node = object("eType", "SNIPPET", "name", e.attribute("name"))
-	default:
-		// A panel holds its attributes before its children.
-		node = object("eType", "PANEL", "name", e.name)
-		for _, attribute := range e.attributes {
-			children = append(children, object("eType", "PANEL_ATTRIBUTE", "name", qualified(attribute.Name), "child", attributeValue(attribute.Value)))
-		}
-	}
-
-	// A node holds one child as child and several as vecChildren.
+	// Convert the child elements.
+	children := make([]any, 0, len(e.children))
 	for _, child := range e.children {
 		children = append(children, child.node())
 	}
-	switch len(children) {
-	case 0:
-	case 1:
-		node = append(node, object("child", children[0])...)
-	default:
-		node = append(node, object("vecChildren", children)...)
+	at := []any{e.line, e.column}
+
+	// Name the node by its element.
+	switch e.name {
+	case "root":
+		return withChildren(kv3.Object{{Key: "eType", Value: "ROOT"}}, children, []any{})
+	case "styles", "scripts", "snippets":
+		return withChildren(kv3.Object{{Key: "eType", Value: strings.ToUpper(e.name)}}, children, at)
+	case "snippet":
+		return withChildren(kv3.Object{{Key: "eType", Value: "SNIPPET"}, {Key: "name", Value: e.attribute("name")}}, children, at)
+	case "include":
+		return kv3.Object{{Key: "eType", Value: "INCLUDE"}, {Key: "child", Value: reference(e.attribute("src"))}, {Key: "sourceLineColumn", Value: at}}
+	case "script":
+		return kv3.Object{{Key: "eType", Value: "SCRIPT_BODY"}, {Key: "name", Value: e.text}, {Key: "sourceLineColumn", Value: at}}
 	}
-	return append(node, object("sourceLineColumn", at)...)
+
+	// A panel holds its attributes before its children.
+	attributes := make([]any, 0, len(e.attributes)+len(children))
+	for _, attribute := range e.attributes {
+		// An empty value has no name.
+		value := kv3.Object{{Key: "eType", Value: "PANEL_ATTRIBUTE_VALUE"}}
+		switch {
+		case referencePattern.MatchString(attribute.Value):
+			value = reference(attribute.Value)
+		case attribute.Value != "":
+			value = append(value, kv3.Member{Key: "name", Value: attribute.Value})
+		}
+		attributes = append(attributes, kv3.Object{{Key: "eType", Value: "PANEL_ATTRIBUTE"}, {Key: "name", Value: attribute.Name.Local}, {Key: "child", Value: value}})
+	}
+	return withChildren(kv3.Object{{Key: "eType", Value: "PANEL"}, {Key: "name", Value: e.name}}, append(attributes, children...), at)
 }
 
 // attribute returns the value of the attribute name, or "".
 func (e *element) attribute(name string) string {
 	for _, attribute := range e.attributes {
-		if qualified(attribute.Name) == name {
+		if attribute.Name.Local == name {
 			return attribute.Value
 		}
 	}
 	return ""
 }
 
-// attributeValue converts an attribute's value to its node. An empty value has
-// no name.
-func attributeValue(value string) kv3.Object {
-	switch {
-	case value == "":
-		return object("eType", "PANEL_ATTRIBUTE_VALUE")
-	case strings.HasPrefix(value, "s2r://") || strings.HasPrefix(value, "file://"):
-		return reference(value)
+// withChildren appends a node's children and source position to its fields.
+func withChildren(node kv3.Object, children []any, at []any) kv3.Object {
+	switch len(children) {
+	case 0:
+	case 1:
+		node = append(node, kv3.Member{Key: "child", Value: children[0]})
 	default:
-		return object("eType", "PANEL_ATTRIBUTE_VALUE", "name", value)
+		node = append(node, kv3.Member{Key: "vecChildren", Value: children})
 	}
+	return append(node, kv3.Member{Key: "sourceLineColumn", Value: at})
 }
 
+// referencePattern matches an attribute value naming a resource.
+var referencePattern = regexp.MustCompile(`^(s2r|file)://`)
+
 // resourcesPattern matches a file in the layout's own resources.
-var resourcesPattern = regexp.MustCompile(`^file://\{resources\}/(.*\.(\w+))$`)
+var resourcesPattern = regexp.MustCompile(`^file://\{resources\}/(.*)\.(\w+)$`)
 
 // reference converts an include or attribute path to its compiled reference.
 // A file under {resources} is compiled with the layout, so it is named by its
 // compiled resource; a video plays from its own file.
 func reference(value string) kv3.Object {
 	if name, ok := strings.CutPrefix(value, "s2r://"); ok {
-		return object("eType", "REFERENCE_COMPILED", "name", name)
+		return kv3.Object{{Key: "eType", Value: "REFERENCE_COMPILED"}, {Key: "name", Value: name}}
 	}
 	if match := resourcesPattern.FindStringSubmatch(value); match != nil && match[2] != "webm" {
-		return object("eType", "REFERENCE_COMPILED", "name", compiledName("panorama/"+match[1]))
+		return kv3.Object{{Key: "eType", Value: "REFERENCE_COMPILED"}, {Key: "name", Value: compiledName("panorama/" + match[1] + "." + match[2])}}
 	}
-	return object("eType", "REFERENCE_PASSTHROUGH", "name", strings.TrimPrefix(value, "file://"))
+	return kv3.Object{{Key: "eType", Value: "REFERENCE_PASSTHROUGH"}, {Key: "name", Value: strings.TrimPrefix(value, "file://")}}
 }

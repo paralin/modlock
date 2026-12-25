@@ -13,6 +13,16 @@ import (
 // texels of 4 bytes each, row by row.
 type blockDecoder func(block []byte, texels *[64]byte)
 
+// blockDecoders maps each block-compressed format the package decodes to
+// its decoder.
+var blockDecoders = map[Format]blockDecoder{
+	FormatDXT1:  decodeBC1,
+	FormatDXT5:  decodeBC3,
+	FormatBC7:   decodeBC7,
+	FormatATI2N: decodeBC5,
+	FormatATI1N: decodeBC4,
+}
+
 // Image decodes the top mip's first face or slice, cropped to the visible
 // size. BC4 decodes to gray and BC5 to red and green.
 func (t *Texture) Image() (*image.NRGBA, error) {
@@ -32,17 +42,19 @@ func (t *Texture) Image() (*image.NRGBA, error) {
 
 	// Copy the texels of an uncompressed format, swizzling BGRA.
 	img := image.NewNRGBA(image.Rect(0, 0, t.Width, t.Height))
-	info := formats[t.Format]
-	switch {
-	case info.texel != 0:
+	switch t.Format {
+	case FormatRGBA8888:
 		copy(img.Pix, src)
-		for i := 0; t.Format == FormatBGRA8888 && i < len(src); i += 4 {
-			img.Pix[i], img.Pix[i+2] = src[i+2], src[i]
+	case FormatBGRA8888:
+		for i := 0; i < len(src); i += 4 {
+			img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = src[i+2], src[i+1], src[i], src[i+3]
 		}
-	case info.decode != nil:
-		decodeBlocks(img, src, info)
 	default:
-		return nil, errors.Errorf("%s textures cannot be decoded to an image", t.Format)
+		decode, ok := blockDecoders[t.Format]
+		if !ok {
+			return nil, errors.Errorf("%s textures cannot be decoded to an image", t.Format)
+		}
+		decodeBlocks(img, src, decode, t.Format.BlockBytes())
 	}
 	return img.SubImage(image.Rect(0, 0, t.VisibleWidth, t.VisibleHeight)).(*image.NRGBA), nil
 }
@@ -58,7 +70,7 @@ func (t *Texture) decodePNG() (*image.NRGBA, error) {
 		return nil, errors.Wrap(err, "decode the texture's PNG")
 	}
 
-	// Copy it into the visible size.
+	// Copy the part inside the padding.
 	img := image.NewNRGBA(image.Rect(0, 0, t.VisibleWidth, t.VisibleHeight))
 	draw.Draw(img, img.Rect, decoded, decoded.Bounds().Min, draw.Src)
 	return img, nil
@@ -66,16 +78,18 @@ func (t *Texture) decodePNG() (*image.NRGBA, error) {
 
 // decodeBlocks decodes src, stored as rows of 4x4 blocks, into img. Edge
 // blocks overhang an image whose size is not a multiple of four.
-func decodeBlocks(img *image.NRGBA, src []byte, format formatInfo) {
-	var texels [64]byte
+func decodeBlocks(img *image.NRGBA, src []byte, decode blockDecoder, size int) {
 	w, h := img.Rect.Dx(), img.Rect.Dy()
-	for by := 0; by < h; by += 4 {
-		for bx := 0; bx < w; bx += 4 {
+	across := (w + 3) / 4
+	var texels [64]byte
+	for by := 0; by < (h+3)/4; by++ {
+		for bx := range across {
 			// Decode the block, then copy the rows and texels inside the image.
-			format.decode(src[:format.block], &texels)
-			src = src[format.block:]
-			for y := range min(4, h-by) {
-				copy(img.Pix[img.PixOffset(bx, by+y):][:min(4, w-bx)*4], texels[y*16:])
+			at := (by*across + bx) * size
+			decode(src[at:at+size], &texels)
+			n := min(4, w-bx*4) * 4
+			for y := 0; y < 4 && by*4+y < h; y++ {
+				copy(img.Pix[(by*4+y)*img.Stride+bx*16:][:n], texels[y*16:])
 			}
 		}
 	}

@@ -28,18 +28,12 @@ type vec2 = [2]float32
 
 // triangle is one surface triangle as the shaders read it.
 type triangle struct {
-	// Position is each corner's place in the world.
 	Position [3]vec3
-	// Normal is each corner's normal.
-	Normal [3]vec3
-	// UV is each corner's place in the lightmap.
-	UV [3]vec2
-	// Albedo is the color it sends back, from packUnorm.
-	Albedo uint32
-	// Emission is the light it gives off, from packShared.
+	Normal   [3]vec3
+	UV       [3]vec2
+	Albedo   uint32
 	Emission uint32
-	// Texel is the light sample it has to itself, or none.
-	Texel uint32
+	Texel    uint32
 }
 
 // light kinds, as the shaders number them.
@@ -50,49 +44,36 @@ const (
 	lightPatch
 )
 
-// light is one light source as the shaders read it.
+// light is one light source as the shaders read it. Color is the light that
+// arrives face on: at any distance from a distant light, and at a distance
+// of one unit from any other.
 type light struct {
-	// Position is the light's middle, or the way to a distant light.
-	Position vec3
-	// Kind is one of the light kinds.
-	Kind uint32
-	// Direction is what a panel or a cone shines toward.
+	Position  vec3
+	Kind      uint32
 	Direction vec3
-	// Radius is a sphere's radius, or a distant light's angular one.
-	Radius float32
-	// Color is the light that arrives face on: at any distance from a distant
-	// light, and at a distance of one unit from any other.
-	Color vec3
-	// Range is where the light ends, or zero.
-	Range float32
-	// AxisU is half a rectangle's width.
-	AxisU vec3
-	// CosInner is the cosine of the angle where a cone starts to fade.
-	CosInner float32
-	// AxisV is half a rectangle's height.
-	AxisV vec3
-	// CosOuter is the cosine of the angle where a cone ends, or -1.
-	CosOuter float32
+	Radius    float32
+	Color     vec3
+	Range     float32
+	AxisU     vec3
+	CosInner  float32
+	AxisV     vec3
+	CosOuter  float32
 	// BounceOnly is one for a light the game draws live, whose own light the
 	// lightmap leaves out while keeping what it bounces.
 	BounceOnly uint32
-	// FirstGlow is the first of a glowing patch's run of triangles.
-	FirstGlow uint32
-	// GlowCount is how many the run has.
-	GlowCount uint32
+	// FirstGlow and GlowCount are a glowing patch's run of triangles.
+	FirstGlow, GlowCount uint32
 }
 
-// glow is one triangle of a glowing patch.
+// glow is one glowing triangle, with its patch's area up to its end.
 type glow struct {
-	// Triangle is its place among the scene's triangles.
 	Triangle uint32
-	// Area is the patch's area up to its end.
-	Area float32
+	Area     float32
 }
 
 // Scene is a map ready to light.
 type Scene struct {
-	// triangles are every surface that blocks or returns light; the first
+	// Triangles are every surface that blocks or returns light; the first
 	// lightmapped ones are the lightmap's own.
 	triangles   []triangle
 	lightmapped int
@@ -100,13 +81,10 @@ type Scene struct {
 	charts []uint32
 	// chartOf holds each atlas texel's chart, or none.
 	chartOf []uint32
-	// size is the lightmap's width.
-	size int
-	// lights are what shines, and glows the triangles of its patches.
-	lights []light
-	glows  []glow
-	// sky is the even light from above.
-	sky vec3
+	size    int
+	lights  []light
+	glows   []glow
+	sky     vec3
 }
 
 // surface is one scene instance's triangle before it is matched to the
@@ -121,7 +99,8 @@ type surface struct {
 // Load reads the scene files in dir. size and tile are the lightmap's size
 // and the size of the tiles its texel file is stored in.
 func Load(dir string, size, tile int, materials Materials) (*Scene, error) {
-	// Read the scene's description.
+	// Read the lights and what stands where.
+	s := &Scene{size: size}
 	text, err := os.ReadFile(filepath.Join(dir, "scene_info.kv3"))
 	if err != nil {
 		return nil, err
@@ -131,9 +110,6 @@ func Load(dir string, size, tile int, materials Materials) (*Scene, error) {
 		return nil, err
 	}
 	info, _ := decoded.(map[string]any)
-
-	// Read the lights and what stands where.
-	s := &Scene{size: size}
 	s.readLights(info)
 	surfaces, err := readSurfaces(dir, info, materials)
 	if err != nil {
@@ -149,6 +125,10 @@ func Load(dir string, size, tile int, materials Materials) (*Scene, error) {
 	return s, nil
 }
 
+// meshLimit is the memory a scene's mesh file may take. The map compiler
+// writes every mesh of a map into one file.
+const meshLimit kv3.Limit = 4 << 30
+
 // readSurfaces returns every triangle of every instance that blocks light, in
 // the world.
 func readSurfaces(dir string, info map[string]any, materials Materials) ([]surface, error) {
@@ -158,7 +138,8 @@ func readSurfaces(dir string, info map[string]any, materials Materials) ([]surfa
 	if err != nil {
 		return nil, err
 	}
-	decoded, err := kv3.Decode(data)
+	limit := meshLimit
+	decoded, err := limit.Decode(data)
 	if err != nil {
 		return nil, errors.Wrap(err, name)
 	}
@@ -263,11 +244,10 @@ func (s *Scene) readAtlas(dir string, tile int) error {
 		return binary.LittleEndian.Uint32(data[at:])
 	}
 	number := func(at int) float32 { return math.Float32frombits(word(at)) }
-
-	// Find each part, which follows the one before.
-	const headerSize, vertexSize = 12, 40
-	uvs := headerSize + int(word(8))*vertexSize
-	indexCount := uvs + int(word(8))*8
+	const vertexSize = 40
+	vertices := int(word(8))
+	uvs := 12 + vertices*vertexSize
+	indexCount := uvs + vertices*8
 	indices := indexCount + 4
 	charts := indices + int(word(indexCount))*4
 	chartOf := charts + 4 + int(word(charts))*28
@@ -286,8 +266,8 @@ func (s *Scene) readAtlas(dir string, tile int) error {
 		for k := range 3 {
 			vertex := int(word(indices + (i*3+k)*4))
 			for c := range 3 {
-				t.Position[k][c] = number(headerSize + vertex*vertexSize + c*4)
-				t.Normal[k][c] = number(headerSize + vertex*vertexSize + 12 + c*4)
+				t.Position[k][c] = number(12 + vertex*vertexSize + c*4)
+				t.Normal[k][c] = number(12 + vertex*vertexSize + 12 + c*4)
 			}
 			t.UV[k] = vec2{number(uvs+vertex*8) * float32(s.size), number(uvs+vertex*8+4) * float32(s.size)}
 		}
@@ -318,6 +298,7 @@ func (s *Scene) match(surfaces []surface) {
 	// Index the surfaces by their centers.
 	const cell = 1
 	type key [3]int32
+	center := func(p [3]vec3) vec3 { return scale(add(add(p[0], p[1]), p[2]), 1.0/3) }
 	at := func(p vec3, nudge vec3) key {
 		var k key
 		for i := range k {
@@ -327,7 +308,7 @@ func (s *Scene) match(surfaces []surface) {
 	}
 	index := make(map[key][]int32, len(surfaces))
 	for i := range surfaces {
-		k := at(centroid(surfaces[i].position), vec3{})
+		k := at(center(surfaces[i].position), vec3{})
 		index[k] = append(index[k], int32(i))
 	}
 
@@ -336,7 +317,7 @@ func (s *Scene) match(surfaces []surface) {
 	used := make([]bool, len(surfaces))
 	for i := range s.triangles {
 		t := &s.triangles[i]
-		c, n := centroid(t.Position), face(t.Position)
+		c, n := center(t.Position), face(t.Position)
 		best, distance := int32(-1), float32(near)
 		seen := map[key]bool{}
 		for corner := range 8 {
@@ -352,7 +333,7 @@ func (s *Scene) match(surfaces []surface) {
 			}
 			seen[k] = true
 			for _, j := range index[k] {
-				d := length(sub(centroid(surfaces[j].position), c))
+				d := length(sub(center(surfaces[j].position), c))
 				if d < distance && abs(dot(face(surfaces[j].position), n)) > 0.9 {
 					best, distance = j, d
 				}
@@ -378,6 +359,15 @@ func (s *Scene) match(surfaces []surface) {
 	}
 }
 
+// positions returns every triangle's corners.
+func (s *Scene) positions() [][3]vec3 {
+	out := make([][3]vec3, len(s.triangles))
+	for i := range out {
+		out[i] = s.triangles[i].Position
+	}
+	return out
+}
+
 // paint gives a triangle a surface's color and glow.
 func (t *triangle) paint(s *surface) {
 	var albedo vec3
@@ -391,13 +381,10 @@ func (t *triangle) paint(s *surface) {
 // orient winds a triangle so its face agrees with its normals, which say
 // which side the player sees.
 func (t *triangle) orient() {
-	// Leave a triangle that already agrees.
 	n := add(add(t.Normal[0], t.Normal[1]), t.Normal[2])
 	if dot(face(t.Position), n) >= 0 {
 		return
 	}
-
-	// Swap two of its corners.
 	t.Position[1], t.Position[2] = t.Position[2], t.Position[1]
 	t.Normal[1], t.Normal[2] = t.Normal[2], t.Normal[1]
 	t.UV[1], t.UV[2] = t.UV[2], t.UV[1]

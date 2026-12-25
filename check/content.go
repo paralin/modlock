@@ -2,8 +2,6 @@ package check
 
 import (
 	"encoding/hex"
-	"encoding/xml"
-	"io"
 	"io/fs"
 	"path"
 	"regexp"
@@ -11,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/paralin/modlock/files"
+	"github.com/paralin/modlock/source2/kv3"
 	"github.com/paralin/modlock/source2/panorama"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -42,8 +41,10 @@ func MapName(name string) error {
 	if name == "" || strings.HasPrefix(name, ModMapPrefix) || slices.Contains(StockMaps, name) {
 		return nil
 	}
-	return errors.Errorf("mod.json's map %q is not a Deadlock map; name the mod's own map %s<name> and put it in %s/%s<name>.vpk",
-		name, ModMapPrefix, MapsDir, ModMapPrefix)
+	return errors.Errorf(
+		"mod.json's map %q is not a Deadlock map; name the mod's own map %s<name> and put it in %s/%s<name>.vpk",
+		name, ModMapPrefix, MapsDir, ModMapPrefix,
+	)
 }
 
 // Map checks that the built mod in dist plays a map every player has: a stock
@@ -66,8 +67,7 @@ const MaterialsDir = "materials"
 // beneath shaderVFXDir.
 const ShadersDir = "shaders"
 
-// shaderVFXDir is the directory below ShadersDir that Source 2 loads shaders
-// from.
+// shaderVFXDir is the directory inside ShadersDir the game loads shaders from.
 const shaderVFXDir = "vfx"
 
 // AssetDirs are the built mod's directories of compiled game resources that
@@ -222,13 +222,13 @@ func AddonSlug(addon string) (string, bool) {
 // ContentAddon reports whether manifest's content_addon is empty or names an
 // addon of its own mod: its slug and an eight digit digest.
 func ContentAddon(manifest *wasm.Manifest) error {
-	// A mod without content names none.
+	// A mod without client content names none.
 	addon := manifest.GetContentAddon()
 	if addon == "" {
 		return nil
 	}
 
-	// Require the slug and a digest.
+	// The addon is the slug and the digest AddonName gives.
 	digest, ok := strings.CutPrefix(addon, manifest.GetSlug()+"-")
 	if !ok || !addonDigestPattern.MatchString(digest) {
 		return errors.Errorf("mod.json's content addon %q must be the slug %q and eight hex digits", addon, manifest.GetSlug())
@@ -312,24 +312,7 @@ func Content(dist fs.FS, addon string) error {
 			if err != nil || entry.IsDir() {
 				return err
 			}
-
-			// The played map's files are Map's to check; the maps directory
-			// otherwise holds only the mod's own scene maps.
-			if MapArchive(name) {
-				return nil
-			}
-			got, err := ContentName(name)
-			if dir == MapsDir {
-				if err == nil && slug != "" && got == SceneMaps(slug) {
-					return nil
-				}
-				return errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s/<name>.vpk", name, MapsDir, SceneMaps(slug))
-			}
-			shaderPrefixed := dir == ShadersDir && ShaderPrefixed(got, slug)
-			if err != nil || (got != addon && !(dir != ContentDir && slug != "" && got == slug) && !shaderPrefixed) {
-				return errors.Errorf("%s is outside the addon's directories; client content goes in %s/<kind>/%s/ or <asset dir>/%s/", name, ContentDir, addon, addon)
-			}
-			return nil
+			return contentFile(dir, name, addon, slug)
 		})
 		if err != nil {
 			return err
@@ -338,13 +321,46 @@ func Content(dist fs.FS, addon string) error {
 	return nil
 }
 
+// contentFile checks that the file name in dir belongs to the content addon
+// addon of the mod slug.
+func contentFile(dir, name, addon, slug string) error {
+	// The played map's files are Map's to check; the maps directory otherwise
+	// holds only the mod's own scene maps.
+	if MapArchive(name) {
+		return nil
+	}
+	got, err := ContentName(name)
+	if dir == MapsDir {
+		if err == nil && slug != "" && got == SceneMaps(slug) {
+			return nil
+		}
+		return errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s/<name>.vpk", name, MapsDir, SceneMaps(slug))
+	}
+
+	// A compiled asset may lie under the slug in place of the addon, and a
+	// shader carries the slug in its name.
+	sluggedAsset := dir != ContentDir && slug != "" && got == slug
+	sluggedShader := dir == ShadersDir && ShaderPrefixed(got, slug)
+	if err != nil || (got != addon && !sluggedAsset && !sluggedShader) {
+		return errors.Errorf("%s is outside the addon's directories; client content goes in %s/<kind>/%s/ or <asset dir>/%s/", name, ContentDir, addon, addon)
+	}
+	return nil
+}
+
+// layoutLimit is the memory Scripted may take to read a mod's layouts, more
+// than all of the game's own need together.
+const layoutLimit kv3.Limit = 64 << 20
+
 // Scripted returns the first file of dist's client content that runs code in
 // a player's game, or "" when none does. A script runs code, and so does a
 // layout that loads a script, holds one inline or handles an event. A layout
 // this package cannot read counts as running code, so a publishing service
-// can hold scripted content for creators it trusts.
+// can hold scripted content for creators it trusts. All the layouts together
+// may take layoutLimit of memory to read, and one past it counts as running
+// code too.
 func Scripted(dist fs.FS) (string, error) {
 	var found string
+	limit := layoutLimit
 	err := fs.WalkDir(dist, ContentDir, func(name string, entry fs.DirEntry, err error) error {
 		// A mod without client content has no directory.
 		if name == ContentDir && errors.Is(err, fs.ErrNotExist) {
@@ -363,7 +379,7 @@ func Scripted(dist fs.FS) (string, error) {
 			if err != nil {
 				return err
 			}
-			if layoutScripted(compiled) {
+			if panorama.Scripted(compiled, &limit) {
 				found = name
 			}
 		}
@@ -373,43 +389,4 @@ func Scripted(dist fs.FS) (string, error) {
 		return nil
 	})
 	return found, err
-}
-
-// layoutScripted reports whether a compiled layout loads a script, holds one
-// inline or handles an event, or cannot be read.
-func layoutScripted(compiled []byte) bool {
-	// Read the layout's source.
-	source, err := panorama.Decompile(compiled)
-	if err != nil {
-		return true
-	}
-	decoder := xml.NewDecoder(strings.NewReader(source))
-	decoder.Strict = false
-	scripts := false
-	for {
-		token, err := decoder.Token()
-		if err == io.EOF {
-			return false
-		}
-		if err != nil {
-			return true
-		}
-		switch token := token.(type) {
-		case xml.StartElement:
-			// Anything inside <scripts> loads a script.
-			switch {
-			case scripts, strings.EqualFold(token.Name.Local, "script"):
-				return true
-			case strings.EqualFold(token.Name.Local, "scripts"):
-				scripts = true
-			}
-			for _, attr := range token.Attr {
-				if len(attr.Name.Local) > 2 && strings.EqualFold(attr.Name.Local[:2], "on") {
-					return true
-				}
-			}
-		case xml.EndElement:
-			scripts = false
-		}
-	}
 }

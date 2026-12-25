@@ -21,63 +21,104 @@ type token struct {
 // comments. Quoted values unescape only \\ and \", as the engine does.
 func tokens(source string) ([]token, error) {
 	var out []token
-	for at := 0; at < len(source); {
-		start, rest := at, source[at:]
-		switch {
-		case rest[0] <= ' ':
-			at++
-		case strings.HasPrefix(rest, "//"):
-			line, _, _ := strings.Cut(rest, "\n")
-			at += len(line)
-		case strings.HasPrefix(rest, "/*"):
-			comment, _, ok := strings.Cut(rest[2:], "*/")
-			if !ok {
-				return nil, errors.New("gameinfo.gi has an unfinished comment")
+	s := scanner{source: source}
+	for {
+		// Find where the next token starts.
+		if err := s.space(); err != nil {
+			return nil, err
+		}
+		if s.at == len(source) {
+			return out, nil
+		}
+
+		// Read it. Braces are structure only outside quotes.
+		start := s.at
+		var value string
+		switch source[start] {
+		case '{', '}':
+			s.at++
+			value = source[start:s.at]
+		case '"':
+			var err error
+			if value, err = s.quoted(); err != nil {
+				return nil, err
 			}
-			at += len(comment) + 4
-		case rest[0] == '{' || rest[0] == '}':
-			// Braces are structure only outside quotes.
-			at++
-			out = append(out, token{rest[:1], start, at})
-		case rest[0] == '"':
-			value, length, ok := unquote(rest)
-			if !ok {
-				return nil, errors.New("gameinfo.gi has an unfinished quoted value")
-			}
-			at += length
-			out = append(out, token{value, start, at})
 		default:
-			at += unquotedLength(rest)
-			out = append(out, token{source[start:at], start, at})
+			value = s.bare()
 		}
+		out = append(out, token{value, start, s.at})
 	}
-	return out, nil
 }
 
-// unquote returns the value of the quoted text source opens with, its length
-// with both quotes, and whether it is closed.
-func unquote(source string) (string, int, bool) {
+// scanner reads KeyValues text from at onward.
+type scanner struct {
+	// source is the text.
+	source string
+	// at is the offset of the next byte.
+	at int
+}
+
+// next reports whether the text goes on with prefix.
+func (s *scanner) next(prefix string) bool {
+	return strings.HasPrefix(s.source[s.at:], prefix)
+}
+
+// space skips whitespace and comments.
+func (s *scanner) space() error {
+	for s.at < len(s.source) {
+		switch {
+		case s.source[s.at] <= ' ':
+			s.at++
+		case s.next("//"):
+			end := strings.IndexByte(s.source[s.at:], '\n')
+			if end < 0 {
+				s.at = len(s.source)
+				return nil
+			}
+			s.at += end + 1
+		case s.next("/*"):
+			end := strings.Index(s.source[s.at+2:], "*/")
+			if end < 0 {
+				return errors.New("gameinfo.gi has an unfinished comment")
+			}
+			s.at += end + 4
+		default:
+			return nil
+		}
+	}
+	return nil
+}
+
+// quoted reads a quoted value and returns it unescaped.
+func (s *scanner) quoted() (string, error) {
+	// Read up to the closing quote.
+	s.at++
 	var value strings.Builder
-	for at := 1; at < len(source); at++ {
-		if source[at] == '"' {
-			return value.String(), at + 1, true
+	for s.at < len(s.source) && s.source[s.at] != '"' {
+		if s.next(`\\`) || s.next(`\"`) {
+			s.at++
 		}
-		if source[at] == '\\' && at+1 < len(source) && (source[at+1] == '\\' || source[at+1] == '"') {
-			at++
-		}
-		value.WriteByte(source[at])
+		value.WriteByte(s.source[s.at])
+		s.at++
 	}
-	return "", 0, false
+	if s.at == len(s.source) {
+		return "", errors.New("gameinfo.gi has an unfinished quoted value")
+	}
+
+	// Skip the quote.
+	s.at++
+	return value.String(), nil
 }
 
-// unquotedLength returns the length of the unquoted value source opens with,
-// which may hold slashes, wildcards and |path| names but no comment.
-func unquotedLength(source string) int {
-	for at := range len(source) {
-		rest := source[at:]
-		if rest[0] <= ' ' || strings.IndexByte("{}\"", rest[0]) >= 0 || strings.HasPrefix(rest, "//") || strings.HasPrefix(rest, "/*") {
-			return at
+// bare reads an unquoted value, which may hold slashes, wildcards and |path|
+// names.
+func (s *scanner) bare() string {
+	start := s.at
+	for s.at < len(s.source) && s.source[s.at] > ' ' && strings.IndexByte(`{}"`, s.source[s.at]) < 0 {
+		if s.next("//") || s.next("/*") {
+			break
 		}
+		s.at++
 	}
-	return len(source)
+	return s.source[start:s.at]
 }

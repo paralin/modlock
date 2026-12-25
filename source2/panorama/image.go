@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/xml"
+	"hash/crc32"
 	"image"
 	"image/draw"
 	"image/png"
@@ -16,17 +17,14 @@ import (
 	"github.com/pkg/errors"
 )
 
-// imageEntry is what a style sheet records about an image it names. The game
-// takes the size as the image's own wherever the image is drawn, the game's
-// own panels included, when the sheet is the first to name it, so an entry
-// with the wrong size hides the image everywhere until the game restarts.
+// imageEntry is what a style sheet records about an image it names: the
+// image's size and the checksum of its source file. The game takes the size
+// as the image's own wherever the image is drawn, the game's own panels
+// included, when the sheet is the first to name it, so an entry with the
+// wrong size hides the image everywhere until the game restarts.
 type imageEntry struct {
-	// width is the image's width, or zero for a vector image.
-	width uint16
-	// height is the image's height, or zero for a vector image.
-	height uint16
-	// crc is the checksum of the image's source file.
-	crc uint32
+	width, height uint16
+	crc           uint32
 }
 
 // isImage reports whether a compiled resource name, such as
@@ -35,24 +33,43 @@ func isImage(name string) bool {
 	return strings.HasSuffix(name, ".vtex") || strings.HasSuffix(name, ".vsvg")
 }
 
+// findImage returns the entry for the image name, reading its compiled
+// resource with read, and whether read found and parsed it. A nil read finds
+// nothing.
+func findImage(read func(name string) ([]byte, error), name string) (imageEntry, bool) {
+	// Read the image's compiled resource, and describe it.
+	if read == nil {
+		return imageEntry{}, false
+	}
+	compiled, err := read(name + "_c")
+	if err != nil {
+		return imageEntry{}, false
+	}
+	entry, err := describeImage(name, compiled)
+	return entry, err == nil
+}
+
 // describeImage reads the entry for the image name from its compiled resource:
-// a texture's size from its header, and the checksum its edit record gives its
-// source file. Valve's compiler writes the same entry for every image the
-// game's own sheets name.
+// a texture's size from its header, zero for a vector image, and the checksum
+// its edit record gives its source file. Valve's compiler writes the same entry
+// for every image the game's own sheets name.
 func describeImage(name string, compiled []byte) (imageEntry, error) {
-	// A texture's data block opens with its version, flags and four floats
-	// of reflectivity, then its width and height.
+	// Split the resource into its blocks.
 	blocks, err := resource.Read(compiled)
 	if err != nil {
 		return imageEntry{}, err
 	}
 	var entry imageEntry
+
+	// A texture's data block opens with its version, flags and four floats
+	// of reflectivity, then its width and height.
 	if strings.HasSuffix(name, ".vtex") {
 		data, _ := resource.Find(blocks, "DATA")
 		if len(data) < 24 || binary.LittleEndian.Uint16(data) != 1 {
 			return imageEntry{}, errors.Errorf("%s has no texture header this compiler reads", name)
 		}
-		entry.width, entry.height = binary.LittleEndian.Uint16(data[20:]), binary.LittleEndian.Uint16(data[22:])
+		entry.width = binary.LittleEndian.Uint16(data[20:])
+		entry.height = binary.LittleEndian.Uint16(data[22:])
 	}
 
 	// The source is the first input the edit record lists as present: a
@@ -67,28 +84,44 @@ func describeImage(name string, compiled []byte) (imageEntry, error) {
 	}
 	record, _ := decoded.(map[string]any)
 	for _, key := range []string{"m_InputDependencies", "m_AdditionalInputDependencies"} {
-		for _, item := range kv3.List(record[key]) {
-			if source, _ := item.(map[string]any); source["m_bFileExists"] == true {
-				entry.crc = uint32(int64(kv3.Number(source["m_nFileCRC"])))
-				return entry, nil
+		inputs, _ := record[key].([]any)
+		for _, input := range inputs {
+			input, _ := input.(map[string]any)
+			if input["m_bFileExists"] != true {
+				continue
 			}
+			switch crc := input["m_nFileCRC"].(type) {
+			case int64:
+				entry.crc = uint32(crc)
+			case uint64:
+				entry.crc = uint32(crc)
+			}
+			return entry, nil
 		}
 	}
 	return imageEntry{}, errors.Errorf("%s names no source file", name)
 }
 
 // vectorImage compiles an SVG to its .vsvg_c resource, which stores the text.
-func vectorImage(in input) ([]byte, error) {
+func vectorImage(addon, path string, source []byte) ([]byte, error) {
 	// The game draws nothing for a malformed image, so refuse one here.
-	if err := checkSVG(in.data); err != nil {
-		return nil, errors.Wrap(err, in.file)
+	if err := checkSVG(source); err != nil {
+		return nil, errors.Wrap(err, path)
 	}
-	return vectorCompiler.write([]any{in.present()}, resource.Block{Tag: "DATA", Data: in.data})
+
+	// Store the text beside the record of its source.
+	red2, err := editInfo([]kv3.Object{
+		dependency(addon, path, crc32.ChecksumIEEE(source), true),
+	}, "CompileVectorGraphic", "Vector Graphic Version", 2)
+	if err != nil {
+		return nil, err
+	}
+	return resource.Write(2, []resource.Block{{Tag: "RED2", Data: red2}, {Tag: "DATA", Data: source}})
 }
 
 // checkSVG reports source that is not well-formed XML with an svg root.
 func checkSVG(source []byte) error {
-	// Read every token, so an error anywhere counts.
+	// Read every token, so an error anywhere is found, and note the root.
 	decoder := xml.NewDecoder(bytes.NewReader(source))
 	root := ""
 	for {
@@ -104,7 +137,7 @@ func checkSVG(source []byte) error {
 		}
 	}
 
-	// Check what the first element was.
+	// The game draws only an svg element.
 	if root != "svg" {
 		return errors.New("The image has no svg element at its root")
 	}
@@ -114,20 +147,22 @@ func checkSVG(source []byte) error {
 // rasterImage compiles a PNG to its .vtex_c resource: a texture whose one mip
 // is the image as an 8-bit RGBA PNG, which the game decodes when it loads the
 // texture.
-func rasterImage(in input) ([]byte, error) {
+func rasterImage(addon, path string, source []byte) ([]byte, error) {
 	// Decode the image, so a damaged one names its error.
-	decoded, err := png.Decode(bytes.NewReader(in.data))
+	decoded, err := png.Decode(bytes.NewReader(source))
 	if err != nil {
-		return nil, errors.Wrap(err, in.file)
+		return nil, errors.Wrap(err, path)
 	}
 	img := image.NewNRGBA(image.Rect(0, 0, decoded.Bounds().Dx(), decoded.Bounds().Dy()))
 	draw.Draw(img, img.Rect, decoded, decoded.Bounds().Min, draw.Src)
 
 	// Write the texture beside the record of its source.
-	record, err := imageCompiler.record([]any{in.present()})
+	red2, err := editInfo([]kv3.Object{
+		dependency(addon, path, crc32.ChecksumIEEE(source), true),
+	}, "CompileTexture", "Texture Compiler Version Image", 1)
 	if err != nil {
 		return nil, err
 	}
-	compiled, err := texture.WritePNG(img, record)
-	return compiled, errors.Wrap(err, in.file)
+	compiled, err := texture.WritePNG(img, resource.Block{Tag: "RED2", Data: red2})
+	return compiled, errors.Wrap(err, path)
 }
