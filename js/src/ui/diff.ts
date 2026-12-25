@@ -4,7 +4,7 @@ import type {
   ChangeHandler,
   LayoutPressHandler,
   UiElement,
-} from '../ui-types.js'
+} from './element-types.js'
 import type { Rows } from './list.js'
 
 /** Layer is one independently laid out slice of a player's screen. */

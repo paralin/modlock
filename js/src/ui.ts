@@ -112,19 +112,16 @@ import {
 } from './host.gen.js'
 import { players } from './players.js'
 import { forgetSpeakers, speakersChanged } from './speakers.js'
+import type { Child, Component, Props, UiElement } from './ui/element-types.js'
 import type {
   AbilityBarHandler,
   AbilityRow,
   ActionHandler,
-  Child,
-  Component,
   HudPart,
   OverlayHandler,
   PlacementHandler,
-  Props,
   Timeline,
-  UiElement,
-} from './ui-types.js'
+} from './ui/screen-types.js'
 import { fragment } from './ui/place.js'
 import {
   draw,
@@ -143,7 +140,9 @@ import {
   wireStyle,
 } from './ui/wire.js'
 
-export * from './ui-types.js'
+export * from './ui/element-types.js'
+export * from './ui/screen-types.js'
+export * from './ui/style-types.js'
 
 /**
  * useDenseUiRecords makes the interface build each node and style record with

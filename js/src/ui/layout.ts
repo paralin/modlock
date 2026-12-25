@@ -3,7 +3,7 @@
 // built and encoded.
 
 import { Kind, type Node } from '../../../src/wasm/ui/ui.pb.js'
-import type { UiElement } from '../ui-types.js'
+import type { UiElement } from './element-types.js'
 import type {
   Handlers,
   ListState,

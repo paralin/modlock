@@ -15,7 +15,8 @@ import {
   type Tone,
   tones,
 } from '../theme.js'
-import type { Style, UiElement } from '../ui-types.js'
+import type { UiElement } from '../ui/element-types.js'
+import type { Style } from '../ui/style-types.js'
 import { arriving, element, Text } from './text.js'
 
 /** RosterRow is one player as the roster shows them. */

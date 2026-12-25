@@ -1,0 +1,142 @@
+// What else a mod asks of a player's screen: the parts of the game's own HUD it
+// hides, the handlers that follow the screen, the abilities it shows and its
+// timed presentations.
+
+import type { ActionPhase, Bounds, Overlay, Player } from '../host.gen.js'
+import type { Style } from './style-types.js'
+
+/**
+ * HudPart is a part of the game's own HUD: 'levelUp' the notice for each boon,
+ * ability point and power increase, 'ownHealth' the player's health bar with
+ * its shields and regeneration, 'topBar' the bar of team scores, portraits and
+ * clock across the top, 'ammo' the clip ring, count and ammo warnings at the
+ * crosshair, 'souls' the souls and level readout, 'minimap' the minimap with
+ * its hints and district name, 'abilities' the ability and active item bar,
+ * 'status' the game's mark in the top-left corner, 'stats' the weapon, spirit
+ * and vitality stats at the lower left, 'heroPicker' the screen a player
+ * without a hero picks one on, 'brokerCountdown' the countdown in the Broker's
+ * window, 'minimapPlayers' every player's icon on the minimap, the player's own
+ * included, 'inventory' the purchased items beside the stats, 'crosshair' the
+ * crosshair with its clip ring, ammo count and stamina pips, 'castFailed' the
+ * notice of an ability the player could not cast, 'eventIndicators' the icons
+ * and numbers the game floats at each event that affects the player,
+ * 'statusIndicators' only those that name a crowd control status, such as a
+ * stun, 'killFeed' the feed of kills and other match events, 'objectives' the
+ * health of each team's objectives, 'hints' the game's tips beside the
+ * crosshair, 'offscreenAttackers' the markers at the screen's edge that point
+ * to an enemy out of view, 'damagedTarget' the badge and health bar of the
+ * enemy the player last hurt, 'damageReport' the report of damage taken and
+ * dealt after a death, 'testingTools' the sandbox's test tools panel,
+ * 'playtestNotice' the notice over a playtest build's HUD, 'shopPrompt' the
+ * shop's sign and prompt while the player stands at a shop, 'unitMarkers' the
+ * markers with a distance over players and other units, 'flexSlotNotice' the
+ * notice that a flex item slot unlocked, 'abilityReminders' the reminders under
+ * the abilities to hold a key to unlock or upgrade one, 'quickbuy' the bar of
+ * the next items the player marked to buy, beside the items, and 'all' the
+ * whole HUD but the mods' own interfaces, the game's menus, tooltips and its
+ * chat, for a screen that takes the player's whole view. Whatever a part does
+ * not name stays.
+ */
+export type HudPart =
+  | 'levelUp'
+  | 'ownHealth'
+  | 'topBar'
+  | 'ammo'
+  | 'souls'
+  | 'minimap'
+  | 'abilities'
+  | 'status'
+  | 'stats'
+  | 'heroPicker'
+  | 'brokerCountdown'
+  | 'minimapPlayers'
+  | 'inventory'
+  | 'crosshair'
+  | 'castFailed'
+  | 'eventIndicators'
+  | 'statusIndicators'
+  | 'killFeed'
+  | 'objectives'
+  | 'hints'
+  | 'offscreenAttackers'
+  | 'damagedTarget'
+  | 'damageReport'
+  | 'testingTools'
+  | 'playtestNotice'
+  | 'shopPrompt'
+  | 'unitMarkers'
+  | 'flexSlotNotice'
+  | 'abilityReminders'
+  | 'quickbuy'
+  | 'all'
+
+/** AbilityBarHandler takes a click on the ability in slot, 0 to 3. */
+export type AbilityBarHandler = (player: Player, slot: number) => void
+
+/** ActionHandler takes one phase of a game action player used. */
+export type ActionHandler = (player: Player, phase: ActionPhase) => void
+
+/** OverlayHandler takes the stock overlay that now holds player's input. */
+export type OverlayHandler = (player: Player, overlay: Overlay) => void
+
+/**
+ * Placement is where a player's screen places the interface, in layout
+ * units from the screen's top left, where the screen is 1080 units tall:
+ * the screen's size, the HUD's frame, and the box of each element whose
+ * measure names it.
+ */
+export interface Placement {
+  /** screen is the whole screen, at 0, 0. */
+  readonly screen: Bounds
+  /** hud is the HUD's frame, the middle 16:9 of a wider screen that keeps it there. */
+  readonly hud: Bounds
+  /** measured holds the box of each measured element, by its name. */
+  readonly measured: ReadonlyMap<string, Bounds>
+}
+
+/** PlacementHandler takes where player's screen places the interface. */
+export type PlacementHandler = (player: Player, placement: Placement) => void
+
+/** ShownAbility is the ability abilityDisplay shows in one slot. */
+export interface ShownAbility {
+  /** name is the ability's class name, whose window the game shows over it. */
+  readonly name: string
+  /** image is its picture, a path in the game's content as an image's src. */
+  readonly image: string
+  /** upgrades holds its bought tiers as Ability.upgrades: bit 0 unlocks it. */
+  readonly upgrades?: number
+}
+
+/** AbilityRow is the four abilities, in slot order, shown for one player. */
+export interface AbilityRow {
+  readonly player: Player
+  /** abilities holds slots 0 to 3; an undefined slot shows the game's own. */
+  readonly abilities: readonly (ShownAbility | undefined)[]
+}
+
+/**
+ * TimelineStep is one moment of a timeline, at seconds from its start, 0 to
+ * 60. From then on the elements whose measure the step names take its look:
+ * class adds classes from the mod's sheets, separated by spaces, and style is
+ * laid over each element's own, setting, as a hover does, only what the
+ * element's style sets or what has a resting value. A step's look replaces
+ * the look an earlier step gave the same measure. sound plays the game's
+ * sound event, cut after seconds unless seconds is zero.
+ */
+export interface TimelineStep {
+  readonly at: number
+  readonly measure?: string
+  readonly class?: string
+  readonly style?: Style
+  readonly sound?: string
+  readonly seconds?: number
+}
+
+/**
+ * Timeline is a timed presentation: its steps run on the player's own time,
+ * or, with clock 'game', hold while the game is paused.
+ */
+export interface Timeline {
+  readonly clock?: 'wall' | 'game'
+  readonly steps: readonly TimelineStep[]
+}

@@ -25,7 +25,8 @@ import {
   type Tone,
   tones,
 } from './theme.js'
-import type { Child, Style, UiElement } from './ui-types.js'
+import type { Child, UiElement } from './ui/element-types.js'
+import type { Style } from './ui/style-types.js'
 
 export { Text, type TextProps } from './hud/text.js'
 export {

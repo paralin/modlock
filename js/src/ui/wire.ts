@@ -28,20 +28,22 @@ import {
 import type { GameAction } from '../host.gen.js'
 import type {
   Child,
-  Clip,
   Clock,
   Cycle,
+  Props,
+  Scaling,
+  UiElement,
+} from './element-types.js'
+import type {
+  Clip,
   Edges,
   Gradient,
   Length,
   Overflow,
-  Props,
-  Scaling,
   Shadow,
   Style,
   Transition,
-  UiElement,
-} from '../ui-types.js'
+} from './style-types.js'
 
 /** clock encodes a label's clock. */
 export function clock(value: Clock | undefined): WireClock | undefined {

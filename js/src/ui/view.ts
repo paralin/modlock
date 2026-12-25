@@ -6,17 +6,16 @@ import type {
   Timeline as WireTimeline,
 } from '../../../src/wasm/ui/ui.pb.js'
 import type { GameAction, Player } from '../host.gen.js'
+import type { Child, UiElement } from './element-types.js'
 import type {
   AbilityBarHandler,
   AbilityRow,
   ActionHandler,
-  Child,
   HudPart,
   OverlayHandler,
   PlacementHandler,
-  Style,
-  UiElement,
-} from '../ui-types.js'
+} from './screen-types.js'
+import type { Style } from './style-types.js'
 
 /** View is what the mod shows one player: its interface and its notices. */
 export interface View {

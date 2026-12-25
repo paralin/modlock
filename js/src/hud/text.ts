@@ -2,7 +2,8 @@
 // uses.
 
 import { type TextRole, type Tone, tones, types } from '../theme.js'
-import type { Child, Clock, Style, UiElement } from '../ui-types.js'
+import type { Child, Clock, UiElement } from '../ui/element-types.js'
+import type { Style } from '../ui/style-types.js'
 
 /**
  * element builds a panel or label for the kit's components; a later style

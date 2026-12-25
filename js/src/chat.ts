@@ -23,7 +23,8 @@ import { heroes } from './heroes.js'
 import type { ChatEvent, Player } from './host.gen.js'
 import { connection } from './players.js'
 import { shades, teamTones, tones } from './theme.js'
-import type { Child, Style, UiElement } from './ui-types.js'
+import type { Child, UiElement } from './ui/element-types.js'
+import type { Style } from './ui/style-types.js'
 
 /** ChatLinesOptions shape the lines showChatLines draws. */
 export interface ChatLinesOptions {

@@ -16,7 +16,7 @@ import type {
   Child,
   Props,
   UiElement,
-} from '../ui-types.js'
+} from './element-types.js'
 import { Layout } from './layout.js'
 import { listRows } from './list.js'
 import {

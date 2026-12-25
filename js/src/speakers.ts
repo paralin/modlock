@@ -19,7 +19,7 @@ import { type ChatSpeaker, speakerLook } from './chat.js'
 import type { Player } from './host.gen.js'
 import { players } from './players.js'
 import { tones } from './theme.js'
-import type { Child, UiElement } from './ui-types.js'
+import type { Child, UiElement } from './ui/element-types.js'
 
 /** SpeakersOptions shape the stack showSpeakers draws. */
 export interface SpeakersOptions {
