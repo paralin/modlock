@@ -1775,6 +1775,31 @@ class ParryEvent:
         return dataclasses.replace(wire.decode(_SCHEMA, "ParryEvent", b""), **fields)
 
 
+# SoundValue is the value of a sound's public field. The field's sound stack
+# declares which kind it takes; a player's game skips a value of another kind.
+type SoundValue = bool | float | str | Vector
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class SoundField:
+    """SoundField sets one public field of a sound."""
+
+    # name is the field's name without "public.", such as vsnd_selection_index.
+    name: str = ""
+    # value is the field's new value.
+    value: SoundValue | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class SoundEntity:
+    """SoundEntity sets a public field that holds an entity."""
+
+    # name is the field's name without "public.", such as owner_entity_index.
+    name: str = ""
+    # entity is the entity's handle.
+    entity: int = 0
+
+
 @dataclasses.dataclass(slots=True, kw_only=True)
 class SoundOptions:
     """SoundOptions shape one sound; the zero value plays it to every player as
@@ -1788,6 +1813,11 @@ class SoundOptions:
     # listeners are the player slots that hear the sound; empty means every
     # player.
     listeners: list[int] = dataclasses.field(default_factory=lambda: list[int]())
+    # fields set public fields of the sound's stack, the script that plays it.
+    # The game ignores a field the stack does not read.
+    fields: list[SoundField] = dataclasses.field(default_factory=lambda: list[SoundField]())
+    # entities set the public fields that hold an entity.
+    entities: list[SoundEntity] = dataclasses.field(default_factory=lambda: list[SoundEntity]())
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -4864,12 +4894,37 @@ _SCHEMA: wire.Schema = {
             wire.Field(3, "text", "string"),
         ],
     ),
+    "SoundValue": (
+        None,
+        [
+            wire.Field(1, "flag", "bool", oneof="value"),
+            wire.Field(2, "number", "float", oneof="value"),
+            wire.Field(3, "name", "string", oneof="value"),
+            wire.Field(4, "position", "message", oneof="value", message="Vec3"),
+        ],
+    ),
+    "SoundField": (
+        SoundField,
+        [
+            wire.Field(1, "name", "string"),
+            wire.Field(2, "value", "message", message="SoundValue", union="value"),
+        ],
+    ),
+    "SoundEntity": (
+        SoundEntity,
+        [
+            wire.Field(1, "name", "string"),
+            wire.Field(2, "entity", "uint32"),
+        ],
+    ),
     "SoundOptions": (
         SoundOptions,
         [
             wire.Field(1, "volume", "float", optional=True),
             wire.Field(2, "pitch", "float", optional=True),
             wire.Field(3, "listeners", "int32", repeated=True),
+            wire.Field(4, "fields", "message", repeated=True, message="SoundField"),
+            wire.Field(5, "entities", "message", repeated=True, message="SoundEntity"),
         ],
     ),
     "SoundRequest": (
@@ -4900,6 +4955,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(1, "id", "uint32"),
             wire.Field(2, "volume", "float", optional=True),
             wire.Field(3, "pitch", "float", optional=True),
+            wire.Field(4, "fields", "message", repeated=True, message="SoundField"),
         ],
     ),
     "StopSoundRequest": (
@@ -7572,11 +7628,11 @@ def emit_sound(entity: int, sound: str, options: SoundOptions | None = None) -> 
     return response["id"]
 
 
-def adjust_sound(id: int, volume: float | None = None, pitch: float | None = None) -> bool:
-    """adjust_sound changes the volume or pitch of a sound Sound or EmitSound
-    started, while it plays.
+def adjust_sound(id: int, volume: float | None = None, pitch: float | None = None, fields: list[SoundField] | None = None) -> bool:
+    """adjust_sound changes the volume, pitch or fields of a sound Sound or
+    EmitSound started, while it plays.
     """
-    return _call("AdjustSound", "AdjustSoundRequest", {"id": id, "volume": volume, "pitch": pitch}) is not None
+    return _call("AdjustSound", "AdjustSoundRequest", {"id": id, "volume": volume, "pitch": pitch, "fields": fields}) is not None
 
 
 def stop_sound(id: int) -> bool:

@@ -1010,8 +1010,8 @@ class EffectsCalls {
   virtual std::expected<effects::SoundResponse, std::string> EmitSound(
       const effects::EmitSoundRequest& request) = 0;
 
-  // AdjustSound changes the volume or pitch of a sound Sound or EmitSound
-  // started, while it plays.
+  // AdjustSound changes the volume, pitch or fields of a sound Sound or
+  // EmitSound started, while it plays.
   virtual std::expected<void, std::string> AdjustSound(
       const effects::AdjustSoundRequest& request) = 0;
 

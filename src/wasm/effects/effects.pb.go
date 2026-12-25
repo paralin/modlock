@@ -13,6 +13,7 @@ import (
 
 	protobuf_go_lite "github.com/aperturerobotics/protobuf-go-lite"
 	json "github.com/aperturerobotics/protobuf-go-lite/json"
+	geometry "github.com/paralin/modlock/src/geometry"
 )
 
 // ScreenEffect is a stock full-screen view effect.
@@ -159,6 +160,150 @@ func (x *AnnounceRequest) GetText() string {
 	return ""
 }
 
+// SoundValue is the value of a sound's public field. The field's sound stack
+// declares which kind it takes; a player's game skips a value of another kind.
+type SoundValue struct {
+	unknownFields []byte
+	// Types that are assignable to Value:
+	//	*SoundValue_Flag
+	//	*SoundValue_Number
+	//	*SoundValue_Name
+	//	*SoundValue_Position
+	Value isSoundValue_Value `protobuf_oneof:"value"`
+}
+
+func (x *SoundValue) Reset() {
+	*x = SoundValue{}
+}
+
+func (*SoundValue) ProtoMessage() {}
+
+func (m *SoundValue) GetValue() isSoundValue_Value {
+	if m != nil {
+		return m.Value
+	}
+	return nil
+}
+
+func (x *SoundValue) GetFlag() bool {
+	if x, ok := x.GetValue().(*SoundValue_Flag); ok {
+		return x.Flag
+	}
+	return false
+}
+
+func (x *SoundValue) GetNumber() float32 {
+	if x, ok := x.GetValue().(*SoundValue_Number); ok {
+		return x.Number
+	}
+	return 0
+}
+
+func (x *SoundValue) GetName() string {
+	if x, ok := x.GetValue().(*SoundValue_Name); ok {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SoundValue) GetPosition() *geometry.Vec3 {
+	if x, ok := x.GetValue().(*SoundValue_Position); ok {
+		return x.Position
+	}
+	return nil
+}
+
+type isSoundValue_Value interface {
+	isSoundValue_Value()
+}
+
+type SoundValue_Flag struct {
+	// Flag is a yes or no, such as for position_force_from_input.
+	Flag bool `protobuf:"varint,1,opt,name=flag,proto3,oneof"`
+}
+
+type SoundValue_Number struct {
+	// Number is a number, such as for delay, in seconds.
+	Number float32 `protobuf:"fixed32,2,opt,name=number,proto3,oneof"`
+}
+
+type SoundValue_Name struct {
+	// Name is a name the game looks up, such as an attachment on the entity.
+	// A field of free text, such as line_text, cannot be sent.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3,oneof"`
+}
+
+type SoundValue_Position struct {
+	// Position is a point or an offset in the world, such as for position.
+	Position *geometry.Vec3 `protobuf:"bytes,4,opt,name=position,proto3,oneof"`
+}
+
+func (*SoundValue_Flag) isSoundValue_Value() {}
+
+func (*SoundValue_Number) isSoundValue_Value() {}
+
+func (*SoundValue_Name) isSoundValue_Value() {}
+
+func (*SoundValue_Position) isSoundValue_Value() {}
+
+// SoundField sets one public field of a sound.
+type SoundField struct {
+	unknownFields []byte
+	// Name is the field's name without "public.", such as vsnd_selection_index.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Value is the field's new value.
+	Value *SoundValue `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+}
+
+func (x *SoundField) Reset() {
+	*x = SoundField{}
+}
+
+func (*SoundField) ProtoMessage() {}
+
+func (x *SoundField) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SoundField) GetValue() *SoundValue {
+	if x != nil {
+		return x.Value
+	}
+	return nil
+}
+
+// SoundEntity sets a public field that holds an entity.
+type SoundEntity struct {
+	unknownFields []byte
+	// Name is the field's name without "public.", such as owner_entity_index.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Entity is the entity's handle.
+	Entity uint32 `protobuf:"varint,2,opt,name=entity,proto3" json:"entity,omitempty"`
+}
+
+func (x *SoundEntity) Reset() {
+	*x = SoundEntity{}
+}
+
+func (*SoundEntity) ProtoMessage() {}
+
+func (x *SoundEntity) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SoundEntity) GetEntity() uint32 {
+	if x != nil {
+		return x.Entity
+	}
+	return 0
+}
+
 // SoundOptions shape one sound; the zero value plays it to every player as
 // the game made it.
 type SoundOptions struct {
@@ -170,6 +315,11 @@ type SoundOptions struct {
 	// Listeners are the player slots that hear the sound; empty means every
 	// player.
 	Listeners []int32 `protobuf:"varint,3,rep,packed,name=listeners,proto3" json:"listeners,omitempty"`
+	// Fields set public fields of the sound's stack, the script that plays it.
+	// The game ignores a field the stack does not read.
+	Fields []*SoundField `protobuf:"bytes,4,rep,name=fields,proto3" json:"fields,omitempty"`
+	// Entities set the public fields that hold an entity.
+	Entities []*SoundEntity `protobuf:"bytes,5,rep,name=entities,proto3" json:"entities,omitempty"`
 }
 
 func (x *SoundOptions) Reset() {
@@ -195,6 +345,20 @@ func (x *SoundOptions) GetPitch() float32 {
 func (x *SoundOptions) GetListeners() []int32 {
 	if x != nil {
 		return x.Listeners
+	}
+	return nil
+}
+
+func (x *SoundOptions) GetFields() []*SoundField {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
+}
+
+func (x *SoundOptions) GetEntities() []*SoundEntity {
+	if x != nil {
+		return x.Entities
 	}
 	return nil
 }
@@ -306,6 +470,9 @@ type AdjustSoundRequest struct {
 	Volume *float32 `protobuf:"fixed32,2,opt,name=volume,proto3,oneof" json:"volume,omitempty"`
 	// Pitch replaces the sound's pitch scale when present.
 	Pitch *float32 `protobuf:"fixed32,3,opt,name=pitch,proto3,oneof" json:"pitch,omitempty"`
+	// Fields replace public fields of the sound. A stack reads some fields, such
+	// as vsnd_selection_index, only when the sound starts.
+	Fields []*SoundField `protobuf:"bytes,4,rep,name=fields,proto3" json:"fields,omitempty"`
 }
 
 func (x *AdjustSoundRequest) Reset() {
@@ -333,6 +500,13 @@ func (x *AdjustSoundRequest) GetPitch() float32 {
 		return *x.Pitch
 	}
 	return 0
+}
+
+func (x *AdjustSoundRequest) GetFields() []*SoundField {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
 }
 
 // StopSoundRequest names a playing sound to stop.
@@ -646,6 +820,110 @@ func (m *AnnounceRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
+func (m *SoundValue) CloneVT() *SoundValue {
+	if m == nil {
+		return (*SoundValue)(nil)
+	}
+	r := new(SoundValue)
+	if m.Value != nil {
+		r.Value = m.Value.(interface{ CloneOneofVT() isSoundValue_Value }).CloneOneofVT()
+	}
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *SoundValue) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *SoundValue_Flag) CloneVT() *SoundValue_Flag {
+	if m == nil {
+		return (*SoundValue_Flag)(nil)
+	}
+	r := new(SoundValue_Flag)
+	r.Flag = m.Flag
+	return r
+}
+
+func (m *SoundValue_Flag) CloneOneofVT() isSoundValue_Value {
+	return m.CloneVT()
+}
+
+func (m *SoundValue_Number) CloneVT() *SoundValue_Number {
+	if m == nil {
+		return (*SoundValue_Number)(nil)
+	}
+	r := new(SoundValue_Number)
+	r.Number = m.Number
+	return r
+}
+
+func (m *SoundValue_Number) CloneOneofVT() isSoundValue_Value {
+	return m.CloneVT()
+}
+
+func (m *SoundValue_Name) CloneVT() *SoundValue_Name {
+	if m == nil {
+		return (*SoundValue_Name)(nil)
+	}
+	r := new(SoundValue_Name)
+	r.Name = m.Name
+	return r
+}
+
+func (m *SoundValue_Name) CloneOneofVT() isSoundValue_Value {
+	return m.CloneVT()
+}
+
+func (m *SoundValue_Position) CloneVT() *SoundValue_Position {
+	if m == nil {
+		return (*SoundValue_Position)(nil)
+	}
+	r := new(SoundValue_Position)
+	r.Position = protobuf_go_lite.CloneVTValue(m.Position)
+	return r
+}
+
+func (m *SoundValue_Position) CloneOneofVT() isSoundValue_Value {
+	return m.CloneVT()
+}
+
+func (m *SoundField) CloneVT() *SoundField {
+	if m == nil {
+		return (*SoundField)(nil)
+	}
+	r := new(SoundField)
+	r.Name = m.Name
+	r.Value = protobuf_go_lite.CloneVTValue(m.Value)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *SoundField) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *SoundEntity) CloneVT() *SoundEntity {
+	if m == nil {
+		return (*SoundEntity)(nil)
+	}
+	r := new(SoundEntity)
+	r.Name = m.Name
+	r.Entity = m.Entity
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *SoundEntity) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (m *SoundOptions) CloneVT() *SoundOptions {
 	if m == nil {
 		return (*SoundOptions)(nil)
@@ -654,6 +932,8 @@ func (m *SoundOptions) CloneVT() *SoundOptions {
 	r.Volume = protobuf_go_lite.ClonePtr(m.Volume)
 	r.Pitch = protobuf_go_lite.ClonePtr(m.Pitch)
 	r.Listeners = protobuf_go_lite.CloneSlice(m.Listeners)
+	r.Fields = protobuf_go_lite.CloneVTSlice(m.Fields)
+	r.Entities = protobuf_go_lite.CloneVTSlice(m.Entities)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -724,6 +1004,7 @@ func (m *AdjustSoundRequest) CloneVT() *AdjustSoundRequest {
 	r.Id = m.Id
 	r.Volume = protobuf_go_lite.ClonePtr(m.Volume)
 	r.Pitch = protobuf_go_lite.ClonePtr(m.Pitch)
+	r.Fields = protobuf_go_lite.CloneVTSlice(m.Fields)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -944,6 +1225,147 @@ func (this *AnnounceRequest) EqualMessageVT(thatMsg any) bool {
 	return this.EqualVT(that)
 }
 
+func (this *SoundValue) EqualVT(that *SoundValue) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Value == nil && that.Value != nil {
+		return false
+	} else if this.Value != nil {
+		if that.Value == nil {
+			return false
+		}
+		if !this.Value.(interface{ EqualVT(isSoundValue_Value) bool }).EqualVT(that.Value) {
+			return false
+		}
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *SoundValue) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*SoundValue)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *SoundValue_Flag) EqualVT(thatIface isSoundValue_Value) bool {
+	that, ok := thatIface.(*SoundValue_Flag)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if this.Flag != that.Flag {
+		return false
+	}
+	return true
+}
+
+func (this *SoundValue_Number) EqualVT(thatIface isSoundValue_Value) bool {
+	that, ok := thatIface.(*SoundValue_Number)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if this.Number != that.Number {
+		return false
+	}
+	return true
+}
+
+func (this *SoundValue_Name) EqualVT(thatIface isSoundValue_Value) bool {
+	that, ok := thatIface.(*SoundValue_Name)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if this.Name != that.Name {
+		return false
+	}
+	return true
+}
+
+func (this *SoundValue_Position) EqualVT(thatIface isSoundValue_Value) bool {
+	that, ok := thatIface.(*SoundValue_Position)
+	if !ok {
+		return false
+	}
+	if this == that {
+		return true
+	}
+	if this == nil && that != nil || this != nil && that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTImplicit(this.Position, that.Position, func() *geometry.Vec3 { return &geometry.Vec3{} }) {
+		return false
+	}
+	return true
+}
+
+func (this *SoundField) EqualVT(that *SoundField) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Name != that.Name {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Value, that.Value) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *SoundField) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*SoundField)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *SoundEntity) EqualVT(that *SoundEntity) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Name != that.Name {
+		return false
+	}
+	if this.Entity != that.Entity {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *SoundEntity) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*SoundEntity)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
 func (this *SoundOptions) EqualVT(that *SoundOptions) bool {
 	if this == that {
 		return true
@@ -957,6 +1379,12 @@ func (this *SoundOptions) EqualVT(that *SoundOptions) bool {
 		return false
 	}
 	if !protobuf_go_lite.EqualSlice(this.Listeners, that.Listeners) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Fields, that.Fields, func() *SoundField { return &SoundField{} }) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Entities, that.Entities, func() *SoundEntity { return &SoundEntity{} }) {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -1055,6 +1483,9 @@ func (this *AdjustSoundRequest) EqualVT(that *AdjustSoundRequest) bool {
 		return false
 	}
 	if !protobuf_go_lite.EqualPtr(this.Pitch, that.Pitch) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Fields, that.Fields, func() *SoundField { return &SoundField{} }) {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -1456,6 +1887,188 @@ func (x *AnnounceRequest) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
+// MarshalProtoJSON marshals the SoundValue message to JSON.
+func (x *SoundValue) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Value != nil {
+		switch ov := x.Value.(type) {
+		case *SoundValue_Flag:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("flag")
+			s.WriteBool(ov.Flag)
+		case *SoundValue_Number:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("number")
+			s.WriteFloat32(ov.Number)
+		case *SoundValue_Name:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("name")
+			s.WriteString(ov.Name)
+		case *SoundValue_Position:
+			s.WriteMoreIf(&wroteField)
+			s.WriteObjectField("position")
+			ov.Position.MarshalProtoJSON(s.WithField("position"))
+		}
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the SoundValue to JSON.
+func (x *SoundValue) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the SoundValue message from JSON.
+func (x *SoundValue) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "flag":
+			s.AddField("flag")
+			ov := &SoundValue_Flag{}
+			x.Value = ov
+			ov.Flag = s.ReadBool()
+		case "number":
+			s.AddField("number")
+			ov := &SoundValue_Number{}
+			x.Value = ov
+			ov.Number = s.ReadFloat32()
+		case "name":
+			s.AddField("name")
+			ov := &SoundValue_Name{}
+			x.Value = ov
+			ov.Name = s.ReadString()
+		case "position":
+			ov := &SoundValue_Position{}
+			x.Value = ov
+			if s.ReadNil() {
+				ov.Position = nil
+				return
+			}
+			ov.Position = &geometry.Vec3{}
+			ov.Position.UnmarshalProtoJSON(s.WithField("position", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the SoundValue from JSON.
+func (x *SoundValue) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the SoundField message to JSON.
+func (x *SoundField) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Name != "" || s.HasField("name") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("name")
+		s.WriteString(x.Name)
+	}
+	if x.Value != nil || s.HasField("value") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("value")
+		x.Value.MarshalProtoJSON(s.WithField("value"))
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the SoundField to JSON.
+func (x *SoundField) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the SoundField message from JSON.
+func (x *SoundField) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "name":
+			s.AddField("name")
+			x.Name = s.ReadString()
+		case "value":
+			if s.ReadNil() {
+				x.Value = nil
+				return
+			}
+			x.Value = &SoundValue{}
+			x.Value.UnmarshalProtoJSON(s.WithField("value", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the SoundField from JSON.
+func (x *SoundField) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the SoundEntity message to JSON.
+func (x *SoundEntity) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Name != "" || s.HasField("name") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("name")
+		s.WriteString(x.Name)
+	}
+	if x.Entity != 0 || s.HasField("entity") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("entity")
+		s.WriteUint32(x.Entity)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the SoundEntity to JSON.
+func (x *SoundEntity) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the SoundEntity message from JSON.
+func (x *SoundEntity) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "name":
+			s.AddField("name")
+			x.Name = s.ReadString()
+		case "entity":
+			s.AddField("entity")
+			x.Entity = s.ReadUint32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the SoundEntity from JSON.
+func (x *SoundEntity) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
 // MarshalProtoJSON marshals the SoundOptions message to JSON.
 func (x *SoundOptions) MarshalProtoJSON(s *json.MarshalState) {
 	if x == nil {
@@ -1478,6 +2091,28 @@ func (x *SoundOptions) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteMoreIf(&wroteField)
 		s.WriteObjectField("listeners")
 		s.WriteInt32Array(x.Listeners)
+	}
+	if len(x.Fields) > 0 || s.HasField("fields") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("fields")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Fields {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("fields"))
+		}
+		s.WriteArrayEnd()
+	}
+	if len(x.Entities) > 0 || s.HasField("entities") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("entities")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Entities {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("entities"))
+		}
+		s.WriteArrayEnd()
 	}
 	s.WriteObjectEnd()
 }
@@ -1519,6 +2154,42 @@ func (x *SoundOptions) UnmarshalProtoJSON(s *json.UnmarshalState) {
 				return
 			}
 			x.Listeners = s.ReadInt32Array()
+		case "fields":
+			s.AddField("fields")
+			if s.ReadNil() {
+				x.Fields = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Fields = append(x.Fields, nil)
+					return
+				}
+				v := &SoundField{}
+				v.UnmarshalProtoJSON(s.WithField("fields", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Fields = append(x.Fields, v)
+			})
+		case "entities":
+			s.AddField("entities")
+			if s.ReadNil() {
+				x.Entities = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Entities = append(x.Entities, nil)
+					return
+				}
+				v := &SoundEntity{}
+				v.UnmarshalProtoJSON(s.WithField("entities", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Entities = append(x.Entities, v)
+			})
 		}
 	})
 }
@@ -1717,6 +2388,17 @@ func (x *AdjustSoundRequest) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("pitch")
 		s.WriteFloat32(*x.Pitch)
 	}
+	if len(x.Fields) > 0 || s.HasField("fields") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("fields")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Fields {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("fields"))
+		}
+		s.WriteArrayEnd()
+	}
 	s.WriteObjectEnd()
 }
 
@@ -1753,6 +2435,24 @@ func (x *AdjustSoundRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			t := s.ReadFloat32()
 			x.Pitch = &t
+		case "fields":
+			s.AddField("fields")
+			if s.ReadNil() {
+				x.Fields = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Fields = append(x.Fields, nil)
+					return
+				}
+				v := &SoundField{}
+				v.UnmarshalProtoJSON(s.WithField("fields", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Fields = append(x.Fields, v)
+			})
 		}
 	})
 }
@@ -2381,6 +3081,199 @@ func (m *AnnounceRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *SoundValue) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *SoundValue) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *SoundValue) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if vtmsg, ok := m.Value.(interface {
+		MarshalToSizedBufferVT([]byte) (int, error)
+	}); ok {
+		size, err := vtmsg.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *SoundValue_Flag) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *SoundValue_Flag) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	i = protobuf_go_lite.EncodeBool(dAtA, i, m.Flag)
+	i--
+	dAtA[i] = 0x8
+	return len(dAtA) - i, nil
+}
+
+func (m *SoundValue_Number) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *SoundValue_Number) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(m.Number))))
+	i--
+	dAtA[i] = 0x15
+	return len(dAtA) - i, nil
+}
+
+func (m *SoundValue_Name) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *SoundValue_Name) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	i = protobuf_go_lite.EncodeString(dAtA, i, m.Name)
+	i--
+	dAtA[i] = 0x1a
+	return len(dAtA) - i, nil
+}
+
+func (m *SoundValue_Position) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *SoundValue_Position) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	if m.Position != nil {
+		size, err := m.Position.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x22
+	} else {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, 0)
+		i--
+		dAtA[i] = 0x22
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *SoundField) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *SoundField) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *SoundField) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Value != nil {
+		size, err := m.Value.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Name) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Name)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *SoundEntity) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *SoundEntity) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *SoundEntity) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Entity != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Entity))
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Name) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Name)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *SoundOptions) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -2409,6 +3302,30 @@ func (m *SoundOptions) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	_ = l
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Entities) > 0 {
+		for iNdEx := len(m.Entities) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Entities[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x2a
+		}
+	}
+	if len(m.Fields) > 0 {
+		for iNdEx := len(m.Fields) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Fields[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x22
+		}
 	}
 	if len(m.Listeners) > 0 {
 		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Listeners)
@@ -2597,6 +3514,18 @@ func (m *AdjustSoundRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	_ = l
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Fields) > 0 {
+		for iNdEx := len(m.Fields) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Fields[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x22
+		}
 	}
 	if m.Pitch != nil {
 		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(*m.Pitch))))
@@ -3015,6 +3944,91 @@ func (m *AnnounceRequest) SizeVT() (n int) {
 	return n
 }
 
+func (m *SoundValue) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if vtmsg, ok := m.Value.(interface{ SizeVT() int }); ok {
+		n += vtmsg.SizeVT()
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *SoundValue_Flag) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeBoolValue(1)
+	return n
+}
+
+func (m *SoundValue_Number) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeFixed32Value(1)
+	return n
+}
+
+func (m *SoundValue_Name) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringValue(1, m.Name)
+	return n
+}
+
+func (m *SoundValue_Position) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Position != nil {
+		l = m.Position.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	} else {
+		n += 2
+	}
+	return n
+}
+
+func (m *SoundField) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Name)
+	if m.Value != nil {
+		l = m.Value.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *SoundEntity) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Name)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Entity)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *SoundOptions) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -3024,6 +4038,14 @@ func (m *SoundOptions) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Volume)
 	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Pitch)
 	n += protobuf_go_lite.SizeVarintPacked(1, m.Listeners)
+	for _, e := range m.Fields {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	for _, e := range m.Entities {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -3080,6 +4102,10 @@ func (m *AdjustSoundRequest) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Id)
 	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Volume)
 	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Pitch)
+	for _, e := range m.Fields {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -3259,6 +4285,79 @@ func (x *AnnounceRequest) String() string {
 	return x.MarshalProtoText()
 }
 
+func (x *SoundValue) MarshalProtoText() string {
+	if x == nil {
+		return "SoundValue {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "SoundValue")
+	switch body := x.Value.(type) {
+	case *SoundValue_Flag:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "flag")
+		protobuf_go_lite.TextWriteBool(&sb, body.Flag)
+	case *SoundValue_Number:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "number")
+		protobuf_go_lite.TextWriteFloat32(&sb, body.Number)
+	case *SoundValue_Name:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "name")
+		protobuf_go_lite.TextWriteString(&sb, body.Name)
+	case *SoundValue_Position:
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "position")
+		if body.Position == nil {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, &geometry.Vec3{})
+		} else {
+			protobuf_go_lite.TextWriteTextMarshaler(&sb, body.Position)
+		}
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *SoundValue) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *SoundField) MarshalProtoText() string {
+	if x == nil {
+		return "SoundField {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "SoundField")
+	if x.Name != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "name")
+		protobuf_go_lite.TextWriteString(&sb, x.Name)
+	}
+	if x.Value != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "value")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Value)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *SoundField) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *SoundEntity) MarshalProtoText() string {
+	if x == nil {
+		return "SoundEntity {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "SoundEntity")
+	if x.Name != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "name")
+		protobuf_go_lite.TextWriteString(&sb, x.Name)
+	}
+	if x.Entity != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "entity")
+		protobuf_go_lite.TextWriteUint(&sb, x.Entity)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *SoundEntity) String() string {
+	return x.MarshalProtoText()
+}
+
 func (x *SoundOptions) MarshalProtoText() string {
 	if x == nil {
 		return "SoundOptions {}"
@@ -3278,6 +4377,30 @@ func (x *SoundOptions) MarshalProtoText() string {
 		for i, v := range x.Listeners {
 			protobuf_go_lite.TextWriteListSeparator(&sb, i)
 			protobuf_go_lite.TextWriteInt(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Fields) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "fields")
+		for i, v := range x.Fields {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &SoundField{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Entities) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "entities")
+		for i, v := range x.Entities {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &SoundEntity{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
 		}
 		protobuf_go_lite.TextWriteListEnd(&sb)
 	}
@@ -3372,6 +4495,18 @@ func (x *AdjustSoundRequest) MarshalProtoText() string {
 	if x.Pitch != nil {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "pitch")
 		protobuf_go_lite.TextWriteFloat32(&sb, *x.Pitch)
+	}
+	if len(x.Fields) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "fields")
+		for i, v := range x.Fields {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &SoundField{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -3772,6 +4907,232 @@ func (m *AnnounceRequest) UnmarshalVT(dAtA []byte) error {
 	return nil
 }
 
+func (m *SoundValue) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: SoundValue: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: SoundValue: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Flag", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			b := bool(v)
+			m.Value = &SoundValue_Flag{Flag: b}
+		case 2:
+			if wireType != 5 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Number", wireType)
+			}
+			var v uint32
+			var _v32 uint32
+			_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			v = uint32(_v32)
+			m.Value = &SoundValue_Number{Number: float32(math.Float32frombits(v))}
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Value = &SoundValue_Name{Name: v}
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Position", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if oneof, ok := m.Value.(*SoundValue_Position); ok {
+				if err := oneof.Position.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+			} else {
+				v := &geometry.Vec3{}
+				if err := v.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+					return err
+				}
+				m.Value = &SoundValue_Position{Position: v}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *SoundField) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: SoundField: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: SoundField: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Name = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Value", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Value == nil {
+				m.Value = &SoundValue{}
+			}
+			if err := m.Value.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *SoundEntity) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: SoundEntity: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: SoundEntity: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Name", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Name = v
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entity", wireType)
+			}
+			m.Entity = 0
+			m.Entity, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
 func (m *SoundOptions) UnmarshalVT(dAtA []byte) error {
 	l := len(dAtA)
 	iNdEx := 0
@@ -3848,6 +5209,32 @@ func (m *SoundOptions) UnmarshalVT(dAtA []byte) error {
 			} else {
 				return fmt.Errorf("proto: wrong wireType = %d for field Listeners", wireType)
 			}
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Fields", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Fields = append(m.Fields, &SoundField{})
+			if err := m.Fields[len(m.Fields)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entities", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Entities = append(m.Entities, &SoundEntity{})
+			if err := m.Entities[len(m.Entities)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -4132,6 +5519,19 @@ func (m *AdjustSoundRequest) UnmarshalVT(dAtA []byte) error {
 			v = uint32(_v32)
 			v2 := float32(math.Float32frombits(v))
 			m.Pitch = &v2
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Fields", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Fields = append(m.Fields, &SoundField{})
+			if err := m.Fields[len(m.Fields)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

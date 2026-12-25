@@ -860,8 +860,8 @@ service Host {
   // hears it.
   rpc EmitSound(modlock.wasm.effects.EmitSoundRequest) returns (modlock.wasm.effects.SoundResponse);
 
-  // AdjustSound changes the volume or pitch of a sound Sound or EmitSound
-  // started, while it plays.
+  // AdjustSound changes the volume, pitch or fields of a sound Sound or
+  // EmitSound started, while it plays.
   rpc AdjustSound(modlock.wasm.effects.AdjustSoundRequest) returns (Empty);
 
   // StopSound stops a sound Sound or EmitSound started. A sound that already

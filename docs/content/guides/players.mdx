@@ -775,32 +775,33 @@ _ = p.Freeze(&frozen)
 <Only lang="ts">
 
 - `player.sound(sound: string, options?: SoundOptions): number | undefined`
-- `adjustSound(id: number, volume?: number, pitch?: number): boolean`
+- `adjustSound(id: number, volume?: number, pitch?: number, fields?: readonly SoundField[]): boolean`
 
 </Only>
 
 <Only lang="luau">
 
 - `player:sound(sound: string, options: SoundOptions?): number?`
-- `modlock.adjustSound(id: number, volume: number?, pitch: number?): boolean`
+- `modlock.adjustSound(id: number, volume: number?, pitch: number?, fields: { SoundField }?): boolean`
 
 </Only>
 
 <Only lang="python">
 
 - `player.sound(sound: str, options: SoundOptions | None = None) -> int | None`
-- `modlock.adjust_sound(id: int, volume: float | None = None, pitch: float | None = None) -> bool`
+- `modlock.adjust_sound(id: int, volume: float | None = None, pitch: float | None = None, fields: list[SoundField] | None = None) -> bool`
 
 </Only>
 
 <Only lang="go">
 
 - `p.Sound(sound string, options *SoundOptions) (uint32, error)`
-- `mod.AdjustSound(id uint32, volume, pitch *float32) error`
+- `mod.AdjustSound(id uint32, volume, pitch *float32, fields []*SoundField) error`
 
 </Only>
 
-The sound follows the hero. Adjust it by ID.
+The sound follows the hero. Adjust it by ID. [Set a sound's other
+fields](/guides/world#set-a-sounds-fields)
 
 </div>
 
@@ -830,7 +831,7 @@ if sound is not None:
 id, err := p.Sound("Damage.Send.Crit", nil)
 if err == nil {
     volume := float32(0.5)
-    _ = mod.AdjustSound(id, &volume, nil)
+    _ = mod.AdjustSound(id, &volume, nil, nil)
 }
 ```
 

@@ -595,6 +595,8 @@ Pitch, yaw and roll are in degrees.
 - `volume?: number`
 - `pitch?: number`
 - `listeners?: readonly number[]`
+- `fields?: readonly SoundField[]`
+- `entities?: readonly SoundEntity[]`
 
 </Only>
 
@@ -603,6 +605,8 @@ Pitch, yaw and roll are in degrees.
 - `volume: number?`
 - `pitch: number?`
 - `listeners: { number }?`
+- `fields: { SoundField }?`
+- `entities: { SoundEntity }?`
 
 </Only>
 
@@ -611,6 +615,8 @@ Pitch, yaw and roll are in degrees.
 - `volume: float | None = None`
 - `pitch: float | None = None`
 - `listeners: list[int] = dataclasses.field(default_factory=lambda: list[int]())`
+- `fields: list[SoundField] = dataclasses.field(default_factory=lambda: list[SoundField]())`
+- `entities: list[SoundEntity] = dataclasses.field(default_factory=lambda: list[SoundEntity]())`
 
 </Only>
 
@@ -619,6 +625,106 @@ Pitch, yaw and roll are in degrees.
 - `Volume *float32`
 - `Pitch *float32`
 - `Listeners []int32`
+- `Fields []*SoundField`
+- `Entities []*SoundEntity`
+
+</Only>
+
+</div>
+
+<div className="api-group api-members">
+
+## SoundField [#soundfield]
+
+<Only lang="ts">
+
+- `name: string`
+- `value: SoundValue`
+
+</Only>
+
+<Only lang="luau">
+
+- `name: string`
+- `value: SoundValue`
+
+</Only>
+
+<Only lang="python">
+
+- `name: str = ""`
+- `value: SoundValue | None = None`
+
+</Only>
+
+<Only lang="go">
+
+- `Name string`
+- `Value *SoundValue`
+
+</Only>
+
+</div>
+
+<div className="api-group api-members">
+
+## SoundValue [#soundvalue]
+
+<Only lang="ts">
+
+- `boolean | number | string | Vector`
+
+</Only>
+
+<Only lang="luau">
+
+- `boolean | number | string | Vector`
+
+</Only>
+
+<Only lang="python">
+
+- `bool | float | str | Vector`
+
+</Only>
+
+<Only lang="go">
+
+- `effects.SoundValue`
+
+</Only>
+
+</div>
+
+<div className="api-group api-members">
+
+## SoundEntity [#soundentity]
+
+<Only lang="ts">
+
+- `name: string`
+- `entity: number`
+
+</Only>
+
+<Only lang="luau">
+
+- `name: string`
+- `entity: number`
+
+</Only>
+
+<Only lang="python">
+
+- `name: str = ""`
+- `entity: int = 0`
+
+</Only>
+
+<Only lang="go">
+
+- `Name string`
+- `Entity uint32`
 
 </Only>
 

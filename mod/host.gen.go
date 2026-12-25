@@ -636,6 +636,12 @@ type MeleeEvent = combatpb.MeleeEvent
 // ParryEvent reports a parry that caught a melee swing.
 type ParryEvent = combatpb.ParryEvent
 
+// SoundField sets one public field of a sound.
+type SoundField = effectspb.SoundField
+
+// SoundEntity sets a public field that holds an entity.
+type SoundEntity = effectspb.SoundEntity
+
 // SoundOptions shape one sound; the zero value plays it to every player as
 // the game made it.
 type SoundOptions = effectspb.SoundOptions
@@ -1007,6 +1013,21 @@ func fromTraceResult(message *combatpb.TraceResult) any {
 		return value.Unavailable
 	}
 	return nil
+}
+
+// toSoundValue encodes value as a SoundValue.
+func toSoundValue(value any) (*effectspb.SoundValue, error) {
+	switch value := value.(type) {
+	case bool:
+		return &effectspb.SoundValue{Value: &effectspb.SoundValue_Flag{Flag: value}}, nil
+	case float32:
+		return &effectspb.SoundValue{Value: &effectspb.SoundValue_Number{Number: value}}, nil
+	case string:
+		return &effectspb.SoundValue{Value: &effectspb.SoundValue_Name{Name: value}}, nil
+	case *Vector:
+		return &effectspb.SoundValue{Value: &effectspb.SoundValue_Position{Position: value}}, nil
+	}
+	return nil, fmt.Errorf("a SoundValue is a bool, float32, string or *Vector, not %T", value)
 }
 
 // toFieldValue encodes value as a FieldValue.
@@ -2293,10 +2314,10 @@ func EmitSound(entity uint32, sound string, options *SoundOptions) (uint32, erro
 	return response.GetId(), nil
 }
 
-// AdjustSound changes the volume or pitch of a sound Sound or EmitSound
-// started, while it plays.
-func AdjustSound(id uint32, volume, pitch *float32) error {
-	return invoke("AdjustSound", &effectspb.AdjustSoundRequest{Id: id, Volume: volume, Pitch: pitch}, nil)
+// AdjustSound changes the volume, pitch or fields of a sound Sound or
+// EmitSound started, while it plays.
+func AdjustSound(id uint32, volume, pitch *float32, fields []*SoundField) error {
+	return invoke("AdjustSound", &effectspb.AdjustSoundRequest{Id: id, Volume: volume, Pitch: pitch, Fields: fields}, nil)
 }
 
 // StopSound stops a sound Sound or EmitSound started. A sound that already
