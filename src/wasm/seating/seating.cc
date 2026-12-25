@@ -19,6 +19,7 @@ Seating::Seating(GameServices& services, Roster& players, ModifierHolds& modifie
 void Seating::Frame() {
   SeatPlayers();
   ApplyFreeForAll();
+  services_.RivalsFrame();
 }
 
 void Seating::WorldEnding() {
@@ -40,12 +41,10 @@ void Seating::Clear() {
 void Seating::StartFreeForAll(bool enabled) {
   free_for_all_ = enabled;
   team_seating_ = false;
-  if (free_for_all_) {
-    EnableRelations();
-  }
 }
 
 void Seating::EnableRelations() {
+  relations_ = true;
   // The shot hook lets a hero's bullets reach its teammates in free-for-all.
   // Without the relations, only bullets do; the match still runs.
   services_.GuardOwnShots();
@@ -54,6 +53,7 @@ void Seating::EnableRelations() {
   } else {
     std::cerr << "free-for-all relations: " << relations.error() << '\n';
   }
+  services_.ShowRivals(true);
 }
 
 std::expected<void, std::string> Seating::SetFreeForAll(const wasm::SetFreeForAllRequest& request) {
@@ -61,9 +61,7 @@ std::expected<void, std::string> Seating::SetFreeForAll(const wasm::SetFreeForAl
     return {};
   }
   free_for_all_ = request.enabled();
-  if (free_for_all_) {
-    EnableRelations();
-  } else {
+  if (!free_for_all_) {
     ReleaseFreeForAll();
   }
   return {};
@@ -148,6 +146,9 @@ void Seating::ApplyFreeForAll() {
   if (!free_for_all_) {
     return;
   }
+  if (!relations_) {
+    EnableRelations();
+  }
   static constexpr const char* kFriendlyFire = "MODIFIER_STATE_FRIENDLY_FIRE_ENABLED";
 
   // Hold friendly fire on each living hero, and let a gone hero's hold go.
@@ -169,7 +170,9 @@ void Seating::ApplyFreeForAll() {
 
 void Seating::ReleaseFreeForAll() {
   // Release native relations before clearing the per-entity overrides.
+  relations_ = false;
   services_.DisableRelations();
+  services_.ShowRivals(false);
   static constexpr const char* kFriendlyFire = "MODIFIER_STATE_FRIENDLY_FIRE_ENABLED";
   for (const auto handle : ffa_held_) {
     modifiers_.ReleaseState(handle, kFriendlyFire);

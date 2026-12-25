@@ -209,6 +209,8 @@ add_library(modlock_sdk SHARED
   src/gameinterop/server/match_clock.cc
   src/gameinterop/server/server_addons.cc
   src/gameinterop/server/startup_server_probe.cc
+  src/gameinterop/server/team_fields.cc
+  src/gameinterop/server/team_views.cc
   src/gameinterop/server/transmit_hook.cc
   src/gameinterop/server/view_origin_hook.cc
   ${CMAKE_CURRENT_BINARY_DIR}/src/gameinterop/game_signatures_data.cc
@@ -671,6 +673,7 @@ if(BUILD_TESTING)
     tests/gameinterop/entities/resource_service_test.cc
     tests/gameinterop/entities/schema_abi_test.cc
     tests/gameinterop/modules/signature_test.cc
+    tests/gameinterop/server/team_fields_test.cc
     tests/gameinterop/entities/teleport_test.cc
     tests/gameinterop/modules/thunk_owner_test.cc
     tests/gameinterop/server/transmit_hook_test.cc

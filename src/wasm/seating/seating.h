@@ -83,10 +83,13 @@ class Seating final : public Module, public SeatingCalls {
   // no hero, while team seating or free-for-all is on. A host that cannot
   // seat a player leaves the game's own team screen to them.
   void SeatPlayers();
-  // ApplyFreeForAll holds friendly fire on every living hero in free-for-all.
+  // ApplyFreeForAll holds friendly fire on every living hero in free-for-all,
+  // and enables the relations in its first frame. A mod can turn free-for-all
+  // on as it starts, before the engine has loaded the modules they hook.
   void ApplyFreeForAll();
   // EnableRelations makes teammates enemies to abilities, projectiles and
-  // bullets, installing the hooks on first use.
+  // bullets, and shows them to each other as enemies, installing the hooks on
+  // first use.
   void EnableRelations();
   // ReleaseFreeForAll gives back the friendly fire holds free-for-all took
   // and restores the stock team relations.
@@ -102,6 +105,8 @@ class Seating final : public Module, public SeatingCalls {
   // each failure is logged once.
   bool free_for_all_ = false;
   bool team_seating_ = false;
+  // relations_ is true while the relations are enabled.
+  bool relations_ = false;
   std::set<uint32_t> ffa_held_;
   std::set<int32_t> seat_failed_;
   // assignments_ survives Clear: the host owns it, independently of the mod.

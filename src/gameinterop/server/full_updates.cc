@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "gameinterop/live_memory.h"
+#include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/game_symbols.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 
@@ -44,19 +45,20 @@ std::expected<FullUpdates, std::string> FullUpdates::Resolve() {
   return updates;
 }
 
-void FullUpdates::RequestAll() const {
+void FullUpdates::Request(uint64_t slots) const {
   // No server runs between worlds.
   const auto* server = static_cast<const std::byte*>(*server_);
   if (!server) {
     return;
   }
 
-  // Clear each client's delta tick once its snapshot job is done.
+  // Clear each named client's delta tick once its snapshot job is done.
   const auto count = ReadAt<int32_t>(server, kClientCountOffset);
   const auto* clients = ReadAt<std::byte* const*>(server, kClientsOffset);
   for (int32_t index = 0; index < count; ++index) {
     auto* client = clients[index];
-    if (!client) {
+    // The list holds each client at its player slot.
+    if (!client || !IsPlayerSlot(index) || ((slots >> index) & 1) == 0) {
       continue;
     }
     const auto* table = ReadAt<void* const*>(client);
