@@ -12,9 +12,8 @@ import (
 )
 
 // TestGameLink walks two guests through admission to one game server, checks
-// that the server sees each as its own client, then refuses an admission the
-// host closes, cancels one the host never answers, and ends a game that goes
-// quiet.
+// that the server sees each as its own client, and ends one whose host link
+// closes.
 func TestGameLink(t *testing.T) {
 	// Run a game server that answers each packet to its sender.
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -53,37 +52,55 @@ func TestGameLink(t *testing.T) {
 	if err := first.Wait(); !errors.Is(err, ErrLinkLost) {
 		t.Fatalf("closed host link: %v", err)
 	}
+}
 
-	// A host that no longer runs the generation closes the stream, which
-	// refuses the session.
+// TestAdmissionRefused checks that a host that no longer runs the generation
+// refuses the session by closing the stream.
+func TestAdmissionRefused(t *testing.T) {
+	// Close the stream once the request has arrived.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	refused, closer := net.Pipe()
+	defer refused.Close()
 	go func() {
 		_, _ = io.ReadFull(closer, make([]byte, 8))
 		closer.Close()
 	}()
+
+	// The guest reads that as a refusal.
 	if err := requestAdmission(ctx, refused, 42); !errors.Is(err, ErrRefused) {
 		t.Fatalf("closed admission: %v", err)
 	}
-	refused.Close()
+}
 
-	// A guest whose host never answers stops when its caller cancels.
-	pending, cancelPending := context.WithCancel(ctx)
+// TestAdmissionCanceled checks that a guest whose host never answers stops
+// when its caller cancels.
+func TestAdmissionCanceled(t *testing.T) {
+	// Ask a host that will not answer.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	guest, host := net.Pipe()
 	defer guest.Close()
 	defer host.Close()
-
-	// Cancel once the host has the request but has not answered.
 	done := make(chan error, 1)
-	go func() { done <- requestAdmission(pending, guest, 42) }()
+	go func() { done <- requestAdmission(ctx, guest, 42) }()
+
+	// Cancel once the host has the request.
 	if _, err := io.ReadFull(host, make([]byte, 8)); err != nil {
 		t.Fatal(err)
 	}
-	cancelPending()
+	cancel()
 	if err := <-done; !errors.Is(err, context.Canceled) {
 		t.Fatalf("pending admission: %v", err)
 	}
+}
 
-	// An arrived game that stops sending leaves; one still sending stays.
+// TestQuietGameLeaves checks that a game that stops sending leaves, and that
+// one still sending stays.
+func TestQuietGameLeaves(t *testing.T) {
+	// Watch a game that has sent nothing yet.
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	local := &arrivalStream{sent: make(chan struct{}), arrived: make(chan struct{})}
 	left := make(chan struct{})
 	go local.watchQuiet(ctx, 50*time.Millisecond, func() { close(left) })
