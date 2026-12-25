@@ -350,7 +350,11 @@ class MODLOCK_API PawnObserver {
                                                           ModifyCurrency modify);
 
   // ResetStartingSouls replaces the current build through native hero reset and
-  // applies the exact starting wallet through native currency progression.
+  // applies the exact starting wallet through native currency progression. A
+  // level counts the wallet and the spent souls less the game's starting gold,
+  // which the reset leaves in the wallet. When souls is less than that, the
+  // starting gold is booked as spent, so that souls count toward the level in
+  // full.
   std::expected<Sample, std::string> ResetStartingSouls(int32_t slot, int32_t souls,
                                                         ModifyCurrency modify, ResetHeroPawn reset);
 

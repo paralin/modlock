@@ -106,7 +106,7 @@ TEST(PawnObserver, PrepareResolvesBeforeAnyPlayerArrives) {
   EXPECT_EQ(layouts, 1);
 }
 
-TEST(PawnObserver, ResetsStartingEconomyBeforeGrantingHigherLowerAndZeroBudgets) {
+TEST(PawnObserver, ResetsStartingEconomyBeforeGrantingTheBudget) {
   // Seat a player with a controller and a hero pawn.
   Fixture fixture;
   fixture.occupied = true;
@@ -160,7 +160,7 @@ TEST(PawnObserver, ResetsStartingEconomyBeforeGrantingHigherLowerAndZeroBudgets)
   };
 
   // Each budget resets the wallet, then grants up to it.
-  for (int32_t souls : {20000, 40000, 10000, 0}) {
+  for (int32_t souls : {20000, 40000, 10000, 500}) {
     auto result = observer.ResetStartingSouls(0, souls, grant, reset);
     ASSERT_TRUE(result) << result.error();
     EXPECT_EQ((*result->currencies)[0], souls);
@@ -188,6 +188,76 @@ TEST(PawnObserver, ResetsStartingEconomyBeforeGrantingHigherLowerAndZeroBudgets)
   EXPECT_FALSE(observer.ResetStartingSouls(0, 20000, grant, reconnect));
   EXPECT_EQ(grants, 4u);
   active_fixture = nullptr;
+}
+
+TEST(PawnObserver, ResetCountsSoulsInFullBelowTheStartingGold) {
+  // Seat a player with a hero pawn whose wallet and spent souls are observed.
+  Fixture fixture;
+  fixture.occupied = true;
+  PlacedPawn placed{fixture};
+  Instance& pawn = placed.entity;
+  const uint32_t hero = 14;
+  std::memcpy(pawn.data() + kHeroField, &hero, sizeof(hero));
+  pawn[kTeamField] = 2;
+  auto seams = SeamsFor(fixture);
+  seams.layout = []() -> std::expected<EntityLayout, std::string> {
+    auto layout = FixtureLayout();
+    layout.currencies = 0x80;
+    layout.spent_souls = 0xa0;
+    return layout;
+  };
+  seams.ability_layout = []() -> std::expected<modlock::gameinterop::AbilityLayout, std::string> {
+    return modlock::gameinterop::AbilityLayout{};
+  };
+  PawnObserver observer{std::move(seams)};
+
+  // A reset clears the spent souls and leaves the starting gold.
+  static int32_t starting_gold;
+  const auto reset = +[](void* entity, bool) -> int64_t {
+    const std::array<int32_t, 3> wallet{starting_gold, 0, 0};
+    const int32_t spent = 0;
+    std::memcpy(static_cast<unsigned char*>(entity) + 0x80, wallet.data(), sizeof(wallet));
+    std::memcpy(static_cast<unsigned char*>(entity) + 0xa0, &spent, sizeof(spent));
+    return 0;
+  };
+
+  // The game books every loss but a death's as spent.
+  const auto modify = +[](void* entity, uint32_t, int32_t amount, uint32_t source, uint8_t, uint8_t,
+                          uint8_t, void*, void*) {
+    auto* bytes = static_cast<unsigned char*>(entity);
+    int32_t balance, spent;
+    std::memcpy(&balance, bytes + 0x80, sizeof(balance));
+    std::memcpy(&spent, bytes + 0xa0, sizeof(spent));
+    balance += amount;
+    spent += amount < 0 && source != 9 ? -amount : 0;
+    std::memcpy(bytes + 0x80, &balance, sizeof(balance));
+    std::memcpy(bytes + 0xa0, &spent, sizeof(spent));
+  };
+
+  // Each case names the starting gold, the souls asked for, and the spent
+  // souls that leave the hero at the right level.
+  struct Case {
+    int32_t starting_gold, souls, spent;
+  };
+
+  for (const Case& each : {
+           Case{50000, 6400, 50000},
+           Case{50000, 32000, 50000},
+           Case{50000, 12800, 50000},
+           Case{50000, 0, 50000},
+           Case{600, 599, 600},
+           Case{600, 600, 0},
+           Case{600, 6400, 0},
+           Case{0, 6400, 0},
+           Case{0, 0, 0},
+       }) {
+    SCOPED_TRACE(testing::Message() << each.souls << " souls over " << each.starting_gold);
+    starting_gold = each.starting_gold;
+    const auto result = observer.ResetStartingSouls(0, each.souls, modify, reset);
+    ASSERT_TRUE(result) << result.error();
+    EXPECT_EQ((*result->currencies)[0], each.souls);
+    EXPECT_EQ(result->spent_souls, each.spent);
+  }
 }
 
 TEST(PawnObserver, HoldLevelSoulsMovesTheHeroIntoTheLevelsBand) {
