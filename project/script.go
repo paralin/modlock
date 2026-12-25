@@ -175,6 +175,14 @@ func (p *Project) buildRelease(ctx context.Context, library, tsgo string, output
 	if fallback == nil {
 		fallback = p.checkTwin(ctx, output, module, bundled)
 	}
+
+	// A canceled build keeps the previous one: scriptc was stopped, which does
+	// not mean that it cannot compile the mod.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	// Ship the module, or the bundle when the module failed.
 	if fallback == nil {
 		return p.writeBuild(module, nil, symbols, wasm.Manifest_RUNTIME_WASM, Entry, ScriptEntry)
 	}
