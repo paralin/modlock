@@ -80,7 +80,7 @@ void ServiceDesk::Post(const std::string& script, std::string payload, WasmReply
     }
     worker.reset();
     worker = std::make_unique<Worker>(mod_.host.runtime, std::move(module), script, mod_.Files(),
-                                      mod_.name + " worker " + script);
+                                      mod_.name + " worker " + script, mod_.log);
   }
   worker->Post(std::move(payload), std::move(reply));
 }

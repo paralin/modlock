@@ -183,6 +183,11 @@ bool WasmHost::Held(std::string_view mod) const {
   return plugin && (*plugin)->Held();
 }
 
+bool WasmHost::Busy(std::string_view mod) const {
+  const auto plugin = impl_->Find(mod);
+  return plugin && (*plugin)->Busy();
+}
+
 Result<> WasmHost::Restart(std::string_view mod, bool force) {
   MODLOCK_TRY(plugin, impl_->Find(mod));
   (*plugin)->RequestRestart(force);

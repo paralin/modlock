@@ -18,7 +18,7 @@ endfunction()
 
 # The cases that run built mods on their language runtimes, or a compiled step
 # module, against the host.
-set(mod_tests gameless_host host_fixtures step_module wasm_host wasm_instance)
+set(mod_tests gameless_host host_fixtures step_module wasm_host wasm_instance wasm_mod_log)
 list(TRANSFORM mod_tests REPLACE "(.+)" "${CMAKE_CURRENT_SOURCE_DIR}/tests/\\1_test.cc")
 
 # modlock_tests holds the other cases, which need only the SDK. It compiles the
@@ -60,7 +60,7 @@ foreach(source IN ITEMS control/control.pb control_link fixtures score_connectio
   list(APPEND mod_test_sources src/host_app/${source}.cc)
 endforeach()
 foreach(source IN ITEMS players/attendance players/controller_table players/player_scope
-    runtime/instance runtime/module_cache runtime/runtime runtime/stack_samples)
+    runtime/instance runtime/mod_log runtime/module_cache runtime/runtime runtime/stack_samples)
   list(APPEND mod_test_sources src/wasm/${source}.cc)
 endforeach()
 modlock_add_tests(modlock_mod_tests ${mod_tests} ${mod_test_sources})

@@ -1,10 +1,10 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -35,6 +35,10 @@ class ControllerTable {
   // deadline covers that gap at round trips up to about 150 milliseconds, so
   // stale means the link stopped, not that QUIC is recovering a packet.
   static constexpr std::chrono::milliseconds kDeadline{500};
+
+  // kMaxDevices is the most devices a stream holds. A client that names more
+  // keeps the first ones until it removes some.
+  static constexpr size_t kMaxDevices = 64;
 
   using Clock = std::chrono::steady_clock;
 
@@ -103,6 +107,13 @@ class ControllerTable {
 
   // ApplyFrame applies one frame of stream's epoch.
   static void ApplyFrame(Stream& stream, const controllers::ControllerFrame& frame);
+
+  // KeepListed detaches every device frame does not list, or lists as removed.
+  static void KeepListed(Stream& stream, const controllers::ControllerFrame& frame);
+
+  // Keep replaces the kept state of state's device, and hands its presses and
+  // releases to every watcher.
+  static void Keep(Stream& stream, const controllers::ControllerState& state);
 
   // Drop forgets stream's copy and every unread edge.
   static void Drop(Stream& stream);

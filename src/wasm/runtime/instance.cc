@@ -81,10 +81,18 @@ std::optional<std::span<uint8_t>> CallerBytes(wasmtime::Caller& caller, uint32_t
 
 }  // namespace
 
-Instance::Instance(Runtime& runtime, const Limits& limits, HostCall host_call)
+template <bool Error>
+ptrdiff_t PrintBytes(void* data, const unsigned char* bytes, size_t size) {
+  (*static_cast<const Instance::Print*>(data))(
+      Error, std::string_view(reinterpret_cast<const char*>(bytes), size));
+  return static_cast<ptrdiff_t>(size);
+}
+
+Instance::Instance(Runtime& runtime, const Limits& limits, HostCall host_call, Print print)
     : runtime_(runtime),
       limits_(limits),
       host_call_(std::move(host_call)),
+      print_(std::move(print)),
       store_(runtime.Engine()) {
   // Bound linear memory, table elements, instances, tables and memories so a
   // mod cannot exceed limits_.memory_bytes via multiple linear memories or
@@ -114,8 +122,10 @@ Instance::Instance(Runtime& runtime, const Limits& limits, HostCall host_call)
 Instance::~Instance() = default;
 
 Result<std::unique_ptr<Instance>> Instance::Load(Runtime& runtime, std::span<const uint8_t> module,
-                                                 const Limits& limits, HostCall host_call) {
-  std::unique_ptr<Instance> instance(new Instance(runtime, limits, std::move(host_call)));
+                                                 const Limits& limits, HostCall host_call,
+                                                 Print print) {
+  std::unique_ptr<Instance> instance(
+      new Instance(runtime, limits, std::move(host_call), std::move(print)));
   MODLOCK_CHECK(instance->Instantiate(module));
   return instance;
 }
@@ -127,8 +137,13 @@ Result<> Instance::Instantiate(std::span<const uint8_t> module) {
 
   // Give the mod standard output and error and nothing else from WASI.
   wasmtime::WasiConfig wasi;
-  wasi.inherit_stdout();
-  wasi.inherit_stderr();
+  if (print_) {
+    wasi_config_set_stdout_custom(wasi.capi(), PrintBytes<false>, &print_, nullptr);
+    wasi_config_set_stderr_custom(wasi.capi(), PrintBytes<true>, &print_, nullptr);
+  } else {
+    wasi.inherit_stdout();
+    wasi.inherit_stderr();
+  }
   if (auto set = store_.context().set_wasi(std::move(wasi)); !set) {
     return std::unexpected("cannot configure WASI: " + set.err().message());
   }

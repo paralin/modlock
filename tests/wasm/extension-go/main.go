@@ -7,15 +7,18 @@
 // payload names and whose "command" runs a server command; the probe service,
 // which makes the calls a host's call profile must count: an allowed and a
 // refused console command, a refused file name, more distinct files than the
-// profile keeps, and a method the host does not have; and the crash service,
-// which panics and so stops the mod; and the later service, whose "start"
-// starts a call to the service, method and payload its payload names,
-// separated by "|", with a timeout in milliseconds after them, and whose
-// "ended" lists the calls that ended so far, one line each.
+// profile keeps, and a method the host does not have; the crash service, which
+// panics and so stops the mod; the flood service, whose "log" logs as many
+// bytes as its payload says, in lines of 1000, and whose "print" writes them to
+// standard error; and the later service, whose "start" starts a call to the
+// service, method and payload its payload names, separated by "|", with a
+// timeout in milliseconds after them, and whose "ended" lists the calls that
+// ended so far, one line each.
 package main
 
 import (
 	"errors"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -86,6 +89,21 @@ func init() {
 				ended = append(ended, parts[2]+" "+string(reply))
 			}
 		})
+		return nil, nil
+	})
+	mod.Serve("flood", func(method string, payload []byte) ([]byte, error) {
+		size, err := strconv.Atoi(string(payload))
+		if err != nil {
+			return nil, err
+		}
+		line := strings.Repeat("x", 1000)
+		for range size / len(line) {
+			if method == "print" {
+				_, _ = os.Stderr.WriteString(line + "\n")
+			} else {
+				mod.Log(line)
+			}
+		}
 		return nil, nil
 	})
 	mod.Serve("crash", func(string, []byte) ([]byte, error) {

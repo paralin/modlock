@@ -19,6 +19,7 @@
 #include "wasm/players/player_scope.h"
 #include "wasm/runtime/build.h"
 #include "wasm/runtime/game.h"
+#include "wasm/runtime/mod_log.h"
 #include "wasm/runtime/instance.h"
 #include "wasm/runtime/runtime.h"
 #include "wasm/ui/ui.h"
@@ -79,6 +80,18 @@ struct Mods {
   // every mod without its own, and roles_revision counts their changes.
   std::map<std::string, players::RolesTable, std::less<>> roles;
   uint64_t roles_revision = 0;
+  // logs holds each build's log budget by slug for the life of the host.
+  std::map<std::string, std::shared_ptr<ModLog>, std::less<>> logs;
+
+  // Log returns the log budget for slug, creating it on first use.
+  std::shared_ptr<ModLog> Log(const std::string& slug) {
+    auto& log = logs[slug];
+    if (!log) {
+      log = std::make_shared<ModLog>();
+    }
+    return log;
+  }
+
   // languages maps each player slot to its normalized BCP-47 language tag
   // reported via modlocklang (defaulting to "en"), and languages_revision
   // counts their changes.
@@ -116,6 +129,8 @@ struct LoadedMod {
   const std::string slug;
   // engine outlives the mod; the host owns it.
   EngineHost* const engine;
+  // log bounds what this build adds to the server log.
+  std::shared_ptr<ModLog> log;
   // events delivers events to the running instance.
   ModClient events;
   // build is the running build, and instance runs it, or is null while the

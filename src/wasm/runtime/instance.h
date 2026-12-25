@@ -71,6 +71,7 @@ class Instance {
   // HostCall answers one call from the mod. It runs inside Deliver or Load on
   // the calling thread.
   using HostCall = std::function<Reply(const Call&)>;
+  using Print = std::function<void(bool error, std::string_view bytes)>;
 
   ~Instance();
   Instance(const Instance&) = delete;
@@ -84,7 +85,8 @@ class Instance {
   [[nodiscard]] static Result<std::unique_ptr<Instance>> Load(Runtime& runtime,
                                                               std::span<const uint8_t> module,
                                                               const Limits& limits,
-                                                              HostCall host_call);
+                                                              HostCall host_call,
+                                                              Print print = {});
 
   // Deliver hands call to the mod and returns its reply, within
   // limits.start_budget for the Start event and limits.event_budget for any
@@ -115,7 +117,7 @@ class Instance {
   [[nodiscard]] profile::SlowFrame Describe() const;
 
  private:
-  Instance(Runtime& runtime, const Limits& limits, HostCall host_call);
+  Instance(Runtime& runtime, const Limits& limits, HostCall host_call, Print print);
 
   Result<> Instantiate(std::span<const uint8_t> module);
   static Result<> DefinePoll(wasmtime::Linker& linker);
@@ -183,6 +185,7 @@ class Instance {
   std::shared_ptr<const wasmtime::Module> module_;
   Limits limits_;
   HostCall host_call_;
+  Print print_;
   // store_ owns the instance, its memory and its WASI state.
   wasmtime::Store store_;
   std::optional<wasmtime::Memory> memory_;

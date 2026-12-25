@@ -180,63 +180,71 @@ void ControllerTable::ApplyFrame(Stream& stream, const controllers::ControllerFr
     return;
   }
 
-  // A full frame replaces the devices, and the edges of those it no longer
-  // lists; a change frame removes the detached ones.
-  if (frame.full()) {
-    std::set<uint32_t> listed;
-    for (const auto& info : frame.added()) {
-      listed.insert(info.id());
-    }
-    std::erase_if(stream.devices, [&](const auto& entry) { return !listed.contains(entry.first); });
-    for (auto& [watcher, entry] : stream.watchers) {
-      std::erase_if(entry.edges,
-                    [&](const auto& device) { return !listed.contains(device.first); });
-    }
-  }
-  for (const auto id : frame.removed()) {
-    stream.devices.erase(id);
-    for (auto& [watcher, entry] : stream.watchers) {
-      entry.edges.erase(id);
-    }
-  }
-
-  // Describe the attached devices.
+  // Attach the new devices, detach the others, and keep each changed state.
+  KeepListed(stream, frame);
   for (const auto& info : frame.added()) {
+    if (stream.devices.size() == kMaxDevices && !stream.devices.contains(info.id())) {
+      continue;
+    }
     auto& device = stream.devices[info.id()];
     *device.mutable_info() = info;
     device.mutable_state()->set_id(info.id());
   }
-
-  // Keep each changed state, and hand its edges to every watcher.
   for (const auto& state : frame.changed()) {
-    const auto device = stream.devices.find(state.id());
-    if (device == stream.devices.end()) {
-      continue;
-    }
-    for (auto& [watcher, entry] : stream.watchers) {
-      auto& unread = entry.edges[state.id()];
-      Append(unread.pressed, state.pressed());
-      Append(unread.released, state.released());
-      for (const auto button : state.gamepad().pressed()) {
-        unread.pad_pressed.push_back(static_cast<controllers::GamepadButton>(button));
-      }
-      for (const auto button : state.gamepad().released()) {
-        unread.pad_released.push_back(static_cast<controllers::GamepadButton>(button));
-      }
-    }
-    auto* kept = device->second.mutable_state();
-    *kept = state;
-    kept->clear_pressed();
-    kept->clear_released();
-    if (kept->has_gamepad()) {
-      kept->mutable_gamepad()->clear_pressed();
-      kept->mutable_gamepad()->clear_released();
-    }
+    Keep(stream, state);
   }
   stream.focused = frame.focused();
   stream.synced = true;
   stream.answer = controllers::CONTROLLER_STREAM_NONE;
   stream.reason.clear();
+}
+
+void ControllerTable::KeepListed(Stream& stream, const controllers::ControllerFrame& frame) {
+  // A full frame lists every device, and a change frame the detached ones.
+  std::set<uint32_t> added;
+  for (const auto& info : frame.added()) {
+    added.insert(info.id());
+  }
+  const std::set<uint32_t> removed(frame.removed().begin(), frame.removed().end());
+  const auto gone = [&](const auto& entry) {
+    return (frame.full() && !added.contains(entry.first)) || removed.contains(entry.first);
+  };
+
+  // Forget their devices, and the edges nobody has read.
+  std::erase_if(stream.devices, gone);
+  for (auto& [watcher, entry] : stream.watchers) {
+    std::erase_if(entry.edges, gone);
+  }
+}
+
+void ControllerTable::Keep(Stream& stream, const controllers::ControllerState& state) {
+  const auto device = stream.devices.find(state.id());
+  if (device == stream.devices.end()) {
+    return;
+  }
+
+  // Hand the edges to every watcher.
+  for (auto& [watcher, entry] : stream.watchers) {
+    auto& unread = entry.edges[state.id()];
+    Append(unread.pressed, state.pressed());
+    Append(unread.released, state.released());
+    for (const auto button : state.gamepad().pressed()) {
+      unread.pad_pressed.push_back(static_cast<controllers::GamepadButton>(button));
+    }
+    for (const auto button : state.gamepad().released()) {
+      unread.pad_released.push_back(static_cast<controllers::GamepadButton>(button));
+    }
+  }
+
+  // Keep the state without them.
+  auto* kept = device->second.mutable_state();
+  *kept = state;
+  kept->clear_pressed();
+  kept->clear_released();
+  if (kept->has_gamepad()) {
+    kept->mutable_gamepad()->clear_pressed();
+    kept->mutable_gamepad()->clear_released();
+  }
 }
 
 void ControllerTable::Drop(Stream& stream) {

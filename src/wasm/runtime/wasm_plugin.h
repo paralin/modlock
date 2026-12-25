@@ -63,6 +63,9 @@ class WasmPlugin final : public Plugin, private PluginCalls, private GameOwner {
   // Held reports whether the running instance keeps itself through reloads.
   bool Held() const { return held_; }
 
+  // Busy reports whether this mod's code or host work for it is on the stack.
+  bool Busy() const { return working_ > 0; }
+
   // Restarts is where the mod's restart stands.
   const RestartOffer& Restarts() const { return restart_; }
 
@@ -119,6 +122,15 @@ class WasmPlugin final : public Plugin, private PluginCalls, private GameOwner {
   void Stop() override;
 
  private:
+  // Working marks the plugin busy while on the stack.
+  struct Working {
+    WasmPlugin& plugin;
+    explicit Working(WasmPlugin& p) : plugin(p) { ++plugin.working_; }
+    ~Working() { --plugin.working_; }
+    Working(const Working&) = delete;
+    Working& operator=(const Working&) = delete;
+  };
+
   // Successor is an instance that waits until a deadline for the bots its
   // predecessor removed to leave, so it starts without seeing them as
   // players.
@@ -247,6 +259,8 @@ class WasmPlugin final : public Plugin, private PluginCalls, private GameOwner {
   std::optional<Successor> successor_;
   // sending_ is true while an event is delivered.
   bool sending_ = false;
+  bool halting_ = false;
+  int working_ = 0;
   // clock_error_ is the last reason the server clock could not be read, so
   // each new reason is logged once.
   std::string clock_error_;

@@ -17,17 +17,19 @@
 #include <expected>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "gtest/gtest.h"
 #include "wasm/players/attendance.h"
+#include "wasm/runtime/call_profile.h"
 #include "wasm/players/controller_table.h"
 #include "wasm/players/player_scope.h"
-#include "wasm/runtime/call_profile.h"
 
 namespace {
 
@@ -55,8 +57,13 @@ class Events final : public WasmHostObserver {
 
   void Held(std::string_view, bool held) override { seen.push_back(held ? "held" : "released"); }
 
-  // Halted keeps how many events came before each halt.
-  void Halted(std::string_view) override { halted.push_back(seen.size()); }
+  // Halted keeps how many events came before each halt, and runs on_halted.
+  void Halted(std::string_view) override {
+    halted.push_back(seen.size());
+    if (const auto run = on_halted) {
+      run();
+    }
+  }
 
   void Called(std::string_view mod, const modlock::wasm::profile::CallProfile& reported) override {
     if (mod == "extension-go") {
@@ -78,6 +85,7 @@ class Events final : public WasmHostObserver {
   // paths keeps the build path of each start, in order.
   std::vector<std::filesystem::path> paths;
   std::vector<size_t> halted;
+  std::function<void()> on_halted;
   modlock::wasm::profile::CallProfile calls;
 };
 
@@ -502,6 +510,32 @@ TEST(ControllerTable, KeepsEachWatchersPressesAndOnlyTheCurrentEpoch) {
   EXPECT_TRUE(read(start).empty());
 }
 
+TEST(ControllerTable, KeepsAtMostItsDeviceLimit) {
+  namespace controllers = modlock::wasm::controllers;
+  using Table = modlock::wasm::ControllerTable;
+  Table table;
+  int mod = 0;
+  table.Watch(&mod, 3, true);
+
+  // Name a new device in each frame, twice as many as the table keeps.
+  const auto now = Table::Clock::now();
+  google::protobuf::RepeatedPtrField<controllers::ControllerFrame> frames;
+  for (uint32_t id = 0; id < 2 * Table::kMaxDevices; ++id) {
+    auto* frame = frames.Add();
+    frame->set_epoch(1);
+    frame->set_full(id == 0);
+    frame->add_added()->set_id(id);
+  }
+  table.Apply(3, frames, false, now);
+
+  // Read back the first devices named.
+  google::protobuf::RepeatedPtrField<controllers::PlayerControllers> out;
+  table.Read(&mod, &out, now);
+  ASSERT_EQ(out.size(), 1);
+  EXPECT_EQ(out[0].controllers_size(), static_cast<int>(Table::kMaxDevices));
+  EXPECT_EQ(out[0].controllers(0).info().id(), 0u);
+}
+
 TEST(ControllerTable, WantCarriesTheNewestHeldBinding) {
   namespace controllers = modlock::wasm::controllers;
   modlock::wasm::ControllerTable table;
@@ -607,6 +641,77 @@ TEST(WasmHost, HeldModKeepsItsBuildUntilReleased) {
   (*plugin)->Stop();
   host.Unobserve(&events);
   std::filesystem::remove_all(builds);
+}
+
+// A service a mod calls can ask the host to replace or end that mod while the
+// mod waits for the answer. The host says the mod is busy, and a reload waits
+// for the next frame instead of freeing the running instance.
+TEST(WasmHost, AModInsideAHostCallIsBusyAndKeepsItsInstance) {
+  // Load two mods. The service the first one calls reloads it, and notes who
+  // is busy.
+  WasmHost host({});
+  std::vector<bool> busy;
+  host.Provide("shout",
+               [&](std::string_view, std::string_view method,
+                   std::string_view payload) -> std::expected<std::string, std::string> {
+                 busy = {host.Busy("extension-go"), host.Busy("second"), host.Busy("absent")};
+                 if (auto reloaded = host.Reload(EXTENSION_GO_WASM); !reloaded) {
+                   return std::unexpected(reloaded.error());
+                 }
+                 return std::string(method) + ":" + std::string(payload);
+               });
+  Events events;
+  host.Observe(&events);
+  auto plugin = host.Load(EXTENSION_GO_WASM, PluginContext{.check_only = true});
+  ASSERT_TRUE(plugin) << plugin.error();
+  ASSERT_TRUE((*plugin)->Start());
+  auto second = host.Load(EXTENSION_GO_WASM, PluginContext{.check_only = true}, "second");
+  ASSERT_TRUE(second) << second.error();
+  ASSERT_TRUE((*second)->Start());
+  EXPECT_FALSE(host.Busy("extension-go"));
+
+  // The running instance finishes its event, and only its mod was busy.
+  const auto answer = host.Call("extension-go", "echo", "say", "hi");
+  ASSERT_TRUE(answer) << answer.error();
+  EXPECT_EQ(*answer, "say:hi");
+  EXPECT_EQ(busy, (std::vector<bool>{true, false, false}));
+  EXPECT_FALSE(host.Busy("extension-go"));
+  EXPECT_EQ(events.seen, (std::vector<std::string>{"started", "started"}));
+
+  // The new build starts on the next frame.
+  (*plugin)->Tick();
+  EXPECT_EQ(events.seen.back(), "reloaded");
+  EXPECT_FALSE(host.Busy("extension-go"));
+  (*second)->Stop();
+  (*plugin)->Stop();
+  host.Unobserve(&events);
+}
+
+// A mod that stops tells the others, and one of them may reload it at once.
+// The new build waits for the next frame and is not lost with the old one.
+TEST(WasmHost, AModReloadedWhileItStopsStartsOnTheNextFrame) {
+  // Reload the mod from inside its own halt.
+  WasmHost host({});
+  host.Provide("shout", Shout);
+  Events events;
+  events.on_halted = [&] {
+    events.on_halted = nullptr;
+    EXPECT_TRUE(host.Reload(EXTENSION_GO_WASM));
+  };
+  host.Observe(&events);
+  auto plugin = host.Load(EXTENSION_GO_WASM, PluginContext{.check_only = true});
+  ASSERT_TRUE(plugin) << plugin.error();
+  ASSERT_TRUE((*plugin)->Start());
+  EXPECT_FALSE(host.Call("extension-go", "crash", "now", ""));
+  EXPECT_FALSE(events.on_halted);
+
+  // The next frame starts the new build.
+  (*plugin)->Tick();
+  const auto answer = host.Call("extension-go", "echo", "say", "hi");
+  ASSERT_TRUE(answer) << answer.error();
+  EXPECT_EQ(*answer, "SAY:HI");
+  (*plugin)->Stop();
+  host.Unobserve(&events);
 }
 
 TEST(WasmHost, StoppedModWaitsForRestart) {

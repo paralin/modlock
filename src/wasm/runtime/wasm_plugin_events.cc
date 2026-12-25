@@ -54,6 +54,7 @@ PingKind KindOf(gameinterop::NativePingFilter::Kind kind) {
 }  // namespace
 
 Result<Reply> WasmPlugin::Send(const wasm::Call& call) {
+  const Working working(*this);
   // Every event after Start sees the current players, which the report
   // before it carries; a nested event is refused, so it reports nothing. The
   // report's own events go without one.
@@ -233,6 +234,7 @@ bool WasmPlugin::Ping(const gameinterop::NativePingFilter::Ping& ping, uint64_t&
 }
 
 void WasmPlugin::Leave(int32_t slot, std::optional<int32_t> reason) {
+  const Working working(*this);
   // The mod hears the leave while the player's slot and hero still read.
   roster_.Leave(slot, reason, sending_);
   records_.Leave(slot);

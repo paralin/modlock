@@ -14,6 +14,7 @@
 #include "modlock/wasm_host.h"
 #include "try.h"
 #include "wasm/core/files.h"
+#include "wasm/runtime/mod_log.h"
 #include "wasm/runtime/runtime.h"
 
 namespace modlock::wasm {
@@ -47,7 +48,7 @@ class Worker {
   // runtime, and evaluates the file script of files. name labels its log
   // lines. runtime must outlive it.
   Worker(Runtime& runtime, ModuleSource module, std::string script, ModFiles files,
-         std::string name);
+         std::string name, std::shared_ptr<ModLog> log);
 
   // The destructor stops the request running within one epoch tick and
   // refuses the requests still waiting. A worker still reading its files or
@@ -82,6 +83,7 @@ class Worker {
   const std::string script_;
   const ModFiles files_;
   const std::string name_;
+  const std::shared_ptr<ModLog> log_;
 
   // mu_ guards queue_, failure_ and trapped_. A failed worker answers every
   // request with failure_; trapped_ says it failed on a request rather than

@@ -67,7 +67,8 @@ class MODLOCK_API WasmHostObserver {
   // newest build a reload brought, which path names.
   virtual void Started(std::string_view mod, const std::filesystem::path& path, bool reloaded) = 0;
 
-  // Logged carries one line the mod logged.
+  // Logged carries one line the mod logged, cut to 16 KiB. A mod that logs
+  // more than the server's log keeps has lines left out here too.
   virtual void Logged(std::string_view mod, std::string_view text) = 0;
 
   // Failed reports a mod that stopped, or whose restart failed. A reload that
@@ -196,6 +197,10 @@ class MODLOCK_API WasmHost {
   // Held reports whether the running mod named mod holds its build through
   // reloads and restarts.
   [[nodiscard]] bool Held(std::string_view mod) const;
+
+  // Busy reports whether the code of the running mod named mod, or work the
+  // host does for it, is running further up the stack.
+  [[nodiscard]] bool Busy(std::string_view mod) const;
 
   // Restart starts the running mod named mod again on its next frame, in a
   // new instance of its running build: every value its code kept is gone,

@@ -49,8 +49,9 @@ ModSet ModSet::FromEnvironment(const char* variable) {
 }
 
 void LoadedMod::Log(std::string_view text) const {
-  std::cerr << '[' << name << "] " << text << '\n';
-  Tell(&WasmHostObserver::Logged, text);
+  if (const auto kept = log->Line(name, text)) {
+    Tell(&WasmHostObserver::Logged, *kept);
+  }
 }
 
 WasmPlugin::WasmPlugin(Mods& host, std::string name, std::string slug, const PluginContext& context)
@@ -59,8 +60,9 @@ WasmPlugin::WasmPlugin(Mods& host, std::string name, std::string slug, const Plu
       args_(context.argv + std::min(context.argc, 1), context.argv + context.argc),
       mod_{.host = host,
            .name = std::move(name),
-           .slug = std::move(slug),
+           .slug = slug,
            .engine = context.engine,
+           .log = host.Log(slug),
            .events = ModClient([this](const wasm::Call& call) { return Send(call); })},
       game_(host.game, context.engine, *this, mod_.name),
       stand_in_(
@@ -88,10 +90,14 @@ WasmPlugin::~WasmPlugin() {
 }
 
 Result<std::unique_ptr<Instance>> WasmPlugin::Instantiate(std::span<const uint8_t> module) {
+  const Working working(*this);
   Limits limits;
   limits.sample_after = kFrameAllowance;
-  return Instance::Load(mod_.host.runtime, module, limits,
-                        [this](const wasm::Call& call) { return Call(call); });
+  return Instance::Load(
+      mod_.host.runtime, module, limits, [this](const wasm::Call& call) { return Call(call); },
+      [this](bool error, std::string_view bytes) {
+        mod_.log->Print(mod_.name, error ? std::cerr : std::cout, bytes);
+      });
 }
 
 void WasmPlugin::Attach(std::unique_ptr<Instance> instance, Build build) {
@@ -103,6 +109,7 @@ void WasmPlugin::Attach(std::unique_ptr<Instance> instance, Build build) {
 }
 
 bool WasmPlugin::Start() {
+  const Working working(*this);
   // The mod starts before it hears of any world: a world that is already
   // ready reaches it while it subscribes. Send has logged a failed start.
   if (!Begin(false)) {
@@ -206,6 +213,11 @@ Result<> WasmPlugin::Reload(Build build) {
     mod_.Log("the new build waits until the running one releases its hold");
     return {};
   }
+  if (sending_ || halting_) {
+    waiting_ = std::move(build);
+    return {};
+  }
+  mod_.log->Renew();
 
   // Load the new build first, so a broken one leaves the old one running.
   MODLOCK_TRY(instance, Instantiate(build.module));
@@ -286,6 +298,8 @@ void WasmPlugin::Hold(bool held) {
 }
 
 void WasmPlugin::Halt() {
+  const Working working(*this);
+  const bool nested = std::exchange(halting_, true);
   // The hold ends with the instance that took it, and its calls are reported
   // before the next build makes any. The game's own definitions come back,
   // and the next instance writes its build's changes again.
@@ -305,23 +319,24 @@ void WasmPlugin::Halt() {
 
   // Release the instance last, since the steps above may still reach it.
   mod_.instance.reset();
+  halting_ = nested;
 }
 
 void WasmPlugin::Stop() {
-  // Drop the waiting builds and the restart command.
-  waiting_.reset();
+  // Drop the build that would start next and the restart command.
   successor_.reset();
   restart_.Drop();
 
   // Stop the mod, hand on every player's metrics and drop the handoff state.
   world_.Reset();
   Halt();
+  waiting_.reset();
   records_.Stop();
 }
 
 void WasmPlugin::Failed(std::string_view error) {
-  std::cerr << '[' << mod_.name << "] " << error << '\n';
-  mod_.Tell(&WasmHostObserver::Failed, error);
+  const auto reason = mod_.log->Failure(mod_.name, error);
+  mod_.Tell(&WasmHostObserver::Failed, reason);
 }
 
 void WasmPlugin::World() {
@@ -374,6 +389,7 @@ void WasmPlugin::DeliverGameEvents() {
 }
 
 void WasmPlugin::Tick() {
+  const Working working(*this);
   // A build that waited for the hold's release replaces the running one
   // outside the mod's own calls.
   ui_.Expire();
