@@ -61,25 +61,75 @@ func (l *lowerer) line() int {
 	return bytes.Count(l.src[:min(l.pos, len(l.src))], []byte("\n")) + 1
 }
 
+// scan is what code remembers of the tokens it has copied, on which the
+// meaning of the next one depends.
+type scan struct {
+	// nested reports whether the code is inside an expression container or a
+	// template substitution.
+	nested bool
+	// depth is how many brackets are open.
+	depth int
+	// operand reports whether the last token ended an operand.
+	operand bool
+	// previous is the last token when it was a word, or empty.
+	previous string
+	// typesOnly reports whether the last import or export declaration names
+	// types only.
+	typesOnly bool
+}
+
+// module reports whether a string literal here is a module specifier: at the
+// top level, after import or from, in a declaration of more than types.
+func (s *scan) module() bool {
+	return !s.nested && s.depth == 0 && !s.typesOnly && (s.previous == "import" || s.previous == "from")
+}
+
+// expression reports whether a slash or an angle bracket here starts a
+// regular expression or an element: after an operand it is an operator.
+func (s *scan) expression() bool { return !s.operand }
+
+// word notes a word.
+func (s *scan) word(word string) {
+	switch {
+	case word == "import" || word == "export":
+		s.typesOnly = false
+	case word == "type" && (s.previous == "import" || s.previous == "export"):
+		s.typesOnly = true
+	}
+	s.operand, s.previous = !expressionKeywords[word], word
+}
+
+// value notes a literal or an element, each of which is an operand.
+func (s *scan) value() {
+	s.operand, s.previous = true, ""
+}
+
+// symbol notes one byte of punctuation.
+func (s *scan) symbol(c byte) {
+	s.previous = ""
+	switch c {
+	case '{', '(', '[':
+		s.depth++
+		s.operand = false
+	case '}', ')', ']':
+		s.depth--
+		s.operand = c != '}'
+	case '!':
+		// A non-null assertion leaves its operand an operand.
+	default:
+		s.operand = false
+	}
+}
+
 // code copies code to out until the end of the source or, when nested, the
 // unmatched closing brace of an expression container or template
 // substitution, which it leaves unread. It reports whether the code held any
 // token besides whitespace and comments.
-//
-// Whether a slash or an angle bracket starts a regular expression or an
-// element depends on the token before it: after an operand it is an operator.
-//
-// At the top level, it notes the word before each string literal, so a
-// module specifier after import or from is known, and whether the
-// declaration it is in imports or exports types only.
 func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
-	// Walk the tokens, keeping what the next one's meaning depends on.
-	depth, operand, tokens := 0, false, false
-	previous, typesOnly := "", false
+	s, tokens := &scan{nested: nested}, false
 	for l.pos < len(l.src) {
-		c := l.src[l.pos]
-
 		// Copy whitespace and comments, which change no state.
+		c := l.src[l.pos]
 		if isSpace(c) {
 			out.WriteByte(c)
 			l.pos++
@@ -93,77 +143,70 @@ func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
 		}
 
 		// End a nested expression at its unmatched closing brace.
-		if c == '}' && depth == 0 && nested {
+		if c == '}' && s.depth == 0 && nested {
 			return tokens, nil
 		}
 
-		// Copy one token, noting whether it ends an operand and, at the
-		// top level, the word it is.
+		// Copy one token.
 		tokens = true
-		word := ""
-		switch {
-		case c == '"' || c == '\'':
-			start := l.pos
-			if err := l.quoted(out); err != nil {
-				return tokens, err
-			}
-			if !nested && depth == 0 && (previous == "import" || previous == "from") && !typesOnly && l.unattributedJSON(start) {
-				out.WriteString(jsonAttribute)
-				l.attributed = true
-			}
-			operand = true
-		case c == '`':
-			if err := l.template(out); err != nil {
-				return tokens, err
-			}
-			operand = true
-		case c == '/' && !operand:
-			if err := l.regexp(out); err != nil {
-				return tokens, err
-			}
-			operand = true
-		case c == '<' && l.jsx && !operand && l.startsElement():
-			call, err := l.element()
-			if err != nil {
-				return tokens, err
-			}
-			out.WriteString(call)
-			operand = true
-		case c == '{' || c == '(' || c == '[':
-			depth++
-			out.WriteByte(c)
-			l.pos++
-			operand = false
-		case c == '}' || c == ')' || c == ']':
-			depth--
-			out.WriteByte(c)
-			l.pos++
-			operand = c != '}'
-		case isWordByte(c):
-			word = l.word()
-			out.WriteString(word)
-			operand = !expressionKeywords[word]
-			switch {
-			case word == "import" || word == "export":
-				typesOnly = false
-			case word == "type" && (previous == "import" || previous == "export"):
-				typesOnly = true
-			}
-		case c == '!' && operand:
-			// A non-null assertion leaves its operand an operand.
-			out.WriteByte(c)
-			l.pos++
-		default:
-			out.WriteByte(c)
-			l.pos++
-			operand = false
+		if err := l.token(out, s); err != nil {
+			return tokens, err
 		}
-		previous = word
 	}
 	if nested {
 		return tokens, errors.New("unclosed expression")
 	}
 	return tokens, nil
+}
+
+// token copies one token to out and notes it in s.
+func (l *lowerer) token(out *strings.Builder, s *scan) error {
+	// Copy a word or a byte of punctuation.
+	c := l.src[l.pos]
+	quote := c == '"' || c == '\'' || c == '`'
+	expression := s.expression() && (c == '/' || c == '<' && l.jsx && l.startsElement())
+	if !quote && !expression {
+		if isWordByte(c) {
+			word := l.word()
+			out.WriteString(word)
+			s.word(word)
+			return nil
+		}
+		out.WriteByte(c)
+		l.pos++
+		s.symbol(c)
+		return nil
+	}
+
+	// Copy a literal or lower an element, each of which is an operand.
+	module := s.module()
+	s.value()
+	switch c {
+	case '`':
+		return l.template(out)
+	case '/':
+		return l.regexp(out)
+	case '<':
+		call, err := l.element()
+		out.WriteString(call)
+		return err
+	default:
+		return l.text(out, module)
+	}
+}
+
+// text copies one string literal. When it is a module specifier that names a
+// JSON module and no attributes follow, text adds the JSON type attribute.
+func (l *lowerer) text(out *strings.Builder, module bool) error {
+	start := l.pos
+	if err := l.quoted(out); err != nil {
+		return err
+	}
+	if module && l.unattributedJSON(start) {
+		out.WriteString(jsonAttribute)
+		l.attributed = true
+	}
+	return nil
 }
 
 // expressionKeywords are the keywords an expression may follow, so a slash or

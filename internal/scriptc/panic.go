@@ -33,8 +33,19 @@ const (
 // message ends in the last: the instance never runs again after the trap, so
 // nothing reads what the call overwrites.
 func panicBody(hostCall uint32) *body {
-	// Test whether a nonempty message opens with 0x01.
+	// Each step reads the locals those before it set.
 	b := &body{locals: 5}
+	b.trimPanic()
+	b.placePanic()
+	b.copyPanic()
+	b.logPanic(hostCall)
+	return b
+}
+
+// trimPanic drops the message's opening 0x01 and what is past its longest
+// length.
+func (b *body) trimPanic() {
+	// Test whether a nonempty message opens with 0x01.
 	b.get(panicLength)
 	b.op(opIf, blockVoid)
 	b.get(panicMessage)
@@ -54,7 +65,11 @@ func panicBody(hostCall uint32) *body {
 	b.i32(maxPanic)
 	b.op(opI32LtU, opSelect)
 	b.set(panicLength)
+}
 
+// placePanic finds the page to build the call in, then where in it the
+// message's copy begins and ends.
+func (b *body) placePanic() {
 	// Grow a page for the call.
 	b.i32(1)
 	b.op(opMemoryGrow, 0)
@@ -91,7 +106,10 @@ func panicBody(hostCall uint32) *body {
 	b.get(panicAt, panicLength)
 	b.op(opI32Add)
 	b.set(panicEnd)
+}
 
+// copyPanic copies the message to its place, with its separators as spaces.
+func (b *body) copyPanic() {
 	// Loop over the message until every byte is copied.
 	b.op(opBlock, blockVoid, opLoop, blockVoid)
 	b.get(panicIndex, panicLength)
@@ -117,7 +135,11 @@ func panicBody(hostCall uint32) *body {
 	b.add(panicIndex, 1)
 	b.index(opBr, 0)
 	b.op(opEnd, opEnd)
+}
 
+// logPanic writes the Log call's fields before the message's copy, passes the
+// call to hostCall and traps.
+func (b *body) logPanic(hostCall uint32) {
 	// Write LogRequest.message's tag and length before the copy.
 	b.get(panicLength)
 	b.set(panicVarint)
@@ -141,7 +163,6 @@ func panicBody(hostCall uint32) *body {
 	b.op(opI32Sub)
 	b.index(opCall, hostCall)
 	b.op(opDrop, opUnreachable)
-	return b
 }
 
 // prepend moves the panic sink's cursor back one byte and stores c there.
