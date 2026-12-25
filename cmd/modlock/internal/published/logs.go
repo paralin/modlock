@@ -26,36 +26,41 @@ func LogsCommand() *cli.Command {
 			&cli.StringFlag{Name: "grep", Usage: "filter lines containing substring"},
 			&cli.BoolFlag{Name: "follow", Usage: "poll for new lines until interrupted"},
 		},
-		Action: func(c *cli.Context) error {
-			// Find the mod's reports.
-			svc, slug, err := openReports(c)
-			if err != nil {
-				return err
-			}
+		Action: showLogs,
+	}
+}
 
-			// Print the recent lines, then the new ones after each wait.
-			again := time.NewTicker(followEvery)
-			defer again.Stop()
-			var last int64
-			for {
-				resp, err := svc.Logs(c.Context, slug, c.String("lobby"), c.String("grep"))
-				if err != nil {
-					return err
-				}
-				if c.Bool("json") && !c.Bool("follow") {
-					return writeJSON(os.Stdout, resp)
-				}
-				last = printLogs(os.Stdout, resp.GetEntries(), last, c.Bool("json"))
-				if !c.Bool("follow") {
-					return nil
-				}
-				select {
-				case <-c.Context.Done():
-					return nil
-				case <-again.C:
-				}
-			}
-		},
+// showLogs prints the lines the command's flags choose, and with --follow the
+// new ones until interrupted.
+func showLogs(c *cli.Context) error {
+	// Find the mod's reports.
+	svc, slug, err := openReports(c)
+	if err != nil {
+		return err
+	}
+
+	// Print the recent lines, then the new ones after each wait.
+	//gostyle:timer external
+	again := time.NewTicker(followEvery)
+	defer again.Stop()
+	var last int64
+	for {
+		resp, err := svc.Logs(c.Context, slug, c.String("lobby"), c.String("grep"))
+		if err != nil {
+			return err
+		}
+		if c.Bool("json") && !c.Bool("follow") {
+			return writeJSON(os.Stdout, resp)
+		}
+		last = printLogs(os.Stdout, resp.GetEntries(), last, c.Bool("json"))
+		if !c.Bool("follow") {
+			return nil
+		}
+		select {
+		case <-c.Context.Done():
+			return nil
+		case <-again.C:
+		}
 	}
 }
 
