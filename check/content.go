@@ -217,12 +217,7 @@ var addonDigestPattern = regexp.MustCompile(`^[0-9a-f]{8}$`)
 // layout it loads for the life of the game, so changed content gets a new
 // name, while a release that changes only code keeps the addon the game
 // already loaded. A slug belongs to one mod.
-func Addon(manifest *wasm.Manifest) string {
-	if addon := manifest.GetContentAddon(); addon != "" {
-		return addon
-	}
-	return manifest.GetSlug() + "-" + manifest.GetVersion()
-}
+func Addon(manifest *wasm.Manifest) string { return manifest.AddonName() }
 
 // AddonName returns the content addon name of the mod slug whose content
 // sources have digest, the SHA-256 the build takes of them.
