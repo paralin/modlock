@@ -20,7 +20,7 @@ import (
 // quickjsSource is the QuickJS runtime's own source and the boundary it
 // includes, laid out as the runtime includes it.
 //
-//go:embed boundary.h quickjs/runtime.c
+//go:embed boundary.h quickjs/protobuf.h quickjs/runtime.c
 var quickjsSource embed.FS
 
 // quickjsRelease is the QuickJS-ng release the C++ build compiles, and its
@@ -41,7 +41,7 @@ func QuickJS(ctx context.Context) (string, error) {
 	// Name the build by the runtime's sources.
 	key := sha256.New()
 	key.Write([]byte(quickjsSum))
-	sources := []string{"boundary.h", "quickjs/runtime.c"}
+	sources := []string{"boundary.h", "quickjs/protobuf.h", "quickjs/runtime.c"}
 	for _, name := range sources {
 		data, err := quickjsSource.ReadFile(name)
 		if err != nil {

@@ -509,6 +509,7 @@ add_custom_command(OUTPUT ${quickjs_wasm}
     -D_GNU_SOURCE -I${quickjs_ng_SOURCE_DIR} -Wl,-z,stack-size=2097152
     -o ${quickjs_wasm} ${quickjs_sources}
   DEPENDS ${quickjs_sources} ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/boundary.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/internal/runtimes/quickjs/protobuf.h
   COMMENT "Compiling the QuickJS runtime")
 add_custom_target(quickjs_runtime ALL DEPENDS ${quickjs_wasm})
 install(FILES ${quickjs_wasm} DESTINATION ${CMAKE_INSTALL_BINDIR})

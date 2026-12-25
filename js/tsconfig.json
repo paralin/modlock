@@ -29,7 +29,8 @@
     "src/kit/index.ts",
     "src/quickjs.ts",
     "src/scriptc.ts",
-    "src/worker.ts"
+    "src/worker.ts",
+    "src/native-message.ts"
   ],
   "include": ["src/events/*.ts", "src/hud/*.ts", "src/kit/*.ts", "src/ui/*.ts"]
 }

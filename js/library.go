@@ -294,6 +294,10 @@ func moduleCache() string {
 	return filepath.Join(gopath, "pkg", "mod")
 }
 
+// nativeMessages has the bundles that run on QuickJS take their message types
+// from native-message.ts, which uses the runtime's protobuf codec.
+var nativeMessages = map[string]string{"@aptre/protobuf-es-lite/message": "./js/src/native-message.ts"}
+
 // builder is this file under the Modlock source. It holds Build, so its text
 // keys the cache and a change to the build rebuilds every cached library.
 const builder = "js/library.go"
@@ -421,8 +425,8 @@ func Build(ctx context.Context, source, out string) error {
 		name    string
 		options api.BuildOptions
 	}{
-		{"index.js", api.BuildOptions{EntryPoints: []string{"js/src/quickjs.ts"}, Format: api.FormatESModule, Target: api.ES2023}},
-		{Worker, api.BuildOptions{EntryPoints: []string{"js/src/worker.ts"}, Format: api.FormatESModule, Target: api.ES2023}},
+		{"index.js", api.BuildOptions{EntryPoints: []string{"js/src/quickjs.ts"}, Format: api.FormatESModule, Target: api.ES2023, Alias: nativeMessages}},
+		{Worker, api.BuildOptions{EntryPoints: []string{"js/src/worker.ts"}, Format: api.FormatESModule, Target: api.ES2023, Alias: nativeMessages}},
 		{"entities.js", api.BuildOptions{EntryPoints: []string{"js/src/entities.ts"}, Format: api.FormatESModule, Target: api.ES2023, External: []string{"modlock"}}},
 		{"console.js", api.BuildOptions{EntryPoints: []string{"js/src/console.ts"}, Format: api.FormatESModule, Target: api.ES2023, External: []string{"modlock"}}},
 		{Kit + "/index.js", api.BuildOptions{EntryPoints: []string{"js/src/kit/index.ts"}, Format: api.FormatESModule, Target: api.ES2023, External: []string{"modlock"}}},

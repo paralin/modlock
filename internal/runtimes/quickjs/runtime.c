@@ -5,8 +5,8 @@
 // bundle stores in __modlock.event, which returns the encoded Reply.
 //
 // The runtime adds what the bundle needs and QuickJS lacks: __modlock with the
-// host call, a log line and UTF-8 conversion, then TextEncoder, TextDecoder and
-// console built on them.
+// host call, a log line, UTF-8 conversion, a protobuf codec and a comparison of
+// plain data, then TextEncoder, TextDecoder and console built on them.
 //
 // It also samples the bundle's call stack for the host. While a call runs
 // slow, the host sets sample_due about every 10 ms. QuickJS polls its interrupt
@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "../boundary.h"
+#include "protobuf.h"
 #include "quickjs.h"
 
 // The bundle runs in one context for the instance's lifetime; a reload starts
@@ -249,6 +250,9 @@ static const JSCFunctionListEntry host_functions[] = {
     JS_CFUNC_DEF("encodeUtf8", 1, js_encode_utf8),
     JS_CFUNC_DEF("decodeUtf8", 1, js_decode_utf8),
     JS_CFUNC_DEF("equal", 3, js_equal),
+    JS_CFUNC_DEF("defineMessages", 1, js_define_messages),
+    JS_CFUNC_DEF("encodeMessage", 2, js_encode_message),
+    JS_CFUNC_DEF("decodeMessage", 2, js_decode_message),
 };
 
 // A stack sample is the top kSampleLines lines of QuickJS's backtrace, kept
