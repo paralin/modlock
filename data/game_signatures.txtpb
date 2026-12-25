@@ -22,7 +22,8 @@ signatures {
 signatures {
   id: "ability.create-and-register"
   modules: GAME_MODULE_SERVER
-  pattern: "4C 89 4C 24 20 53 56 57 41 54 41 55 48 83 EC ?? 49 8B D9 41 0F B7 F0 48 8B FA 4C 8B E9 48 85 D2 0F 84"
+  pattern: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 48 8B F1 49 8B D9 B9 05 00 00 00 41 0F B7 F8 E8 ?? ?? ?? ?? 48 8B 54 24 60 4C 8B CB 48 89 54 24 28 44 0F B7 C7 48 8B D0 C6 44 24 20 01 48 8B CE E8"
+  call_at: 0x3f
   shape: "void* CreateAbility(CCitadelAbilityComponent*, definition, uint16 slot, uint64 upgrade, bool, KeyValues3* extra)"
 }
 
