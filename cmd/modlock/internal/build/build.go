@@ -4,11 +4,13 @@ package build
 import (
 	"context"
 	"os"
+	"path/filepath"
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/game"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/project"
+	"github.com/paralin/modlock/session/host"
 )
 
 // Command checks and builds a mod project.
@@ -20,9 +22,10 @@ func Command(out *output.Printer) *cli.Command {
 		Description: "A script mod builds for QuickJS, which takes a moment. When its mod.json sets\n" +
 			"\"runtime\": \"RUNTIME_WASM\", publish compiles it with scriptc instead, and otherwise\n" +
 			"bundles and minifies it with Rolldown; --release builds that way here, to check the\n" +
-			"published build. A WebAssembly build ships only when it behaves as the QuickJS\n" +
-			"bundle does over a sandbox session; otherwise the build names the first difference\n" +
-			"and ships the bundle.",
+			"published build. The minified bundle builds only when it behaves as the plain\n" +
+			"bundle does over a sandbox session. A WebAssembly build ships only when it behaves\n" +
+			"as the QuickJS bundle does over the same session; otherwise the build names the\n" +
+			"first difference and ships the bundle.",
 		Flags: []cli.Flag{ReleaseFlag},
 		Action: func(c *cli.Context) error {
 			// Open and build the project.
@@ -49,6 +52,14 @@ func Project(ctx context.Context, out *output.Printer, opened *project.Project, 
 	out.Building(opened.Dir)
 	if opened.Stock == nil {
 		opened.Stock = game.Stock()
+	}
+
+	// Check a release on the host's interpreter where none can be built.
+	if opened.Interpreters == nil {
+		opened.Interpreters = func(ctx context.Context) (string, error) {
+			executable, err := host.Find(ctx, out.Version)
+			return filepath.Dir(executable), err
+		}
 	}
 	err := opened.Build(ctx, os.Stderr, mode)
 	out.Built(opened.Dir, err)

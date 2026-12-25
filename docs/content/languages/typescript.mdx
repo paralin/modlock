@@ -73,3 +73,11 @@ build makes the same host call, it receives the response QuickJS received.
 Consecutive server commands are compared as a set since their relative order
 does not affect game state. The equivalence check compiles QuickJS using
 `scriptc`'s bundled Zig toolchain once per `scriptc` version.
+
+`modlock build --release` runs the same session on the QuickJS bundle itself,
+against the one `modlock build` makes, because the two come from different
+bundlers. If the release bundle leaves out a call or never asks for an event the
+mod handles, the build stops and names what is missing. If a call only has
+different contents, the build prints a warning, since a release has other
+function and class names. The check ignores the text of log lines, since an
+error's stack differs between bundles.
