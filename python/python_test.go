@@ -49,17 +49,23 @@ func TestLibraryHoldsItsModules(t *testing.T) {
 	}
 }
 
-// TestInterface runs test_ui.py, which checks what modlock.ui sends the host.
-func TestInterface(t *testing.T) {
+// TestLibrary runs test_ui.py, which checks what modlock.ui sends the host, and
+// test_fields.py, which checks what the library reads and writes in fields.
+func TestLibrary(t *testing.T) {
 	// The library needs the Python that mods run on, or a newer one.
 	const version = "import sys; sys.exit(sys.version_info < (3, 14))"
 	if err := exec.Command("python3", "-c", version).Run(); err != nil {
 		t.Skipf("python3 is missing or older than 3.14: %v", err)
 	}
 
-	// Leave no bytecode beside the library.
-	out, err := exec.Command("python3", "-B", "-m", "unittest", "test_ui").CombinedOutput()
-	if err != nil {
-		t.Fatalf("%v\n%s", err, out)
+	// Each stands in for the runtime's bridge, so each runs by itself. Leave no
+	// bytecode beside the library.
+	for _, name := range []string{"test_ui", "test_fields"} {
+		t.Run(name, func(t *testing.T) {
+			out, err := exec.Command("python3", "-B", "-m", "unittest", name).CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+		})
 	}
 }
