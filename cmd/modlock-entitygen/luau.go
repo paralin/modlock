@@ -168,7 +168,7 @@ local function describe(className: string, base: string?, entries: { [string]: s
 				return { pitch = vector.x, yaw = vector.y, roll = vector.z }
 			end
 			if field.target ~= nil then
-				return if value == invalidHandle then nil else new(field.target, value :: number)
+				return new(field.target, value :: number)
 			end
 			return value
 		end,

@@ -136,9 +136,9 @@ def _read(entity: CEntityInstance, name: str) -> Any:
     if entry in _FIELD_TYPES:
         return read_field(entity.handle, owner, name, _field_type(entry))
     handle = read_field(entity.handle, owner, name, "handle")
-    if not isinstance(handle, int) or handle == _INVALID_HANDLE:
+    if not isinstance(handle, (int, float)):
         return None
-    return _CLASSES[entry](handle)
+    return _CLASSES[entry](int(handle))
 
 
 def _write(entity: CEntityInstance, name: str, value: Any) -> None:

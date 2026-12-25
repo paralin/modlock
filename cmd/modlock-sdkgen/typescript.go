@@ -71,6 +71,14 @@ function known<V, T>(values: readonly V[] | undefined, decode: (v: V) => T | und
   return out
 }
 
+/** noEntity is what the host reads for a handle that names no entity. */
+const noEntity = 0xffffffff
+
+/** fieldRead returns value, read as type, or undefined for a handle that names no entity. */
+function fieldRead(type: FieldType, value: FieldValue | undefined): FieldValue | undefined {
+  return type === 'handle' && value === noEntity ? undefined : value
+}
+
 /** reply encodes a successful Reply holding response. */
 function reply(response?: Uint8Array): Uint8Array {
   return wasmPb.Reply.toBinary({ response })
@@ -271,6 +279,9 @@ func (w *tsWriter) writeCall(c *call, indent string) error {
 	read := w.fromField(c.result, value)
 	if f := c.result; f.message != nil && !f.repeated && !f.optional && !f.message.isUnion() {
 		read = fmt.Sprintf("%s === undefined ? undefined : %s", value, w.fromValue(f, value))
+	}
+	if c.readAs != nil {
+		read = fmt.Sprintf("fieldRead(%s, %s)", c.readAs.name, read)
 	}
 
 	// Close the generated method and separate free functions.
