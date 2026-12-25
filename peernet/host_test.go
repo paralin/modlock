@@ -173,6 +173,12 @@ func TestHostHoldsItsLobby(t *testing.T) {
 	opened := make(chan *publish.DevLobbyOpen, 4)
 	applied := make(chan *control.ServiceResult, 4)
 	closed := make(chan websocket.StatusCode, 4)
+	broken := func(what string, err error) {
+		// The test ends while its last session still opens a lobby.
+		if ctx.Err() == nil {
+			t.Error(what, err)
+		}
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != AdmitPath && r.URL.Path != DevLobbyPath {
 			w.WriteHeader(http.StatusNotFound)
@@ -190,13 +196,13 @@ func TestHostHoldsItsLobby(t *testing.T) {
 		_, data, err := conn.Read(ctx)
 		open := &publish.DevLobbyOpen{}
 		if err != nil || open.UnmarshalVT(data) != nil {
-			t.Error("the lobby sent no request", err)
+			broken("the lobby sent no request", err)
 			return
 		}
 		opened <- open
 		data, err = (&publish.DevLobbyState{State: &publish.DevLobbyState_Url{Url: "/play?lobby=local"}, Setup: setup}).MarshalVT()
 		if err != nil || conn.Write(ctx, websocket.MessageBinary, data) != nil {
-			t.Error("the lobby took no answer", err)
+			broken("the lobby took no answer", err)
 			return
 		}
 		for {
@@ -213,6 +219,7 @@ func TestHostHoldsItsLobby(t *testing.T) {
 		}
 	}))
 	defer server.Close()
+	defer cancel()
 
 	// Run the peer and call it as a program on the PC does.
 	log := logrus.New()

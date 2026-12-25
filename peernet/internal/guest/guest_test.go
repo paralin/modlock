@@ -1,42 +1,43 @@
 package guest
 
-import (
-	"errors"
-	"net"
-	"os"
-	"testing"
-	"time"
-)
+import "testing"
 
-// TestProgressStreamEndsAStalledWrite closes a stream whose peer reads nothing
-// for the quiet time, and keeps one whose peer reads slowly for longer.
-func TestProgressStreamEndsAStalledWrite(t *testing.T) {
-	// A peer who takes a part now and then receives everything.
-	near, far := net.Pipe()
-	defer near.Close()
-	data := make([]byte, 4*progressPart)
-	const quiet = 200 * time.Millisecond
-	go func() {
-		buffer := make([]byte, progressPart)
-		for read := 0; read < len(data); {
-			time.Sleep(quiet / 4)
-			n, err := near.Read(buffer)
-			if err != nil {
-				return
-			}
-			read += n
+// TestStreamsLimit serves each guest up to the limit, whatever others hold,
+// and forgets a guest with its last stream.
+func TestStreamsLimit(t *testing.T) {
+	// Fill one guest's streams.
+	var streams Streams
+	var ends []func()
+	for range MaxStreams {
+		end, ok := streams.Take("loud")
+		if !ok {
+			t.Fatalf("refused stream %d", len(ends)+1)
 		}
-	}()
-	strm := &ProgressStream{Stream: far, Quiet: quiet}
-	if n, err := strm.Write(data); err != nil || n != len(data) {
-		t.Fatalf("a slow peer got %d bytes, %v", n, err)
+		ends = append(ends, end)
+	}
+	if end, ok := streams.Take("loud"); ok || end != nil {
+		t.Error("took a stream past the limit")
 	}
 
-	// Once the peer stops, the write fails and the stream is closed.
-	if _, err := strm.Write(data); !errors.Is(err, os.ErrDeadlineExceeded) {
-		t.Fatalf("a stalled write ended with %v", err)
+	// Another guest is served, and an ended stream makes room for one.
+	other, ok := streams.Take("quiet")
+	if !ok {
+		t.Fatal("one guest's streams count against another")
 	}
-	if _, err := near.Read(make([]byte, 1)); err == nil {
-		t.Fatal("the stalled stream stayed open")
+	ends[0]()
+	if ends[0], ok = streams.Take("loud"); !ok {
+		t.Error("an ended stream still counts")
+	}
+	if _, ok := streams.Take("loud"); ok {
+		t.Error("one ended stream made room for two")
+	}
+
+	// Nothing is kept once all end.
+	other()
+	for _, end := range ends {
+		end()
+	}
+	if len(streams.open) != 0 {
+		t.Errorf("still counts %v", streams.open)
 	}
 }

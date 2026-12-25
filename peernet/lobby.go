@@ -3,6 +3,7 @@ package peernet
 import (
 	"context"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/aperturerobotics/go-websocket"
@@ -58,6 +59,18 @@ func newLobby(s *Service, req *LobbyRequest, server *hostedServer, send func(*Ho
 		applied:  server.applied,
 		send:     send,
 		retry:    time.Second,
+	}
+}
+
+// start holds the lobby beside its session until ctx ends. The returned call
+// ends the session with end and waits for the lobby to close. Ending the
+// session first frees a lobby that waits for room to send.
+func (l *lobby) start(ctx context.Context, end context.CancelFunc) func() {
+	var closed sync.WaitGroup
+	closed.Go(func() { l.hold(ctx) })
+	return func() {
+		end()
+		closed.Wait()
 	}
 }
 
@@ -153,23 +166,9 @@ func (l *lobby) holdSocket(ctx context.Context, token string, answered func(*pub
 	}
 
 	// Read the service's later states until the socket closes.
-	states := make(chan *publish.DevLobbyState)
 	closed, lost := context.WithCancel(context.WithoutCancel(ctx))
 	defer lost()
-	go func() {
-		defer lost()
-		for {
-			state, err := readLobbyState(closed, conn)
-			if err != nil {
-				return
-			}
-			select {
-			case states <- state:
-			case <-closed.Done():
-				return
-			}
-		}
-	}()
+	states := readLobbyStates(closed, conn, lost)
 
 	// Ping it and pass on each state until either side closes it.
 	//gostyle:timer deadline
@@ -226,6 +225,27 @@ func (l *lobby) openSocket(ctx context.Context, token string) (*websocket.Conn, 
 		return nil, nil, err
 	}
 	return conn, state, nil
+}
+
+// readLobbyStates returns the states the service sends on conn. It reads
+// them until the socket closes or ctx ends, and then calls lost.
+func readLobbyStates(ctx context.Context, conn *websocket.Conn, lost func()) <-chan *publish.DevLobbyState {
+	states := make(chan *publish.DevLobbyState)
+	go func() {
+		defer lost()
+		for {
+			state, err := readLobbyState(ctx, conn)
+			if err != nil {
+				return
+			}
+			select {
+			case states <- state:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return states
 }
 
 // readLobbyState reads one DevLobbyState from conn.
