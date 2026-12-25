@@ -2,6 +2,8 @@ package scriptcbuild
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/paralin/modlock/internal/scriptc"
+	"github.com/paralin/modlock/js"
 	"github.com/pkg/errors"
 )
 
@@ -16,9 +19,10 @@ import (
 // below the directory that holds them all and the project, lowering each TSX
 // file into a TypeScript file. It returns the project's directory in the
 // mirror and a replacer that names mirrored files by their sources.
-func (s Source) mirrorSources(ctx context.Context, mirror string) (string, *strings.Replacer, error) {
+// It says in output when the build must compile every entity class.
+func (s Source) mirrorSources(ctx context.Context, mirror string, output io.Writer) (string, *strings.Replacer, error) {
 	// List the sources.
-	files, err := s.program(ctx)
+	files, packages, err := s.program(ctx)
 	if err != nil {
 		return "", nil, err
 	}
@@ -56,39 +60,105 @@ func (s Source) mirrorSources(ctx context.Context, mirror string) (string, *stri
 			names = append(names, filepath.Join(mirror, rel), file)
 		}
 	}
-	names = append(names, mirror, root)
 
 	// Locate the project in the mirror.
 	rel, err := filepath.Rel(root, project)
 	if err != nil {
 		return "", nil, errors.Wrap(err, "mirror the mod's sources")
 	}
-	return filepath.Join(mirror, rel), strings.NewReplacer(names...), nil
+	mirrored := filepath.Join(mirror, rel)
+
+	// Give the entry only the entity classes the sources use.
+	trimmed := filepath.Join(mirrored, entryDir, entitiesFile)
+	if err := s.trimEntities(slices.Concat(files, packages), trimmed, output); err != nil {
+		return "", nil, err
+	}
+	names = append(names, trimmed, s.entities(), mirror, root)
+	return mirrored, strings.NewReplacer(names...), nil
 }
 
-// program lists the program's own files: what tsgo lists, less the files in
-// node_modules and tsgo's own.
-func (s Source) program(ctx context.Context) ([]string, error) {
+// entitiesFile is the name of the library's entity module, and of the copy in
+// the entry's directory that holds only what the mod uses.
+const entitiesFile = "entities.ts"
+
+// entities returns the path of the library's entity module.
+func (s Source) entities() string {
+	return filepath.Join(s.Library, js.Scriptc, "js", "src", entitiesFile)
+}
+
+// trimEntities writes the library's entity module to target with only what
+// files, the program's sources and its packages', use of it. It writes nothing
+// when they don't use the module, and names in output the first file whose use
+// does not say which classes it takes.
+func (s Source) trimEntities(files []string, target string, output io.Writer) error {
+	// Find what they use.
+	var uses scriptc.EntityUses
+	var untraced string
+	for _, file := range files {
+		if filepath.Ext(file) == ".json" {
+			continue
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return errors.Wrap(err, "mirror the mod's sources")
+		}
+		if err := uses.Add(data, strings.HasSuffix(file, ".tsx")); err != nil {
+			return errors.Wrapf(err, "prepare %s for scriptc", file)
+		}
+		if untraced == "" && uses.Untraced() {
+			untraced = file
+		}
+	}
+	if !uses.Any() {
+		return nil
+	}
+	if untraced != "" {
+		_, _ = fmt.Fprintf(output, "%s uses modlock/entities without naming each class or designer name, so the build compiles every entity class it could mean, which takes far longer\n", untraced)
+	}
+
+	// Write the module with that alone.
+	module, err := os.ReadFile(s.entities())
+	if err != nil {
+		return errors.Wrap(err, "read the library's entity classes")
+	}
+	if module, err = scriptc.TrimEntities(module, &uses); err != nil {
+		return errors.Wrap(err, "trim the library's entity classes")
+	}
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return errors.Wrap(err, "mirror the mod's sources")
+	}
+	return errors.Wrap(os.WriteFile(target, module, 0o644), "mirror the mod's sources")
+}
+
+// program lists the program's own files and those of the packages it imports,
+// which are in node_modules. It leaves out tsgo's own and the library's.
+func (s Source) program(ctx context.Context) (files, packages []string, err error) {
 	// List every file.
 	list := exec.CommandContext(ctx, s.Tsgo, "--project", s.Dir, "--listFilesOnly")
 	list.Dir = s.Dir
 	listed, err := list.Output()
 	if err != nil {
-		return nil, errors.Wrap(err, "list the mod's sources")
+		return nil, nil, errors.Wrap(err, "list the mod's sources")
 	}
 
-	// Keep the mod's.
+	// Keep the mod's and its packages'.
 	tsgoDir := filepath.Dir(s.Tsgo)
-	var files []string
 	for line := range strings.Lines(string(listed)) {
 		line = strings.TrimSpace(line)
 		file := filepath.Clean(filepath.FromSlash(line))
-		if line == "" || inDir(file, tsgoDir) || slices.Contains(strings.Split(file, string(filepath.Separator)), "node_modules") {
+		if line == "" || inDir(file, tsgoDir) {
 			continue
 		}
-		files = append(files, file)
+		names := strings.Split(file, string(filepath.Separator))
+		at := slices.Index(names, "node_modules")
+		switch {
+		case at < 0:
+			files = append(files, file)
+		case at+1 < len(names) && names[at+1] != "modlock":
+			packages = append(packages, file)
+		}
 	}
-	return files, nil
+	return files, packages, nil
 }
 
 // mirrorFile copies file into mirror at rel, lowering TypeScript, and returns

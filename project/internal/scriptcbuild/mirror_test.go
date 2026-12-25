@@ -1,6 +1,8 @@
 package scriptcbuild
 
 import (
+	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -73,7 +75,7 @@ func TestMirrorSources(t *testing.T) {
 
 	// Mirror it.
 	mirror := t.TempDir()
-	dir, names, err := Source{Dir: project, Tsgo: tsgo}.mirrorSources(t.Context(), mirror)
+	dir, names, err := Source{Dir: project, Tsgo: tsgo}.mirrorSources(t.Context(), mirror, io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,6 +112,67 @@ func TestMirrorSources(t *testing.T) {
 	}
 }
 
+// TestMirrorTrimsEntities checks which classes the module that the entry's
+// configuration maps the entity module to holds, that the build says when it
+// keeps every class, and that a diagnostic names the library's own file.
+func TestMirrorTrimsEntities(t *testing.T) {
+	// A library with three classes, and a package that uses one of them.
+	library := t.TempDir()
+	writeTree(t, filepath.Dir(Source{Library: library}.entities()), map[string]string{
+		entitiesFile: "export class Own {}\n\nexport class Packaged {}\n\nexport class Unused {}\n",
+	})
+	const packaged = "import { Packaged } from 'modlock/entities'\nnew Packaged()\n"
+	for _, test := range []struct {
+		name, main, pack, want string
+		says                   bool
+	}{
+		{"a class", "import { Own } from 'modlock/entities'\nnew Own()\n", "", "Own", false},
+		{"a class of a package", "import 'pack'\n", packaged, "Packaged", false},
+		{"the module by name", "import * as entities from 'modlock/entities'\n", "", "Own Packaged Unused", true},
+		{"nothing", "export {}\n", "", "Own Packaged Unused", false},
+	} {
+		// Mirror the mod and write its entry.
+		project := t.TempDir()
+		writeTree(t, project, map[string]string{"main.ts": test.main, "node_modules/pack/index.ts": test.pack})
+		source := Source{Dir: project, Entry: "main.ts", Library: library, Tsgo: fakeTsgo(t,
+			filepath.Join(project, "main.ts")+"\n"+filepath.Join(project, "node_modules", "pack", "index.ts")+"\n", "0")}
+		var output strings.Builder
+		mirrored, names, err := source.mirrorSources(t.Context(), t.TempDir(), &output)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := filepath.Join(mirrored, entryDir)
+		if err := source.writeEntry(dir, nil); err != nil {
+			t.Fatal(err)
+		}
+		if says := strings.Contains(output.String(), "main.ts uses modlock/entities"); says != test.says {
+			t.Errorf("%s: the build says %q", test.name, &output)
+		}
+
+		// Read the module the configuration names.
+		data, err := os.ReadFile(filepath.Join(dir, "tsconfig.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var config tsConfig
+		if err := json.Unmarshal(data, &config); err != nil {
+			t.Fatal(err)
+		}
+		module := config.CompilerOptions.Paths["modlock/entities"][0]
+		held, err := os.ReadFile(module)
+		if err != nil {
+			t.Fatal(err)
+		}
+		classes := strings.NewReplacer("export class ", "", " {}", "").Replace(string(held))
+		if got := strings.Join(strings.Fields(classes), " "); got != test.want {
+			t.Errorf("%s compiles %q, want %q", test.name, got, test.want)
+		}
+		if got := names.Replace(module); got != source.entities() {
+			t.Errorf("%s: a diagnostic names %s, want %s", test.name, got, source.entities())
+		}
+	}
+}
+
 // TestMirrorSourcesFails checks that a type checker that fails, and a source
 // it lists that is gone, end the mirror.
 func TestMirrorSourcesFails(t *testing.T) {
@@ -118,7 +181,7 @@ func TestMirrorSourcesFails(t *testing.T) {
 		"list the mod's sources":   fakeTsgo(t, "", "1"),
 		"mirror the mod's sources": fakeTsgo(t, filepath.Join(project, "gone.ts")+"\n", "0"),
 	} {
-		_, _, err := Source{Dir: project, Tsgo: tsgo}.mirrorSources(t.Context(), t.TempDir())
+		_, _, err := Source{Dir: project, Tsgo: tsgo}.mirrorSources(t.Context(), t.TempDir(), io.Discard)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("got %v, want %q", err, want)
 		}
