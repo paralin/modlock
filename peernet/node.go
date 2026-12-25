@@ -88,6 +88,9 @@ func LoadKey(path string) (crypto.PrivKey, error) {
 	data, err := os.ReadFile(path)
 	if err == nil {
 		key, err := keypem.ParsePrivKeyPem(data)
+		if err == nil && key == nil {
+			err = errors.New("the file holds no key")
+		}
 		return key, errors.Wrapf(err, "read %s", filepath.Base(path))
 	}
 	if !errors.Is(err, os.ErrNotExist) {
