@@ -14,6 +14,24 @@ import type {
 } from './diff.js'
 import { fillLists } from './window.js'
 
+/**
+ * Equal compares two values as sameValue does: arrays and object literals by
+ * their entries, and everything else by identity. An object literal that sets
+ * the property named never equals only itself.
+ */
+export type Equal = (a: unknown, b: unknown, never: string) => boolean
+
+/**
+ * engine holds the comparison the runtime provides, if it has one. QuickJS's
+ * takes about a tenth of the time sameValue does.
+ */
+const engine: { equal?: Equal } = {}
+
+/** compareWith has every layout compare elements with equal. */
+export function compareWith(equal: Equal): void {
+  engine.equal = equal
+}
+
 /** Mark is where a layout's logs ended: places, nodes, extras and elements. */
 type Mark = [number, number, number, number]
 
@@ -195,6 +213,7 @@ export class Layout {
   same(next: UiElement, last: UiElement): boolean {
     // The same object matches, and so do elements sharing one props object.
     if (next === last) return true
+    if (engine.equal !== undefined) return engine.equal(next, last, 'speaking')
     if (next.type !== last.type || next.key !== last.key) return false
     if (next.props.speaking !== undefined) return false
     if (next.props === last.props) return true
@@ -263,7 +282,9 @@ function sameValue(layout: Layout, a: unknown, b: unknown): boolean {
   if (Array.isArray(a)) {
     if (!Array.isArray(b) || a.length !== b.length) return false
     for (let i = 0; i < a.length; i++) {
-      if (!sameValue(layout, a[i], b[i])) return false
+      const next: unknown = a[i]
+      const last: unknown = b[i]
+      if (next !== last && !sameValue(layout, next, last)) return false
     }
     return true
   }
@@ -296,7 +317,13 @@ function sameValue(layout: Layout, a: unknown, b: unknown): boolean {
   if (names.length !== Object.keys(right).length) return false
   for (let i = 0; i < names.length; i++) {
     const name = names[i]!
-    if (!sameValue(layout, left[name], right[name])) return false
+    const next = left[name]
+    const last = right[name]
+    if (next === last) {
+      if (next === undefined && !(name in right)) return false
+      continue
+    }
+    if (!sameValue(layout, next, last)) return false
   }
   return true
 }
