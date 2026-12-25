@@ -25,59 +25,67 @@ func lfsCommand(out *output.Printer) *cli.Command {
 		Usage: "keep this Git repository's LFS files, such as VPKs, in this PC's mod store",
 		Subcommands: []*cli.Command{
 			{
-				Name:  "setup",
-				Usage: "send this repository's LFS files to this PC's mod store instead of the Git remote",
-				Action: func(c *cli.Context) error {
-					// Point git-lfs at this executable's agent.
-					exe, err := os.Executable()
-					if err != nil {
-						return err
-					}
-					if _, err := git(c.Context, "lfs", "install", "--local", "--skip-repo"); err != nil {
-						return errors.Wrap(err, "install git-lfs in this repository")
-					}
-
-					// Run one agent per transfer: every upload writes the same
-					// object, so agents in parallel would only retry each other.
-					prefix := "lfs.customtransfer." + lfsAgentName + "."
-					for _, kv := range [][2]string{
-						{"lfs.standalonetransferagent", lfsAgentName},
-						{prefix + "path", filepath.Clean(exe)},
-						{prefix + "args", "lfs agent"},
-						{prefix + "concurrent", "false"},
-						{"lfs.sshtransfer", "never"},
-					} {
-						if _, err := git(c.Context, "config", "--local", kv[0], kv[1]); err != nil {
-							return errors.Wrap(err, "set "+kv[0])
-						}
-					}
-					out.Mark(output.Done, "LFS files go to this PC's mod store; git push sends the remote only their pointers")
-					return nil
-				},
+				Name:   "setup",
+				Usage:  "send this repository's LFS files to this PC's mod store instead of the Git remote",
+				Action: func(c *cli.Context) error { return setUpLFS(c.Context, out) },
 			},
 			{
 				Name:   "agent",
 				Usage:  "serve git-lfs transfers on stdin and stdout (git-lfs runs it)",
 				Hidden: true,
-				Action: func(c *cli.Context) error {
-					// git-lfs moves downloads into its own store, so they land
-					// on the repository's filesystem.
-					tmpDir, err := git(c.Context, "rev-parse", "--path-format=absolute", "--git-path", "lfs/tmp")
-					if err != nil {
-						return lfs.Refuse(os.Stdin, os.Stdout, err)
-					}
-
-					// Serve git-lfs through the daemon.
-					client, err := background.Connect(c.Context, out.Version)
-					if err != nil {
-						return lfs.Refuse(os.Stdin, os.Stdout, err)
-					}
-					defer client.Close()
-					return lfs.RunAgent(c.Context, client.RPC(), tmpDir, os.Stdin, os.Stdout)
-				},
+				Action: func(c *cli.Context) error { return serveLFS(c.Context, out.Version) },
 			},
 		},
 	}
+}
+
+// setUpLFS points the git-lfs of the repository in the working directory at
+// this executable's agent.
+func setUpLFS(ctx context.Context, out *output.Printer) error {
+	// Turn on git-lfs in the repository.
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if _, err := git(ctx, "lfs", "install", "--local", "--skip-repo"); err != nil {
+		return errors.Wrap(err, "install git-lfs in this repository")
+	}
+
+	// Run one agent per transfer: every upload writes the same
+	// object, so agents in parallel would only retry each other.
+	prefix := "lfs.customtransfer." + lfsAgentName + "."
+	for _, kv := range [][2]string{
+		{"lfs.standalonetransferagent", lfsAgentName},
+		{prefix + "path", filepath.Clean(exe)},
+		{prefix + "args", "lfs agent"},
+		{prefix + "concurrent", "false"},
+		{"lfs.sshtransfer", "never"},
+	} {
+		if _, err := git(ctx, "config", "--local", kv[0], kv[1]); err != nil {
+			return errors.Wrap(err, "set "+kv[0])
+		}
+	}
+	out.Mark(output.Done, "LFS files go to this PC's mod store; git push sends the remote only their pointers")
+	return nil
+}
+
+// serveLFS moves the files git-lfs asks for on standard input to and from the
+// store of the daemon of release version.
+func serveLFS(ctx context.Context, version string) error {
+	// git-lfs moves downloads into its own store, so they land
+	// on the repository's filesystem.
+	tmpDir, err := git(ctx, "rev-parse", "--path-format=absolute", "--git-path", "lfs/tmp")
+	if err != nil {
+		return lfs.Refuse(os.Stdin, os.Stdout, err)
+	}
+
+	// Serve git-lfs through the daemon.
+	client, err := background.Connect(ctx, version)
+	if err != nil {
+		return lfs.Refuse(os.Stdin, os.Stdout, err)
+	}
+	defer client.Close()
+	return lfs.RunAgent(ctx, client.RPC(), tmpDir, os.Stdin, os.Stdout)
 }
 
 // git runs git with args in the working directory and returns its output.

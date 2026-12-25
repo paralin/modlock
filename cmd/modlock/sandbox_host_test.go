@@ -61,11 +61,59 @@ func TestSandboxHostNeedsAHost(t *testing.T) {
 // and dev do with --sandbox-host: a fixture answers its service, a rebuilt mod
 // replaces it, and its records and settings keep across a restart.
 func TestSandboxHost(t *testing.T) {
+	// Its services answer, and its setting changes.
 	if os.Getenv("MODLOCK_HOST") == "" {
 		t.Skip("set MODLOCK_HOST to a modlock-host built for this system")
 	}
+	played := newSandboxHostProject(t)
+	played.start(t)
+	played.until(t, "joined")
+	played.send(t, "/count")
+	played.until(t, "v1 wins 1")
+	played.send(t, "/read")
+	played.until(t, `read {"key":"slide"}`)
+	played.send(t, "/fast")
+	played.send(t, "/pace")
+	played.until(t, "pace fast")
 
-	// Build the project, then keep its settings away from the user's own.
+	// A rebuilt mod replaces the running one.
+	writeTestFile(t, filepath.Join(played.project.Dir, "main.ts"), strings.ReplaceAll(sandboxHostMod, "v1 wins", "v2 wins"))
+	played.build(t)
+	if err := played.running.Reload(t.Context(), played.project.Output()); err != nil {
+		t.Fatal(err)
+	}
+	played.until(t, "started")
+	played.send(t, "/count")
+	played.until(t, "v2 wins 2")
+	played.stop(t)
+
+	// The next session reads what the first kept.
+	played.start(t)
+	played.until(t, "joined")
+	played.send(t, "/pace")
+	played.until(t, "pace fast")
+	played.send(t, "/count")
+	played.until(t, "v2 wins 3")
+	played.stop(t)
+}
+
+// sandboxHostProject is a mod project that plays in modlock-host.
+type sandboxHostProject struct {
+	// project is the mod's source, which has been built.
+	project *project.Project
+	// out reports the session, and logs holds what the mod logged with the
+	// host's own events.
+	out  *output.Printer
+	logs chan string
+	// running is the session under way.
+	running server.Server
+}
+
+// newSandboxHostProject builds sandboxHostMod and follows what it logs, with
+// its settings away from the user's own.
+func newSandboxHostProject(t *testing.T) *sandboxHostProject {
+	// Build the project.
+	t.Helper()
 	dir := t.TempDir()
 	writeTestFile(t, filepath.Join(dir, project.ManifestFile), sandboxHostManifest)
 	writeTestFile(t, filepath.Join(dir, "main.ts"), sandboxHostMod)
@@ -74,13 +122,11 @@ func TestSandboxHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	build := func() {
-		t.Helper()
-		if err := opened.Build(t.Context(), os.Stderr, project.Dev); err != nil {
-			t.Fatal(err)
-		}
-	}
-	build()
+	played := &sandboxHostProject{project: opened, logs: make(chan string, 256)}
+	played.build(t)
+
+	// Keep its settings in the test's own directory, and the game's files
+	// where they are.
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		t.Fatal(err)
@@ -89,88 +135,75 @@ func TestSandboxHost(t *testing.T) {
 	keepConfig(t)
 
 	// Follow what the mod logs.
-	logs := make(chan string, 256)
-	out := &output.Printer{Version: "dev", Brief: true}
-	out.Tap(func(event *modcli.Event) {
+	played.out = &output.Printer{Version: "dev", Brief: true}
+	played.out.Tap(func(event *modcli.Event) {
 		host := event.GetHost()
 		switch {
 		case host.GetLog() != nil:
-			logs <- host.GetLog().GetText()
+			played.logs <- host.GetLog().GetText()
 		case host.GetStarted() != nil:
-			logs <- "started"
+			played.logs <- "started"
 		case host.GetJoined() != nil:
-			logs <- "joined"
+			played.logs <- "joined"
 		case host.GetFailed() != nil:
-			logs <- "failed " + host.GetFailed().GetError()
+			played.logs <- "failed " + host.GetFailed().GetError()
 		}
 	})
-	until := func(want string) {
-		t.Helper()
-		var seen []string
-		limit := time.After(30 * time.Second)
-		for {
-			select {
-			case line := <-logs:
-				if line == want {
-					return
-				}
-				seen = append(seen, line)
-			case <-limit:
-				t.Fatalf("no %q in %q", want, seen)
+	return played
+}
+
+// build builds the project as it is now.
+func (p *sandboxHostProject) build(t *testing.T) {
+	t.Helper()
+	if err := p.project.Build(t.Context(), os.Stderr, project.Dev); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// start starts a session of the built mod.
+func (p *sandboxHostProject) start(t *testing.T) {
+	t.Helper()
+	running, err := startSandboxHost(t, p.out, p.project.Output())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.running = running
+}
+
+// send enters line as the player's command.
+func (p *sandboxHostProject) send(t *testing.T, line string) {
+	t.Helper()
+	in := &modcli.Input{Body: &modcli.Input_Command{Command: line}}
+	if note := p.running.Input(t.Context(), in); note != "" {
+		t.Fatal(note)
+	}
+}
+
+// until waits for the line want among the logs.
+func (p *sandboxHostProject) until(t *testing.T, want string) {
+	t.Helper()
+	var seen []string
+	limit := time.After(30 * time.Second)
+	for {
+		select {
+		case line := <-p.logs:
+			if line == want {
+				return
 			}
+			seen = append(seen, line)
+		case <-limit:
+			t.Fatalf("no %q in %q", want, seen)
 		}
 	}
-	send := func(running server.Server, line string) {
-		t.Helper()
-		in := &modcli.Input{Body: &modcli.Input_Command{Command: line}}
-		if note := running.Input(t.Context(), in); note != "" {
-			t.Fatal(note)
-		}
-	}
-	stop := func(running server.Server) {
-		t.Helper()
-		running.Stop()
-		if err := running.Wait(); err != nil {
-			t.Fatalf("the host did not end cleanly: %v", err)
-		}
-	}
+}
 
-	// Its services answer, and its setting changes.
-	first, err := startSandboxHost(t, out, opened.Output())
-	if err != nil {
-		t.Fatal(err)
+// stop ends the session, whose host must end cleanly.
+func (p *sandboxHostProject) stop(t *testing.T) {
+	t.Helper()
+	p.running.Stop()
+	if err := p.running.Wait(); err != nil {
+		t.Fatalf("the host did not end cleanly: %v", err)
 	}
-	until("joined")
-	send(first, "/count")
-	until("v1 wins 1")
-	send(first, "/read")
-	until(`read {"key":"slide"}`)
-	send(first, "/fast")
-	send(first, "/pace")
-	until("pace fast")
-
-	// A rebuilt mod replaces the running one.
-	writeTestFile(t, filepath.Join(dir, "main.ts"), strings.ReplaceAll(sandboxHostMod, "v1 wins", "v2 wins"))
-	build()
-	if err := first.Reload(t.Context(), opened.Output()); err != nil {
-		t.Fatal(err)
-	}
-	until("started")
-	send(first, "/count")
-	until("v2 wins 2")
-	stop(first)
-
-	// The next session reads what the first kept.
-	second, err := startSandboxHost(t, out, opened.Output())
-	if err != nil {
-		t.Fatal(err)
-	}
-	until("joined")
-	send(second, "/pace")
-	until("pace fast")
-	send(second, "/count")
-	until("v2 wins 3")
-	stop(second)
 }
 
 // startSandboxHost starts the mod built at mod as play --sandbox-host does.
@@ -193,23 +226,4 @@ func startSandboxHost(t *testing.T, out *output.Printer, mod string) (running se
 		t.Fatal(err)
 	}
 	return running, err
-}
-
-// keepConfig gives the test a configuration directory of its own.
-func keepConfig(t *testing.T) {
-	config := t.TempDir()
-	t.Setenv("HOME", config)
-	t.Setenv("XDG_CONFIG_HOME", config)
-	t.Setenv("AppData", config)
-}
-
-// writeTestFile writes data to path, making its directory.
-func writeTestFile(t *testing.T, path, data string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
-		t.Fatal(err)
-	}
 }

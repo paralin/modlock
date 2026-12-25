@@ -39,7 +39,27 @@ func main() {
 	// Report as text, or as events once the flags ask for them.
 	out := &output.Printer{Version: Version}
 	selfupdate.Clean()
-	app := &cli.App{
+	app := newApp(out)
+
+	// Tell a person who opened modlock from Explorer how to use it, since
+	// its window would close before they read anything.
+	if len(os.Args) == 1 && ownConsole() {
+		explain()
+		return
+	}
+
+	// Run the command.
+	ctx, args := cutStartArgs(ctx, app.Commands, flagsFirst(app.Commands, os.Args))
+	if err := app.RunContext(ctx, args); err != nil {
+		// The error may quote another PC, such as the host a join reached.
+		fmt.Fprintln(os.Stderr, plaintext.Text(err.Error()))
+		os.Exit(1)
+	}
+}
+
+// newApp returns the command line, which reports through out.
+func newApp(out *output.Printer) *cli.App {
+	return &cli.App{
 		Name:  "modlock",
 		Usage: "create, build and run Deadlock mods",
 		Description: "Start a mod with `modlock new`, then run it with `modlock dev`.\n" +
@@ -69,54 +89,45 @@ func main() {
 			}
 			os.Exit(2)
 		},
-		Commands: append([]*cli.Command{
-			newCommand(out),
-			play.DevCommand(out, offerExtensionOnce),
-			build.Command(out),
-			play.Command(out, offerExtensionOnce),
-			play.JoinCommand(out),
-			published.PublishCommand(out),
-			published.LinkCommand(out),
-			published.WatchCommand(out),
-			published.SayCommand(out),
-			published.ProblemCommand(),
-			published.ProblemsCommand(),
-			published.PerfCommand(),
-			published.LobbiesCommand(),
-			published.LogsCommand(),
-			account.LoginCommand(out),
-			account.LogoutCommand(out),
-			updateCommand(out),
-			editorCommand(out),
-			versionCommand(),
-		}, tools(
-			mcpCommand(),
-			studioCommand(out),
-			assets.LocalesCommand(),
-			assets.PanoramaCommand(out),
-			assets.VPKCommand(out),
-			assets.KV3Command(),
-			assets.TextureCommand(out),
-			lfsCommand(out),
-			configCommand(out),
-			background.Command(out),
-		)...),
+		Commands: commands(out),
 	}
+}
 
-	// Tell a person who opened modlock from Explorer how to use it, since
-	// its window would close before they read anything.
-	if len(os.Args) == 1 && ownConsole() {
-		explain()
-		return
-	}
-
-	// Run the command.
-	ctx, args := cutStartArgs(ctx, app.Commands, flagsFirst(app.Commands, os.Args))
-	if err := app.RunContext(ctx, args); err != nil {
-		// The error may quote another PC, such as the host a join reached.
-		fmt.Fprintln(os.Stderr, plaintext.Text(err.Error()))
-		os.Exit(1)
-	}
+// commands returns every command in the order the help lists them: what a new
+// mod author starts with, then the tools.
+func commands(out *output.Printer) []*cli.Command {
+	return append([]*cli.Command{
+		newCommand(out),
+		play.DevCommand(out, offerExtensionOnce),
+		build.Command(out),
+		play.Command(out, offerExtensionOnce),
+		play.JoinCommand(out),
+		published.PublishCommand(out),
+		published.LinkCommand(out),
+		published.WatchCommand(out),
+		published.SayCommand(out),
+		published.ProblemCommand(),
+		published.ProblemsCommand(),
+		published.PerfCommand(),
+		published.LobbiesCommand(),
+		published.LogsCommand(),
+		account.LoginCommand(out),
+		account.LogoutCommand(out),
+		updateCommand(out),
+		editorCommand(out),
+		versionCommand(),
+	}, tools(
+		mcpCommand(),
+		studioCommand(out),
+		assets.LocalesCommand(),
+		assets.PanoramaCommand(out),
+		assets.VPKCommand(out),
+		assets.KV3Command(),
+		assets.TextureCommand(out),
+		lfsCommand(out),
+		configCommand(out),
+		background.Command(out),
+	)...)
 }
 
 // tools files commands under the help's tools heading, below the commands a

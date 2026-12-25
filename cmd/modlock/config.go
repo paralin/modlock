@@ -66,58 +66,66 @@ var settings = []setting{{
 // configCommand lists and updates CLI settings.
 func configCommand(out *output.Printer) *cli.Command {
 	return &cli.Command{
-		Name:  "config",
-		Usage: "list the command line's settings, or change one with set",
-		Action: func(c *cli.Context) error {
-			// Read the settings.
-			config, path, err := readConfig()
-			if err != nil {
-				return err
-			}
-
-			// Print each setting and its value, followed by the config file path,
-			// in aligned columns.
-			width := len("file")
-			for _, entry := range settings {
-				width = max(width, len(entry.name))
-			}
-			for _, entry := range settings {
-				out.Field(fmt.Sprintf("%-*s", width, entry.name), fmt.Sprintf("%-6s %s", entry.get(config), out.Dim(entry.usage)))
-			}
-			out.Field(fmt.Sprintf("%-*s", width, "file"), path)
-			return nil
-		},
+		Name:   "config",
+		Usage:  "list the command line's settings, or change one with set",
+		Action: func(*cli.Context) error { return listSettings(out) },
 		Subcommands: []*cli.Command{{
 			Name:      "set",
 			Usage:     "change a setting, such as: modlock config set update-check off",
 			ArgsUsage: "NAME VALUE",
 			Action: func(c *cli.Context) error {
-				// Find the setting.
 				if c.NArg() != 2 {
 					return errors.New("name a setting and its value, such as: modlock config set update-check off")
 				}
-				at := slices.IndexFunc(settings, func(entry setting) bool { return entry.name == c.Args().Get(0) })
-				if at < 0 {
-					return errors.Errorf("modlock has no setting %q; modlock config lists them", c.Args().Get(0))
-				}
-				entry := settings[at]
-
-				// Change it and save the file.
-				config, path, err := readConfig()
-				if err != nil {
-					return err
-				}
-				if err := entry.set(config, c.Args().Get(1)); err != nil {
-					return errors.Wrap(err, entry.name)
-				}
-				if err := writeConfig(path, config); err != nil {
-					return err
-				}
-				out.Note(entry.name, "is", entry.get(config))
-				return nil
+				return changeSetting(out, c.Args().Get(0), c.Args().Get(1))
 			},
 		}},
 	}
+}
+
+// listSettings prints each setting with its value, then the file that keeps
+// them, in aligned columns.
+func listSettings(out *output.Printer) error {
+	// Read the settings.
+	config, path, err := readConfig()
+	if err != nil {
+		return err
+	}
+
+	// Print them.
+	width := len("file")
+	for _, entry := range settings {
+		width = max(width, len(entry.name))
+	}
+	for _, entry := range settings {
+		out.Field(fmt.Sprintf("%-*s", width, entry.name), fmt.Sprintf("%-6s %s", entry.get(config), out.Dim(entry.usage)))
+	}
+	out.Field(fmt.Sprintf("%-*s", width, "file"), path)
+	return nil
+}
+
+// changeSetting saves value as the setting called name.
+func changeSetting(out *output.Printer, name, value string) error {
+	// Find the setting.
+	at := slices.IndexFunc(settings, func(entry setting) bool { return entry.name == name })
+	if at < 0 {
+		return errors.Errorf("modlock has no setting %q; modlock config lists them", name)
+	}
+	entry := settings[at]
+
+	// Change it and save the file.
+	config, path, err := readConfig()
+	if err != nil {
+		return err
+	}
+	if err := entry.set(config, value); err != nil {
+		return errors.Wrap(err, entry.name)
+	}
+	if err := writeConfig(path, config); err != nil {
+		return err
+	}
+	out.Note(entry.name, "is", entry.get(config))
+	return nil
 }
 
 // configFile returns the CLI config file path.
