@@ -19,8 +19,11 @@ const seated = new Map<number, { generation: number; want: Want }>()
  */
 let respawnDelay: number | undefined
 
-/** unseated is the want of a player the mod did not seat: only the respawn delay. */
-let unseated: Want = {}
+/**
+ * unseated is the want of a player the mod did not seat: only the respawn
+ * delay. Their hero is their own, or another Cast's, to pick.
+ */
+let unseated: Want = { hero: 'free' }
 
 /** seating is the Cast that seats players, once the mod uses seating. */
 let seating: Cast<Connection> | undefined
@@ -80,11 +83,15 @@ export function seat(player: Player, seating: Seating): boolean {
 
 /** delayRespawns is setRespawnDelay: it puts seconds in every player's want. */
 export function delayRespawns(seconds: number | undefined): void {
+  // Leave the hero of a player the mod did not seat to them.
   respawnDelay = seconds
-  unseated = seconds === undefined ? {} : { respawn: seconds }
+  const delay = seconds === undefined ? {} : { respawn: seconds }
+  unseated = { hero: 'free', ...delay }
+
+  // Keep the hero and team of each player it seated.
   for (const held of seated.values()) {
     const { respawn: _, ...want } = held.want
-    held.want = { ...want, ...unseated }
+    held.want = { ...want, ...delay }
   }
   startSeating()
 }
