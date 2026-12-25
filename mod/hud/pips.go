@@ -12,7 +12,7 @@ import (
 type Pips struct {
 	// Filled is how many pips are lit.
 	Filled int
-	// Total is how many pips show.
+	// Total is how many pips show; none when it is negative.
 	Total int
 	// Tone fills the lit pips.
 	Tone theme.Tone
@@ -34,7 +34,7 @@ func (p Pips) Render() ui.Node {
 	}
 
 	// Each pip is lit from the left, or from the right when mirrored.
-	pips := make(ui.Nodes, p.Total)
+	pips := make(ui.Nodes, max(0, p.Total))
 	for i := range pips {
 		lit := i < p.Filled
 		if p.Mirror {

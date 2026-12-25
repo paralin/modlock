@@ -226,10 +226,14 @@ func logsCommand(out *printer) *cli.Command {
 	}
 }
 
+// logKey distinguishes log entries written in the same millisecond.
+type logKey struct{ lobby, version, line string }
+
 // followLogs prints each new log line, as a document of its own for a program,
 // until ctx ends.
 func followLogs(ctx context.Context, out *printer, svc reports, slug, lobby, grep string) error {
-	var seen int64
+	var last int64
+	var shown map[logKey]int
 	for {
 		// Read the lines the service holds.
 		resp, err := svc.Logs(ctx, slug, lobby, grep)
@@ -240,18 +244,28 @@ func followLogs(ctx context.Context, out *printer, svc reports, slug, lobby, gre
 			return err
 		}
 
-		// Print the ones after the last answer's newest.
-		newest := seen
+		// Print entries not printed before, preserving multiple entries in the
+		// same millisecond across polls.
+		found := map[logKey]int{}
 		for _, entry := range resp.GetEntries() {
-			if entry.GetAtUnixMillis() <= seen {
+			at := entry.GetAtUnixMillis()
+			if at < last {
 				continue
 			}
-			newest = max(newest, entry.GetAtUnixMillis())
+			if at > last || shown == nil {
+				last, shown = at, map[logKey]int{}
+				clear(found)
+			}
+			key := logKey{entry.GetLobbyId(), entry.GetVersion(), entry.GetLine()}
+			found[key]++
+			if found[key] <= shown[key] {
+				continue
+			}
+			shown[key]++
 			if err := out.document(entry, func(w io.Writer) { printLog(w, entry) }); err != nil {
 				return err
 			}
 		}
-		seen = newest
 
 		// Ask again in a moment, because the service has no stream of a mod's
 		// lines.

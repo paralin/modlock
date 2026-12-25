@@ -139,6 +139,12 @@ func daemonCommand(out *printer) *cli.Command {
 						return err
 					}
 
+					// A PC that never ran a daemon has no state directory.
+					if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+						out.Print(report.Text("no modlock daemon is running"))
+						return nil
+					}
+
 					// Stop its daemon, if one runs.
 					running, err := daemon.Stop(c.Context, dir)
 					if err == nil && !running {
