@@ -2,10 +2,12 @@ package sandbox
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"time"
 
@@ -24,6 +26,15 @@ var twinEpoch = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 // machine, so the host's budgets would stop the reference where the host
 // would run the candidate in time. The budget still stops a runaway loop.
 const twinBudget = time.Minute
+
+// TwinBuild is one build of a mod that a Twin runs.
+type TwinBuild struct {
+	// Module is the build's WebAssembly module, which for a script is the
+	// interpreter.
+	Module []byte
+	// Source is the script the interpreter runs, or nil for a compiled mod.
+	Source []byte
+}
 
 // Twin runs two builds of one mod in lockstep, a reference and a candidate,
 // and reports the first event on which they differ. A mod's only inputs are
@@ -45,7 +56,13 @@ const twinBudget = time.Minute
 // A line a build writes to its standard output counts as a Log call, as the
 // sandbox logs both alike: QuickJS's console makes Log calls, while a scriptc
 // module's console writes its standard output.
+//
+// Two scripts compare their Log calls without the text. A line may hold an
+// error's stack, whose positions and names belong to the bundle and not to the
+// mod.
 type Twin struct {
+	// sources holds the scripts the reference and the candidate run.
+	sources [2][]byte
 	// reference is the build whose behavior is the oracle.
 	reference *Mod
 	// candidate is the build checked against it, nil until the first event
@@ -75,12 +92,12 @@ type twinCall struct {
 	reply *wasm.Reply
 }
 
-// NewTwin loads the reference module and keeps the candidate for the first
+// NewTwin loads the reference's module and keeps the candidate's for the first
 // event to load. answer replies to the reference's calls, or is nil to answer
 // each empty, as the sandbox does; cache keeps compiled modules, or is nil.
-func NewTwin(ctx context.Context, reference, candidate []byte, answer func(*wasm.Call) *wasm.Reply, cache wazero.CompilationCache) (*Twin, error) {
+func NewTwin(ctx context.Context, reference, candidate TwinBuild, answer func(*wasm.Call) *wasm.Reply, cache wazero.CompilationCache) (*Twin, error) {
 	// Hold the clock and the replies both builds read.
-	t := &Twin{answer: answer, now: twinEpoch}
+	t := &Twin{sources: [2][]byte{reference.Source, candidate.Source}, answer: answer, now: twinEpoch}
 	if t.answer == nil {
 		t.answer = func(*wasm.Call) *wasm.Reply { return &wasm.Reply{} }
 	}
@@ -97,12 +114,12 @@ func NewTwin(ctx context.Context, reference, candidate []byte, answer func(*wasm
 	// Load the reference, which records its calls; the first event loads the
 	// candidate.
 	var err error
-	t.reference, err = Load(ctx, reference, options(t.record))
+	t.reference, err = Load(ctx, reference.Module, options(t.record))
 	if err != nil {
 		return nil, err
 	}
 	t.load = func(ctx context.Context) (*Mod, error) {
-		return Load(ctx, candidate, options(t.replay))
+		return Load(ctx, candidate.Module, options(t.replay))
 	}
 	return t, nil
 }
@@ -117,6 +134,17 @@ func (t *Twin) Advance(d time.Duration) {
 // *Divergence when the builds' calls, answers or failures differ, and
 // otherwise the reference's own error.
 func (t *Twin) Deliver(ctx context.Context, method string, request, response hostcall.Message) error {
+	return t.deliver(ctx, method, request, request, response)
+}
+
+// start starts both builds, each with its own script, and decodes the
+// reference's answer into wants.
+func (t *Twin) start(ctx context.Context, wants *wasm.StartResult) error {
+	return t.deliver(ctx, "Start", &wasm.StartEvent{Source: t.sources[0]}, &wasm.StartEvent{Source: t.sources[1]}, wants)
+}
+
+// deliver is Deliver with a request for each build.
+func (t *Twin) deliver(ctx context.Context, method string, refRequest, candRequest, response hostcall.Message) error {
 	// Run the event on the reference, then on the candidate. The first event
 	// also compares the calls each build made while it loaded.
 	if t.events > 0 {
@@ -124,7 +152,7 @@ func (t *Twin) Deliver(ctx context.Context, method string, request, response hos
 	}
 	t.events++
 	var refAnswer, candAnswer raw
-	refErr := t.reference.Deliver(ctx, method, request, &refAnswer)
+	refErr := t.reference.Deliver(ctx, method, refRequest, &refAnswer)
 	if t.candidate == nil {
 		candidate, err := t.load(ctx)
 		if err != nil {
@@ -132,11 +160,25 @@ func (t *Twin) Deliver(ctx context.Context, method string, request, response hos
 		}
 		t.candidate = candidate
 	}
-	candErr := t.candidate.Deliver(ctx, method, request, &candAnswer)
+	candErr := t.candidate.Deliver(ctx, method, candRequest, &candAnswer)
+
+	// Decode the reference's answer, which a pair that plays on past a
+	// difference goes by.
+	if refErr == nil && response != nil {
+		if err := response.UnmarshalVT(refAnswer); err != nil {
+			return err
+		}
+	}
 
 	// Compare their calls, then whether each failed, then their answers.
 	divergence := func(reference, candidate string) error {
-		return &Divergence{Event: t.events, Method: method, Reference: reference, Candidate: candidate}
+		parted := &Divergence{Event: t.events, Method: method, Reference: reference, Candidate: candidate}
+		parted.Uncalled = t.uncalled()
+		parted.Failed = refErr == nil && candErr != nil
+		if method == "Start" && refErr == nil && candErr == nil {
+			parted.Unheard = unheard(refAnswer, candAnswer)
+		}
+		return parted
 	}
 	if reference, candidate, ok := t.compare(); !ok {
 		// A build that failed mid-event stops calling, so name its failure
@@ -155,13 +197,7 @@ func (t *Twin) Deliver(ctx context.Context, method string, request, response hos
 	if !bytes.Equal(refAnswer, candAnswer) {
 		return divergence(fmt.Sprintf("answered %d bytes %x", len(refAnswer), refAnswer), fmt.Sprintf("answered %d bytes %x", len(candAnswer), candAnswer))
 	}
-	if refErr != nil {
-		return refErr
-	}
-	if response == nil {
-		return nil
-	}
-	return response.UnmarshalVT(refAnswer)
+	return refErr
 }
 
 // Stopped reports whether a trap or an exhausted budget stopped either build.
@@ -177,38 +213,59 @@ func (t *Twin) Close(ctx context.Context) error {
 	return errors.Join(t.reference.Close(ctx), t.candidate.Close(ctx))
 }
 
-// Play gives the pair what a sandbox session gives a mod: Start with source,
-// its players, the world named mapName, then frames frames of the frame clock
-// when the mod asks for frames. It stops at the first divergence and returns
-// it, ignoring the reference's own errors, as a session logs them and plays
-// on.
-func (t *Twin) Play(ctx context.Context, source []byte, mapName string, frames int) error {
+// Play gives the pair what a sandbox session gives a mod: Start with its
+// script, its players, the world named mapName, then frames frames of the
+// frame clock when the mod asks for frames. It ignores the reference's own
+// errors, as a session logs them and plays on.
+//
+// It stops at the first divergence and returns it. Two scripts play on past
+// one that loses nothing, since minifying a script changes the names it can
+// send, and Play returns the first that loses something, or else the first.
+func (t *Twin) Play(ctx context.Context, mapName string, frames int) error {
+	// Keep the divergence to return, and say when to stop there.
+	var kept error
+	parted := func(err error) bool {
+		var divergence *Divergence
+		if !errors.As(err, &divergence) {
+			return false
+		}
+		if kept == nil || divergence.Loses() {
+			kept = err
+		}
+		return divergence.Loses() || !t.scripts()
+	}
+
 	// Start the pair and report its player, as Sandbox.start does.
 	wants := &wasm.StartResult{}
-	if err := t.Deliver(ctx, "Start", &wasm.StartEvent{Source: source}, wants); diverged(err) {
-		return err
+	if parted(t.start(ctx, wants)) {
+		return kept
 	}
-	if err := t.Deliver(ctx, "PlayersChanged", &players.PlayersChangedEvent{Players: []*players.Connection{player}}, nil); diverged(err) {
-		return err
+	if parted(t.Deliver(ctx, "PlayersChanged", &players.PlayersChangedEvent{Players: []*players.Connection{player}}, nil)) {
+		return kept
 	}
 	if wants.GetJoins() {
-		if err := t.Deliver(ctx, "PlayerJoined", &players.PlayerJoinedEvent{Connection: player}, nil); diverged(err) {
-			return err
+		if parted(t.Deliver(ctx, "PlayerJoined", &players.PlayerJoinedEvent{Connection: player}, nil)) {
+			return kept
 		}
 	}
-	if err := t.Deliver(ctx, "World", &wasm.WorldEvent{Map: mapName}, nil); diverged(err) {
-		return err
+	if parted(t.Deliver(ctx, "World", &wasm.WorldEvent{Map: mapName}, nil)) {
+		return kept
 	}
 
 	// Run the frames while both builds run.
 	for tick := uint64(1); wants.GetFrames() && tick <= uint64(frames) && !t.Stopped(); tick++ {
 		t.Advance(frameInterval)
 		event := &wasm.FrameEvent{Tick: tick, TimeSeconds: float64(tick) * frameInterval.Seconds()}
-		if err := t.Deliver(ctx, "Frame", event, nil); diverged(err) {
-			return err
+		if parted(t.Deliver(ctx, "Frame", event, nil)) {
+			return kept
 		}
 	}
-	return nil
+	return kept
+}
+
+// scripts reports whether both builds are scripts.
+func (t *Twin) scripts() bool {
+	return t.sources[0] != nil && t.sources[1] != nil
 }
 
 // Events counts the events delivered so far.
@@ -240,7 +297,7 @@ func (t *Twin) record(call *wasm.Call) *wasm.Reply {
 func (t *Twin) replay(call *wasm.Call) *wasm.Reply {
 	t.made = append(t.made, call)
 	for i, want := range t.recorded {
-		if !t.taken[i] && sameCall(want.call, call) {
+		if !t.taken[i] && t.sameCall(want.call, call) {
 			t.taken[i] = true
 			return want.reply
 		}
@@ -277,7 +334,7 @@ func (t *Twin) compare() (reference, candidate string, ok bool) {
 		}
 
 		// Compare one call.
-		if !sameCall(t.recorded[i].call, t.made[j]) {
+		if !t.sameCall(t.recorded[i].call, t.made[j]) {
 			return "calls " + describe(t.recorded[i].call), "calls " + describe(t.made[j]), false
 		}
 		i, j = i+1, j+1
@@ -294,33 +351,106 @@ func (t *Twin) compare() (reference, candidate string, ok bool) {
 }
 
 // sameCommands compares two runs of ServerCommand calls as multisets and
-// describes a command only one run holds.
+// describes the first command that each run alone holds.
 func sameCommands(reference, candidate []*wasm.Call) (string, string, bool) {
 	// Count the reference's commands, then take away the candidate's.
 	counts := make(map[string]int, len(reference))
 	for _, c := range reference {
 		counts[string(c.GetRequest())]++
 	}
+	var added, left *wasm.Call
 	for _, c := range candidate {
-		key := string(c.GetRequest())
-		if counts[key] == 0 {
-			return fmt.Sprintf("sends %d server commands", len(reference)), "sends " + describe(c), false
+		if counts[string(c.GetRequest())] == 0 {
+			added = cmp.Or(added, c)
+			continue
 		}
-		counts[key]--
+		counts[string(c.GetRequest())]--
 	}
-
-	// Report a command the candidate left out.
 	for _, c := range reference {
 		if counts[string(c.GetRequest())] > 0 {
-			return "sends " + describe(c), fmt.Sprintf("sends %d server commands without it", len(candidate)), false
+			left = c
+			break
 		}
+	}
+
+	// Describe a command changed, added or left out.
+	switch {
+	case left != nil && added != nil:
+		return "sends " + describe(left), "sends " + describe(added), false
+	case added != nil:
+		return fmt.Sprintf("sends %d server commands", len(reference)), "sends " + describe(added), false
+	case left != nil:
+		return "sends " + describe(left), fmt.Sprintf("sends %d server commands without it", len(candidate)), false
 	}
 	return "", "", true
 }
 
 // sameCall reports whether two calls have the same method and request bytes.
-func sameCall(a, b *wasm.Call) bool {
-	return a.GetMethod() == b.GetMethod() && bytes.Equal(a.GetRequest(), b.GetRequest())
+// Two scripts' Log calls match whatever their text.
+func (t *Twin) sameCall(a, b *wasm.Call) bool {
+	if a.GetMethod() != b.GetMethod() {
+		return false
+	}
+	return t.scripts() && a.GetMethod() == "Log" || bytes.Equal(a.GetRequest(), b.GetRequest())
+}
+
+// uncalled names the methods that the candidate called fewer times than the
+// reference in this event, in the order the reference first called them.
+func (t *Twin) uncalled() []string {
+	// Count what the candidate made against what the reference did.
+	missing := make(map[string]int)
+	var methods []string
+	for _, want := range t.recorded {
+		method := want.call.GetMethod()
+		if missing[method] == 0 {
+			methods = append(methods, method)
+		}
+		missing[method]++
+	}
+	for _, call := range t.made {
+		missing[call.GetMethod()]--
+	}
+	return slices.DeleteFunc(methods, func(method string) bool { return missing[method] <= 0 })
+}
+
+// unheard names the events that the reference's answer to Start asks for and
+// the candidate's does not.
+func unheard(reference, candidate raw) []string {
+	// Decode both answers.
+	want, got := &wasm.StartResult{}, &wasm.StartResult{}
+	if want.UnmarshalVT(reference) != nil || got.UnmarshalVT(candidate) != nil {
+		return nil
+	}
+
+	// Name each event only the reference asks for.
+	var names []string
+	for _, event := range []struct {
+		name      string
+		want, got bool
+	}{
+		{"frame", want.GetFrames(), got.GetFrames()},
+		{"damage", want.GetDamage(), got.GetDamage()},
+		{"damaged", want.GetDamaged(), got.GetDamaged()},
+		{"chat", want.GetChat(), got.GetChat()},
+		{"join and leave", want.GetJoins(), got.GetJoins()},
+		{"cast", want.GetCasts(), got.GetCasts()},
+		{"kill", want.GetKills(), got.GetKills()},
+		{"heal", want.GetHeals(), got.GetHeals()},
+		{"level", want.GetLevels(), got.GetLevels()},
+		{"melee", want.GetMelees(), got.GetMelees()},
+		{"parry", want.GetParries(), got.GetParries()},
+		{"ping", want.GetPings(), got.GetPings()},
+	} {
+		if event.want && !event.got {
+			names = append(names, event.name)
+		}
+	}
+	for _, name := range want.GetModifierEvents() {
+		if !slices.Contains(got.GetModifierEvents(), name) {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // describe prints a call: as text for a Log line or a server command, and

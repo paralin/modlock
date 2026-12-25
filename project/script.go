@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/evanw/esbuild/pkg/api"
 	"github.com/paralin/modlock/check"
@@ -125,6 +126,16 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 	if mode == Release {
 		return p.buildRelease(ctx, library, tsgo, output)
 	}
+	script, sourceMap, err := p.bundleMainDev(library, output)
+	if err != nil {
+		return err
+	}
+	return p.writeBuild(script, sourceMap, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry)
+}
+
+// bundleMainDev bundles the mod's script and the library into one readable
+// script for QuickJS, and returns it with its source map.
+func (p *Project) bundleMainDev(library string, output io.Writer) (script, sourceMap []byte, err error) {
 	files, err := p.bundleDev(library, output, errors.New("the mod does not bundle"), api.BuildOptions{
 		EntryPoints:     []string{p.scriptEntry()},
 		Outfile:         filepath.Join(p.Output(), ScriptEntry),
@@ -134,9 +145,8 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 		Plugins:         []api.Plugin{p.sheetPlugin()},
 	})
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	var script, sourceMap []byte
 	for _, file := range files {
 		if strings.HasSuffix(file.Path, ".map") {
 			sourceMap = file.Contents
@@ -144,18 +154,27 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 			script = file.Contents
 		}
 	}
-	return p.writeBuild(script, sourceMap, nil, wasm.Manifest_RUNTIME_QUICKJS, ScriptEntry, Entry)
+	return script, sourceMap, nil
 }
 
-// buildRelease bundles and minifies the mod's script with Rolldown, then
-// compiles it with scriptc when the mod asks and scriptc can, shipping the
-// module only when it behaves as the bundle does. A mod that asked for
-// WebAssembly still builds, so it stays playable, and the build ends on a
-// warning that names why, below the diagnostics where it is seen.
+// buildRelease bundles and minifies the mod's script with Rolldown and refuses
+// a bundle that does less than the dev build's. It then compiles the mod with
+// scriptc when the mod asks and scriptc can, shipping the module only when it
+// behaves as the bundle does. A mod that asked for WebAssembly still builds, so
+// it stays playable, and the build ends on a warning that names why, below the
+// diagnostics where it is seen.
 func (p *Project) buildRelease(ctx context.Context, library, tsgo string, output io.Writer) error {
-	// Bundle it, and ship the bundle unless the mod asks for WebAssembly.
+	// Bundle it and check the bundle, which ships unless the mod asks for
+	// WebAssembly and is the reference when it does.
 	bundled, sourceMap, err := p.bundleRelease(ctx, library, p.scriptEntry(), output)
 	if err != nil {
+		return err
+	}
+	written, _, err := p.bundleMainDev(library, output)
+	if err != nil {
+		return err
+	}
+	if err := p.checkBundle(ctx, output, written, bundled); err != nil {
 		return err
 	}
 	shipBundle := func() error {
@@ -217,7 +236,15 @@ func (p *Project) bundleDev(library string, output io.Writer, failure error, opt
 	options.Platform = api.PlatformNeutral
 	options.MainFields = []string{"module", "main"}
 	options.Target = api.ES2023
-	options.Alias = map[string]string{"modlock": library}
+	options.Plugins = append(options.Plugins, p.libraryPlugin(library))
+
+	// Resolve every file through the project's tsconfig.json, as the type check
+	// and a release do. esbuild would use the one nearest each file, so a source
+	// outside the project would miss the project's paths.
+	config := filepath.Join(p.Dir, "tsconfig.json")
+	if _, err := os.Stat(config); err == nil {
+		options.Tsconfig = config
+	}
 
 	// Name sources from the project, leaving out their text and esbuild's own
 	// printing.
@@ -233,6 +260,59 @@ func (p *Project) bundleDev(library string, output io.Writer, failure error, opt
 		return nil, &CheckError{Err: failure, Diagnostics: diagnostic.Esbuild(p.Dir, result.Errors)}
 	}
 	return result.OutputFiles, nil
+}
+
+// libraryPlugin resolves modlock and each path under it as a release does: to
+// the project's own TypeScript source of the library when its tsconfig.json
+// paths lead the QuickJS entry there, and otherwise to the built library. That
+// entry decides for every import, whichever file makes it. The library keeps
+// the mod's handlers in its modules, so a bundle with parts of both would hold
+// two sets, and the host would call only one of them.
+func (p *Project) libraryPlugin(library string) api.Plugin {
+	// own marks the plugin's own lookups, which the project's paths answer.
+	type own struct{}
+	const entry = "modlock/quickjs"
+	return api.Plugin{Name: "modlock-library", Setup: func(build api.PluginBuild) {
+		// source resolves name as the project does, and reports whether its
+		// paths lead to TypeScript source, not declarations or built code.
+		source := func(name string) (api.ResolveResult, bool) {
+			found := build.Resolve(name, api.ResolveOptions{ResolveDir: p.Dir, Kind: api.ResolveJSImportStatement, PluginData: own{}})
+			return found, len(found.Errors) == 0 && strings.HasSuffix(found.Path, ".ts") && !strings.HasSuffix(found.Path, ".d.ts")
+		}
+		usesSource := sync.OnceValue(func() bool {
+			_, ok := source(entry)
+			return ok
+		})
+
+		build.OnResolve(api.OnResolveOptions{Filter: `^modlock(/|$)`}, func(args api.OnResolveArgs) (api.OnResolveResult, error) {
+			if _, ok := args.PluginData.(own); ok {
+				return api.OnResolveResult{}, nil
+			}
+
+			// Take the same path under the built library, unless the project has
+			// its own source. The library's entry is its JSX runtime too, which
+			// has no source file of its own.
+			var found api.ResolveResult
+			if usesSource() {
+				name := args.Path
+				if name == "modlock" || name == "modlock/jsx-runtime" {
+					name = entry
+				}
+				var ok bool
+				if found, ok = source(name); !ok {
+					return api.OnResolveResult{}, errors.Errorf("tsconfig.json maps modlock to source, but %s does not lead to source", args.Path)
+				}
+			} else {
+				target := filepath.ToSlash(library) + strings.TrimPrefix(args.Path, "modlock")
+				found = build.Resolve(target, api.ResolveOptions{ResolveDir: p.Dir, Importer: args.Importer, Kind: args.Kind})
+			}
+			result := api.OnResolveResult{Path: found.Path, Errors: found.Errors}
+			if !found.SideEffects {
+				result.SideEffects = api.SideEffectsFalse
+			}
+			return result, nil
+		})
+	}}
 }
 
 // workerSuffix ends the name of a source a mod's worker runs, such as

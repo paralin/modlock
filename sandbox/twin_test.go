@@ -45,12 +45,12 @@ func TestTwin(t *testing.T) {
 	cache := wazero.NewCompilationCache()
 	t.Cleanup(func() { _ = cache.Close(ctx) })
 	play := func(reference, candidate []byte) (*Twin, error) {
-		twin, err := NewTwin(ctx, reference, candidate, nil, cache)
+		twin, err := NewTwin(ctx, TwinBuild{Module: reference}, TwinBuild{Module: candidate}, nil, cache)
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = twin.Close(ctx) })
-		return twin, twin.Play(ctx, nil, "dl_midtown", 90)
+		return twin, twin.Play(ctx, "dl_midtown", 90)
 	}
 
 	// The reordered commands compare as a set.
@@ -94,7 +94,8 @@ func TestCompareCalls(t *testing.T) {
 		"other method":     {[]*wasm.Call{say("a")}, []*wasm.Call{{Method: "Players"}}, `calls Log "a"`, "calls Players with 0 bytes "},
 		"left one out":     {[]*wasm.Call{say("a")}, nil, `calls Log "a"`, "calls nothing more"},
 		"made one more":    {nil, []*wasm.Call{say("a")}, "calls nothing more", `calls Log "a"`},
-		"other command":    {[]*wasm.Call{run("x")}, []*wasm.Call{run("y")}, "sends 1 server commands", `sends ServerCommand "y"`},
+		"other command":    {[]*wasm.Call{run("x")}, []*wasm.Call{run("y")}, `sends ServerCommand "x"`, `sends ServerCommand "y"`},
+		"command added":    {[]*wasm.Call{run("x")}, []*wasm.Call{run("x"), run("y")}, "sends 1 server commands", `sends ServerCommand "y"`},
 		"command left out": {[]*wasm.Call{run("x"), run("y")}, []*wasm.Call{run("x")}, `sends ServerCommand "y"`, "sends 1 server commands without it"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -107,5 +108,22 @@ func TestCompareCalls(t *testing.T) {
 				t.Fatalf("compared as %q and %q (same: %v), want %q and %q", reference, candidate, ok, c.wantReference, c.wantCandidate)
 			}
 		})
+	}
+}
+
+// TestCompareScripts checks that two scripts' Log calls match whatever their
+// text, and that a Log call only one of them makes does not.
+func TestCompareScripts(t *testing.T) {
+	say := func(line string) *wasm.Call {
+		data, _ := (&wasm.LogRequest{Message: line}).MarshalVT()
+		return &wasm.Call{Method: "Log", Request: data}
+	}
+	twin := &Twin{sources: [2][]byte{{0}, {0}}, recorded: []twinCall{{call: say("at main.ts:3")}}, made: []*wasm.Call{say("at mod.js:1")}}
+	if reference, candidate, ok := twin.compare(); !ok {
+		t.Errorf("another stack parts the scripts: %q and %q", reference, candidate)
+	}
+	twin.made = nil
+	if _, _, ok := twin.compare(); ok {
+		t.Error("a missing line matches")
 	}
 }

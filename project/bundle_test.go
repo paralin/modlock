@@ -49,6 +49,62 @@ func TestBundleDev(t *testing.T) {
 	}
 }
 
+// TestBundleDevPaths applies the project's tsconfig paths to a source outside
+// the project, as the type check and a release do.
+func TestBundleDevPaths(t *testing.T) {
+	p, library := newScript(t, map[string]string{
+		"mod/main.ts":       "import '../shared/rules'\n",
+		"mod/stand-in.ts":   "export const name = 'the stand-in'\n",
+		"mod/tsconfig.json": `{"compilerOptions": {"paths": {"game:rules": ["./stand-in.ts"]}}}`,
+		"shared/rules.ts":   "import { name } from 'game:rules'\nconsole.log(name)\n",
+	})
+	p.Dir = filepath.Join(p.Dir, "mod")
+	files, err := p.bundleDev(library, os.Stderr, errors.New("no bundle"), api.BuildOptions{EntryPoints: []string{"main.ts"}})
+	if err != nil || len(files) != 1 {
+		t.Fatalf("got %d files, %v; want the script", len(files), err)
+	}
+	if script := string(files[0].Contents); !strings.Contains(script, "the stand-in") {
+		t.Errorf("the script lacks the module the paths name:\n%s", script)
+	}
+}
+
+// TestBundleDevLibrary takes every part of the library from one place, the
+// project's source or the built library, or fails at the import that would add
+// a second copy.
+func TestBundleDevLibrary(t *testing.T) {
+	const paths = `"modlock": ["./library/index.ts"]`
+	for name, test := range map[string]struct{ paths, want, never string }{
+		"built library":     {``, "built", "source"},
+		"only the types":    {`"modlock/*": ["./types/*"]`, "built", "source"},
+		"source":            {paths + `, "modlock/*": ["./library/*"]`, "source", "built"},
+		"one path left out": {paths + `, "modlock/quickjs": ["./library/quickjs.ts"]`, "modlock/console does not lead to source", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, library := newScript(t, map[string]string{
+				"main.ts":                       "import 'greeter'\nimport 'modlock'\nimport 'modlock/console'\nimport 'modlock/jsx-runtime'\n",
+				"tsconfig.json":                 `{"compilerOptions": {"paths": {` + test.paths + `}}}`,
+				"types/quickjs.d.ts":            "export {}\n",
+				"library/index.ts":              "import 'modlock/console'\n",
+				"library/quickjs.ts":            "import './index'\nconsole.log('source entry')\n",
+				"library/console.ts":            "console.log('source console')\n",
+				"node_modules/greeter/index.js": "import 'modlock'\n",
+			})
+			for _, file := range []string{"index", "console", "jsx-runtime"} {
+				writeFile(t, library, file+".js", "console.log('built "+file+"')\n")
+			}
+			var output bytes.Buffer
+			files, err := p.bundleDev(library, &output, errors.New("no bundle"), api.BuildOptions{EntryPoints: []string{"main.ts"}})
+			script := output.String()
+			if err == nil {
+				script = string(files[0].Contents)
+			}
+			if (err != nil) != (test.never == "") || !strings.Contains(script, test.want) || test.never != "" && strings.Contains(script, test.never) {
+				t.Errorf("got %v, want %q and no %q in:\n%s", err, test.want, test.never, script)
+			}
+		})
+	}
+}
+
 // TestBundleDevFails locates the problem of a script that does not bundle,
 // and prints it.
 func TestBundleDevFails(t *testing.T) {
