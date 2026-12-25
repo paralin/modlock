@@ -29,6 +29,7 @@ import {
   type Part,
   type Screen,
 } from './diff.js'
+import { entryOf } from './equal.js'
 import { Layout } from './layout.js'
 import { place } from './place.js'
 import { everyone, notices, type View, view, views } from './view.js'
@@ -171,7 +172,7 @@ function compose(
   const current = view(player)
   const screen: Screen = {
     parts: new Map(previous?.parts),
-    root: { node: {}, encoded: '' },
+    root: { node: {} },
     next: previous?.next ?? 0,
   }
   for (const layer of changed) {
@@ -213,11 +214,7 @@ function compose(
     overShop: current.overShop,
     abilityDisplay: displayRows(player, current.display),
   }
-
-  // unknown to JSON.stringify, as Part.add explains: scriptc stringifies
-  // unknown but not Node's full record type. The root carries no Steam id.
-  const value: unknown = root
-  screen.root = { node: root, encoded: JSON.stringify(value) }
+  screen.root = entryOf(root)
   return screen
 }
 

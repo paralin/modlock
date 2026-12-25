@@ -3,7 +3,7 @@
 // each Call the host delivers.
 
 import { bind, deliver, type Dispatch, type Transport } from './host.js'
-import { compareWith, type Equal } from './ui/layout.js'
+import { compareWith, type Equal } from './ui/equal.js'
 
 export * from './index.js'
 

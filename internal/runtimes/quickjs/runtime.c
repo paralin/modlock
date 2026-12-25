@@ -221,7 +221,7 @@ static int equal_entries(JSContext* ctx, JSValueConst a, JSValueConst b, JSAtom 
 // equal_values returns 1 when a and b are equal, 0 when they are not and -1
 // when reading them threw.
 static int equal_values(JSContext* ctx, JSValueConst a, JSValueConst b, JSAtom never, int depth) {
-  if (JS_IsStrictEqual(ctx, a, b)) return 1;
+  if (JS_IsSameValueZero(ctx, a, b)) return 1;
   if (!JS_IsObject(a) || !JS_IsObject(b) || depth == kEqualDepth) return 0;
   if (JS_IsArray(a)) return JS_IsArray(b) ? equal_arrays(ctx, a, b, never, depth + 1) : 0;
   if (!is_plain(ctx, a) || !is_plain(ctx, b)) return 0;
@@ -230,10 +230,10 @@ static int equal_values(JSContext* ctx, JSValueConst a, JSValueConst b, JSAtom n
 
 // js_equal is __modlock.equal(a: unknown, b: unknown, never: string): boolean.
 // It compares arrays and object literals by their entries, and everything else
-// with ===, so a function or a class instance equals only itself. An object
-// literal that sets the property named never also equals only itself. The library
-// compares a mod's interface with the last one it drew this way on each draw,
-// which costs several times as much in JavaScript.
+// with ===, so a function or a class instance equals only itself. NaN equals
+// NaN. An object literal that sets the property named never equals only itself.
+// The library compares a mod's interface with the last one it drew this way on
+// each draw, which costs several times as much in JavaScript.
 static JSValue js_equal(JSContext* ctx, JSValueConst self, int argc, JSValueConst* argv) {
   JSAtom never = JS_ValueToAtom(ctx, argv[2]);
   if (never == JS_ATOM_NULL) return JS_EXCEPTION;

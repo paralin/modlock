@@ -3,7 +3,8 @@
 // rows its player was looking at.
 
 import type { Node, Row } from '../../../src/wasm/ui/ui.pb.js'
-import type { ListState, ListWindow, Part, Screen } from './diff.js'
+import type { ListState, ListWindow, NodeEntry, Part, Screen } from './diff.js'
+import { entryOf } from './equal.js'
 
 /** defaultWindow is what a list shows before the screen asks for a window. */
 const defaultWindow: ListWindow = { first: 0, count: 50, focus: '' }
@@ -47,10 +48,7 @@ export function dropWindows(slot: number): void {
  * its place while the list holds it, and the selected key only while the
  * list holds it. A fill with the rows and window of the last returns it.
  */
-function fillList(
-  list: ListState,
-  window: ListWindow,
-): { node: Node; encoded: string } {
+function fillList(list: ListState, window: ListWindow): NodeEntry {
   // Reuse the last fill of these rows and this window.
   if (list.filled && list.window === window) return list.filled
 
@@ -81,8 +79,7 @@ function fillList(
         selected !== undefined && at.has(selected) ? selected : undefined,
     },
   }
-  const value: unknown = node
-  return { node, encoded: JSON.stringify(value) }
+  return entryOf(node)
 }
 
 /**
