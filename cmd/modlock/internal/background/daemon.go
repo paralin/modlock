@@ -36,119 +36,135 @@ func Command(out *output.Printer) *cli.Command {
 			&cli.StringFlag{Name: "origin", Value: publish.DefaultOrigin, Usage: "the Hyperline service that introduces this PC's peer to others"},
 		},
 		Action: func(c *cli.Context) error {
-			// Find the state directory.
-			dir, err := daemon.Dir()
-			if err != nil {
-				return err
-			}
-
-			// Register the PC's peer on the daemon's services.
-			peer, err := newPeer(dir, c.String("origin"))
-			if err != nil {
-				return err
-			}
-			mux := srpc.NewMux()
-			if err := peer.Register(mux); err != nil {
-				return err
-			}
-
-			// Register the Space's LFS objects beside it.
-			objects := lfs.NewServer()
-			if err := objects.Register(mux); err != nil {
-				return err
-			}
-
-			// Serve them, unless another daemon already does. The peer and
-			// the Space open their files only once this daemon holds the
-			// directory.
-			ctx, cancel := context.WithCancel(c.Context)
-			defer cancel()
-			le := logrus.NewEntry(logrus.StandardLogger())
-			err = daemon.Serve(ctx, dir, out.Version, c.Duration("idle"), mux, func() {
-				daemon.Ready()
-				go runPeer(ctx, le, peer)
-				go runSpace(ctx, le, filepath.Join(dir, "space.s4db"), objects)
-			})
-			if errors.Is(err, daemon.ErrRunning) {
-				out.Note("a modlock daemon already runs; modlock daemon status shows it")
-				return nil
-			}
-			return err
+			return serve(c.Context, out, c.String("origin"), c.Duration("idle"))
 		},
 		Subcommands: []*cli.Command{
 			{
-				Name:  "status",
-				Usage: "start the daemon if it is not running and show it",
-				Action: func(c *cli.Context) error {
-					// Connect, starting the daemon when needed.
-					client, err := Connect(c.Context, out.Version)
-					if err != nil {
-						return err
-					}
-					defer client.Close()
-
-					// Show the daemon's process, release and clients.
-					status := client.Status()
-					out.Field("pid", strconv.FormatUint(uint64(status.GetPid()), 10))
-					out.Field("release", status.GetVersion())
-					out.Field("since", time.UnixMilli(status.GetStartedUnixMs()).Format(time.DateTime))
-					out.Field("clients", strconv.FormatUint(uint64(status.GetClients()), 10))
-
-					// Show its peer and where it stands with signaling.
-					peer, err := peernet.NewSRPCPeerNetClient(client.RPC()).GetPeer(c.Context, &peernet.GetPeerRequest{})
-					if err != nil {
-						return err
-					}
-					out.Field("peer", peer.GetPeerId())
-					out.Field("signaling", admissionText(peer))
-					return nil
-				},
+				Name:   "status",
+				Usage:  "start the daemon if it is not running and show it",
+				Action: func(c *cli.Context) error { return showStatus(c.Context, out) },
 			},
 			{
 				Name:      "probe",
 				Usage:     "link this PC's peer to another and measure the round trip",
 				ArgsUsage: "PEER",
-				Action: func(c *cli.Context) error {
-					// Read the other peer and connect to the daemon.
-					remote := c.Args().First()
-					if remote == "" {
-						return errors.New("name the other PC's peer, which modlock daemon status shows there")
-					}
-					client, err := Connect(c.Context, out.Version)
-					if err != nil {
-						return err
-					}
-					defer client.Close()
-
-					// Probe it and show the link.
-					probe, err := peernet.NewSRPCPeerNetClient(client.RPC()).Probe(c.Context, &peernet.ProbeRequest{PeerId: remote})
-					if err != nil {
-						return err
-					}
-					out.Field("round trip", (time.Duration(probe.GetRttUs()) * time.Microsecond).String())
-					return nil
-				},
+				Action:    func(c *cli.Context) error { return probe(c.Context, out, c.Args().First()) },
 			},
 			{
-				Name:  "stop",
-				Usage: "stop the daemon; the next command that needs it starts it again",
-				Action: func(c *cli.Context) error {
-					// Find the state directory.
-					dir, err := daemon.Dir()
-					if err != nil {
-						return err
-					}
-
-					// Stop its daemon, if one runs.
-					running, err := daemon.Stop(c.Context, dir)
-					if err == nil && !running {
-						out.Note("no modlock daemon is running")
-					}
-					return err
-				},
+				Name:   "stop",
+				Usage:  "stop the daemon; the next command that needs it starts it again",
+				Action: func(c *cli.Context) error { return stop(c.Context, out) },
 			},
 		},
 	}
+}
+
+// serve runs this PC's daemon until ctx ends or no modlock process has used it
+// for idle, with its peer signaling at origin.
+func serve(ctx context.Context, out *output.Printer, origin string, idle time.Duration) error {
+	// Find the state directory.
+	dir, err := daemon.Dir()
+	if err != nil {
+		return err
+	}
+
+	// Register the PC's peer on the daemon's services.
+	peer, err := newPeer(dir, origin)
+	if err != nil {
+		return err
+	}
+	mux := srpc.NewMux()
+	if err := peer.Register(mux); err != nil {
+		return err
+	}
+
+	// Register the Space's LFS objects beside it.
+	objects := lfs.NewServer()
+	if err := objects.Register(mux); err != nil {
+		return err
+	}
+
+	// Serve them, unless another daemon already does. The peer and
+	// the Space open their files only once this daemon holds the
+	// directory.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	le := logrus.NewEntry(logrus.StandardLogger())
+	err = daemon.Serve(ctx, dir, out.Version, idle, mux, func() {
+		daemon.Ready()
+		go runPeer(ctx, le, peer)
+		go runSpace(ctx, le, filepath.Join(dir, "space.s4db"), objects)
+	})
+	if errors.Is(err, daemon.ErrRunning) {
+		out.Note("a modlock daemon already runs; modlock daemon status shows it")
+		return nil
+	}
+	return err
+}
+
+// showStatus prints the daemon's process and its peer, starting the daemon
+// when it is not running.
+func showStatus(ctx context.Context, out *output.Printer) error {
+	// Connect, starting the daemon when needed.
+	client, err := Connect(ctx, out.Version)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+
+	// Show the daemon's process, release and clients.
+	status := client.Status()
+	out.Field("pid", strconv.FormatUint(uint64(status.GetPid()), 10))
+	out.Field("release", status.GetVersion())
+	out.Field("since", time.UnixMilli(status.GetStartedUnixMs()).Format(time.DateTime))
+	out.Field("clients", strconv.FormatUint(uint64(status.GetClients()), 10))
+
+	// Show its peer and where it stands with signaling.
+	peer, err := peernet.NewSRPCPeerNetClient(client.RPC()).GetPeer(ctx, &peernet.GetPeerRequest{})
+	if err != nil {
+		return err
+	}
+	out.Field("peer", peer.GetPeerId())
+	out.Field("signaling", admissionText(peer))
+	return nil
+}
+
+// probe links this PC's peer to remote, another PC's, and prints the round
+// trip between them.
+func probe(ctx context.Context, out *output.Printer, remote string) error {
+	// Connect to the daemon, which holds this PC's peer.
+	if remote == "" {
+		return errors.New("name the other PC's peer, which modlock daemon status shows there")
+	}
+	client, err := Connect(ctx, out.Version)
+	if err != nil {
+		return err
+	}
+	defer client.Close()
+
+	// Probe the other peer and show the link.
+	link, err := peernet.NewSRPCPeerNetClient(client.RPC()).Probe(ctx, &peernet.ProbeRequest{PeerId: remote})
+	if err != nil {
+		return err
+	}
+	out.Field("round trip", (time.Duration(link.GetRttUs()) * time.Microsecond).String())
+	return nil
+}
+
+// stop ends the daemon, if one runs.
+func stop(ctx context.Context, out *output.Printer) error {
+	// Find the state directory.
+	dir, err := daemon.Dir()
+	if err != nil {
+		return err
+	}
+
+	// Stop its daemon.
+	running, err := daemon.Stop(ctx, dir)
+	if err == nil && !running {
+		out.Note("no modlock daemon is running")
+	}
+	return err
 }
 
 // Connect connects to this PC's daemon of the release version, starting it from
