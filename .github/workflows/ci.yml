@@ -72,14 +72,17 @@ jobs:
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # Keep Zig in one folder, as the Master build workflow does.
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
+          use-tool-cache: true
       # Read the Windows game server's ccache entries that the Master build
       # workflow saves.
       - uses: hendrikmuhs/ccache-action@v1.2
