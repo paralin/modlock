@@ -419,7 +419,9 @@ class FieldsCalls {
   // citadel_gamerules entity reads. The parts of an entity's model that its
   // body component holds read through the entity too: CGameSceneNode, and for
   // a model entity CSkeletonInstance and CModelState, such as the uint64
-  // m_MeshGroupMask of CModelState that chooses which mesh groups draw.
+  // m_MeshGroupMask of CModelState that chooses which mesh groups draw. The
+  // libraries answer no value for a handle that names no entity, which the
+  // host sends as 4294967295.
   virtual std::expected<fields::FieldResponse, std::string> ReadField(
       const fields::ReadFieldRequest& request) = 0;
 
@@ -436,7 +438,8 @@ class FieldsCalls {
 
   // ReadFieldList reads a field that holds a list, such as the m_vecBannedHeroes
   // of CCitadelGameRules. The type is the type of one element: a number, a
-  // handle, a boolean or a vector. A list of structures cannot be read.
+  // handle, a boolean or a vector. A list of structures cannot be read. A
+  // handle that names no entity keeps its place in the list as 4294967295.
   virtual std::expected<fields::FieldListResponse, std::string> ReadFieldList(
       const fields::ReadFieldRequest& request) = 0;
 
@@ -492,7 +495,7 @@ class ModifiersCalls {
   // pawn holding modifier_citadel_orbit_camera. The answer holds no value
   // while the entity lacks the modifier. The host cannot check the modifier's
   // class, so a wrong class reads the wrong bytes, though never past readable
-  // memory.
+  // memory. A handle that names no entity answers no value, as in ReadField.
   virtual std::expected<fields::FieldResponse, std::string> ReadModifierField(
       const fields::ReadModifierFieldRequest& request) = 0;
 

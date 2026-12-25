@@ -108,3 +108,22 @@ func TestInvokeReportsFailures(t *testing.T) {
 		t.Fatalf("an accepted call ran %q, %v", ran, err)
 	}
 }
+
+// TestFieldReadOfNoEntity checks that a handle that names no entity reads as
+// nil, while another handle and the same number in another field stay.
+func TestFieldReadOfNoEntity(t *testing.T) {
+	for _, c := range []struct {
+		kind        FieldType
+		value, want any
+	}{
+		{FieldTypeHandle, float64(noEntity), nil},
+		{FieldTypeHandle, float64(0), float64(0)},
+		{FieldTypeHandle, float64(42), float64(42)},
+		{FieldTypeUint32, float64(noEntity), float64(noEntity)},
+		{FieldTypeHandle, nil, nil},
+	} {
+		if got := fieldRead(c.kind, c.value); got != c.want {
+			t.Errorf("%v as %v reads as %v, want %v", c.value, c.kind, got, c.want)
+		}
+	}
+}

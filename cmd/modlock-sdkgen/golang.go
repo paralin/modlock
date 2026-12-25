@@ -229,7 +229,11 @@ func (w *goWriter) writeCall(c *call) error {
 	case c.returnsResponse():
 		fmt.Fprintf(&w.out, "\treturn from%s(response), nil\n}\n\n", f.message.name)
 	default:
-		fmt.Fprintf(&w.out, "\treturn %s, nil\n}\n\n", w.fromField(f, "response"))
+		read := w.fromField(f, "response")
+		if c.readAs != nil {
+			read = fmt.Sprintf("fieldRead(%s, %s)", goParam(c.readAs.name), read)
+		}
+		fmt.Fprintf(&w.out, "\treturn %s, nil\n}\n\n", read)
 	}
 	return nil
 }

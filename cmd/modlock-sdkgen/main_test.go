@@ -89,6 +89,34 @@ func TestNoLibraryCallsADeprecatedMethod(t *testing.T) {
 	}
 }
 
+// TestFieldReadersLeaveOutNoEntity checks that every library's two field
+// readers pass the host's answer through fieldRead, which turns a handle that
+// names no entity into no value, and that Luau's does so.
+func TestFieldReadersLeaveOutNoEntity(t *testing.T) {
+	b := bindSchema(t, func(*descriptorpb.FileDescriptorSet) {})
+	for _, c := range []struct {
+		write func(*bindings) ([]byte, error)
+		read  string
+	}{
+		{writeGo, "return fieldRead(kind, fromFieldValue(response.GetValue())), nil\n"},
+		{writeTypeScript, "return fieldRead(type, fromFieldValue(response.value))\n"},
+		{writeLuau, "return fieldRead(type, response.value)\n"},
+		{writePython, `return _field_read(type, response["value"])` + "\n"},
+	} {
+		out, err := c.write(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Count(string(out), c.read); got != 2 {
+			t.Errorf("%d readers hold %q, want 2", got, c.read)
+		}
+	}
+	const luau = "return if type == \"handle\" and value == noEntity then nil else value\n"
+	if !strings.Contains(luauPreamble, luau) {
+		t.Errorf("the Luau library lacks %q", luau)
+	}
+}
+
 // bindSchema compiles the repository's schema, applies change to it and
 // resolves the bindings the writers take.
 func bindSchema(t *testing.T, change func(*descriptorpb.FileDescriptorSet)) *bindings {

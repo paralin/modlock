@@ -64,8 +64,7 @@ function putAngles(entity: CEntityInstance, className: string, field: string, va
 
 /** readHandle reads a handle field of className on entity, or undefined when it names no entity. */
 function readHandle(entity: CEntityInstance, className: string, field: string): number | undefined {
-  const target = readField(entity.handle, className, field, 'handle') as number | undefined
-  return target === invalidHandle ? undefined : target
+  return readField(entity.handle, className, field, 'handle') as number | undefined
 }
 
 /** putHandle writes the handle of value to a handle field of className on entity, or clears it. */
