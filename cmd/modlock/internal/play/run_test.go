@@ -87,3 +87,32 @@ func TestRunReportsAServerThatEnds(t *testing.T) {
 		t.Errorf("a server that ended gave %v", err)
 	}
 }
+
+// TestGatherChoosesWhoPlays follows this PC's controllers for a session alone,
+// and every player's interface for one with friends.
+func TestGatherChoosesWhoPlays(t *testing.T) {
+	for _, test := range []struct {
+		flag   string
+		guests bool
+	}{{"", false}, {"host", true}, {"lobby", true}} {
+		// Read the flag as play does.
+		flags := flag.NewFlagSet("play", flag.ContinueOnError)
+		flags.Bool("host", test.flag == "host", "")
+		flags.Bool("lobby", test.flag == "lobby", "")
+		c := cli.NewContext(nil, flags, nil)
+		c.Context = t.Context()
+		out := &output.Printer{Brief: true}
+		players := gather(c, out)
+		if (players.guests != nil) != test.guests || (players.alone != nil) == test.guests {
+			t.Fatalf("--%s gathered %+v", test.flag, players)
+		}
+
+		// Guests see who joined before they came.
+		if test.guests {
+			out.Host(joined("Ada"))
+			if state := players.guests.screens.Snapshot(); len(state) == 0 {
+				t.Errorf("--%s kept nothing for the guests", test.flag)
+			}
+		}
+	}
+}
