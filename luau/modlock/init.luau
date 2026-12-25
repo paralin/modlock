@@ -1398,6 +1398,26 @@ modlock.ParryEvent = {
 	end,
 }
 
+-- SoundValue is the value of a sound's public field. The field's sound stack
+-- declares which kind it takes; a player's game skips a value of another kind.
+export type SoundValue = boolean | number | string | Vector
+
+-- SoundField sets one public field of a sound.
+export type SoundField = {
+	-- name is the field's name without "public.", such as vsnd_selection_index.
+	name: string,
+	-- value is the field's new value.
+	value: SoundValue,
+}
+
+-- SoundEntity sets a public field that holds an entity.
+export type SoundEntity = {
+	-- name is the field's name without "public.", such as owner_entity_index.
+	name: string,
+	-- entity is the entity's handle.
+	entity: number,
+}
+
 -- SoundOptions shape one sound; the zero value plays it to every player as
 -- the game made it.
 export type SoundOptions = {
@@ -1408,6 +1428,11 @@ export type SoundOptions = {
 	-- listeners are the player slots that hear the sound; empty means every
 	-- player.
 	listeners: { number }?,
+	-- fields set public fields of the sound's stack, the script that plays it.
+	-- The game ignores a field the stack does not read.
+	fields: { SoundField }?,
+	-- entities set the public fields that hold an entity.
+	entities: { SoundEntity }?,
 }
 
 -- ScreenTiming is a screen effect's timing in seconds.
@@ -5389,10 +5414,26 @@ schema.AnnounceRequest = {
 	{ number = 2, name = "title", kind = "string" },
 	{ number = 3, name = "text", kind = "string" },
 }
+schema.SoundValue = {
+	{ number = 1, name = "flag", kind = "bool", oneof = "value" },
+	{ number = 2, name = "number", kind = "float", oneof = "value" },
+	{ number = 3, name = "name", kind = "string", oneof = "value" },
+	{ number = 4, name = "position", kind = "message", oneof = "value", message = "Vec3" },
+}
+schema.SoundField = {
+	{ number = 1, name = "name", kind = "string" },
+	{ number = 2, name = "value", kind = "message", message = "SoundValue", union = "value" },
+}
+schema.SoundEntity = {
+	{ number = 1, name = "name", kind = "string" },
+	{ number = 2, name = "entity", kind = "uint32" },
+}
 schema.SoundOptions = {
 	{ number = 1, name = "volume", kind = "float", optional = true },
 	{ number = 2, name = "pitch", kind = "float", optional = true },
 	{ number = 3, name = "listeners", kind = "int32", repeated = true },
+	{ number = 4, name = "fields", kind = "message", repeated = true, message = "SoundField" },
+	{ number = 5, name = "entities", kind = "message", repeated = true, message = "SoundEntity" },
 }
 schema.SoundRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -5411,6 +5452,7 @@ schema.AdjustSoundRequest = {
 	{ number = 1, name = "id", kind = "uint32" },
 	{ number = 2, name = "volume", kind = "float", optional = true },
 	{ number = 3, name = "pitch", kind = "float", optional = true },
+	{ number = 4, name = "fields", kind = "message", repeated = true, message = "SoundField" },
 }
 schema.StopSoundRequest = {
 	{ number = 1, name = "id", kind = "uint32" },
@@ -7337,10 +7379,10 @@ function modlock.emitSound(entity: number, sound: string, options: SoundOptions?
 	return response.id
 end
 
--- adjustSound changes the volume or pitch of a sound Sound or EmitSound
--- started, while it plays.
-function modlock.adjustSound(id: number, volume: number?, pitch: number?): boolean
-	return call("AdjustSound", "AdjustSoundRequest", { id = id, volume = volume, pitch = pitch }) ~= nil
+-- adjustSound changes the volume, pitch or fields of a sound Sound or
+-- EmitSound started, while it plays.
+function modlock.adjustSound(id: number, volume: number?, pitch: number?, fields: { SoundField }?): boolean
+	return call("AdjustSound", "AdjustSoundRequest", { id = id, volume = volume, pitch = pitch, fields = fields }) ~= nil
 end
 
 -- stopSound stops a sound Sound or EmitSound started. A sound that already

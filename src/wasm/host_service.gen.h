@@ -994,8 +994,8 @@ class EffectsCalls {
   virtual std::expected<effects::SoundResponse, std::string> EmitSound(
       const effects::EmitSoundRequest& request) = 0;
 
-  // AdjustSound changes the volume or pitch of a sound Sound or EmitSound
-  // started, while it plays.
+  // AdjustSound changes the volume, pitch or fields of a sound Sound or
+  // EmitSound started, while it plays.
   virtual std::expected<void, std::string> AdjustSound(
       const effects::AdjustSoundRequest& request) = 0;
 
@@ -2809,7 +2809,8 @@ class ModClient {
 
   // PlayerLanguageChanged reports a player's effective language changing
   // mid-session.
-  std::expected<void, std::string> PlayerLanguageChanged(const players::PlayerLanguageChangedEvent& event) {
+  std::expected<void, std::string> PlayerLanguageChanged(
+      const players::PlayerLanguageChangedEvent& event) {
     return Send<void>("PlayerLanguageChanged", event);
   }
 

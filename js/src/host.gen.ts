@@ -1720,6 +1720,45 @@ export const ParryEvent = {
 }
 
 /**
+ * SoundValue is the value of a sound's public field. The field's sound stack
+ * declares which kind it takes; a player's game skips a value of another kind.
+ */
+export type SoundValue = boolean | number | string | Vector
+
+/** toSoundValue encodes a SoundValue. */
+function toSoundValue(value: SoundValue): effectsPb.SoundValue {
+  return { value: typeof value === 'boolean' ? { case: 'flag' as const, value: (value as boolean) } : typeof value === 'number' ? { case: 'number' as const, value: (value as number) } : typeof value === 'string' ? { case: 'name' as const, value: (value as string) } : typeof value === 'object' ? { case: 'position' as const, value: (value as Vector) } : undefined }
+}
+
+/** SoundField sets one public field of a sound. */
+export interface SoundField {
+  /**
+   * name is the field's name without "public.", such as vsnd_selection_index.
+   */
+  name: string
+  /** value is the field's new value. */
+  value: SoundValue
+}
+
+/** toSoundField encodes a SoundField. */
+function toSoundField(value: SoundField): effectsPb.SoundField {
+  return {
+    name: value.name,
+    value: toSoundValue(value.value),
+  }
+}
+
+/** SoundEntity sets a public field that holds an entity. */
+export interface SoundEntity {
+  /**
+   * name is the field's name without "public.", such as owner_entity_index.
+   */
+  name: string
+  /** entity is the entity's handle. */
+  entity: number
+}
+
+/**
  * SoundOptions shape one sound; the zero value plays it to every player as
  * the game made it.
  */
@@ -1733,6 +1772,13 @@ export interface SoundOptions {
    * player.
    */
   listeners?: readonly number[]
+  /**
+   * fields set public fields of the sound's stack, the script that plays it.
+   * The game ignores a field the stack does not read.
+   */
+  fields?: readonly SoundField[]
+  /** entities set the public fields that hold an entity. */
+  entities?: readonly SoundEntity[]
 }
 
 /** toSoundOptions encodes a SoundOptions. */
@@ -1741,6 +1787,8 @@ function toSoundOptions(value: SoundOptions): effectsPb.SoundOptions {
     volume: value.volume,
     pitch: value.pitch,
     listeners: value.listeners?.map((v) => int32(v)),
+    fields: value.fields?.map((v) => toSoundField(v)),
+    entities: value.entities?.slice(),
   }
 }
 
@@ -6260,11 +6308,11 @@ export function emitSound(entity: number, sound: string, options?: SoundOptions)
 }
 
 /**
- * adjustSound changes the volume or pitch of a sound Sound or EmitSound
- * started, while it plays.
+ * adjustSound changes the volume, pitch or fields of a sound Sound or
+ * EmitSound started, while it plays.
  */
-export function adjustSound(id: number, volume?: number, pitch?: number): boolean {
-  return call('AdjustSound', effectsPb.AdjustSoundRequest.toBinary({ id, volume, pitch })) !== undefined
+export function adjustSound(id: number, volume?: number, pitch?: number, fields?: readonly SoundField[]): boolean {
+  return call('AdjustSound', effectsPb.AdjustSoundRequest.toBinary({ id, volume, pitch, fields: fields?.map((v) => toSoundField(v)) })) !== undefined
 }
 
 /**

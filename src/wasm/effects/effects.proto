@@ -4,6 +4,8 @@ package modlock.wasm.effects;
 
 option go_package = "github.com/paralin/modlock/src/wasm/effects;effects";
 
+import "github.com/paralin/modlock/src/geometry/geometry.proto";
+
 // ChatRequest addresses server chat to one player.
 message ChatRequest {
   // Player is the target player slot, or negative for all players.
@@ -34,6 +36,43 @@ message AnnounceRequest {
   string text = 3;
 }
 
+// SoundValue is the value of a sound's public field. The field's sound stack
+// declares which kind it takes; a player's game skips a value of another kind.
+message SoundValue {
+  oneof value {
+    // Flag is a yes or no, such as for position_force_from_input.
+    bool flag = 1;
+
+    // Number is a number, such as for delay, in seconds.
+    float number = 2;
+
+    // Name is a name the game looks up, such as an attachment on the entity.
+    // A field of free text, such as line_text, cannot be sent.
+    string name = 3;
+
+    // Position is a point or an offset in the world, such as for position.
+    modlock.geometry.Vec3 position = 4;
+  }
+}
+
+// SoundField sets one public field of a sound.
+message SoundField {
+  // Name is the field's name without "public.", such as vsnd_selection_index.
+  string name = 1;
+
+  // Value is the field's new value.
+  SoundValue value = 2;
+}
+
+// SoundEntity sets a public field that holds an entity.
+message SoundEntity {
+  // Name is the field's name without "public.", such as owner_entity_index.
+  string name = 1;
+
+  // Entity is the entity's handle.
+  uint32 entity = 2;
+}
+
 // SoundOptions shape one sound; the zero value plays it to every player as
 // the game made it.
 message SoundOptions {
@@ -46,6 +85,13 @@ message SoundOptions {
   // Listeners are the player slots that hear the sound; empty means every
   // player.
   repeated int32 listeners = 3;
+
+  // Fields set public fields of the sound's stack, the script that plays it.
+  // The game ignores a field the stack does not read.
+  repeated SoundField fields = 4;
+
+  // Entities set the public fields that hold an entity.
+  repeated SoundEntity entities = 5;
 }
 
 // SoundRequest plays one sound on a player's hero.
@@ -90,6 +136,10 @@ message AdjustSoundRequest {
 
   // Pitch replaces the sound's pitch scale when present.
   optional float pitch = 3;
+
+  // Fields replace public fields of the sound. A stack reads some fields, such
+  // as vsnd_selection_index, only when the sound starts.
+  repeated SoundField fields = 4;
 }
 
 // StopSoundRequest names a playing sound to stop.

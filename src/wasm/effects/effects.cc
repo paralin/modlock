@@ -4,8 +4,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <iostream>
+#include <optional>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
@@ -34,6 +38,59 @@ std::expected<gameinterop::engine::ScreenEffectState, std::string> ScreenState(
     default:
       return std::unexpected("the screen effect is unknown");
   }
+}
+
+using SoundField = gameinterop::NativeUserMessages::SoundField;
+
+// SoundFields returns a sound's scales and the fields a mod set, in the order
+// the client applies them. The stock stacks multiply volume_mult and
+// pitch_adjust into the event's own level and pitch, and no event sets them,
+// so 1 leaves the sound as authored. The fields volume and pitch replace the
+// authored values, and volume is in decibels.
+std::expected<std::vector<SoundField>, std::string> SoundFields(
+    std::optional<float> volume, std::optional<float> pitch,
+    const google::protobuf::RepeatedPtrField<effects::SoundField>& fields) {
+  std::vector<SoundField> packed;
+  if (volume) {
+    packed.push_back({"volume_mult", *volume});
+  }
+  if (pitch) {
+    packed.push_back({"pitch_adjust", *pitch});
+  }
+  for (const auto& field : fields) {
+    const auto& value = field.value();
+    switch (value.value_case()) {
+      case effects::SoundValue::kFlag:
+        packed.push_back({field.name(), value.flag()});
+        break;
+      case effects::SoundValue::kNumber:
+        packed.push_back({field.name(), value.number()});
+        break;
+      case effects::SoundValue::kName:
+        packed.push_back({field.name(), value.name()});
+        break;
+      case effects::SoundValue::kPosition:
+        packed.push_back({field.name(), std::array{static_cast<float>(value.position().x()),
+                                                   static_cast<float>(value.position().y()),
+                                                   static_cast<float>(value.position().z())}});
+        break;
+      case effects::SoundValue::VALUE_NOT_SET:
+        return std::unexpected("the sound field " + field.name() + " has no value");
+    }
+  }
+
+  // A sound at an endless level or place would reach the player's mixer.
+  const auto finite = [](const SoundField& field) {
+    if (const auto* number = std::get_if<float>(&field.value)) {
+      return std::isfinite(*number);
+    }
+    const auto* position = std::get_if<std::array<float, 3>>(&field.value);
+    return !position || std::ranges::all_of(*position, [](float v) { return std::isfinite(v); });
+  };
+  if (const auto bad = std::ranges::find_if_not(packed, finite); bad != packed.end()) {
+    return std::unexpected("the sound field " + bad->name + " is not a finite number");
+  }
+  return packed;
 }
 
 }  // namespace
@@ -229,10 +286,22 @@ std::expected<effects::SoundResponse, std::string> Effects::PlaySound(
     }
   }
 
-  auto id = (*messages)->StartSound(
-      recipients, sound, source,
-      {options.has_volume() ? std::optional(options.volume()) : std::nullopt,
-       options.has_pitch() ? std::optional(options.pitch()) : std::nullopt});
+  // Collect the sound's fields; an entity field holds the entity's index.
+  auto fields = SoundFields(options.has_volume() ? std::optional(options.volume()) : std::nullopt,
+                            options.has_pitch() ? std::optional(options.pitch()) : std::nullopt,
+                            options.fields());
+  if (!fields) {
+    return std::unexpected(fields.error());
+  }
+  for (const auto& field : options.entities()) {
+    if (auto entity = LiveEntity(field.entity()); !entity) {
+      return std::unexpected(entity.error());
+    }
+    fields->push_back(
+        {field.name(), static_cast<float>(gameinterop::EntityIndexOf(field.entity()))});
+  }
+
+  auto id = (*messages)->StartSound(recipients, sound, source, *fields);
   if (!id) {
     return std::unexpected(id.error());
   }
@@ -267,10 +336,13 @@ std::expected<void, std::string> Effects::AdjustSound(const effects::AdjustSound
   if (!messages) {
     return std::unexpected(messages.error());
   }
-  return (*messages)->SetSoundFields(
-      HumanSlots(), request.id(),
-      {request.has_volume() ? std::optional(request.volume()) : std::nullopt,
-       request.has_pitch() ? std::optional(request.pitch()) : std::nullopt});
+  auto fields = SoundFields(request.has_volume() ? std::optional(request.volume()) : std::nullopt,
+                            request.has_pitch() ? std::optional(request.pitch()) : std::nullopt,
+                            request.fields());
+  if (!fields) {
+    return std::unexpected(fields.error());
+  }
+  return (*messages)->SetSoundFields(HumanSlots(), request.id(), *fields);
 }
 
 std::expected<void, std::string> Effects::StopSound(const effects::StopSoundRequest& request) {

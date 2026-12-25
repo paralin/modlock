@@ -15,16 +15,16 @@ for file in [root / 'src/geometry/geometry.pb.go', *(root / 'src/wasm').rglob('*
         structs[name] = body
 
 names = """Vector Angles Lane Pawn PlayerScore BotOptions Ability AbilityOptions
-CameraOptions CameraParam SoundOptions CueRule Entity WorldObject TextOptions TextAlign
+CameraOptions CameraParam SoundOptions SoundField SoundValue SoundEntity CueRule Entity WorldObject TextOptions TextAlign
 TextVerticalAlign ModelOptions ParticleOptions ParticlePoint ParticleAnchor FogOptions
 PrecacheOptions EntityClassName FieldType FieldValue""".split()
 
 
 def declarations(name):
-    if name == 'FieldValue':
+    if name in ('FieldValue', 'SoundValue'):
         for lang, source in [('ts', ts), ('luau', luau), ('python', python)]:
-            yield lang, [source.split('type FieldValue = ')[1].splitlines()[0]]
-        yield 'go', ['any']
+            yield lang, [source.split(f'type {name} = ')[1].splitlines()[0]]
+        yield 'go', ['any' if name == 'FieldValue' else 'effects.SoundValue']
         return
     if f'export type {name} =' in ts:
         values = ts.split(f'export type {name} =')[1].split('\n\n')[0]
