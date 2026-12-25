@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "src/wasm/fields/fields.pb.h"
+#include "wasm/fields/field_storage.h"
 
 // Entity field access reads and writes a live entity's schema fields, as the
 // host's field calls and the world's spawn preparation do. Each function finds
@@ -18,19 +19,6 @@
 namespace modlock::wasm {
 
 class GameServices;
-
-// FieldBytes holds the bytes of the widest field type, a vector.
-using FieldBytes = std::array<unsigned char, 3 * sizeof(float)>;
-
-// Decode converts the bytes of one field to its value.
-std::expected<fields::FieldValue, std::string> Decode(fields::FieldType type,
-                                                      const unsigned char* bytes);
-
-// Encode converts a value to the bytes of one field of type. The value must
-// take the form the type reads as. Text is not encoded here, since its field
-// points to the characters; StoreField writes a symbol field itself.
-std::expected<FieldBytes, std::string> Encode(fields::FieldType type,
-                                              const fields::FieldValue& value);
 
 // ReadValue copies the field of type at address through the operating system,
 // so a field the object lacks fails instead of faulting the server, and
