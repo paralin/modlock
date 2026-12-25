@@ -61,9 +61,13 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // CreateModel and CreateParticle in a resource path, so a world panel names
   // its layout as file://{resources}/layout/{addon}/panel.xml and a model its
   // resource as models/{addon}/pawn.vmdl.
-  void StartContentAddon(std::string addon) { addon_ = std::move(addon); }
+  void StartMod(std::string mod, std::string addon) {
+    mod_ = std::move(mod);
+    addon_ = std::move(addon);
+  }
 
-  // Addon returns the running mod's content addon.
+  // Mod returns the running mod's slug, and Addon returns its content addon.
+  const std::string& Mod() const { return mod_; }
   const std::string& Addon() const { return addon_; }
 
   // WithAddon returns text with the mod's content addon in place of each
@@ -183,7 +187,8 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   GameServices& services_;
   Sight& sight_;
   EngineHost* engine_;
-  // addon_ is the running mod's content addon.
+  // mod_ is the running mod's slug, and addon_ is its content addon.
+  std::string mod_;
   std::string addon_;
   // entities_ creates and steers entities in the loaded world, built on first
   // use and dropped with the world.

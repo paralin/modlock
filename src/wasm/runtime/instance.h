@@ -118,6 +118,9 @@ class Instance {
   Instance(Runtime& runtime, const Limits& limits, HostCall host_call);
 
   Result<> Instantiate(std::span<const uint8_t> module);
+  static Result<> DefinePoll(wasmtime::Linker& linker);
+  static uint32_t PollImport(wasmtime::Caller& caller, uint32_t subscriptions, uint32_t events,
+                             uint32_t count, uint32_t result);
   Result<> DefineImports(wasmtime::Linker& linker);
   wasmtime::Result<uint32_t, wasmtime::Trap> HostCallImport(wasmtime::Caller caller, uint32_t data,
                                                             uint32_t size);
@@ -205,7 +208,8 @@ class Instance {
   // pending_ holds the encoded message host_read copies next.
   std::string pending_;
   Budget budget_;
-  // busy_ is true while a call into the mod is running.
+  // busy_ is true while a call into the mod is running, including when taking
+  // an interpreter's samples. It refuses a nested event.
   bool busy_ = false;
   std::optional<std::string> failure_;
 };

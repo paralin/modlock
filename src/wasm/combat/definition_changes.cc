@@ -545,7 +545,11 @@ std::string WriteTextField(unsigned char* definition, const Place& place, std::s
         chars = owned;
       }
     } else {
-      chars = Interned(std::move(expanded));
+      auto kept = Interned(expanded, text.mod);
+      if (!kept) {
+        return kept.error();
+      }
+      chars = kept->data();
     }
     undo.Save(storage, sizeof(chars), world);
     std::memcpy(storage, &chars, sizeof(chars));
@@ -560,15 +564,19 @@ std::string WriteTextField(unsigned char* definition, const Place& place, std::s
     if (expanded.size() > kBufferStringMaxLength) {
       return "text is too long";
     }
-    const BufferString value =
-        expanded.empty()
-            ? BufferString{.length = 0, .allocated = kBufferStringInlineEmpty, .chars = nullptr}
-            : BufferString{
-                  .length = static_cast<uint32_t>(expanded.size()),
-                  .allocated = kBufferStringAllowHeap | static_cast<uint32_t>(expanded.size() + 1),
-                  .chars = Interned(std::move(expanded))};
-    undo.Save(storage, sizeof(value), world);
-    std::memcpy(storage, &value, sizeof(value));
+    BufferString header{.length = 0, .allocated = kBufferStringInlineEmpty, .chars = nullptr};
+    if (!expanded.empty()) {
+      auto kept = Interned(expanded, text.mod);
+      if (!kept) {
+        return kept.error();
+      }
+      const auto length = static_cast<uint32_t>(kept->size());
+      header = {.length = length,
+                .allocated = kBufferStringAllowHeap | (length + 1),
+                .chars = kept->data()};
+    }
+    undo.Save(storage, sizeof(header), world);
+    std::memcpy(storage, &header, sizeof(header));
     return {};
   }
 

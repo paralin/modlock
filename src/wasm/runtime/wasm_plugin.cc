@@ -182,7 +182,7 @@ Result<> WasmPlugin::Begin(bool reloaded) {
   roster_.Reset();
   absent_calls_.clear();
   game_.seating.StartFreeForAll(manifest.free_for_all());
-  game_.world.StartContentAddon(ContentAddon(manifest));
+  game_.world.StartMod(manifest.slug(), ContentAddon(manifest));
 
   // Start the mod and learn which events it consumes.
   StartEvent event;

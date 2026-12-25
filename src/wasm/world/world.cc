@@ -339,7 +339,7 @@ gameinterop::WorldEntities::Prepare World::WriteBeforeSpawn(
   return [this, &fields](void* created) -> Result<> {
     for (const auto& write : fields) {
       MODLOCK_CHECK(StoreField(services_, created, write.class_name(), write.field(), write.type(),
-                               write.value(), addon_));
+                               write.value(), mod_, addon_));
     }
     return {};
   };

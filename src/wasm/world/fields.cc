@@ -22,7 +22,7 @@ Result<> Fields::WriteField(const fields::WriteFieldRequest& request) {
   // Find the entity and store the value in its field.
   MODLOCK_TRY(entity, LiveEntity(request.entity()));
   MODLOCK_CHECK(StoreField(services_, *entity, request.class_name(), request.field(),
-                           request.type(), request.value(), world_.Addon()));
+                           request.type(), request.value(), world_.Mod(), world_.Addon()));
 
   // Tell the engine to send the changed field.
   if (!gameinterop::NotifyEntityStateChanged(*entity)) {

@@ -51,7 +51,8 @@ Result<unsigned char*> FieldAddress(GameServices& services, void* entity,
 // the mod's content addon, in place of {addon}.
 Result<> StoreField(GameServices& services, void* entity, const std::string& class_name,
                     const std::string& field, fields::FieldType type,
-                    const fields::FieldValue& value, std::string_view addon);
+                    const fields::FieldValue& value, std::string_view mod,
+                    std::string_view addon);
 
 // ReadEntityField reads the field request names on its live entity.
 Result<fields::FieldResponse> ReadEntityField(GameServices& services,

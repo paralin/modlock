@@ -48,6 +48,7 @@ class DefinitionUndo {
 // game compares symbols by pointer. A field whose call returns null is
 // reported and left unchanged.
 struct DefinitionText {
+  std::string_view mod;
   std::string_view addon;
   void* (*allocate)(size_t) = gameinterop::AllocateNative;
   const char* (*intern_symbol)(const char*) = gameinterop::InternGlobalSymbol;

@@ -138,6 +138,7 @@ Result<> Instance::Instantiate(std::span<const uint8_t> module) {
   if (auto defined = linker.define_wasi(); !defined) {
     return std::unexpected("cannot define WASI: " + defined.err().message());
   }
+  MODLOCK_CHECK(DefinePoll(linker));
   MODLOCK_CHECK(DefineImports(linker));
   SetBudget("initialization", limits_.start_budget);
   auto instance = linker.instantiate(store_.context(), *module_);
@@ -188,12 +189,63 @@ Result<> Instance::Instantiate(std::span<const uint8_t> module) {
       }
     }
   }
-  busy_ = false;
   FinishSamples();
+  busy_ = false;
   if (!sample_flag_ && limits_.sample_after > limits_.sample_after.zero()) {
     PrepareSampler();
   }
   return {};
+}
+
+Result<> Instance::DefinePoll(wasmtime::Linker& linker) {
+  // Replace the function define_wasi linked, and allow no other replacement.
+  linker.allow_shadowing(true);
+  auto poll = linker.func_wrap(
+      "wasi_snapshot_preview1", "poll_oneoff",
+      [](wasmtime::Caller caller, uint32_t subscriptions, uint32_t events, uint32_t count,
+         uint32_t result) { return PollImport(caller, subscriptions, events, count, result); });
+  linker.allow_shadowing(false);
+  if (!poll) {
+    return std::unexpected("cannot define poll_oneoff: " + poll.err().message());
+  }
+  return {};
+}
+
+uint32_t Instance::PollImport(wasmtime::Caller& caller, uint32_t subscriptions, uint32_t events,
+                              uint32_t count, uint32_t result) {
+  // Lay the records out as WASI preview 1 does: a subscription is its user
+  // data, then a tag that names its kind, and an event is the user data, an
+  // error and that kind.
+  constexpr uint32_t kSubscriptionSize = 48;
+  constexpr uint32_t kEventSize = 32;
+  constexpr uint32_t kUserDataSize = 8;
+  constexpr uint32_t kEventKind = 10;
+  constexpr uint32_t kSuccess = 0;
+  constexpr uint32_t kFault = 21;
+  constexpr uint32_t kInvalid = 28;
+
+  if (count == 0) {
+    return kInvalid;
+  }
+  if (count > UINT32_MAX / kSubscriptionSize) {
+    return kFault;
+  }
+  const auto in = CallerBytes(caller, subscriptions, count * kSubscriptionSize);
+  const auto out = CallerBytes(caller, events, count * kEventSize);
+  const auto written = CallerBytes(caller, result, sizeof(count));
+  if (!in || !out || !written) {
+    return kFault;
+  }
+
+  for (uint32_t i = 0; i < count; ++i) {
+    const uint8_t* subscription = in->data() + size_t{i} * kSubscriptionSize;
+    std::array<uint8_t, kEventSize> event{};
+    std::memcpy(event.data(), subscription, kUserDataSize);
+    event[kEventKind] = subscription[kUserDataSize];
+    std::memcpy(out->data() + size_t{i} * kEventSize, event.data(), kEventSize);
+  }
+  std::memcpy(written->data(), &count, sizeof(count));
+  return kSuccess;
 }
 
 Result<> Instance::DefineImports(wasmtime::Linker& linker) {
@@ -236,14 +288,16 @@ Result<Reply> Instance::Deliver(const Call& call) {
             call.method() == "Start" ? limits_.start_budget : limits_.event_budget);
   busy_ = true;
   auto called = typed.ok_ref().call(store_.context(), static_cast<uint32_t>(pending_.size()));
-  busy_ = false;
   budget_.spent = ThreadTime() - budget_.began;
   budget_.memory_bytes = MemoryBytes();
   pending_.clear();
+  if (called) {
+    FinishSamples();
+  }
+  busy_ = false;
   if (!called) {
     return std::unexpected(Stop(called.err().message()));
   }
-  FinishSamples();
 
   // Decode the reply the mod left in its memory.
   const uint64_t packed = called.ok();
@@ -287,7 +341,6 @@ wasmtime::Result<uint32_t, wasmtime::Trap> Instance::HostCallImport(wasmtime::Ca
     budget_.slowest = call.method();
     budget_.slowest_time = spent;
   }
-  ArmDeadline();
   return static_cast<uint32_t>(pending_.size());
 }
 
