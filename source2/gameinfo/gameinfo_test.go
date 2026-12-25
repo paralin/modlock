@@ -102,3 +102,38 @@ func TestSharedLine(t *testing.T) {
 		}
 	}
 }
+
+// TestCondition removes every entry of a block when any of them ends in a
+// [condition], and keeps another program's entry that has one.
+func TestCondition(t *testing.T) {
+	// Mount the block another program starts from.
+	source := []byte(stockFile)
+	paths := []string{"citadel/modlock_dev", "citadel/addons/modlock_dev_shared_content"}
+	mounted, err := Mount(source, "MODLOCK DEV", paths...)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Put a condition after each entry in turn.
+	entries := []string{paths[0], paths[1], "Mod\t\t\t\"citadel\"", "Write\t\t\t\"citadel\""}
+	for _, condition := range []string{"[$WIN64]", "[$WIN64 || $LINUX]"} {
+		for _, entry := range entries {
+			rewritten := strings.Replace(string(mounted), entry, entry+" "+condition, 1)
+			if restored, err := Unmount([]byte(rewritten), "MODLOCK DEV"); err != nil || !bytes.Equal(restored, source) {
+				t.Errorf("unmount with %s after %q left:\n%s\n%v", condition, entry, restored, err)
+			}
+			if again, err := Mount([]byte(rewritten), "MODLOCK DEV", paths...); err != nil || !bytes.Equal(again, mounted) {
+				t.Errorf("mount with %s after %q wrote:\n%s\n%v", condition, entry, again, err)
+			}
+		}
+	}
+
+	// Another program's entry stays where the block was.
+	const begin, stock = "// MODLOCK DEV BEGIN", "\r\n\t\t\tGame\t\t\t\tcitadel\r\n"
+	const other = "\r\n\t\t\tAddonRoot\t\tcitadel_addons [$WIN64]"
+	shared := strings.Replace(string(mounted), begin, begin+other, 1)
+	want := strings.Replace(stockFile, stock, other+stock, 1)
+	if restored, err := Unmount([]byte(shared), "MODLOCK DEV"); err != nil || string(restored) != want {
+		t.Errorf("unmount beside another program's entry left:\n%s\n%v", restored, err)
+	}
+}

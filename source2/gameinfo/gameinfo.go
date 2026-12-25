@@ -89,7 +89,7 @@ func Unmount(source []byte, name string) ([]byte, error) {
 	}
 	lineStart := func(at int) int { return strings.LastIndexByte(text[:at], '\n') + 1 }
 	starts := []int{lineStart(begin), lineStart(end)}
-	for index := 0; index+1 < len(found); index += 2 {
+	for index := 0; index+1 < len(found); index = entryAfter(found, index) {
 		switch strings.ToLower(found[index].value) {
 		case "game", "mod", "write":
 			starts = append(starts, lineStart(begin+found[index].start))

@@ -56,13 +56,19 @@ func readSearch(source []byte) (search, error) {
 			write = found[index+1].value
 		}
 
-		// Skip a trailing [condition].
-		index += 2
-		if index < len(found) && strings.HasPrefix(found[index].value, "[") {
-			index++
-		}
+		index = entryAfter(found, index)
 	}
 	return search{}, errors.New("gameinfo.gi's SearchPaths section is incomplete")
+}
+
+// entryAfter returns the index of the key after the entry whose key is at
+// index: past its value and any [condition] that ends it.
+func entryAfter(found []token, index int) int {
+	index += 2
+	if index < len(found) && strings.HasPrefix(found[index].value, "[") {
+		index++
+	}
+	return index
 }
 
 // placement puts the block on its own line ahead of the first Game path and
