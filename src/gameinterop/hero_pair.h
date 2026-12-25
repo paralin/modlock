@@ -11,7 +11,9 @@ enum class HeroPair {
   kNone,
   // The attacker is the target, or one of the target's summons.
   kSelf,
-  // The attacker is another hero, or another hero's summon.
+  // The attacker is another hero of the target's squad, or its summon.
+  kAllies,
+  // The attacker is any other hero, or its summon.
   kRivals,
 };
 
@@ -23,16 +25,14 @@ struct HeroLookup {
   void* (*owner)(void* entity);
   // Team returns a non-null entity's team number.
   int (*team)(void* entity);
+  // Allied returns whether two different heroes are in one squad.
+  bool (*allied)(void* hero, void* other);
 };
 
 // HeroBehind returns entity when it is a hero, else the hero that owns it
 // through at most four owners, or null when no hero does. A null entity gives
 // null.
 MODLOCK_API void* HeroBehind(void* entity, const HeroLookup& lookup);
-
-// Belongs returns whether entity is owner, or owner owns it through at most four
-// owners. It asks nothing about heroes. Either may be null, which gives false.
-MODLOCK_API bool Belongs(void* entity, void* owner, const HeroLookup& lookup);
 
 // AuraHero returns the hero an aura must not treat as its enemy: the carrier
 // when it is a hero, else the hero behind caster, the entity that cast the

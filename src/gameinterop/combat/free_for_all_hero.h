@@ -7,4 +7,9 @@ namespace modlock::gameinterop {
 // thread.
 bool IsFreeForAllHero(void* entity);
 
+// IsSquadOwn returns whether entity is a hero, or belongs to a hero, of
+// shooter's own team whom free-for-all makes its ally, or belongs to shooter.
+// Either may be null. Call it on the engine thread.
+bool IsSquadOwn(void* shooter, void* entity);
+
 }  // namespace modlock::gameinterop

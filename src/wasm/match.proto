@@ -12,6 +12,15 @@ message SetFreeForAllRequest {
   bool enabled = 1;
 }
 
+// SetSquadRequest puts one player in a squad of the free-for-all.
+message SetSquadRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+
+  // Squad is a number from 1 to 255 that the mod chooses, or 0 for no squad.
+  int32 squad = 2;
+}
+
 // SetTeamSeatingRequest turns team seating on or off.
 message SetTeamSeatingRequest {
   // Enabled turns team seating on when true and off when false.
