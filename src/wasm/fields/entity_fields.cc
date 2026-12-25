@@ -19,9 +19,6 @@ namespace modlock::wasm {
 
 namespace {
 
-// kMaxString bounds the bytes ReadField copies for a string field.
-constexpr size_t kMaxString = 256;
-
 // IsRulesClass reports whether class_name is one of the classes that declare
 // the game rules' fields.
 bool IsRulesClass(const std::string& class_name) {
@@ -138,124 +135,7 @@ std::expected<unsigned char*, std::string> ModelPart(GameServices& services, voi
   return scene + state->offset;
 }
 
-// VisitNumber calls visit with a zero of the C++ type a number field stores,
-// and reports whether type is one.
-template <typename Visit>
-bool VisitNumber(fields::FieldType type, Visit visit) {
-  switch (type) {
-    case fields::FIELD_TYPE_INT8:
-      visit(int8_t{});
-      return true;
-    case fields::FIELD_TYPE_INT16:
-      visit(int16_t{});
-      return true;
-    case fields::FIELD_TYPE_INT32:
-      visit(int32_t{});
-      return true;
-    case fields::FIELD_TYPE_UINT8:
-      visit(uint8_t{});
-      return true;
-    case fields::FIELD_TYPE_UINT16:
-      visit(uint16_t{});
-      return true;
-    case fields::FIELD_TYPE_UINT32:
-    case fields::FIELD_TYPE_HANDLE:
-      visit(uint32_t{});
-      return true;
-    case fields::FIELD_TYPE_FLOAT32:
-      visit(float{});
-      return true;
-    case fields::FIELD_TYPE_FLOAT64:
-      visit(double{});
-      return true;
-    default:
-      return false;
-  }
-}
-
-// ReadText copies the text a string field points to, at most kMaxString bytes
-// of it.
-std::string ReadText(const char* text) {
-  std::string copy;
-  char next = 0;
-  while (text != nullptr && copy.size() < kMaxString &&
-         gameinterop::ReadNative(text + copy.size(), &next, 1) && next != '\0') {
-    copy.push_back(next);
-  }
-  return copy;
-}
-
 }  // namespace
-
-std::expected<fields::FieldValue, std::string> Decode(fields::FieldType type,
-                                                      const unsigned char* bytes) {
-  // Copy a number out of the field's bytes.
-  const auto as = [bytes]<typename T>(T value) {
-    std::memcpy(&value, bytes, sizeof(value));
-    return value;
-  };
-  fields::FieldValue value;
-  if (VisitNumber(type, [&](auto zero) { value.set_number(as(zero)); })) {
-    return value;
-  }
-
-  // Read the types a number does not hold.
-  switch (type) {
-    case fields::FIELD_TYPE_BOOL:
-      value.set_boolean(bytes[0] != 0);
-      break;
-    case fields::FIELD_TYPE_INT64:
-    case fields::FIELD_TYPE_UINT64:
-      // An unsigned value travels as the signed integer of the same bits.
-      value.set_integer(as(int64_t{}));
-      break;
-    case fields::FIELD_TYPE_VECTOR:
-      SetVector(value.mutable_vector(), as(std::array<float, 3>{}));
-      break;
-    case fields::FIELD_TYPE_STRING:
-      // The field points to the characters; an empty pointer is empty text.
-      value.set_text(ReadText(as(static_cast<const char*>(nullptr))));
-      break;
-    default:
-      return std::unexpected("the field type is unknown");
-  }
-  return value;
-}
-
-std::expected<FieldBytes, std::string> Encode(fields::FieldType type,
-                                              const fields::FieldValue& value) {
-  // Write the value as the field's type, and note the form the type reads as.
-  FieldBytes bytes{};
-  const auto put = [&bytes](const auto& stored) {
-    std::memcpy(bytes.data(), &stored, sizeof(stored));
-  };
-  auto form = fields::FieldValue::kNumber;
-  if (!VisitNumber(type, [&]<typename T>(T) { put(static_cast<T>(value.number())); })) {
-    switch (type) {
-      case fields::FIELD_TYPE_BOOL:
-        form = fields::FieldValue::kBoolean;
-        bytes[0] = value.boolean() ? 1 : 0;
-        break;
-      case fields::FIELD_TYPE_INT64:
-      case fields::FIELD_TYPE_UINT64:
-        form = fields::FieldValue::kInteger;
-        put(value.integer());
-        break;
-      case fields::FIELD_TYPE_VECTOR:
-        form = fields::FieldValue::kVector;
-        put(Floats(value.vector()));
-        break;
-      case fields::FIELD_TYPE_STRING:
-        return std::unexpected("a list of text cannot be written");
-      default:
-        return std::unexpected("the field type is unknown");
-    }
-  }
-  if (value.value_case() != form) {
-    return std::unexpected("the value does not fit the field type");
-  }
-  return bytes;
-}
 
 std::expected<fields::FieldResponse, std::string> ReadValue(const unsigned char* address,
                                                             fields::FieldType type,

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <expected>
 #include <string>
@@ -8,8 +9,8 @@
 #include "src/wasm/fields/fields.pb.h"
 
 // Field storage says how many bytes a field type spans and whether a schema
-// field holds it. Both answers come from the type and the schema alone, so
-// they hold on any thread.
+// field holds it, and converts a value to and from those bytes. None of it
+// needs an entity, so it works on any thread.
 
 namespace modlock::wasm {
 
@@ -26,5 +27,20 @@ std::expected<void, std::string> Holds(const gameinterop::SchemaField& field,
                                        fields::FieldType type, bool list,
                                        const std::string& class_name,
                                        const std::string& field_name);
+
+// FieldBytes holds the bytes of the widest field type, a vector.
+using FieldBytes = std::array<unsigned char, 3 * sizeof(float)>;
+
+// Decode converts the bytes of one field to its value.
+std::expected<fields::FieldValue, std::string> Decode(fields::FieldType type,
+                                                      const unsigned char* bytes);
+
+// Encode converts a value to the bytes of one field of type. A number field
+// takes a number or an integer, and refuses a number too large for its 64-bit
+// integer; any other field takes only the form it reads as. Text is not
+// encoded here, since its field points to the characters; StoreField writes a
+// symbol field itself.
+std::expected<FieldBytes, std::string> Encode(fields::FieldType type,
+                                              const fields::FieldValue& value);
 
 }  // namespace modlock::wasm

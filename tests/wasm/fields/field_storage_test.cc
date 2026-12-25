@@ -2,6 +2,10 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <cstring>
+#include <limits>
+
 namespace modlock::wasm {
 namespace {
 
@@ -18,6 +22,73 @@ SchemaField List(SchemaStorage storage, size_t element_size, const char* type) {
                      .list = true,
                      .element_size = element_size,
                      .type = type};
+}
+
+// Number and Integer return a value in one of the two numeric forms.
+fields::FieldValue Number(double number) {
+  fields::FieldValue value;
+  value.set_number(number);
+  return value;
+}
+
+fields::FieldValue Integer(int64_t integer) {
+  fields::FieldValue value;
+  value.set_integer(integer);
+  return value;
+}
+
+// Stored returns the T that a field of type holds after a write of value.
+template <typename T>
+T Stored(fields::FieldType type, const fields::FieldValue& value) {
+  T stored{};
+  const auto bytes = Encode(type, value);
+  EXPECT_TRUE(bytes.has_value()) << bytes.error();
+  if (bytes) {
+    std::memcpy(&stored, bytes->data(), sizeof(stored));
+  }
+  return stored;
+}
+
+TEST(FieldStorage, ANumberFieldTakesEitherNumericForm) {
+  // A language whose numbers are doubles writes a 64-bit field with one.
+  EXPECT_EQ(Stored<uint64_t>(fields::FIELD_TYPE_UINT64, Number(5)), 5u);
+  EXPECT_EQ(Stored<int64_t>(fields::FIELD_TYPE_INT64, Number(-5)), -5);
+  EXPECT_EQ(Stored<uint64_t>(fields::FIELD_TYPE_UINT64, Number(0x1p63)), uint64_t{1} << 63);
+  EXPECT_EQ(Stored<int64_t>(fields::FIELD_TYPE_INT64, Number(-0x1p63)),
+            std::numeric_limits<int64_t>::min());
+
+  // An integer keeps every bit, and an unsigned one travels as the signed
+  // integer of the same bits.
+  EXPECT_EQ(Stored<int64_t>(fields::FIELD_TYPE_INT64, Integer((int64_t{1} << 53) + 1)),
+            (int64_t{1} << 53) + 1);
+  EXPECT_EQ(Stored<uint64_t>(fields::FIELD_TYPE_UINT64, Integer(-1)),
+            std::numeric_limits<uint64_t>::max());
+
+  // A smaller field takes an integer as well as a number.
+  EXPECT_EQ(Stored<int32_t>(fields::FIELD_TYPE_INT32, Integer(-7)), -7);
+  EXPECT_EQ(Stored<uint8_t>(fields::FIELD_TYPE_UINT8, Number(200)), 200);
+  EXPECT_EQ(Stored<float>(fields::FIELD_TYPE_FLOAT32, Integer(3)), 3.0f);
+}
+
+TEST(FieldStorage, ANumberFieldRefusesWhatItCannotHold) {
+  // A number past the end of a 64-bit integer, or none at all, is refused.
+  for (const double number : {0x1p64, -0x1p64, std::numeric_limits<double>::infinity(),
+                              std::numeric_limits<double>::quiet_NaN()}) {
+    EXPECT_FALSE(Encode(fields::FIELD_TYPE_UINT64, Number(number)).has_value()) << number;
+    EXPECT_FALSE(Encode(fields::FIELD_TYPE_INT64, Number(number)).has_value()) << number;
+  }
+  EXPECT_FALSE(Encode(fields::FIELD_TYPE_INT64, Number(0x1p63)).has_value());
+
+  // Another form is refused by a number field, and a number by another field.
+  fields::FieldValue boolean;
+  boolean.set_boolean(true);
+  for (const auto type :
+       {fields::FIELD_TYPE_UINT64, fields::FIELD_TYPE_INT32, fields::FIELD_TYPE_FLOAT32}) {
+    EXPECT_FALSE(Encode(type, boolean).has_value()) << static_cast<int>(type);
+    EXPECT_FALSE(Encode(type, fields::FieldValue{}).has_value()) << static_cast<int>(type);
+  }
+  EXPECT_FALSE(Encode(fields::FIELD_TYPE_BOOL, Number(1)).has_value());
+  EXPECT_FALSE(Encode(fields::FIELD_TYPE_VECTOR, Integer(1)).has_value());
 }
 
 TEST(FieldStorage, AListHoldsOnlyATypeAsWideAsItsElements) {
