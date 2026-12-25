@@ -46,6 +46,9 @@ type tsConfig struct {
 		// NoUncheckedIndexedAccess is off: the one program spans the
 		// protobuf runtime, written without it.
 		NoUncheckedIndexedAccess bool `json:"noUncheckedIndexedAccess"`
+		// NoUnusedLocals is off: a trimmed entity module keeps imports that
+		// only the declarations left out of it used.
+		NoUnusedLocals bool `json:"noUnusedLocals"`
 		// Paths map the library and the protobuf runtime to their source.
 		Paths map[string][]string `json:"paths"`
 	} `json:"compilerOptions"`
@@ -91,6 +94,10 @@ func (s Source) writeConfig(dir string, own map[string][]string) error {
 	// file named <name>.pb.ts, so those take their own, longer pattern.
 	source := filepath.Join(s.Library, js.Scriptc)
 	index := filepath.Join(source, "js", "src", "index.ts")
+	entities := s.entities()
+	if trimmed := filepath.Join(dir, entitiesFile); isFile(trimmed) {
+		entities = trimmed
+	}
 	protobuf := filepath.Join(source, js.ScriptcProtobuf)
 	config.CompilerOptions.Paths = map[string][]string{}
 	for name, targets := range own {
@@ -100,7 +107,7 @@ func (s Source) writeConfig(dir string, own map[string][]string) error {
 	for name, targets := range map[string][]string{
 		"modlock":                                   {index},
 		"modlock/jsx-runtime":                       {index},
-		"modlock/entities":                          {filepath.Join(source, "js", "src", "entities.ts")},
+		"modlock/entities":                          {entities},
 		"modlock/console":                           {filepath.Join(source, "js", "src", "console.ts")},
 		"modlock/kit":                               {filepath.Join(source, "js", "src", "kit", "index.ts")},
 		"modlock/scriptc":                           {filepath.Join(source, "js", "src", "scriptc.ts")},
