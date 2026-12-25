@@ -1,7 +1,7 @@
 package project
 
 import (
-	"bytes"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,54 +13,82 @@ import (
 	"github.com/paralin/modlock/src/wasm"
 )
 
-// TestContent builds a project's content, compiled models included, into its
-// addon's directories with the addon named in its paths, passes the publishing check, tells content
-// that runs code from content that only draws, refuses a file outside a
-// kind's directory, fingerprints the built mod apart from notes and logs, and
-// removes the content once the project has none, and ships the map.
-func TestContent(t *testing.T) {
-	// Lay out a project with a layout that loads its script, and an editor's
-	// hidden file that must stay out.
-	dir := t.TempDir()
-	write := func(name, content string) {
-		t.Helper()
-		file := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write("content/layout/panel.xml", `<root><scripts><include src="file://{resources}/scripts/{addon}/panel.js" /></scripts><Panel /></root>`)
-	write("content/scripts/panel.js", "$.Msg('{addon} stays as written outside a path');")
-	write("content/styles/panel.css", ".Mark { background-image: url('file://{images}/{addon}/mark.png'); }")
-	write("content/layout/.panel.xml.swp", "swap")
-	write("content/models/pawn.vmdl_c", "compiled")
-	boardVPK := vpktest.Archive("maps/scene-parry/board.vmap_c", "maps/scene-parry/board/world.vwrld_c")
-	piecesVPK := vpktest.Archive("maps/scene-parry/pieces/hotel.vmap_c")
-	write("content/maps/board.vpk", string(boardVPK))
-	write("content/maps/pieces/hotel.vpk", string(piecesVPK))
-	write("build/maps/hl_arena.vpk", "played map")
-	manifest := &wasm.Manifest{Slug: "parry", Version: "1.2.0", Language: wasm.Manifest_LANGUAGE_TYPESCRIPT}
-	p := &Project{Dir: dir, Manifest: manifest}
+// played is the map archive newContent's earlier build shipped, which a content
+// build must leave alone.
+const played = "played map"
 
-	// Build the content and read it back. The addon is named by its content,
-	// so a new version with the same content keeps it.
+// writeFile writes content to the file name, a slash path, in dir.
+func writeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	file := filepath.Join(dir, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// newContent lays out the project of the mod parry with a layout that loads
+// its script, a style sheet, a compiled model, two scene maps, an editor's
+// hidden file, and an earlier build's played map.
+func newContent(t *testing.T) *Project {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"content/layout/panel.xml":      `<root><scripts><include src="file://{resources}/scripts/{addon}/panel.js" /></scripts><Panel /></root>`,
+		"content/scripts/panel.js":      "$.Msg('{addon} stays as written outside a path');",
+		"content/styles/panel.css":      ".Mark { background-image: url('file://{images}/{addon}/mark.png'); }",
+		"content/layout/.panel.xml.swp": "swap",
+		"content/layout/.cache/old.xml": "<root />",
+		"content/models/pawn.vmdl_c":    "compiled",
+		"content/maps/board.vpk":        string(vpktest.Archive("maps/scene-parry/board.vmap_c", "maps/scene-parry/board/world.vwrld_c")),
+		"content/maps/pieces/hotel.vpk": string(vpktest.Archive("maps/scene-parry/pieces/hotel.vmap_c")),
+		BuildDir + "/maps/hl_arena.vpk": played,
+	} {
+		writeFile(t, dir, name, content)
+	}
+	return &Project{Dir: dir, Manifest: &wasm.Manifest{Slug: "parry", Version: "1.2.0", Language: wasm.Manifest_LANGUAGE_TYPESCRIPT}}
+}
+
+// buildAddon builds p's content and returns its addon's name.
+func buildAddon(t *testing.T, p *Project) string {
+	t.Helper()
 	if err := p.buildContent(); err != nil {
 		t.Fatal(err)
 	}
-	addon := check.Addon(manifest)
-	if err := check.ContentAddon(manifest); err != nil || !strings.HasPrefix(addon, "parry-") || addon == "parry-1.2.0" {
+	return check.Addon(p.Manifest)
+}
+
+// TestContentAddon names the addon by its content, so a new version with the
+// same content keeps it, and passes the publishing check under that name only.
+func TestContentAddon(t *testing.T) {
+	// Build two versions of the same content.
+	p := newContent(t)
+	addon := buildAddon(t, p)
+	if err := check.ContentAddon(p.Manifest); err != nil || !strings.HasPrefix(addon, "parry-") || addon == "parry-1.2.0" {
 		t.Fatalf("addon %q, %v; want the slug and a digest of the content", addon, err)
 	}
-	manifest.Version = "1.2.1"
-	if err := p.buildContent(); err != nil {
-		t.Fatal(err)
+	p.Manifest.Version = "1.2.1"
+	if again := buildAddon(t, p); again != addon {
+		t.Errorf("a new version with the same content renamed the addon %q to %q", addon, again)
 	}
-	if check.Addon(manifest) != addon {
-		t.Errorf("a new version with the same content renamed the addon %q to %q", addon, check.Addon(manifest))
+
+	// The built content belongs to that addon.
+	if err := check.Content(os.DirFS(p.Output()), addon); err != nil {
+		t.Error(err)
 	}
+	if err := check.Content(os.DirFS(p.Output()), "parry-1.1.0"); err == nil {
+		t.Error("content under another release's name passed")
+	}
+}
+
+// TestContentFiles compiles each kind of content into its addon's directories,
+// with the addon named in its paths, and leaves hidden files out.
+func TestContentFiles(t *testing.T) {
+	// The layout loads its script, and the sheet its image, from the addon.
+	p := newContent(t)
+	addon := buildAddon(t, p)
 	built := filepath.Join(p.Output(), check.ContentDir)
 	layout, err := os.ReadFile(filepath.Join(built, "layout", addon, "panel.vxml_c"))
 	if err != nil {
@@ -69,71 +97,75 @@ func TestContent(t *testing.T) {
 	if source, err := panorama.Decompile(layout); err != nil || !strings.Contains(source, "panorama/scripts/"+addon+"/panel.vjs") {
 		t.Errorf("layout %q, %v; want the script under the addon's name", source, err)
 	}
+	sheet, err := os.ReadFile(filepath.Join(built, "styles", addon, "panel.vcss_c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source, err := panorama.DecompileStyle(sheet); err != nil || !strings.Contains(source, "s2r://panorama/images/"+addon+"/mark_png.vtex") {
+		t.Errorf("sheet %q, %v; want the image under the addon's name", source, err)
+	}
 	if _, err := os.Stat(filepath.Join(built, "scripts", addon, "panel.vjs_c")); err != nil {
 		t.Error(err)
 	}
-	if sheet, err := os.ReadFile(filepath.Join(built, "styles", addon, "panel.vcss_c")); err != nil {
-		t.Error(err)
-	} else if source, err := panorama.DecompileStyle(sheet); err != nil || !strings.Contains(source, "s2r://panorama/images/"+addon+"/mark_png.vtex") {
-		t.Errorf("sheet %q, %v; want the image under the addon's name", source, err)
-	}
-	if model, err := os.ReadFile(filepath.Join(p.Output(), "models", addon, "pawn.vmdl_c")); err != nil || string(model) != "compiled" {
-		t.Errorf("model %q, %v; want the compiled resource as written under models/%s", model, err, addon)
-	}
 
-	// A scene panel's compiled map archives go under the slug's scene maps,
-	// beside the played map, which the content build leaves alone.
-	for name, want := range map[string][]byte{
-		"maps/scene-parry/board.vpk":        boardVPK,
-		"maps/scene-parry/pieces/hotel.vpk": piecesVPK,
-		"maps/hl_arena.vpk":                 []byte("played map"),
+	// A model ships as written. A scene panel's map archives go under the
+	// slug's scene maps, beside the played map, which stays.
+	for name, want := range map[string]string{
+		"models/" + addon + "/pawn.vmdl_c":  "compiled",
+		"maps/scene-parry/board.vpk":        string(vpktest.Archive("maps/scene-parry/board.vmap_c", "maps/scene-parry/board/world.vwrld_c")),
+		"maps/scene-parry/pieces/hotel.vpk": string(vpktest.Archive("maps/scene-parry/pieces/hotel.vmap_c")),
+		"maps/hl_arena.vpk":                 played,
 	} {
-		if got, err := os.ReadFile(filepath.Join(p.Output(), filepath.FromSlash(name))); err != nil || !bytes.Equal(got, want) {
+		if got, err := os.ReadFile(filepath.Join(p.Output(), filepath.FromSlash(name))); err != nil || string(got) != want {
 			t.Errorf("%s %d bytes, %v; want %d bytes", name, len(got), err, len(want))
 		}
 	}
-	if _, err := os.Stat(filepath.Join(built, "layout", addon, ".panel.xml.swp")); err == nil {
-		t.Error("a hidden file shipped")
-	}
 
-	// The built content passes the publishing check, and a file outside the
-	// addon's directories does not.
-	if err := check.Content(os.DirFS(p.Output()), addon); err != nil {
+	// No hidden file reaches the build.
+	err = filepath.WalkDir(p.Output(), func(name string, entry fs.DirEntry, err error) error {
+		if strings.Contains(entry.Name(), ".swp") || strings.Contains(entry.Name(), "old") {
+			t.Errorf("shipped the hidden %s", name)
+		}
+		return err
+	})
+	if err != nil {
 		t.Error(err)
 	}
-	if err := check.Content(os.DirFS(p.Output()), "parry-1.1.0"); err == nil {
-		t.Error("content under another release's name passed")
-	}
+}
 
-	// The layout and its script run code in players' games; a layout that
-	// handles an event does too, and one that only draws does not.
+// TestContentScripted tells content that runs code in players' games, a script
+// or a layout that handles an event, from content that only draws.
+func TestContentScripted(t *testing.T) {
+	// Check what the build finds, naming its addon.
+	p := newContent(t)
 	scripted := func(want string) {
 		t.Helper()
-		if err := p.buildContent(); err != nil {
-			t.Fatal(err)
-		}
-		want = strings.ReplaceAll(want, "{addon}", check.Addon(manifest))
+		want = strings.ReplaceAll(want, "{addon}", buildAddon(t, p))
 		if got, err := check.Scripted(os.DirFS(p.Output())); err != nil || got != want {
 			t.Errorf("scripted %q, %v; want %q", got, err, want)
 		}
 	}
 	scripted("panorama/layout/{addon}/panel.vxml_c")
-	if err := os.Remove(filepath.Join(dir, ContentDir, "scripts", "panel.js")); err != nil {
+
+	// An event handler alone runs code, and a label does not.
+	if err := os.Remove(filepath.Join(p.Dir, ContentDir, "scripts", "panel.js")); err != nil {
 		t.Fatal(err)
 	}
-	write("content/layout/panel.xml", `<root><Panel><Button onactivate="$.Msg('hi')" /></Panel></root>`)
+	writeFile(t, p.Dir, "content/layout/panel.xml", `<root><Panel><Button onactivate="$.Msg('hi')" /></Panel></root>`)
 	scripted("panorama/layout/{addon}/panel.vxml_c")
-	write("content/layout/panel.xml", `<root><styles><include src="s2r://panorama/styles/hud.vcss_c" /></styles><Panel><Label text="Ready" /></Panel></root>`)
+	writeFile(t, p.Dir, "content/layout/panel.xml", `<root><styles><include src="s2r://panorama/styles/hud.vcss_c" /></styles><Panel><Label text="Ready" /></Panel></root>`)
 	scripted("")
+}
 
-	// A note in the project and the server's log leave the built mod's
-	// fingerprint alone, so a watch does not reload the game for them; a
-	// content change moves it.
+// TestFingerprint leaves a note in the project, the server's log and staging
+// files out of the built mod's fingerprint, so a watch does not reload the
+// game for them, and moves it for a content change or a renamed file.
+func TestFingerprint(t *testing.T) {
+	// Build and hash the mod.
+	p := newContent(t)
 	fingerprint := func() [32]byte {
 		t.Helper()
-		if err := p.buildContent(); err != nil {
-			t.Fatal(err)
-		}
+		buildAddon(t, p)
 		sum, err := p.Fingerprint()
 		if err != nil {
 			t.Fatal(err)
@@ -141,58 +173,80 @@ func TestContent(t *testing.T) {
 		return sum
 	}
 	before := fingerprint()
-	write("guides/evidence.tsv", "hash\tfile")
-	write(BuildDir+"/server.log", "line")
-	if fingerprint() != before {
-		t.Error("a note or a log changed the fingerprint")
+
+	// None of these changes the mod.
+	for _, name := range []string{"guides/evidence.tsv", BuildDir + "/server.log", BuildDir + "/.build.lock", BuildDir + "/.content.tmp2/file"} {
+		writeFile(t, p.Dir, name, "line")
+		if fingerprint() != before {
+			t.Errorf("%s changed the fingerprint", name)
+		}
 	}
-	write("content/layout/panel.xml", `<root><Panel><Label text="Go" /></Panel></root>`)
-	if fingerprint() == before {
+
+	// Each of these does.
+	writeFile(t, p.Dir, "content/layout/panel.xml", `<root><Panel><Label text="Go" /></Panel></root>`)
+	changed := fingerprint()
+	if changed == before {
 		t.Error("a content change kept the fingerprint")
 	}
-
-	// A file outside a kind's directory fails the build and keeps the last
-	// content.
-	write("content/notes.txt", "notes")
-	if err := p.buildContent(); err == nil || !strings.Contains(err.Error(), "content/notes.txt") {
-		t.Errorf("got %v, want an error naming content/notes.txt", err)
-	}
-	if _, err := os.Stat(filepath.Join(built, "layout", check.Addon(manifest), "panel.vxml_c")); err != nil {
-		t.Error(err)
-	}
-
-	// A source the game cannot load fails the build the same way, whether a
-	// model's or a Hammer map's.
-	if err := os.Remove(filepath.Join(dir, ContentDir, "notes.txt")); err != nil {
+	if err := os.Rename(filepath.Join(p.Output(), "maps", "hl_arena.vpk"), filepath.Join(p.Output(), "maps", "hl_arenb.vpk")); err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []struct {
-		path string
-		data []byte
-	}{
-		{"content/models/pawn.vmdl", []byte("source")},
-		{"content/maps/arena.vmap", []byte("source")},
-		{"content/maps/loose.vmap_c", []byte("loose")},
-		{"content/maps/BadCase.vpk", vpktest.Archive("maps/scene-parry/BadCase.vmap_c")},
-		{"content/maps/wrong_path.vpk", vpktest.Archive("maps/wrong_path.vmap_c")},
-		{"content/shaders/cloud.vfx", []byte("source")},
+	if fingerprint() == changed {
+		t.Error("a renamed file kept the fingerprint")
+	}
+
+	// A project that never built has nothing to hash.
+	if _, err := (&Project{Dir: t.TempDir()}).Fingerprint(); err == nil {
+		t.Error("a missing build has a fingerprint")
+	}
+}
+
+// TestContentRefuses fails the build on a file outside a kind's directory and
+// on a source the game cannot load, naming it, and keeps the last content.
+func TestContentRefuses(t *testing.T) {
+	p := newContent(t)
+	addon := buildAddon(t, p)
+	for name, data := range map[string][]byte{
+		"content/notes.txt":           []byte("notes"),
+		"content/models/pawn.vmdl":    []byte("source"),
+		"content/maps/arena.vmap":     []byte("source"),
+		"content/maps/loose.vmap_c":   []byte("loose"),
+		"content/maps/BadCase.vpk":    vpktest.Archive("maps/scene-parry/BadCase.vmap_c"),
+		"content/maps/wrong_path.vpk": vpktest.Archive("maps/wrong_path.vmap_c"),
+		"content/maps/broken.vpk":     []byte("not an archive"),
+		"content/shaders/cloud.vfx":   []byte("source"),
+		"content/images/mark.tga":     []byte("source"),
 	} {
-		write(bad.path, string(bad.data))
-		if err := p.buildContent(); err == nil || !strings.Contains(err.Error(), bad.path) {
-			t.Errorf("got %v, want an error naming %s", err, bad.path)
+		// Name the file.
+		writeFile(t, p.Dir, name, string(data))
+		if err := p.buildContent(); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("got %v, want an error naming %s", err, name)
 		}
-		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(bad.path))); err != nil {
+
+		// Keep the content of the build before.
+		if err := check.Content(os.DirFS(p.Output()), addon); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if err := os.Remove(filepath.Join(p.Dir, filepath.FromSlash(name))); err != nil {
 			t.Fatal(err)
 		}
 	}
+}
 
-	// Without content, the build ships none.
-	if err := os.RemoveAll(filepath.Join(dir, ContentDir)); err != nil {
+// TestContentRemoved removes the shipped content once the project has none.
+func TestContentRemoved(t *testing.T) {
+	// Drop the sources of a built mod.
+	p := newContent(t)
+	buildAddon(t, p)
+	if err := os.RemoveAll(filepath.Join(p.Dir, ContentDir)); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.buildContent(); err != nil {
-		t.Fatal(err)
+	buildAddon(t, p)
+	if p.Manifest.GetContentAddon() != "" {
+		t.Errorf("the manifest names the addon %q", p.Manifest.GetContentAddon())
 	}
+
+	// Only the played map stays.
 	for _, dir := range check.AddonDirs() {
 		if dir == check.MapsDir {
 			dir = filepath.Join(dir, check.SceneMaps("parry"))
@@ -201,22 +255,7 @@ func TestContent(t *testing.T) {
 			t.Errorf("%s remains: %v", dir, err)
 		}
 	}
-
-	// The build ships the project's map, keeps the copy while the map is
-	// unchanged, and replaces it when the map changes.
-	manifest.Map = "arena"
-	shipped := func(want string) {
-		t.Helper()
-		if err := p.shipMap(); err != nil {
-			t.Fatal(err)
-		}
-		if got, err := os.ReadFile(filepath.Join(p.Output(), check.MapsDir, "arena.vpk")); err != nil || string(got) != want {
-			t.Errorf("map %q, %v; want %q", got, err, want)
-		}
+	if got, err := os.ReadFile(filepath.Join(p.Output(), "maps", "hl_arena.vpk")); err != nil || string(got) != played {
+		t.Errorf("the played map is %q, %v", got, err)
 	}
-	write("maps/arena.vpk", "first")
-	shipped("first")
-	shipped("first")
-	write("maps/arena.vpk", "second map")
-	shipped("second map")
 }
