@@ -157,7 +157,8 @@ func TestMeter(t *testing.T) {
 	}
 }
 
-// TestPips lights the filled pips from the left, or from the right mirrored.
+// TestPips lights the filled pips from the left, or from the right mirrored,
+// and shows none of a negative total.
 func TestPips(t *testing.T) {
 	for _, test := range []struct {
 		pips Pips
@@ -167,6 +168,8 @@ func TestPips(t *testing.T) {
 		{Pips{Filled: 1, Total: 3, Mirror: true}, []bool{false, false, true}},
 		{Pips{Filled: 5, Total: 2}, []bool{true, true}},
 		{Pips{}, []bool{}},
+		{Pips{Total: -1}, []bool{}},
+		{Pips{Filled: 1, Total: -1, Mirror: true}, []bool{}},
 	} {
 		test.pips.Tone = theme.Accent
 		lit := []bool{}
