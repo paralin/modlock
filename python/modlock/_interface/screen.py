@@ -169,6 +169,7 @@ def _render(previous: Screen | None, root: Child, view: View, display: list[dict
             "follows_overlay": view.overlay is not None,
             "follows_placement": view.placement is not None,
             "frame": "hud" if view.hud_frame else "screen",
+            "over_shop": view.over_shop,
             "ability_display": display,
         }
     )

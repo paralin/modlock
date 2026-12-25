@@ -6309,6 +6309,7 @@ schema.Node = {
 	{ number = 50, name = "measure", kind = "string" },
 	{ number = 51, name = "frame", kind = "enum", enum = Frame },
 	{ number = 52, name = "followsPlacement", kind = "bool" },
+	{ number = 57, name = "overShop", kind = "bool" },
 	{ number = 54, name = "bindings", kind = "message", repeated = true, message = "Binding" },
 	{ number = 55, name = "list", kind = "message", message = "List" },
 }

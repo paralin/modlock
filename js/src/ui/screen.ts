@@ -210,6 +210,7 @@ function compose(
     followsOverlay: current.overlay !== undefined,
     followsPlacement: current.placement !== undefined,
     frame: current.hudFrame ? Frame.HUD : Frame.SCREEN,
+    overShop: current.overShop,
     abilityDisplay: displayRows(player, current.display),
   }
 

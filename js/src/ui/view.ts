@@ -42,6 +42,8 @@ export interface View {
   readonly placement: { readonly handler: PlacementHandler } | undefined
   /** hudFrame is true while the interface is drawn in the HUD's frame. */
   readonly hudFrame: boolean
+  /** overShop is true while the interface stays up over the stock shop. */
+  readonly overShop: boolean
   /** display is the abilities shown on Tab's rows and the ability bar. */
   readonly display: readonly AbilityRow[]
   notices: readonly Notice[]
@@ -84,6 +86,7 @@ export function view(player: Player): View {
       overlay: undefined,
       placement: undefined,
       hudFrame: false,
+      overShop: false,
       display: [],
       notices: [],
     }

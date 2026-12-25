@@ -6244,6 +6244,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(50, "measure", "string"),
             wire.Field(51, "frame", "enum", enum=_Frame),
             wire.Field(52, "follows_placement", "bool"),
+            wire.Field(57, "over_shop", "bool"),
             wire.Field(54, "bindings", "message", repeated=True, message="Binding"),
             wire.Field(55, "list", "message", message="List"),
         ],

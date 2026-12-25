@@ -1487,6 +1487,7 @@ inline constexpr Node::Impl_::Impl_(
         follows_overlay_{false},
         follows_placement_{false},
         frame_{static_cast< ::modlock::wasm::ui::Frame >(0)},
+        over_shop_{false},
         input_{},
         _oneof_case_{} {}
 
@@ -1642,7 +1643,7 @@ const ::uint32_t
         0x085, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_._has_bits_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_._oneof_case_[0]),
-        61, // hasbit index offset
+        62, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.id_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.kind_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.children_),
@@ -1697,6 +1698,7 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.measure_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.frame_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.follows_placement_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.over_shop_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.bindings_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.list_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::ui::Node, _impl_.input_),
@@ -1754,6 +1756,7 @@ const ::uint32_t
         37,
         50,
         49,
+        51,
         33,
         41,
         0x081, // bitmap
@@ -2368,56 +2371,56 @@ static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
         {0, sizeof(::modlock::wasm::ui::Node_VariablesEntry_DoNotUse)},
         {7, sizeof(::modlock::wasm::ui::Node)},
-        {124, sizeof(::modlock::wasm::ui::List)},
-        {147, sizeof(::modlock::wasm::ui::Row_FieldsEntry_DoNotUse)},
-        {154, sizeof(::modlock::wasm::ui::Row)},
-        {161, sizeof(::modlock::wasm::ui::UiWindowEvent)},
-        {174, sizeof(::modlock::wasm::ui::Binding_VariablesEntry_DoNotUse)},
-        {181, sizeof(::modlock::wasm::ui::Binding)},
-        {202, sizeof(::modlock::wasm::ui::Clock)},
-        {215, sizeof(::modlock::wasm::ui::AbilityRow)},
-        {228, sizeof(::modlock::wasm::ui::ShownAbility)},
-        {237, sizeof(::modlock::wasm::ui::Cue)},
-        {246, sizeof(::modlock::wasm::ui::Timeline)},
-        {257, sizeof(::modlock::wasm::ui::TimelineStep)},
-        {272, sizeof(::modlock::wasm::ui::Menu)},
-        {283, sizeof(::modlock::wasm::ui::DocumentInput)},
-        {292, sizeof(::modlock::wasm::ui::TextEntry)},
-        {301, sizeof(::modlock::wasm::ui::Slider)},
-        {314, sizeof(::modlock::wasm::ui::Wheel)},
-        {321, sizeof(::modlock::wasm::ui::Toggle)},
-        {326, sizeof(::modlock::wasm::ui::Dropdown)},
-        {333, sizeof(::modlock::wasm::ui::Range)},
-        {344, sizeof(::modlock::wasm::ui::RangeHandle)},
-        {351, sizeof(::modlock::wasm::ui::RangeEvent)},
-        {360, sizeof(::modlock::wasm::ui::Cycle)},
-        {369, sizeof(::modlock::wasm::ui::Style)},
-        {466, sizeof(::modlock::wasm::ui::Clip)},
-        {471, sizeof(::modlock::wasm::ui::ClipRect)},
-        {482, sizeof(::modlock::wasm::ui::ClipRadial)},
-        {493, sizeof(::modlock::wasm::ui::Gradient)},
-        {500, sizeof(::modlock::wasm::ui::GradientStop)},
-        {507, sizeof(::modlock::wasm::ui::Shadow)},
-        {522, sizeof(::modlock::wasm::ui::Transform)},
-        {539, sizeof(::modlock::wasm::ui::Transition)},
-        {550, sizeof(::modlock::wasm::ui::Curve)},
-        {561, sizeof(::modlock::wasm::ui::Length)},
-        {568, sizeof(::modlock::wasm::ui::Edges)},
-        {579, sizeof(::modlock::wasm::ui::Change)},
-        {590, sizeof(::modlock::wasm::ui::Tree)},
-        {603, sizeof(::modlock::wasm::ui::Region)},
-        {614, sizeof(::modlock::wasm::ui::Screen)},
-        {621, sizeof(::modlock::wasm::ui::UiPressEvent)},
-        {632, sizeof(::modlock::wasm::ui::UiInputEvent)},
-        {655, sizeof(::modlock::wasm::ui::UiDocumentEvent)},
-        {668, sizeof(::modlock::wasm::ui::DocumentDelivered)},
-        {673, sizeof(::modlock::wasm::ui::DocumentFailed)},
-        {678, sizeof(::modlock::wasm::ui::UiActionEvent)},
-        {687, sizeof(::modlock::wasm::ui::UiOverlayEvent)},
-        {694, sizeof(::modlock::wasm::ui::Bounds)},
-        {705, sizeof(::modlock::wasm::ui::UiPlacementEvent)},
-        {716, sizeof(::modlock::wasm::ui::Measured)},
-        {723, sizeof(::modlock::wasm::ui::UiRequest)},
+        {126, sizeof(::modlock::wasm::ui::List)},
+        {149, sizeof(::modlock::wasm::ui::Row_FieldsEntry_DoNotUse)},
+        {156, sizeof(::modlock::wasm::ui::Row)},
+        {163, sizeof(::modlock::wasm::ui::UiWindowEvent)},
+        {176, sizeof(::modlock::wasm::ui::Binding_VariablesEntry_DoNotUse)},
+        {183, sizeof(::modlock::wasm::ui::Binding)},
+        {204, sizeof(::modlock::wasm::ui::Clock)},
+        {217, sizeof(::modlock::wasm::ui::AbilityRow)},
+        {230, sizeof(::modlock::wasm::ui::ShownAbility)},
+        {239, sizeof(::modlock::wasm::ui::Cue)},
+        {248, sizeof(::modlock::wasm::ui::Timeline)},
+        {259, sizeof(::modlock::wasm::ui::TimelineStep)},
+        {274, sizeof(::modlock::wasm::ui::Menu)},
+        {285, sizeof(::modlock::wasm::ui::DocumentInput)},
+        {294, sizeof(::modlock::wasm::ui::TextEntry)},
+        {303, sizeof(::modlock::wasm::ui::Slider)},
+        {316, sizeof(::modlock::wasm::ui::Wheel)},
+        {323, sizeof(::modlock::wasm::ui::Toggle)},
+        {328, sizeof(::modlock::wasm::ui::Dropdown)},
+        {335, sizeof(::modlock::wasm::ui::Range)},
+        {346, sizeof(::modlock::wasm::ui::RangeHandle)},
+        {353, sizeof(::modlock::wasm::ui::RangeEvent)},
+        {362, sizeof(::modlock::wasm::ui::Cycle)},
+        {371, sizeof(::modlock::wasm::ui::Style)},
+        {468, sizeof(::modlock::wasm::ui::Clip)},
+        {473, sizeof(::modlock::wasm::ui::ClipRect)},
+        {484, sizeof(::modlock::wasm::ui::ClipRadial)},
+        {495, sizeof(::modlock::wasm::ui::Gradient)},
+        {502, sizeof(::modlock::wasm::ui::GradientStop)},
+        {509, sizeof(::modlock::wasm::ui::Shadow)},
+        {524, sizeof(::modlock::wasm::ui::Transform)},
+        {541, sizeof(::modlock::wasm::ui::Transition)},
+        {552, sizeof(::modlock::wasm::ui::Curve)},
+        {563, sizeof(::modlock::wasm::ui::Length)},
+        {570, sizeof(::modlock::wasm::ui::Edges)},
+        {581, sizeof(::modlock::wasm::ui::Change)},
+        {592, sizeof(::modlock::wasm::ui::Tree)},
+        {605, sizeof(::modlock::wasm::ui::Region)},
+        {616, sizeof(::modlock::wasm::ui::Screen)},
+        {623, sizeof(::modlock::wasm::ui::UiPressEvent)},
+        {634, sizeof(::modlock::wasm::ui::UiInputEvent)},
+        {657, sizeof(::modlock::wasm::ui::UiDocumentEvent)},
+        {670, sizeof(::modlock::wasm::ui::DocumentDelivered)},
+        {675, sizeof(::modlock::wasm::ui::DocumentFailed)},
+        {680, sizeof(::modlock::wasm::ui::UiActionEvent)},
+        {689, sizeof(::modlock::wasm::ui::UiOverlayEvent)},
+        {696, sizeof(::modlock::wasm::ui::Bounds)},
+        {707, sizeof(::modlock::wasm::ui::UiPlacementEvent)},
+        {718, sizeof(::modlock::wasm::ui::Measured)},
+        {725, sizeof(::modlock::wasm::ui::UiRequest)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::ui::_Node_VariablesEntry_DoNotUse_default_instance_._instance,
@@ -2476,7 +2479,7 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
 const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto[] ABSL_ATTRIBUTE_SECTION_VARIABLE(
     protodesc_cold) = {
     "\n/github.com/paralin/modlock/src/wasm/ui"
-    "/ui.proto\022\017modlock.wasm.ui\"\300\r\n\004Node\022\n\n\002i"
+    "/ui.proto\022\017modlock.wasm.ui\"\323\r\n\004Node\022\n\n\002i"
     "d\030\001 \001(\t\022#\n\004kind\030\002 \001(\0162\025.modlock.wasm.ui."
     "Kind\022\020\n\010children\030\003 \003(\t\022\014\n\004text\030\004 \001(\t\022\r\n\005"
     "image\030\005 \001(\t\022%\n\005style\030\006 \001(\0132\026.modlock.was"
@@ -2516,258 +2519,259 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "us_order\030. \001(\r\022\025\n\rinitial_focus\030/ \001(\010\022\017\n"
     "\007submits\0300 \001(\010\022\017\n\007measure\0302 \001(\t\022%\n\005frame"
     "\0303 \001(\0162\026.modlock.wasm.ui.Frame\022\031\n\021follow"
-    "s_placement\0304 \001(\010\022*\n\010bindings\0306 \003(\0132\030.mo"
-    "dlock.wasm.ui.Binding\022#\n\004list\0307 \001(\0132\025.mo"
-    "dlock.wasm.ui.List\0320\n\016VariablesEntry\022\013\n\003"
-    "key\030\001 \001(\t\022\r\n\005value\030\002 \001(\t:\0028\001B\007\n\005input\"\242\002"
-    "\n\004List\022\"\n\003row\030\001 \003(\0132\025.modlock.wasm.ui.No"
-    "de\022\022\n\nrow_height\030\002 \001(\002\022\r\n\005first\030\003 \001(\r\022\r\n"
-    "\005total\030\004 \001(\r\022\"\n\004rows\030\005 \003(\0132\024.modlock.was"
-    "m.ui.Row\022+\n\013focus_style\030\006 \001(\0132\026.modlock."
-    "wasm.ui.Style\022.\n\016selected_style\030\007 \001(\0132\026."
-    "modlock.wasm.ui.Style\022\020\n\010selected\030\010 \001(\t\022"
-    "\r\n\005focus\030\t \001(\t\022\025\n\010focus_at\030\n \001(\rH\000\210\001\001B\013\n"
-    "\t_focus_at\"\177\n\003Row\022\013\n\003key\030\001 \001(\t\0220\n\006fields"
-    "\030\004 \003(\0132 .modlock.wasm.ui.Row.FieldsEntry"
-    "\032-\n\013FieldsEntry\022\013\n\003key\030\001 \001(\t\022\r\n\005value\030\002 "
-    "\001(\t:\0028\001J\004\010\002\020\003J\004\010\003\020\004\"Z\n\rUiWindowEvent\022\016\n\006"
-    "player\030\001 \001(\005\022\014\n\004node\030\002 \001(\t\022\r\n\005first\030\003 \001("
-    "\r\022\r\n\005count\030\004 \001(\r\022\r\n\005focus\030\005 \001(\t\"\307\002\n\007Bind"
-    "ing\022\r\n\005panel\030\001 \001(\t\022\021\n\004text\030\002 \001(\tH\000\210\001\001\022\024\n"
-    "\007visible\030\003 \001(\010H\001\210\001\001\022\r\n\005press\030\004 \001(\010\022\022\n\005to"
-    "ken\030\005 \001(\tH\002\210\001\001\022:\n\tvariables\030\006 \003(\0132\'.modl"
-    "ock.wasm.ui.Binding.VariablesEntry\022\017\n\007cl"
-    "asses\030\007 \003(\t\022%\n\005style\030\010 \001(\0132\026.modlock.was"
-    "m.ui.Style\022\022\n\005image\030\t \001(\tH\003\210\001\001\0320\n\016Variab"
-    "lesEntry\022\013\n\003key\030\001 \001(\t\022\r\n\005value\030\002 \001(\t:\0028\001"
-    "B\007\n\005_textB\n\n\010_visibleB\010\n\006_tokenB\010\n\006_imag"
-    "e\"o\n\005Clock\022\017\n\007seconds\030\001 \001(\001\022\n\n\002up\030\002 \001(\010\022"
-    "\016\n\006paused\030\003 \001(\010\022,\n\006format\030\004 \001(\0162\034.modloc"
-    "k.wasm.ui.ClockFormat\022\013\n\003run\030\005 \001(\r\"w\n\nAb"
-    "ilityRow\022\016\n\006player\030\001 \001(\r\022\014\n\004name\030\002 \001(\t\022\014"
-    "\n\004hero\030\003 \001(\t\022\013\n\003own\030\004 \001(\010\0220\n\tabilities\030\005"
-    " \003(\0132\035.modlock.wasm.ui.ShownAbility\"@\n\014S"
-    "hownAbility\022\017\n\007ability\030\001 \001(\r\022\r\n\005image\030\002 "
-    "\001(\t\022\020\n\010upgrades\030\003 \001(\r\";\n\003Cue\022\016\n\006number\030\001"
-    " \001(\r\022\r\n\005sound\030\002 \001(\t\022\017\n\007seconds\030\003 \001(\002J\004\010\004"
-    "\020\005\"\206\001\n\010Timeline\022\n\n\002id\030\001 \001(\t\022\013\n\003run\030\002 \001(\r"
-    "\022-\n\005clock\030\004 \001(\0162\036.modlock.wasm.ui.Timeli"
-    "neClock\022,\n\005steps\030\005 \003(\0132\035.modlock.wasm.ui"
-    ".TimelineStepJ\004\010\003\020\004\"\203\001\n\014TimelineStep\022\n\n\002"
-    "at\030\001 \001(\002\022\017\n\007measure\030\002 \001(\t\022\017\n\007classes\030\003 \003"
-    "(\t\022%\n\005style\030\004 \001(\0132\026.modlock.wasm.ui.Styl"
-    "e\022\r\n\005sound\030\005 \001(\t\022\017\n\007seconds\030\006 \001(\002\"k\n\004Men"
-    "u\022\'\n\004mode\030\001 \001(\0162\031.modlock.wasm.ui.MenuMo"
-    "de\022\022\n\nopen_label\030\002 \001(\t\022\024\n\014open_request\030\003"
-    " \001(\r\022\020\n\010priority\030\004 \001(\005\"K\n\rDocumentInput\022"
-    "\023\n\013placeholder\030\001 \001(\t\022\024\n\014submit_label\030\002 \001"
-    "(\t\022\017\n\007control\030\003 \001(\004\"B\n\tTextEntry\022\014\n\004text"
-    "\030\001 \001(\t\022\023\n\013placeholder\030\002 \001(\t\022\022\n\nmax_lengt"
-    "h\030\003 \001(\r\"N\n\006Slider\022\r\n\005value\030\001 \001(\002\022\013\n\003min\030"
-    "\002 \001(\002\022\013\n\003max\030\003 \001(\002\022\014\n\004step\030\004 \001(\002\022\r\n\005whee"
-    "l\030\005 \001(\010\"(\n\005Wheel\022\r\n\005delta\030\001 \001(\002\022\020\n\010fract"
-    "ion\030\002 \001(\002\"\024\n\006Toggle\022\n\n\002on\030\001 \001(\010\"-\n\010Dropd"
-    "own\022\017\n\007options\030\001 \003(\t\022\020\n\010selected\030\002 \001(\r\"^"
-    "\n\005Range\022-\n\007handles\030\001 \003(\0132\034.modlock.wasm."
-    "ui.RangeHandle\022\013\n\003min\030\002 \001(\002\022\013\n\003max\030\003 \001(\002"
-    "\022\014\n\004step\030\004 \001(\002\"*\n\013RangeHandle\022\014\n\004name\030\001 "
-    "\001(\t\022\r\n\005value\030\002 \001(\002\"Y\n\nRangeEvent\022+\n\005phas"
-    "e\030\001 \001(\0162\034.modlock.wasm.ui.ActionPhase\022\016\n"
-    "\006handle\030\002 \001(\t\022\016\n\006values\030\003 \003(\002\"N\n\005Cycle\022%"
-    "\n\005style\030\001 \001(\0132\026.modlock.wasm.ui.Style\022\017\n"
-    "\007seconds\030\002 \001(\002\022\r\n\005count\030\003 \001(\r\"\277\014\n\005Style\022"
-    "&\n\005width\030\001 \001(\0132\027.modlock.wasm.ui.Length\022"
-    "\'\n\006height\030\002 \001(\0132\027.modlock.wasm.ui.Length"
-    "\022#\n\004flow\030\003 \001(\0162\025.modlock.wasm.ui.Flow\0220\n"
-    "\020horizontal_align\030\004 \001(\0162\026.modlock.wasm.u"
-    "i.Align\022.\n\016vertical_align\030\005 \001(\0162\026.modloc"
-    "k.wasm.ui.Align\022&\n\006margin\030\006 \001(\0132\026.modloc"
-    "k.wasm.ui.Edges\022\'\n\007padding\030\007 \001(\0132\026.modlo"
-    "ck.wasm.ui.Edges\022\022\n\nbackground\030\010 \001(\007\022\r\n\005"
-    "color\030\t \001(\007\022\021\n\tfont_size\030\n \001(\002\022\014\n\004bold\030\013"
-    " \001(\010\022*\n\ntext_align\030\014 \001(\0162\026.modlock.wasm."
-    "ui.Align\022\025\n\rborder_radius\030\r \001(\002\022\024\n\007opaci"
-    "ty\030\016 \001(\002H\000\210\001\001\022#\n\004face\030\017 \001(\0162\025.modlock.wa"
-    "sm.ui.Face\022\021\n\tuppercase\030\020 \001(\010\022\026\n\016letter_"
-    "spacing\030\021 \001(\002\022\016\n\006shadow\030\022 \001(\010\022\024\n\014border_"
-    "width\030\023 \001(\002\022\024\n\014border_color\030\024 \001(\007\022\"\n\001x\030\025"
-    " \001(\0132\027.modlock.wasm.ui.Length\022\"\n\001y\030\026 \001(\013"
-    "2\027.modlock.wasm.ui.Length\022*\n\tmin_width\030\027"
-    " \001(\0132\027.modlock.wasm.ui.Length\022*\n\tmax_wid"
-    "th\030\030 \001(\0132\027.modlock.wasm.ui.Length\022+\n\nmin"
-    "_height\030\031 \001(\0132\027.modlock.wasm.ui.Length\022+"
-    "\n\nmax_height\030\032 \001(\0132\027.modlock.wasm.ui.Len"
-    "gth\022\017\n\007z_index\030\033 \001(\005\022-\n\noverflow_x\030\034 \001(\016"
-    "2\031.modlock.wasm.ui.Overflow\022-\n\noverflow_"
-    "y\030\035 \001(\0162\031.modlock.wasm.ui.Overflow\022+\n\010gr"
-    "adient\030\036 \001(\0132\031.modlock.wasm.ui.Gradient\022"
-    "+\n\nbox_shadow\030\037 \001(\0132\027.modlock.wasm.ui.Sh"
-    "adow\022,\n\013text_shadow\030  \001(\0132\027.modlock.wasm"
-    ".ui.Shadow\022\014\n\004tint\030! \001(\007\022\027\n\nsaturation\030\""
-    " \001(\002H\001\210\001\001\022\027\n\nbrightness\030# \001(\002H\002\210\001\001\022\025\n\010co"
-    "ntrast\030$ \001(\002H\003\210\001\001\022\014\n\004blur\030% \001(\002\022\016\n\006itali"
-    "c\030& \001(\010\022\'\n\006weight\030\' \001(\0162\027.modlock.wasm.u"
-    "i.Weight\022\023\n\013line_height\030( \001(\002\022\017\n\007no_wrap"
-    "\030) \001(\010\0224\n\rtext_overflow\030* \001(\0162\035.modlock."
-    "wasm.ui.TextOverflow\022/\n\ndecoration\030+ \001(\016"
-    "2\033.modlock.wasm.ui.Decoration\022-\n\ttransfo"
-    "rm\030, \001(\0132\032.modlock.wasm.ui.Transform\022/\n\n"
-    "transition\030- \001(\0132\033.modlock.wasm.ui.Trans"
-    "ition\022#\n\004clip\030. \001(\0132\025.modlock.wasm.ui.Cl"
-    "ip\022\014\n\004turn\030/ \001(\002B\n\n\010_opacityB\r\n\013_saturat"
-    "ionB\r\n\013_brightnessB\013\n\t_contrast\"i\n\004Clip\022"
-    ")\n\004rect\030\001 \001(\0132\031.modlock.wasm.ui.ClipRect"
-    "H\000\022-\n\006radial\030\002 \001(\0132\033.modlock.wasm.ui.Cli"
-    "pRadialH\000B\007\n\005shape\"D\n\010ClipRect\022\013\n\003top\030\001 "
-    "\001(\002\022\r\n\005right\030\002 \001(\002\022\016\n\006bottom\030\003 \001(\002\022\014\n\004le"
-    "ft\030\004 \001(\002\"r\n\nClipRadial\022\025\n\010center_x\030\001 \001(\002"
-    "H\000\210\001\001\022\025\n\010center_y\030\002 \001(\002H\001\210\001\001\022\r\n\005start\030\003 "
-    "\001(\002\022\r\n\005sweep\030\004 \001(\002B\013\n\t_center_xB\013\n\t_cent"
-    "er_y\"g\n\010Gradient\022-\n\005shape\030\001 \001(\0162\036.modloc"
-    "k.wasm.ui.GradientShape\022,\n\005stops\030\002 \003(\0132\035"
-    ".modlock.wasm.ui.GradientStop\")\n\014Gradien"
-    "tStop\022\n\n\002at\030\001 \001(\002\022\r\n\005color\030\002 \001(\007\"Z\n\006Shad"
-    "ow\022\t\n\001x\030\001 \001(\002\022\t\n\001y\030\002 \001(\002\022\014\n\004blur\030\003 \001(\002\022\016"
-    "\n\006spread\030\004 \001(\002\022\r\n\005color\030\005 \001(\007\022\r\n\005inset\030\006"
-    " \001(\010\"\321\001\n\tTransform\022\023\n\013translate_x\030\001 \001(\002\022"
-    "\023\n\013translate_y\030\002 \001(\002\022\024\n\007scale_x\030\003 \001(\002H\000\210"
-    "\001\001\022\024\n\007scale_y\030\004 \001(\002H\001\210\001\001\022\016\n\006rotate\030\005 \001(\002"
-    "\022\025\n\010origin_x\030\006 \001(\002H\002\210\001\001\022\025\n\010origin_y\030\007 \001("
-    "\002H\003\210\001\001B\n\n\010_scale_xB\n\n\010_scale_yB\013\n\t_origi"
-    "n_xB\013\n\t_origin_y\"|\n\nTransition\022\017\n\007second"
-    "s\030\001 \001(\002\022\r\n\005delay\030\002 \001(\002\022\'\n\006easing\030\003 \001(\0162\027"
-    ".modlock.wasm.ui.Easing\022%\n\005curve\030\004 \001(\0132\026"
-    ".modlock.wasm.ui.Curve\"7\n\005Curve\022\n\n\002x1\030\001 "
-    "\001(\002\022\n\n\002y1\030\002 \001(\002\022\n\n\002x2\030\003 \001(\002\022\n\n\002y2\030\004 \001(\002\""
-    "^\n\006Length\022\020\n\006pixels\030\001 \001(\002H\000\022\021\n\007percent\030\002"
-    " \001(\002H\000\022\026\n\014fit_children\030\003 \001(\010H\000\022\016\n\004fill\030\004"
-    " \001(\002H\000B\007\n\005value\"A\n\005Edges\022\013\n\003top\030\001 \001(\002\022\r\n"
-    "\005right\030\002 \001(\002\022\016\n\006bottom\030\003 \001(\002\022\014\n\004left\030\004 \001"
-    "(\002\"f\n\006Change\022\r\n\005reset\030\001 \001(\010\022\"\n\003set\030\002 \003(\013"
-    "2\025.modlock.wasm.ui.Node\022\017\n\007removed\030\003 \003(\t"
-    "\022\022\n\ngeneration\030\004 \001(\004J\004\010\005\020\006\"\205\001\n\004Tree\022\013\n\003m"
-    "od\030\001 \001(\t\022$\n\005nodes\030\002 \003(\0132\025.modlock.wasm.u"
-    "i.Node\022\'\n\006region\030\003 \001(\0132\027.modlock.wasm.ui"
-    ".Region\022\r\n\005addon\030\004 \001(\t\022\022\n\ngeneration\030\005 \001"
-    "(\004\"B\n\006Region\022\014\n\004left\030\001 \001(\002\022\013\n\003top\030\002 \001(\002\022"
-    "\r\n\005width\030\003 \001(\002\022\016\n\006height\030\004 \001(\002\">\n\006Screen"
-    "\022$\n\005trees\030\001 \003(\0132\025.modlock.wasm.ui.Tree\022\016"
-    "\n\006paused\030\002 \001(\010\"M\n\014UiPressEvent\022\016\n\006player"
-    "\030\001 \001(\005\022\014\n\004node\030\002 \001(\t\022\016\n\006action\030\003 \001(\t\022\017\n\007"
-    "payload\030\004 \001(\t\"\335\001\n\014UiInputEvent\022\016\n\006player"
-    "\030\001 \001(\005\022\014\n\004node\030\002 \001(\t\022\016\n\004text\030\003 \001(\tH\000\022\020\n\006"
-    "number\030\004 \001(\002H\000\022\014\n\002on\030\005 \001(\010H\000\022\020\n\006choice\030\006"
-    " \001(\rH\000\022\'\n\005wheel\030\007 \001(\0132\026.modlock.wasm.ui."
-    "WheelH\000\022,\n\005range\030\010 \001(\0132\033.modlock.wasm.ui"
-    ".RangeEventH\000\022\r\n\003row\030\t \001(\tH\000B\007\n\005value\"\245\001"
-    "\n\017UiDocumentEvent\022\016\n\006player\030\001 \001(\005\022\014\n\004nod"
-    "e\030\002 \001(\t\0227\n\tdelivered\030\003 \001(\0132\".modlock.was"
-    "m.ui.DocumentDeliveredH\000\0221\n\006failed\030\004 \001(\013"
-    "2\037.modlock.wasm.ui.DocumentFailedH\000B\010\n\006r"
-    "esult\"!\n\021DocumentDelivered\022\014\n\004text\030\001 \001(\t"
-    "\"B\n\016DocumentFailed\0220\n\006reason\030\001 \001(\0162 .mod"
-    "lock.wasm.ui.DocumentFailure\"y\n\rUiAction"
-    "Event\022\016\n\006player\030\001 \001(\005\022+\n\006action\030\002 \001(\0162\033."
-    "modlock.wasm.ui.GameAction\022+\n\005phase\030\003 \001("
-    "\0162\034.modlock.wasm.ui.ActionPhase\"K\n\016UiOve"
-    "rlayEvent\022\016\n\006player\030\001 \001(\005\022)\n\007overlay\030\002 \001"
-    "(\0162\030.modlock.wasm.ui.Overlay\"=\n\006Bounds\022\t"
-    "\n\001x\030\001 \001(\005\022\t\n\001y\030\002 \001(\005\022\r\n\005width\030\003 \001(\005\022\016\n\006h"
-    "eight\030\004 \001(\005\"\236\001\n\020UiPlacementEvent\022\016\n\006play"
-    "er\030\001 \001(\005\022\'\n\006screen\030\002 \001(\0132\027.modlock.wasm."
-    "ui.Bounds\022$\n\003hud\030\003 \001(\0132\027.modlock.wasm.ui"
-    ".Bounds\022+\n\010measured\030\004 \003(\0132\031.modlock.wasm"
-    ".ui.Measured\"A\n\010Measured\022\014\n\004name\030\001 \001(\t\022\'"
-    "\n\006bounds\030\002 \001(\0132\027.modlock.wasm.ui.Bounds\""
-    "D\n\tUiRequest\022\016\n\006player\030\001 \001(\005\022\'\n\006change\030\002"
-    " \001(\0132\027.modlock.wasm.ui.Change*(\n\005Frame\022\020"
-    "\n\014FRAME_SCREEN\020\000\022\r\n\tFRAME_HUD\020\001*Z\n\013Clock"
-    "Format\022\030\n\024CLOCK_FORMAT_MINUTES\020\000\022\030\n\024CLOC"
-    "K_FORMAT_SECONDS\020\001\022\027\n\023CLOCK_FORMAT_TENTH"
-    "S\020\002*A\n\rTimelineClock\022\027\n\023TIMELINE_CLOCK_W"
-    "ALL\020\000\022\027\n\023TIMELINE_CLOCK_GAME\020\001*\230\001\n\007Scali"
-    "ng\022\023\n\017SCALING_DEFAULT\020\000\022\017\n\013SCALING_FIT\020\001"
-    "\022\021\n\rSCALING_COVER\020\002\022\023\n\017SCALING_STRETCH\020\003"
-    "\022\025\n\021SCALING_FIT_WIDTH\020\004\022\026\n\022SCALING_FIT_H"
-    "EIGHT\020\005\022\020\n\014SCALING_NONE\020\006*\215\001\n\010HeroLook\022\023"
-    "\n\017HERO_LOOK_SMALL\020\000\022\022\n\016HERO_LOOK_CARD\020\001\022"
-    "\022\n\016HERO_LOOK_ICON\020\002\022\026\n\022HERO_LOOK_VERTICA"
-    "L\020\003\022\025\n\021HERO_LOOK_TOP_BAR\020\004\022\025\n\021HERO_LOOK_"
-    "MINIMAP\020\005*]\n\nGameAction\022\027\n\023GAME_ACTION_U"
-    "NKNOWN\020\000\022\032\n\026GAME_ACTION_SCOREBOARD\020\001\022\032\n\026"
-    "GAME_ACTION_EXTRA_INFO\020\002*\220\001\n\013ActionPhase"
-    "\022\030\n\024ACTION_PHASE_UNKNOWN\020\000\022\030\n\024ACTION_PHA"
-    "SE_PRESSED\020\001\022\031\n\025ACTION_PHASE_RELEASED\020\002\022"
-    "\032\n\026ACTION_PHASE_CANCELLED\020\003\022\026\n\022ACTION_PH"
-    "ASE_MOVED\020\004*\227\001\n\007Overlay\022\020\n\014OVERLAY_NONE\020"
-    "\000\022\020\n\014OVERLAY_CHAT\020\001\022\020\n\014OVERLAY_SHOP\020\002\022\022\n"
-    "\016OVERLAY_BUILDS\020\003\022\026\n\022OVERLAY_ITEM_DRAFT\020"
-    "\004\022\021\n\rOVERLAY_POPUP\020\005\022\027\n\023OVERLAY_ESCAPE_M"
-    "ENU\020\006*\272\006\n\007HudPart\022\024\n\020HUD_PART_UNKNOWN\020\000\022"
-    "\025\n\021HUD_PART_LEVEL_UP\020\001\022\027\n\023HUD_PART_OWN_H"
-    "EALTH\020\002\022\024\n\020HUD_PART_TOP_BAR\020\003\022\021\n\rHUD_PAR"
-    "T_AMMO\020\004\022\022\n\016HUD_PART_SOULS\020\005\022\024\n\020HUD_PART"
-    "_MINIMAP\020\006\022\026\n\022HUD_PART_ABILITIES\020\007\022\023\n\017HU"
-    "D_PART_STATUS\020\010\022\022\n\016HUD_PART_STATS\020\t\022\030\n\024H"
-    "UD_PART_HERO_PICKER\020\n\022\035\n\031HUD_PART_BROKER"
-    "_COUNTDOWN\020\013\022\020\n\014HUD_PART_ALL\020\014\022\034\n\030HUD_PA"
-    "RT_MINIMAP_PLAYERS\020\r\022\026\n\022HUD_PART_INVENTO"
-    "RY\020\016\022\026\n\022HUD_PART_CROSSHAIR\020\017\022\030\n\024HUD_PART"
-    "_CAST_FAILED\020\020\022\035\n\031HUD_PART_EVENT_INDICAT"
-    "ORS\020\021\022\036\n\032HUD_PART_STATUS_INDICATORS\020\022\022\026\n"
-    "\022HUD_PART_KILL_FEED\020\023\022\027\n\023HUD_PART_OBJECT"
-    "IVES\020\024\022\022\n\016HUD_PART_HINTS\020\025\022 \n\034HUD_PART_O"
-    "FFSCREEN_ATTACKERS\020\026\022\033\n\027HUD_PART_DAMAGED"
-    "_TARGET\020\027\022\032\n\026HUD_PART_DAMAGE_REPORT\020\030\022\032\n"
-    "\026HUD_PART_TESTING_TOOLS\020\031\022\034\n\030HUD_PART_PL"
-    "AYTEST_NOTICE\020\032\022\030\n\024HUD_PART_SHOP_PROMPT\020"
-    "\033\022\031\n\025HUD_PART_UNIT_MARKERS\020\034\022\035\n\031HUD_PART"
-    "_FLEX_SLOT_NOTICE\020\035\022\036\n\032HUD_PART_ABILITY_"
-    "REMINDERS\020\036\022\025\n\021HUD_PART_QUICKBUY\020\037*\204\002\n\004K"
-    "ind\022\016\n\nKIND_PANEL\020\000\022\016\n\nKIND_LABEL\020\001\022\016\n\nK"
-    "IND_IMAGE\020\002\022\017\n\013KIND_BUTTON\020\003\022\017\n\013KIND_LAY"
-    "OUT\020\004\022\016\n\nKIND_ROUTE\020\005\022\023\n\017KIND_HERO_IMAGE"
-    "\020\006\022\016\n\nKIND_INPUT\020\007\022\017\n\013KIND_AVATAR\020\010\022\r\n\tK"
-    "IND_MENU\020\t\022\023\n\017KIND_MENU_CLOSE\020\n\022\027\n\023KIND_"
-    "DOCUMENT_INPUT\020\013\022\030\n\024KIND_DOCUMENT_OUTPUT"
-    "\020\014\022\r\n\tKIND_LIST\020\r*J\n\010MenuMode\022\024\n\020MENU_MO"
-    "DE_MANUAL\020\000\022\024\n\020MENU_MODE_TOGGLE\020\001\022\022\n\016MEN"
-    "U_MODE_HOLD\020\002*p\n\010Overflow\022\024\n\020OVERFLOW_DE"
-    "FAULT\020\000\022\023\n\017OVERFLOW_SQUISH\020\001\022\021\n\rOVERFLOW"
-    "_CLIP\020\002\022\023\n\017OVERFLOW_SCROLL\020\003\022\021\n\rOVERFLOW"
-    "_SHOW\020\004*\215\001\n\rGradientShape\022\027\n\023GRADIENT_SH"
-    "APE_DOWN\020\000\022\030\n\024GRADIENT_SHAPE_RIGHT\020\001\022\025\n\021"
-    "GRADIENT_SHAPE_UP\020\002\022\027\n\023GRADIENT_SHAPE_LE"
-    "FT\020\003\022\031\n\025GRADIENT_SHAPE_RADIAL\020\004*\236\001\n\006Weig"
-    "ht\022\022\n\016WEIGHT_DEFAULT\020\000\022\017\n\013WEIGHT_THIN\020\001\022"
-    "\020\n\014WEIGHT_LIGHT\020\002\022\021\n\rWEIGHT_NORMAL\020\003\022\021\n\r"
-    "WEIGHT_MEDIUM\020\004\022\024\n\020WEIGHT_SEMI_BOLD\020\005\022\017\n"
-    "\013WEIGHT_BOLD\020\006\022\020\n\014WEIGHT_BLACK\020\007*w\n\014Text"
-    "Overflow\022\031\n\025TEXT_OVERFLOW_DEFAULT\020\000\022\032\n\026T"
-    "EXT_OVERFLOW_ELLIPSIS\020\001\022\030\n\024TEXT_OVERFLOW"
-    "_SHRINK\020\002\022\026\n\022TEXT_OVERFLOW_CLIP\020\003*R\n\nDec"
-    "oration\022\023\n\017DECORATION_NONE\020\000\022\030\n\024DECORATI"
-    "ON_UNDERLINE\020\001\022\025\n\021DECORATION_STRIKE\020\002*\\\n"
-    "\006Easing\022\023\n\017EASING_EASE_OUT\020\000\022\022\n\016EASING_E"
-    "ASE_IN\020\001\022\026\n\022EASING_EASE_IN_OUT\020\002\022\021\n\rEASI"
-    "NG_LINEAR\020\003*G\n\004Face\022\020\n\014FACE_DEFAULT\020\000\022\r\n"
-    "\tFACE_BODY\020\001\022\016\n\nFACE_BLOCK\020\002\022\016\n\nFACE_SER"
-    "IF\020\003*]\n\004Flow\022\r\n\tFLOW_NONE\020\000\022\r\n\tFLOW_DOWN"
-    "\020\001\022\016\n\nFLOW_RIGHT\020\002\022\022\n\016FLOW_DOWN_WRAP\020\003\022\023"
-    "\n\017FLOW_RIGHT_WRAP\020\004*9\n\005Align\022\017\n\013ALIGN_ST"
-    "ART\020\000\022\020\n\014ALIGN_CENTER\020\001\022\r\n\tALIGN_END\020\002*\255"
-    "\001\n\017DocumentFailure\022\034\n\030DOCUMENT_FAILURE_U"
-    "NKNOWN\020\000\022\036\n\032DOCUMENT_FAILURE_TOO_LARGE\020\001"
-    "\022\034\n\030DOCUMENT_FAILURE_EXPIRED\020\002\022\036\n\032DOCUME"
-    "NT_FAILURE_CANCELLED\020\003\022\036\n\032DOCUMENT_FAILU"
-    "RE_MALFORMED\020\004B+Z)github.com/paralin/mod"
-    "lock/src/wasm/ui;uib\006proto3"
+    "s_placement\0304 \001(\010\022\021\n\tover_shop\0309 \001(\010\022*\n\010"
+    "bindings\0306 \003(\0132\030.modlock.wasm.ui.Binding"
+    "\022#\n\004list\0307 \001(\0132\025.modlock.wasm.ui.List\0320\n"
+    "\016VariablesEntry\022\013\n\003key\030\001 \001(\t\022\r\n\005value\030\002 "
+    "\001(\t:\0028\001B\007\n\005input\"\242\002\n\004List\022\"\n\003row\030\001 \003(\0132\025"
+    ".modlock.wasm.ui.Node\022\022\n\nrow_height\030\002 \001("
+    "\002\022\r\n\005first\030\003 \001(\r\022\r\n\005total\030\004 \001(\r\022\"\n\004rows\030"
+    "\005 \003(\0132\024.modlock.wasm.ui.Row\022+\n\013focus_sty"
+    "le\030\006 \001(\0132\026.modlock.wasm.ui.Style\022.\n\016sele"
+    "cted_style\030\007 \001(\0132\026.modlock.wasm.ui.Style"
+    "\022\020\n\010selected\030\010 \001(\t\022\r\n\005focus\030\t \001(\t\022\025\n\010foc"
+    "us_at\030\n \001(\rH\000\210\001\001B\013\n\t_focus_at\"\177\n\003Row\022\013\n\003"
+    "key\030\001 \001(\t\0220\n\006fields\030\004 \003(\0132 .modlock.wasm"
+    ".ui.Row.FieldsEntry\032-\n\013FieldsEntry\022\013\n\003ke"
+    "y\030\001 \001(\t\022\r\n\005value\030\002 \001(\t:\0028\001J\004\010\002\020\003J\004\010\003\020\004\"Z"
+    "\n\rUiWindowEvent\022\016\n\006player\030\001 \001(\005\022\014\n\004node\030"
+    "\002 \001(\t\022\r\n\005first\030\003 \001(\r\022\r\n\005count\030\004 \001(\r\022\r\n\005f"
+    "ocus\030\005 \001(\t\"\307\002\n\007Binding\022\r\n\005panel\030\001 \001(\t\022\021\n"
+    "\004text\030\002 \001(\tH\000\210\001\001\022\024\n\007visible\030\003 \001(\010H\001\210\001\001\022\r"
+    "\n\005press\030\004 \001(\010\022\022\n\005token\030\005 \001(\tH\002\210\001\001\022:\n\tvar"
+    "iables\030\006 \003(\0132\'.modlock.wasm.ui.Binding.V"
+    "ariablesEntry\022\017\n\007classes\030\007 \003(\t\022%\n\005style\030"
+    "\010 \001(\0132\026.modlock.wasm.ui.Style\022\022\n\005image\030\t"
+    " \001(\tH\003\210\001\001\0320\n\016VariablesEntry\022\013\n\003key\030\001 \001(\t"
+    "\022\r\n\005value\030\002 \001(\t:\0028\001B\007\n\005_textB\n\n\010_visible"
+    "B\010\n\006_tokenB\010\n\006_image\"o\n\005Clock\022\017\n\007seconds"
+    "\030\001 \001(\001\022\n\n\002up\030\002 \001(\010\022\016\n\006paused\030\003 \001(\010\022,\n\006fo"
+    "rmat\030\004 \001(\0162\034.modlock.wasm.ui.ClockFormat"
+    "\022\013\n\003run\030\005 \001(\r\"w\n\nAbilityRow\022\016\n\006player\030\001 "
+    "\001(\r\022\014\n\004name\030\002 \001(\t\022\014\n\004hero\030\003 \001(\t\022\013\n\003own\030\004"
+    " \001(\010\0220\n\tabilities\030\005 \003(\0132\035.modlock.wasm.u"
+    "i.ShownAbility\"@\n\014ShownAbility\022\017\n\007abilit"
+    "y\030\001 \001(\r\022\r\n\005image\030\002 \001(\t\022\020\n\010upgrades\030\003 \001(\r"
+    "\";\n\003Cue\022\016\n\006number\030\001 \001(\r\022\r\n\005sound\030\002 \001(\t\022\017"
+    "\n\007seconds\030\003 \001(\002J\004\010\004\020\005\"\206\001\n\010Timeline\022\n\n\002id"
+    "\030\001 \001(\t\022\013\n\003run\030\002 \001(\r\022-\n\005clock\030\004 \001(\0162\036.mod"
+    "lock.wasm.ui.TimelineClock\022,\n\005steps\030\005 \003("
+    "\0132\035.modlock.wasm.ui.TimelineStepJ\004\010\003\020\004\"\203"
+    "\001\n\014TimelineStep\022\n\n\002at\030\001 \001(\002\022\017\n\007measure\030\002"
+    " \001(\t\022\017\n\007classes\030\003 \003(\t\022%\n\005style\030\004 \001(\0132\026.m"
+    "odlock.wasm.ui.Style\022\r\n\005sound\030\005 \001(\t\022\017\n\007s"
+    "econds\030\006 \001(\002\"k\n\004Menu\022\'\n\004mode\030\001 \001(\0162\031.mod"
+    "lock.wasm.ui.MenuMode\022\022\n\nopen_label\030\002 \001("
+    "\t\022\024\n\014open_request\030\003 \001(\r\022\020\n\010priority\030\004 \001("
+    "\005\"K\n\rDocumentInput\022\023\n\013placeholder\030\001 \001(\t\022"
+    "\024\n\014submit_label\030\002 \001(\t\022\017\n\007control\030\003 \001(\004\"B"
+    "\n\tTextEntry\022\014\n\004text\030\001 \001(\t\022\023\n\013placeholder"
+    "\030\002 \001(\t\022\022\n\nmax_length\030\003 \001(\r\"N\n\006Slider\022\r\n\005"
+    "value\030\001 \001(\002\022\013\n\003min\030\002 \001(\002\022\013\n\003max\030\003 \001(\002\022\014\n"
+    "\004step\030\004 \001(\002\022\r\n\005wheel\030\005 \001(\010\"(\n\005Wheel\022\r\n\005d"
+    "elta\030\001 \001(\002\022\020\n\010fraction\030\002 \001(\002\"\024\n\006Toggle\022\n"
+    "\n\002on\030\001 \001(\010\"-\n\010Dropdown\022\017\n\007options\030\001 \003(\t\022"
+    "\020\n\010selected\030\002 \001(\r\"^\n\005Range\022-\n\007handles\030\001 "
+    "\003(\0132\034.modlock.wasm.ui.RangeHandle\022\013\n\003min"
+    "\030\002 \001(\002\022\013\n\003max\030\003 \001(\002\022\014\n\004step\030\004 \001(\002\"*\n\013Ran"
+    "geHandle\022\014\n\004name\030\001 \001(\t\022\r\n\005value\030\002 \001(\002\"Y\n"
+    "\nRangeEvent\022+\n\005phase\030\001 \001(\0162\034.modlock.was"
+    "m.ui.ActionPhase\022\016\n\006handle\030\002 \001(\t\022\016\n\006valu"
+    "es\030\003 \003(\002\"N\n\005Cycle\022%\n\005style\030\001 \001(\0132\026.modlo"
+    "ck.wasm.ui.Style\022\017\n\007seconds\030\002 \001(\002\022\r\n\005cou"
+    "nt\030\003 \001(\r\"\277\014\n\005Style\022&\n\005width\030\001 \001(\0132\027.modl"
+    "ock.wasm.ui.Length\022\'\n\006height\030\002 \001(\0132\027.mod"
+    "lock.wasm.ui.Length\022#\n\004flow\030\003 \001(\0162\025.modl"
+    "ock.wasm.ui.Flow\0220\n\020horizontal_align\030\004 \001"
+    "(\0162\026.modlock.wasm.ui.Align\022.\n\016vertical_a"
+    "lign\030\005 \001(\0162\026.modlock.wasm.ui.Align\022&\n\006ma"
+    "rgin\030\006 \001(\0132\026.modlock.wasm.ui.Edges\022\'\n\007pa"
+    "dding\030\007 \001(\0132\026.modlock.wasm.ui.Edges\022\022\n\nb"
+    "ackground\030\010 \001(\007\022\r\n\005color\030\t \001(\007\022\021\n\tfont_s"
+    "ize\030\n \001(\002\022\014\n\004bold\030\013 \001(\010\022*\n\ntext_align\030\014 "
+    "\001(\0162\026.modlock.wasm.ui.Align\022\025\n\rborder_ra"
+    "dius\030\r \001(\002\022\024\n\007opacity\030\016 \001(\002H\000\210\001\001\022#\n\004face"
+    "\030\017 \001(\0162\025.modlock.wasm.ui.Face\022\021\n\tupperca"
+    "se\030\020 \001(\010\022\026\n\016letter_spacing\030\021 \001(\002\022\016\n\006shad"
+    "ow\030\022 \001(\010\022\024\n\014border_width\030\023 \001(\002\022\024\n\014border"
+    "_color\030\024 \001(\007\022\"\n\001x\030\025 \001(\0132\027.modlock.wasm.u"
+    "i.Length\022\"\n\001y\030\026 \001(\0132\027.modlock.wasm.ui.Le"
+    "ngth\022*\n\tmin_width\030\027 \001(\0132\027.modlock.wasm.u"
+    "i.Length\022*\n\tmax_width\030\030 \001(\0132\027.modlock.wa"
+    "sm.ui.Length\022+\n\nmin_height\030\031 \001(\0132\027.modlo"
+    "ck.wasm.ui.Length\022+\n\nmax_height\030\032 \001(\0132\027."
+    "modlock.wasm.ui.Length\022\017\n\007z_index\030\033 \001(\005\022"
+    "-\n\noverflow_x\030\034 \001(\0162\031.modlock.wasm.ui.Ov"
+    "erflow\022-\n\noverflow_y\030\035 \001(\0162\031.modlock.was"
+    "m.ui.Overflow\022+\n\010gradient\030\036 \001(\0132\031.modloc"
+    "k.wasm.ui.Gradient\022+\n\nbox_shadow\030\037 \001(\0132\027"
+    ".modlock.wasm.ui.Shadow\022,\n\013text_shadow\030 "
+    " \001(\0132\027.modlock.wasm.ui.Shadow\022\014\n\004tint\030! "
+    "\001(\007\022\027\n\nsaturation\030\" \001(\002H\001\210\001\001\022\027\n\nbrightne"
+    "ss\030# \001(\002H\002\210\001\001\022\025\n\010contrast\030$ \001(\002H\003\210\001\001\022\014\n\004"
+    "blur\030% \001(\002\022\016\n\006italic\030& \001(\010\022\'\n\006weight\030\' \001"
+    "(\0162\027.modlock.wasm.ui.Weight\022\023\n\013line_heig"
+    "ht\030( \001(\002\022\017\n\007no_wrap\030) \001(\010\0224\n\rtext_overfl"
+    "ow\030* \001(\0162\035.modlock.wasm.ui.TextOverflow\022"
+    "/\n\ndecoration\030+ \001(\0162\033.modlock.wasm.ui.De"
+    "coration\022-\n\ttransform\030, \001(\0132\032.modlock.wa"
+    "sm.ui.Transform\022/\n\ntransition\030- \001(\0132\033.mo"
+    "dlock.wasm.ui.Transition\022#\n\004clip\030. \001(\0132\025"
+    ".modlock.wasm.ui.Clip\022\014\n\004turn\030/ \001(\002B\n\n\010_"
+    "opacityB\r\n\013_saturationB\r\n\013_brightnessB\013\n"
+    "\t_contrast\"i\n\004Clip\022)\n\004rect\030\001 \001(\0132\031.modlo"
+    "ck.wasm.ui.ClipRectH\000\022-\n\006radial\030\002 \001(\0132\033."
+    "modlock.wasm.ui.ClipRadialH\000B\007\n\005shape\"D\n"
+    "\010ClipRect\022\013\n\003top\030\001 \001(\002\022\r\n\005right\030\002 \001(\002\022\016\n"
+    "\006bottom\030\003 \001(\002\022\014\n\004left\030\004 \001(\002\"r\n\nClipRadia"
+    "l\022\025\n\010center_x\030\001 \001(\002H\000\210\001\001\022\025\n\010center_y\030\002 \001"
+    "(\002H\001\210\001\001\022\r\n\005start\030\003 \001(\002\022\r\n\005sweep\030\004 \001(\002B\013\n"
+    "\t_center_xB\013\n\t_center_y\"g\n\010Gradient\022-\n\005s"
+    "hape\030\001 \001(\0162\036.modlock.wasm.ui.GradientSha"
+    "pe\022,\n\005stops\030\002 \003(\0132\035.modlock.wasm.ui.Grad"
+    "ientStop\")\n\014GradientStop\022\n\n\002at\030\001 \001(\002\022\r\n\005"
+    "color\030\002 \001(\007\"Z\n\006Shadow\022\t\n\001x\030\001 \001(\002\022\t\n\001y\030\002 "
+    "\001(\002\022\014\n\004blur\030\003 \001(\002\022\016\n\006spread\030\004 \001(\002\022\r\n\005col"
+    "or\030\005 \001(\007\022\r\n\005inset\030\006 \001(\010\"\321\001\n\tTransform\022\023\n"
+    "\013translate_x\030\001 \001(\002\022\023\n\013translate_y\030\002 \001(\002\022"
+    "\024\n\007scale_x\030\003 \001(\002H\000\210\001\001\022\024\n\007scale_y\030\004 \001(\002H\001"
+    "\210\001\001\022\016\n\006rotate\030\005 \001(\002\022\025\n\010origin_x\030\006 \001(\002H\002\210"
+    "\001\001\022\025\n\010origin_y\030\007 \001(\002H\003\210\001\001B\n\n\010_scale_xB\n\n"
+    "\010_scale_yB\013\n\t_origin_xB\013\n\t_origin_y\"|\n\nT"
+    "ransition\022\017\n\007seconds\030\001 \001(\002\022\r\n\005delay\030\002 \001("
+    "\002\022\'\n\006easing\030\003 \001(\0162\027.modlock.wasm.ui.Easi"
+    "ng\022%\n\005curve\030\004 \001(\0132\026.modlock.wasm.ui.Curv"
+    "e\"7\n\005Curve\022\n\n\002x1\030\001 \001(\002\022\n\n\002y1\030\002 \001(\002\022\n\n\002x2"
+    "\030\003 \001(\002\022\n\n\002y2\030\004 \001(\002\"^\n\006Length\022\020\n\006pixels\030\001"
+    " \001(\002H\000\022\021\n\007percent\030\002 \001(\002H\000\022\026\n\014fit_childre"
+    "n\030\003 \001(\010H\000\022\016\n\004fill\030\004 \001(\002H\000B\007\n\005value\"A\n\005Ed"
+    "ges\022\013\n\003top\030\001 \001(\002\022\r\n\005right\030\002 \001(\002\022\016\n\006botto"
+    "m\030\003 \001(\002\022\014\n\004left\030\004 \001(\002\"f\n\006Change\022\r\n\005reset"
+    "\030\001 \001(\010\022\"\n\003set\030\002 \003(\0132\025.modlock.wasm.ui.No"
+    "de\022\017\n\007removed\030\003 \003(\t\022\022\n\ngeneration\030\004 \001(\004J"
+    "\004\010\005\020\006\"\205\001\n\004Tree\022\013\n\003mod\030\001 \001(\t\022$\n\005nodes\030\002 \003"
+    "(\0132\025.modlock.wasm.ui.Node\022\'\n\006region\030\003 \001("
+    "\0132\027.modlock.wasm.ui.Region\022\r\n\005addon\030\004 \001("
+    "\t\022\022\n\ngeneration\030\005 \001(\004\"B\n\006Region\022\014\n\004left\030"
+    "\001 \001(\002\022\013\n\003top\030\002 \001(\002\022\r\n\005width\030\003 \001(\002\022\016\n\006hei"
+    "ght\030\004 \001(\002\">\n\006Screen\022$\n\005trees\030\001 \003(\0132\025.mod"
+    "lock.wasm.ui.Tree\022\016\n\006paused\030\002 \001(\010\"M\n\014UiP"
+    "ressEvent\022\016\n\006player\030\001 \001(\005\022\014\n\004node\030\002 \001(\t\022"
+    "\016\n\006action\030\003 \001(\t\022\017\n\007payload\030\004 \001(\t\"\335\001\n\014UiI"
+    "nputEvent\022\016\n\006player\030\001 \001(\005\022\014\n\004node\030\002 \001(\t\022"
+    "\016\n\004text\030\003 \001(\tH\000\022\020\n\006number\030\004 \001(\002H\000\022\014\n\002on\030"
+    "\005 \001(\010H\000\022\020\n\006choice\030\006 \001(\rH\000\022\'\n\005wheel\030\007 \001(\013"
+    "2\026.modlock.wasm.ui.WheelH\000\022,\n\005range\030\010 \001("
+    "\0132\033.modlock.wasm.ui.RangeEventH\000\022\r\n\003row\030"
+    "\t \001(\tH\000B\007\n\005value\"\245\001\n\017UiDocumentEvent\022\016\n\006"
+    "player\030\001 \001(\005\022\014\n\004node\030\002 \001(\t\0227\n\tdelivered\030"
+    "\003 \001(\0132\".modlock.wasm.ui.DocumentDelivere"
+    "dH\000\0221\n\006failed\030\004 \001(\0132\037.modlock.wasm.ui.Do"
+    "cumentFailedH\000B\010\n\006result\"!\n\021DocumentDeli"
+    "vered\022\014\n\004text\030\001 \001(\t\"B\n\016DocumentFailed\0220\n"
+    "\006reason\030\001 \001(\0162 .modlock.wasm.ui.Document"
+    "Failure\"y\n\rUiActionEvent\022\016\n\006player\030\001 \001(\005"
+    "\022+\n\006action\030\002 \001(\0162\033.modlock.wasm.ui.GameA"
+    "ction\022+\n\005phase\030\003 \001(\0162\034.modlock.wasm.ui.A"
+    "ctionPhase\"K\n\016UiOverlayEvent\022\016\n\006player\030\001"
+    " \001(\005\022)\n\007overlay\030\002 \001(\0162\030.modlock.wasm.ui."
+    "Overlay\"=\n\006Bounds\022\t\n\001x\030\001 \001(\005\022\t\n\001y\030\002 \001(\005\022"
+    "\r\n\005width\030\003 \001(\005\022\016\n\006height\030\004 \001(\005\"\236\001\n\020UiPla"
+    "cementEvent\022\016\n\006player\030\001 \001(\005\022\'\n\006screen\030\002 "
+    "\001(\0132\027.modlock.wasm.ui.Bounds\022$\n\003hud\030\003 \001("
+    "\0132\027.modlock.wasm.ui.Bounds\022+\n\010measured\030\004"
+    " \003(\0132\031.modlock.wasm.ui.Measured\"A\n\010Measu"
+    "red\022\014\n\004name\030\001 \001(\t\022\'\n\006bounds\030\002 \001(\0132\027.modl"
+    "ock.wasm.ui.Bounds\"D\n\tUiRequest\022\016\n\006playe"
+    "r\030\001 \001(\005\022\'\n\006change\030\002 \001(\0132\027.modlock.wasm.u"
+    "i.Change*(\n\005Frame\022\020\n\014FRAME_SCREEN\020\000\022\r\n\tF"
+    "RAME_HUD\020\001*Z\n\013ClockFormat\022\030\n\024CLOCK_FORMA"
+    "T_MINUTES\020\000\022\030\n\024CLOCK_FORMAT_SECONDS\020\001\022\027\n"
+    "\023CLOCK_FORMAT_TENTHS\020\002*A\n\rTimelineClock\022"
+    "\027\n\023TIMELINE_CLOCK_WALL\020\000\022\027\n\023TIMELINE_CLO"
+    "CK_GAME\020\001*\230\001\n\007Scaling\022\023\n\017SCALING_DEFAULT"
+    "\020\000\022\017\n\013SCALING_FIT\020\001\022\021\n\rSCALING_COVER\020\002\022\023"
+    "\n\017SCALING_STRETCH\020\003\022\025\n\021SCALING_FIT_WIDTH"
+    "\020\004\022\026\n\022SCALING_FIT_HEIGHT\020\005\022\020\n\014SCALING_NO"
+    "NE\020\006*\215\001\n\010HeroLook\022\023\n\017HERO_LOOK_SMALL\020\000\022\022"
+    "\n\016HERO_LOOK_CARD\020\001\022\022\n\016HERO_LOOK_ICON\020\002\022\026"
+    "\n\022HERO_LOOK_VERTICAL\020\003\022\025\n\021HERO_LOOK_TOP_"
+    "BAR\020\004\022\025\n\021HERO_LOOK_MINIMAP\020\005*]\n\nGameActi"
+    "on\022\027\n\023GAME_ACTION_UNKNOWN\020\000\022\032\n\026GAME_ACTI"
+    "ON_SCOREBOARD\020\001\022\032\n\026GAME_ACTION_EXTRA_INF"
+    "O\020\002*\220\001\n\013ActionPhase\022\030\n\024ACTION_PHASE_UNKN"
+    "OWN\020\000\022\030\n\024ACTION_PHASE_PRESSED\020\001\022\031\n\025ACTIO"
+    "N_PHASE_RELEASED\020\002\022\032\n\026ACTION_PHASE_CANCE"
+    "LLED\020\003\022\026\n\022ACTION_PHASE_MOVED\020\004*\227\001\n\007Overl"
+    "ay\022\020\n\014OVERLAY_NONE\020\000\022\020\n\014OVERLAY_CHAT\020\001\022\020"
+    "\n\014OVERLAY_SHOP\020\002\022\022\n\016OVERLAY_BUILDS\020\003\022\026\n\022"
+    "OVERLAY_ITEM_DRAFT\020\004\022\021\n\rOVERLAY_POPUP\020\005\022"
+    "\027\n\023OVERLAY_ESCAPE_MENU\020\006*\272\006\n\007HudPart\022\024\n\020"
+    "HUD_PART_UNKNOWN\020\000\022\025\n\021HUD_PART_LEVEL_UP\020"
+    "\001\022\027\n\023HUD_PART_OWN_HEALTH\020\002\022\024\n\020HUD_PART_T"
+    "OP_BAR\020\003\022\021\n\rHUD_PART_AMMO\020\004\022\022\n\016HUD_PART_"
+    "SOULS\020\005\022\024\n\020HUD_PART_MINIMAP\020\006\022\026\n\022HUD_PAR"
+    "T_ABILITIES\020\007\022\023\n\017HUD_PART_STATUS\020\010\022\022\n\016HU"
+    "D_PART_STATS\020\t\022\030\n\024HUD_PART_HERO_PICKER\020\n"
+    "\022\035\n\031HUD_PART_BROKER_COUNTDOWN\020\013\022\020\n\014HUD_P"
+    "ART_ALL\020\014\022\034\n\030HUD_PART_MINIMAP_PLAYERS\020\r\022"
+    "\026\n\022HUD_PART_INVENTORY\020\016\022\026\n\022HUD_PART_CROS"
+    "SHAIR\020\017\022\030\n\024HUD_PART_CAST_FAILED\020\020\022\035\n\031HUD"
+    "_PART_EVENT_INDICATORS\020\021\022\036\n\032HUD_PART_STA"
+    "TUS_INDICATORS\020\022\022\026\n\022HUD_PART_KILL_FEED\020\023"
+    "\022\027\n\023HUD_PART_OBJECTIVES\020\024\022\022\n\016HUD_PART_HI"
+    "NTS\020\025\022 \n\034HUD_PART_OFFSCREEN_ATTACKERS\020\026\022"
+    "\033\n\027HUD_PART_DAMAGED_TARGET\020\027\022\032\n\026HUD_PART"
+    "_DAMAGE_REPORT\020\030\022\032\n\026HUD_PART_TESTING_TOO"
+    "LS\020\031\022\034\n\030HUD_PART_PLAYTEST_NOTICE\020\032\022\030\n\024HU"
+    "D_PART_SHOP_PROMPT\020\033\022\031\n\025HUD_PART_UNIT_MA"
+    "RKERS\020\034\022\035\n\031HUD_PART_FLEX_SLOT_NOTICE\020\035\022\036"
+    "\n\032HUD_PART_ABILITY_REMINDERS\020\036\022\025\n\021HUD_PA"
+    "RT_QUICKBUY\020\037*\204\002\n\004Kind\022\016\n\nKIND_PANEL\020\000\022\016"
+    "\n\nKIND_LABEL\020\001\022\016\n\nKIND_IMAGE\020\002\022\017\n\013KIND_B"
+    "UTTON\020\003\022\017\n\013KIND_LAYOUT\020\004\022\016\n\nKIND_ROUTE\020\005"
+    "\022\023\n\017KIND_HERO_IMAGE\020\006\022\016\n\nKIND_INPUT\020\007\022\017\n"
+    "\013KIND_AVATAR\020\010\022\r\n\tKIND_MENU\020\t\022\023\n\017KIND_ME"
+    "NU_CLOSE\020\n\022\027\n\023KIND_DOCUMENT_INPUT\020\013\022\030\n\024K"
+    "IND_DOCUMENT_OUTPUT\020\014\022\r\n\tKIND_LIST\020\r*J\n\010"
+    "MenuMode\022\024\n\020MENU_MODE_MANUAL\020\000\022\024\n\020MENU_M"
+    "ODE_TOGGLE\020\001\022\022\n\016MENU_MODE_HOLD\020\002*p\n\010Over"
+    "flow\022\024\n\020OVERFLOW_DEFAULT\020\000\022\023\n\017OVERFLOW_S"
+    "QUISH\020\001\022\021\n\rOVERFLOW_CLIP\020\002\022\023\n\017OVERFLOW_S"
+    "CROLL\020\003\022\021\n\rOVERFLOW_SHOW\020\004*\215\001\n\rGradientS"
+    "hape\022\027\n\023GRADIENT_SHAPE_DOWN\020\000\022\030\n\024GRADIEN"
+    "T_SHAPE_RIGHT\020\001\022\025\n\021GRADIENT_SHAPE_UP\020\002\022\027"
+    "\n\023GRADIENT_SHAPE_LEFT\020\003\022\031\n\025GRADIENT_SHAP"
+    "E_RADIAL\020\004*\236\001\n\006Weight\022\022\n\016WEIGHT_DEFAULT\020"
+    "\000\022\017\n\013WEIGHT_THIN\020\001\022\020\n\014WEIGHT_LIGHT\020\002\022\021\n\r"
+    "WEIGHT_NORMAL\020\003\022\021\n\rWEIGHT_MEDIUM\020\004\022\024\n\020WE"
+    "IGHT_SEMI_BOLD\020\005\022\017\n\013WEIGHT_BOLD\020\006\022\020\n\014WEI"
+    "GHT_BLACK\020\007*w\n\014TextOverflow\022\031\n\025TEXT_OVER"
+    "FLOW_DEFAULT\020\000\022\032\n\026TEXT_OVERFLOW_ELLIPSIS"
+    "\020\001\022\030\n\024TEXT_OVERFLOW_SHRINK\020\002\022\026\n\022TEXT_OVE"
+    "RFLOW_CLIP\020\003*R\n\nDecoration\022\023\n\017DECORATION"
+    "_NONE\020\000\022\030\n\024DECORATION_UNDERLINE\020\001\022\025\n\021DEC"
+    "ORATION_STRIKE\020\002*\\\n\006Easing\022\023\n\017EASING_EAS"
+    "E_OUT\020\000\022\022\n\016EASING_EASE_IN\020\001\022\026\n\022EASING_EA"
+    "SE_IN_OUT\020\002\022\021\n\rEASING_LINEAR\020\003*G\n\004Face\022\020"
+    "\n\014FACE_DEFAULT\020\000\022\r\n\tFACE_BODY\020\001\022\016\n\nFACE_"
+    "BLOCK\020\002\022\016\n\nFACE_SERIF\020\003*]\n\004Flow\022\r\n\tFLOW_"
+    "NONE\020\000\022\r\n\tFLOW_DOWN\020\001\022\016\n\nFLOW_RIGHT\020\002\022\022\n"
+    "\016FLOW_DOWN_WRAP\020\003\022\023\n\017FLOW_RIGHT_WRAP\020\004*9"
+    "\n\005Align\022\017\n\013ALIGN_START\020\000\022\020\n\014ALIGN_CENTER"
+    "\020\001\022\r\n\tALIGN_END\020\002*\255\001\n\017DocumentFailure\022\034\n"
+    "\030DOCUMENT_FAILURE_UNKNOWN\020\000\022\036\n\032DOCUMENT_"
+    "FAILURE_TOO_LARGE\020\001\022\034\n\030DOCUMENT_FAILURE_"
+    "EXPIRED\020\002\022\036\n\032DOCUMENT_FAILURE_CANCELLED\020"
+    "\003\022\036\n\032DOCUMENT_FAILURE_MALFORMED\020\004B+Z)git"
+    "hub.com/paralin/modlock/src/wasm/ui;uib\006"
+    "proto3"
 };
 static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto = {
     false,
     false,
-    11467,
+    11486,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto,
     "github.com/paralin/modlock/src/wasm/ui/ui.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto_once,
@@ -3180,9 +3184,9 @@ Node::Node(
                offsetof(Impl_, item_),
            reinterpret_cast<const char*>(&from._impl_) +
                offsetof(Impl_, item_),
-           offsetof(Impl_, frame_) -
+           offsetof(Impl_, over_shop_) -
                offsetof(Impl_, item_) +
-               sizeof(Impl_::frame_));
+               sizeof(Impl_::over_shop_));
   switch (input_case()) {
     case INPUT_NOT_SET:
       break;
@@ -3248,9 +3252,9 @@ inline void Node::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char*>(&_impl_) +
                offsetof(Impl_, clock_),
            0,
-           offsetof(Impl_, frame_) -
+           offsetof(Impl_, over_shop_) -
                offsetof(Impl_, clock_) +
-               sizeof(Impl_::frame_));
+               sizeof(Impl_::over_shop_));
 }
 Node::~Node() {
   // @@protoc_insertion_point(destructor:modlock.wasm.ui.Node)
@@ -3434,16 +3438,16 @@ Node::GetClassData() const {
   return Node_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<5, 56, 19, 197, 9>
+const ::_pbi::TcParseTable<5, 57, 19, 197, 9>
 Node::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(Node, _impl_._has_bits_),
     0, // no _extensions_
-    56, 248,  // max_field_number, fast_idx_mask
+    57, 248,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
     0,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    56,  // num_field_entries
+    57,  // num_field_entries
     19,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     Node_class_data_.base(),
@@ -3581,7 +3585,7 @@ Node::_table_ = {
   }}, {{
     33, 0, 2,
     0, 32,
-    65280, 48,
+    65024, 48,
     65535, 65535
   }}, {{
     // string id = 1;
@@ -3696,6 +3700,8 @@ Node::_table_ = {
     {PROTOBUF_FIELD_OFFSET(Node, _impl_.list_), _Internal::kHasBitsOffset + 41, 16, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
     // repeated .modlock.wasm.ui.Timeline timelines = 56;
     {PROTOBUF_FIELD_OFFSET(Node, _impl_.timelines_), _Internal::kHasBitsOffset + 34, 17, (0 | ::_fl::kFcRepeated | ::_fl::kMessage | ::_fl::kTvTable)},
+    // bool over_shop = 57;
+    {PROTOBUF_FIELD_OFFSET(Node, _impl_.over_shop_), _Internal::kHasBitsOffset + 51, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::modlock::wasm::ui::Style>()},
@@ -3880,10 +3886,10 @@ PROTOBUF_NOINLINE void Node::Clear() {
         reinterpret_cast<char*>(&_impl_.submits_) -
         reinterpret_cast<char*>(&_impl_.item_)) + sizeof(_impl_.submits_));
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00070000U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000f0000U)) {
     ::memset(&_impl_.follows_overlay_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.frame_) -
-        reinterpret_cast<char*>(&_impl_.follows_overlay_)) + sizeof(_impl_.frame_));
+        reinterpret_cast<char*>(&_impl_.over_shop_) -
+        reinterpret_cast<char*>(&_impl_.follows_overlay_)) + sizeof(_impl_.over_shop_));
   }
   clear_input();
   _impl_._has_bits_.Clear();
@@ -4452,6 +4458,15 @@ PROTOBUF_NOINLINE void Node::Clear() {
     }
   }
 
+  // bool over_shop = 57;
+  if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+    if (this_._internal_over_shop() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteBoolToArray(
+          57, this_._internal_over_shop(), target);
+    }
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -4806,7 +4821,7 @@ PROTOBUF_NOINLINE void Node::Clear() {
       }
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00070000U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000f0000U)) {
     // bool follows_overlay = 49;
     if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (this_._internal_follows_overlay() != 0) {
@@ -4824,6 +4839,12 @@ PROTOBUF_NOINLINE void Node::Clear() {
       if (this_._internal_frame() != 0) {
         total_size += 2 +
                       ::_pbi::WireFormatLite::EnumSize(this_._internal_frame());
+      }
+    }
+    // bool over_shop = 57;
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+      if (this_._internal_over_shop() != 0) {
+        total_size += 3;
       }
     }
   }
@@ -5207,7 +5228,7 @@ void Node::MergeImpl(::google::protobuf::MessageLite& to_msg,
       }
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00070000U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x000f0000U)) {
     if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       if (from._internal_follows_overlay() != 0) {
         _this->_impl_.follows_overlay_ = from._impl_.follows_overlay_;
@@ -5221,6 +5242,11 @@ void Node::MergeImpl(::google::protobuf::MessageLite& to_msg,
     if (CheckHasBit(cached_has_bits, 0x00040000U)) {
       if (from._internal_frame() != 0) {
         _this->_impl_.frame_ = from._impl_.frame_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00080000U)) {
+      if (from._internal_over_shop() != 0) {
+        _this->_impl_.over_shop_ = from._impl_.over_shop_;
       }
     }
   }
@@ -5330,8 +5356,8 @@ void Node::InternalSwap(Node* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.document_text_, &other->_impl_.document_text_, arena);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.measure_, &other->_impl_.measure_, arena);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(Node, _impl_.frame_)
-      + sizeof(Node::_impl_.frame_)
+      PROTOBUF_FIELD_OFFSET(Node, _impl_.over_shop_)
+      + sizeof(Node::_impl_.over_shop_)
       - PROTOBUF_FIELD_OFFSET(Node, _impl_.clock_)>(
           reinterpret_cast<char*>(&_impl_.clock_),
           reinterpret_cast<char*>(&other->_impl_.clock_));

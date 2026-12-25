@@ -1397,6 +1397,13 @@ export interface Node {
    */
   followsPlacement?: boolean
   /**
+   * OverShop keeps the mod's interface visible and clickable while the
+   * player has the stock shop open, on the root only. A renderer that hides
+   * mod interfaces under the shop leaves this one showing; the escape menu
+   * and popups still hide it.
+   */
+  overShop?: boolean
+  /**
    * Bindings set parts of a layout node's layout, which keeps the fonts, art
    * and localized strings its author drew: each binding names a panel by its
    * id within the layout, and the renderer sets only what the binding sets.
@@ -1488,6 +1495,7 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
     [54, 'bindings', 11, 1, Binding.codec],
     [55, 'list', 11, 0, List.codec],
     [56, 'timelines', 11, 1, Timeline.codec],
+    [57, 'over_shop', 8],
   ],
   {
     decode: (r: BinaryReader, end: number, m: Node): Node => {
@@ -1713,6 +1721,9 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
             break
           case 56:
             ;(m.timelines ??= []).push(Timeline.decode(r, r.delimited(), {}))
+            break
+          case 57:
+            m.overShop = r.bool()
             break
           default:
             r.skip(t)
@@ -1963,6 +1974,10 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
       {
         const a = m.timelines
         if (a != null) for (const e of a) Timeline.writeField(w, 56, e)
+      }
+      {
+        const v = m.overShop
+        if (v) w.uint32(456).bool(v)
       }
     },
   },

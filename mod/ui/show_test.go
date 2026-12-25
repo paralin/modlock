@@ -72,11 +72,12 @@ func TestScreenOptions(t *testing.T) {
 	FreeCursor(p, true)
 	FreeCursor(p, true)
 	InHudFrame(p, true)
+	OverShop(p, true)
 	root := client.nodes[""]
 	if !slices.Equal(root.GetHideHud(), []uipb.HudPart{uipb.HudPart_HUD_PART_SOULS, uipb.HudPart_HUD_PART_MINIMAP}) {
 		t.Errorf("the screen hides %v", root.GetHideHud())
 	}
-	if !root.GetFreeCursor() || root.GetFreeCursorAsks() != 2 || root.GetFrame() != uipb.Frame_FRAME_HUD {
+	if !root.GetFreeCursor() || root.GetFreeCursorAsks() != 2 || root.GetFrame() != uipb.Frame_FRAME_HUD || !root.GetOverShop() {
 		t.Errorf("the root is %v", root)
 	}
 
@@ -84,8 +85,9 @@ func TestScreenOptions(t *testing.T) {
 	HideHud(p)
 	FreeCursor(p, false)
 	InHudFrame(p, false)
+	OverShop(p, false)
 	root = client.nodes[""]
-	if len(root.GetHideHud()) != 0 || root.GetFreeCursor() || root.GetFrame() == uipb.Frame_FRAME_HUD {
+	if len(root.GetHideHud()) != 0 || root.GetFreeCursor() || root.GetFrame() == uipb.Frame_FRAME_HUD || root.GetOverShop() {
 		t.Errorf("the root is still %v", root)
 	}
 	if _, ok := CursorFree(p); ok {

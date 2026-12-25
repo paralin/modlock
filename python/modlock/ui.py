@@ -340,6 +340,16 @@ def in_hud_frame(player: Player, on: bool) -> bool:
     return _screen.draw(player)
 
 
+def over_shop(player: Player, on: bool) -> bool:
+    """over_shop keeps player's interface visible and clickable while the
+    player has the stock shop open, in a client that otherwise hides
+    interfaces under it. It covers the whole interface, so show only what
+    belongs beside the shop while follow_overlay reports "shop". The escape
+    menu and popups still hide it."""
+    _view.of(player).over_shop = on
+    return _screen.draw(player)
+
+
 def ability_display(viewer: Player, rows: Sequence[AbilityRow] = ()) -> bool:
     """ability_display shows viewer each row's abilities in place of the ones
     the game shows for that player's hero: on the player's row of the game's

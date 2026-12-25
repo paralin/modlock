@@ -81,6 +81,15 @@ func InHudFrame(p mod.Player, on bool) bool {
 	return lib.update(p, func(v *view) { v.hudFrame = on })
 }
 
+// OverShop keeps player's interface visible and clickable while the player has
+// the stock shop open, in a client that otherwise hides interfaces under it.
+// It covers the whole interface, so show only what belongs beside the shop
+// while FollowOverlay reports the shop. The escape menu and popups still hide
+// it.
+func OverShop(p mod.Player, on bool) bool {
+	return lib.update(p, func(v *view) { v.overShop = on })
+}
+
 // Sheet adds the style sheet at path in the mod's content styles directory,
 // such as "hud.css", to every interface the mod shows, after the sheets added
 // before it. Adding a sheet again changes nothing. A path is letters, digits,

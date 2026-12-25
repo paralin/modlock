@@ -360,6 +360,18 @@ export function inHudFrame(player: Player, on: boolean): boolean {
   return redraw(player, { ...current, hudFrame: on }, [])
 }
 
+/**
+ * overShop keeps player's interface visible and clickable while the player
+ * has the stock shop open, in a client that otherwise hides interfaces under
+ * it. It covers the whole interface, so show only what belongs beside the
+ * shop while followOverlay reports 'shop'. The escape menu and popups still
+ * hide it.
+ */
+export function overShop(player: Player, on: boolean): boolean {
+  const current = view(player)
+  return redraw(player, { ...current, overShop: on }, [])
+}
+
 /** placed runs the handler of the mod that follows a player's placement. */
 export function placed(event: UiPlacementEvent): void {
   const { player, screen, hud, measured } = event

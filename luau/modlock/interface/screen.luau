@@ -165,6 +165,7 @@ local function render(previous: Screen?, current: View, display: { Node }): Scre
 		followsOverlay = current.overlay ~= nil,
 		followsPlacement = current.placement ~= nil,
 		frame = if current.hudFrame then "hud" else "screen",
+		overShop = current.overShop,
 		abilityDisplay = display,
 	})
 
