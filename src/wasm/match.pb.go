@@ -36,6 +36,35 @@ func (x *SetFreeForAllRequest) GetEnabled() bool {
 	return false
 }
 
+// SetSquadRequest puts one player in a squad of the free-for-all.
+type SetSquadRequest struct {
+	unknownFields []byte
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Squad is a number from 1 to 255 that the mod chooses, or 0 for no squad.
+	Squad int32 `protobuf:"varint,2,opt,name=squad,proto3" json:"squad,omitempty"`
+}
+
+func (x *SetSquadRequest) Reset() {
+	*x = SetSquadRequest{}
+}
+
+func (*SetSquadRequest) ProtoMessage() {}
+
+func (x *SetSquadRequest) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *SetSquadRequest) GetSquad() int32 {
+	if x != nil {
+		return x.Squad
+	}
+	return 0
+}
+
 // SetTeamSeatingRequest turns team seating on or off.
 type SetTeamSeatingRequest struct {
 	unknownFields []byte
@@ -299,6 +328,23 @@ func (m *SetFreeForAllRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
+func (m *SetSquadRequest) CloneVT() *SetSquadRequest {
+	if m == nil {
+		return (*SetSquadRequest)(nil)
+	}
+	r := new(SetSquadRequest)
+	r.Player = m.Player
+	r.Squad = m.Squad
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *SetSquadRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (m *SetTeamSeatingRequest) CloneVT() *SetTeamSeatingRequest {
 	if m == nil {
 		return (*SetTeamSeatingRequest)(nil)
@@ -447,6 +493,29 @@ func (this *SetFreeForAllRequest) EqualVT(that *SetFreeForAllRequest) bool {
 
 func (this *SetFreeForAllRequest) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*SetFreeForAllRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *SetSquadRequest) EqualVT(that *SetSquadRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if this.Squad != that.Squad {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *SetSquadRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*SetSquadRequest)
 	if !ok {
 		return false
 	}
@@ -670,6 +739,56 @@ func (x *SetFreeForAllRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the SetFreeForAllRequest from JSON.
 func (x *SetFreeForAllRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the SetSquadRequest message to JSON.
+func (x *SetSquadRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Squad != 0 || s.HasField("squad") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("squad")
+		s.WriteInt32(x.Squad)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the SetSquadRequest to JSON.
+func (x *SetSquadRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the SetSquadRequest message from JSON.
+func (x *SetSquadRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "squad":
+			s.AddField("squad")
+			x.Squad = s.ReadInt32()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the SetSquadRequest from JSON.
+func (x *SetSquadRequest) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -1172,6 +1291,48 @@ func (m *SetFreeForAllRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) 
 	return len(dAtA) - i, nil
 }
 
+func (m *SetSquadRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *SetSquadRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *SetSquadRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Squad != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Squad))
+		i--
+		dAtA[i] = 0x10
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *SetTeamSeatingRequest) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -1529,6 +1690,18 @@ func (m *SetFreeForAllRequest) SizeVT() (n int) {
 	return n
 }
 
+func (m *SetSquadRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Squad)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *SetTeamSeatingRequest) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -1648,6 +1821,27 @@ func (x *SetFreeForAllRequest) MarshalProtoText() string {
 }
 
 func (x *SetFreeForAllRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *SetSquadRequest) MarshalProtoText() string {
+	if x == nil {
+		return "SetSquadRequest {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "SetSquadRequest")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Squad != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "squad")
+		protobuf_go_lite.TextWriteInt(&sb, x.Squad)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *SetSquadRequest) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -1869,6 +2063,67 @@ func (m *SetFreeForAllRequest) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Enabled = bool(v)
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *SetSquadRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: SetSquadRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: SetSquadRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Squad", wireType)
+			}
+			m.Squad = 0
+			m.Squad, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

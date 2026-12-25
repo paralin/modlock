@@ -5395,6 +5395,20 @@ export class Player {
     return call('SilencePlayerVoice', effectsPb.SilencePlayerVoiceRequest.toBinary({ player: this.slot, concepts: concepts?.slice() })) !== undefined
   }
 
+  /**
+   * setSquad makes the player an ally of every other player in the same squad
+   * while free-for-all is on, and a rival of everybody else. Allies see each
+   * other as teammates, cannot hurt each other, and get what a hero gives its
+   * team. Squad 0, where every player starts, is alone. A squad stands on one
+   * team, so a player who joins it moves to that team. The change holds from
+   * this call on. It ends with the mod or when the player's hero goes, and a bot
+   * that takes the hero over takes its squad over too. It may be called before
+   * the player has a hero or free-for-all is on.
+   */
+  setSquad(squad: number): boolean {
+    return call('SetSquad', matchPb.SetSquadRequest.toBinary({ player: this.slot, squad: int32(squad) })) !== undefined
+  }
+
   /** removeBot removes a bot the mod added. */
   removeBot(): boolean {
     return call('RemoveBot', playersPb.PlayerRequest.toBinary({ player: this.slot })) !== undefined

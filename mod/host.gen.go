@@ -1848,6 +1848,18 @@ func SetFreeForAll(enabled bool) error {
 	return invoke("SetFreeForAll", &wasmpb.SetFreeForAllRequest{Enabled: enabled}, nil)
 }
 
+// SetSquad makes the player an ally of every other player in the same squad
+// while free-for-all is on, and a rival of everybody else. Allies see each
+// other as teammates, cannot hurt each other, and get what a hero gives its
+// team. Squad 0, where every player starts, is alone. A squad stands on one
+// team, so a player who joins it moves to that team. The change holds from
+// this call on. It ends with the mod or when the player's hero goes, and a bot
+// that takes the hero over takes its squad over too. It may be called before
+// the player has a hero or free-for-all is on.
+func (p Player) SetSquad(squad int32) error {
+	return invoke("SetSquad", &wasmpb.SetSquadRequest{Player: p.Slot(), Squad: squad}, nil)
+}
+
 // SetTeamSeating toggles automatic team seating for unassigned players
 // (overridden to on while free-for-all is active). When enabled, new players
 // are seated on the smaller team without a team screen or hero picker

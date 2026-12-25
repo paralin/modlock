@@ -165,6 +165,15 @@ signatures {
   shape: "bullet+0x18 is the entity it ignores and +0xa0 the layers it skips; shot+0x4 is the shooter"
 }
 
+# Where a step of a bullet's flight is about to be traced. R8 is the trace's
+# filter, finished, and RSI the bullet.
+signatures {
+  id: "bullet.trace-filter"
+  modules: GAME_MODULE_SERVER
+  pattern: "4C 8D 45 B0 48 8B BD 60 02 00 00 48 8D 55 10 48 8D 4D 80 F3 44 0F 11 45 28"
+  shape: "bullet+0x10 is the attacker's handle; filter+0x0 is its vtable, whose slot 1 is bool ShouldHitEntity(CBaseEntity*), asked only when the byte at +0x40 is set"
+}
+
 signatures {
   id: "combat.broadcast"
   modules: GAME_MODULE_SERVER

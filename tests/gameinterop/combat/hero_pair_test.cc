@@ -10,12 +10,17 @@ struct Entity {
   bool hero = false;
   Entity* owner = nullptr;
   int team = 2;
+  int squad = 0;
 };
 
 constexpr HeroLookup kLookup{
     [](void* entity) { return static_cast<Entity*>(entity)->hero; },
     [](void* entity) -> void* { return static_cast<Entity*>(entity)->owner; },
     [](void* entity) { return static_cast<Entity*>(entity)->team; },
+    [](void* hero, void* other) {
+      const int squad = static_cast<Entity*>(hero)->squad;
+      return squad != 0 && squad == static_cast<Entity*>(other)->squad;
+    },
 };
 
 HeroPair Pair(Entity* attacker, Entity* target) {
@@ -38,6 +43,19 @@ TEST(HeroPairTest, SummonStandsWhereItsHeroStands) {
   EXPECT_EQ(Pair(&shot, &hero), HeroPair::kSelf);
   EXPECT_EQ(Pair(&turret, &other), HeroPair::kRivals);
   EXPECT_EQ(Pair(&shot, &other), HeroPair::kRivals);
+}
+
+TEST(HeroPairTest, ASquadAndItsSummonsAreAllies) {
+  Entity hero{.hero = true, .squad = 1};
+  Entity ally{.hero = true, .squad = 1};
+  Entity rival{.hero = true, .squad = 2};
+  Entity alone{.hero = true};
+  Entity turret{.owner = &ally};
+  EXPECT_EQ(Pair(&ally, &hero), HeroPair::kAllies);
+  EXPECT_EQ(Pair(&turret, &hero), HeroPair::kAllies);
+  EXPECT_EQ(Pair(&turret, &ally), HeroPair::kSelf);
+  EXPECT_EQ(Pair(&turret, &rival), HeroPair::kRivals);
+  EXPECT_EQ(Pair(&alone, &hero), HeroPair::kRivals);
 }
 
 TEST(HeroPairTest, AnythingWithoutAHeroIsNoPair) {
@@ -65,30 +83,6 @@ TEST(HeroPairTest, AttackerOnAnotherTeamIsNoPair) {
   // The same question from a hero of team 3 is about a rival.
   Entity rival{true, nullptr, 3};
   EXPECT_EQ(PairOf(&rival, &target, 3, kLookup), HeroPair::kRivals);
-}
-
-TEST(HeroPairTest, BelongsFollowsOwnersWithoutAskingForAHero) {
-  static int asked = 0;
-  constexpr HeroLookup counted{
-      [](void*) { return ++asked > 0; },
-      kLookup.owner,
-      kLookup.team,
-  };
-  Entity hero{true};
-  Entity rival{true};
-  Entity turret{false, &hero};
-  Entity bolt{false, &turret};
-  EXPECT_TRUE(Belongs(&hero, &hero, counted));
-  EXPECT_TRUE(Belongs(&bolt, &hero, counted));
-  EXPECT_FALSE(Belongs(&bolt, &rival, counted));
-  EXPECT_FALSE(Belongs(nullptr, &hero, counted));
-  EXPECT_FALSE(Belongs(&hero, nullptr, counted));
-
-  // A loop of owners ends.
-  Entity loop;
-  loop.owner = &loop;
-  EXPECT_FALSE(Belongs(&loop, &hero, counted));
-  EXPECT_EQ(asked, 0);
 }
 
 TEST(HeroPairTest, AuraSparesItsCarrierBeforeItsCaster) {

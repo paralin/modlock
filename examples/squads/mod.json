@@ -1,0 +1,7 @@
+{
+  "slug": "squads",
+  "name": "Squads",
+  "version": "0.1.0",
+  "language": "LANGUAGE_TYPESCRIPT",
+  "freeForAll": true
+}

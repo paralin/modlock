@@ -41,8 +41,8 @@ enum class Answer {
   // For rivals. The register is a friend's yes, or whom the game is about to
   // ask about: clear it, because nobody is a friend of null.
   kClear,
-  // For an attacker that found itself. The register is null unless the game has
-  // a reason to spare the target: give it one.
+  // For an attacker that found itself or its squad. The register is null unless
+  // the game has a reason to spare the target: give it one.
   kSpare,
 };
 
@@ -306,8 +306,8 @@ inline constexpr TraceSite kTraceSites[] = {
 
 // SearchSite is where an ability has just searched an area by itself, without a
 // word about its own user. Lifting the team skip makes such a search find the
-// user, so the row takes that hero out of the results. Whom the game told the
-// search to ignore stays ignored.
+// user and its squad, so the row takes those heroes out of the results. Whom the
+// game told the search to ignore stays ignored.
 //
 // The list is a count, and at +8 the address of the entries. An entry starts
 // with the entity's handle.
