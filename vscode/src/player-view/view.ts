@@ -1,11 +1,11 @@
 import * as vscode from 'vscode'
 
 import type { JsonValue } from '@aptre/protobuf-es-lite'
-import type { InputValue } from '../../panorama/src/draw.js'
-import { Screen } from '../../src/wasm/ui/ui.pb.js'
+import type { InputValue } from '../../../panorama/src/draw.js'
+import { Screen } from '../../../src/wasm/ui/ui.pb.js'
 
-import { page } from './player-view/page.js'
-import type { Line, Session } from './session.js'
+import type { Line, Session } from '../session.js'
+import { page } from './page.js'
 
 /** Shown is what the page draws: one player's screen and transcript. */
 export interface Shown {

@@ -64,7 +64,10 @@ export async function newMod(
   )
 }
 
-/** slug turns a mod name into its directory name, such as "Parry Ball" into "parry-ball". */
+/**
+ * slug turns a mod name into its directory name, such as "Parry Ball" into
+ * "parry-ball".
+ */
 function slug(name: string): string {
   return name
     .toLowerCase()
