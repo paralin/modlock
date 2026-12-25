@@ -421,6 +421,13 @@ constexpr PairSite kPairSites[] = {
      Answer::kDiffer,
      "The Doorman's bomb does not hurt a rival when it explodes"},
     // cmp bl, [rax+?]
+    {{"team.flashbang-blast", 0xf, "3A 98"},
+     {&Context::rax},
+     {&Context::rdi},
+     &Context::rbx,
+     Answer::kDiffer,
+     "Venator's flashbang burns a rival, but its blast does not hurt him"},
+    // cmp bl, [rax+?]
     {{"team.cart-hit", 0x22, "3A 98"},
      {&Context::rax},
      {&Context::r13},

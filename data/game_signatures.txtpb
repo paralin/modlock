@@ -876,6 +876,14 @@ signatures {
   shape: "at +0xf cmp bl, [RAX+m_iTeamNum], where BL is the team of target RDI and RAX the caster; a match takes no damage"
 }
 
+# Where a flashbang has found somebody in its blast.
+signatures {
+  id: "team.flashbang-blast"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 9F ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ?? 3A 98 ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 48 8D 4D 40 E8 ?? ?? ?? ?? 4C 8B C7"
+  shape: "at +0xf cmp bl, [RAX+m_iTeamNum], where BL is the team of target RDI and RAX the caster; a match takes no damage"
+}
+
 # Where a luggage cart has run into a hero.
 signatures {
   id: "team.cart-hit"
