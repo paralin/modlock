@@ -96,7 +96,7 @@ function findTopBar(panel: VoicePanel): VoicePanel | null {
  * topBarPlayers returns the top bar's player panels: the parent of each voice
  * bar the player layout carries.
  */
-export function topBarPlayers(topBar: VoicePanel): VoicePanel[] {
+function topBarPlayers(topBar: VoicePanel): VoicePanel[] {
   const players: VoicePanel[] = []
   for (const bar of topBar.FindChildrenWithClassTraverse?.('VoiceBar') ?? []) {
     const player = bar.GetParent?.()

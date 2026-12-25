@@ -57,12 +57,12 @@ export const layoutNodeAttribute = 'modlock_node'
 export const maxActionPayload = 180
 
 /**
- * actionCommand is the console command that sends a layout's press to its
- * mod: the action's name and payload's text, as unpadded base64url of its
- * UTF-8, which an empty payload leaves off. The game server hears it with the sending player, as it hears a
- * button's press, and the host refuses it unless that player's tree shows the
- * layout. It is empty for a name, a node or a mod the host would refuse, and
- * for a payload over maxActionPayload bytes.
+ * actionCommand is the console command that sends a layout's press to its mod:
+ * the action's name and payload's text, as unpadded base64url of its UTF-8,
+ * which an empty payload leaves off. The game server hears it with the sending
+ * player, as it hears a button's press, and the host refuses it unless that
+ * player's tree shows the layout. It is empty for a name, a node or a mod the
+ * host would refuse, and for a payload over maxActionPayload bytes.
  */
 export function actionCommand(
   mod: string,

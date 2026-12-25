@@ -16,7 +16,10 @@ import {
   unmark,
 } from './pips.js'
 
-/** BAR_DEPTH bounds how deep under hud_signature the bar's icons and pips are looked for. */
+/**
+ * BAR_DEPTH bounds how deep under hud_signature the bar's icons and pips are
+ * looked for.
+ */
 export const BAR_DEPTH = 8
 
 /** PIP_BORDER outlines a bar pip drawn flat. */

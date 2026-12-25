@@ -52,7 +52,10 @@ const HEALTH_IDS = [
 const AMMO_WARNING_IDS = ['out_of_ammo_label', 'low_ammo_label']
 const AMMO_IDS = ['clip_status', 'ammo_panel']
 
-/** STATUS_CLASSES are the classes the game gives a crowd control indicator, spelled as it spells them. */
+/**
+ * STATUS_CLASSES are the classes the game gives a crowd control indicator,
+ * spelled as it spells them.
+ */
 const STATUS_CLASSES = [
   'Stunned',
   'Silenced',

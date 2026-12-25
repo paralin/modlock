@@ -13,11 +13,17 @@ export const DRAWN_MARK = 'modlock_drawn'
 /** TIERS is the number of upgrades an ability takes after its unlock. */
 const TIERS = 3
 
-/** PIP_ON and PIP_OFF are the game's read-only pip colors: its deadlockGreen once bought, else black. */
+/**
+ * PIP_ON and PIP_OFF are the game's read-only pip colors: its deadlockGreen
+ * once bought, else black.
+ */
 export const PIP_ON = '#69e799'
 export const PIP_OFF = 'black'
 
-/** drawReadOnlyPips colors an icon's read-only pips by upgrades; Pip1 is the first upgrade. */
+/**
+ * drawReadOnlyPips colors an icon's read-only pips by upgrades; Pip1 is the
+ * first upgrade.
+ */
 export function drawReadOnlyPips(
   box: GuardPanel | null,
   upgrades: number,

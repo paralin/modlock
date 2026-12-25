@@ -27,7 +27,7 @@ export interface GuardHost extends AbilityHost {
 }
 
 /** TICK_SECONDS is the tick while anything is hidden. */
-export const TICK_SECONDS = 0.1
+const TICK_SECONDS = 0.1
 
 /**
  * LEASE_SECONDS is how long the last title keeps the guard allowed: the relay

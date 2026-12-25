@@ -99,7 +99,10 @@ export class Tab {
     this.rows = new Kept(now, keep, isWhole, () => this.look())
   }
 
-  /** draw dresses the icons of each row of Tab that rows match, and gives back the rest. */
+  /**
+   * draw dresses the icons of each row of Tab that rows match, and gives back
+   * the rest.
+   */
   draw(rows: readonly AbilityRow[]): void {
     const tabs = this.rows.get()
     const matched = this.match(tabs, rows)

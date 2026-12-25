@@ -1,12 +1,18 @@
 // What may travel in a console command: the names of mods and nodes, as the
 // host checks them, and text and bytes as unpadded base64url.
 
-/** isSlug reports whether name can be a mod's slug: lowercase letters and digits joined by single hyphens. */
+/**
+ * isSlug reports whether name can be a mod's slug: lowercase letters and digits
+ * joined by single hyphens.
+ */
 export function isSlug(name: string): boolean {
   return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
 }
 
-/** isNodeId reports whether id can be a node's: up to 64 letters, digits, '_', '-', '.' and ':'. */
+/**
+ * isNodeId reports whether id can be a node's: up to 64 letters, digits, '_',
+ * '-', '.' and ':'.
+ */
 export function isNodeId(id: string): boolean {
   return /^[\w.:-]{1,64}$/.test(id)
 }

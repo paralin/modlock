@@ -20,10 +20,16 @@ import type { DisplayHost } from './tab.js'
  */
 export const BAR_GATE = 'modlock_bar_gate'
 
-/** BAR_MARK names the attribute on a bar panel that holds the token of the guard listening on it. */
+/**
+ * BAR_MARK names the attribute on a bar panel that holds the token of the guard
+ * listening on it.
+ */
 export const BAR_MARK = 'modlock_bar'
 
-/** SAME_CLICK_SECONDS joins the clicks on a slot's icon and its pips: one click reaches both. */
+/**
+ * SAME_CLICK_SECONDS joins the clicks on a slot's icon and its pips: one click
+ * reaches both.
+ */
 export const SAME_CLICK_SECONDS = 0.2
 
 /** AbilityHost is what the ability bar's handlers and the display reach. */

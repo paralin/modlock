@@ -47,7 +47,10 @@ export class AbilityDisplay {
     this.bar.draw(rows.find((row) => row.own))
   }
 
-  /** restore gives Tab's icons and the bar back to the game, whichever guard drew them. */
+  /**
+   * restore gives Tab's icons and the bar back to the game, whichever guard
+   * drew them.
+   */
   restore(): void {
     this.tab.restore()
     this.bar.restore()
