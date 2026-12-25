@@ -88,7 +88,12 @@ func (s *Sandbox) openRecords(path string, build *Build) error {
 		dir, err = s.config.Persist(path, mod)
 	}
 	if err == nil && dir == "" {
-		dir, err = os.MkdirTemp("", "modlock-persist-")
+		dir = s.tempRecords[mod]
+		if dir == "" {
+			if dir, err = os.MkdirTemp("", "modlock-persist-"); err == nil {
+				s.tempRecords[mod] = dir
+			}
+		}
 	}
 	if err != nil {
 		return err

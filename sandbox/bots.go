@@ -357,38 +357,59 @@ func resolveHero(name string, id uint32) (uint32, error) {
 // each player it heard join who is gone and PlayerJoined for each it has not
 // heard. Each instance keeps what it heard, so a reloaded mod hears every
 // player again. It runs between events, never inside a host call.
-func (s *Sandbox) announceTo(ctx context.Context, run *running) {
+func (s *Sandbox) announceTo(ctx context.Context, run *running) error {
 	// Skip an instance that stopped or already saw this roster.
 	r := s.roster
 	if run.mod == nil || run.seen == r.revision {
-		return
+		return nil
 	}
 	run.seen = r.revision
-	_ = run.mod.Deliver(ctx, "PlayersChanged", &players.PlayersChangedEvent{Players: r.connections()}, nil)
+
+	// Deliver one roster event and stop if the mod trapped.
+	deliver := func(method string, event message) error {
+		if run.mod == nil {
+			return nil
+		}
+		err := s.attempt(ctx, run, method, event, nil)
+		if err != nil && run.mod == nil {
+			return err
+		}
+		return nil
+	}
+	if err := deliver("PlayersChanged", &players.PlayersChangedEvent{Players: r.connections()}); err != nil {
+		return err
+	}
 	if !run.wants.GetJoins() {
-		return
+		return nil
 	}
 
 	// Report who left before who joined, so a reused slot reads in order.
 	for slot, heard := range run.heard {
 		occupied := r.seat(int32(slot))
 		if heard != nil && (occupied == nil || occupied.conn.GetGeneration() != heard.GetGeneration()) {
-			_ = run.mod.Deliver(ctx, "PlayerLeft", &players.PlayerLeftEvent{Connection: heard, Disconnected: true}, nil)
 			run.heard[slot] = nil
+			if err := deliver("PlayerLeft", &players.PlayerLeftEvent{Connection: heard, Disconnected: true}); err != nil {
+				return err
+			}
 		}
 	}
 	for slot, occupied := range r.occupied() {
 		if run.heard[slot] == nil {
 			run.heard[slot] = occupied.conn.CloneVT()
-			_ = run.mod.Deliver(ctx, "PlayerJoined", &players.PlayerJoinedEvent{Connection: occupied.conn.CloneVT()}, nil)
+			if err := deliver("PlayerJoined", &players.PlayerJoinedEvent{Connection: occupied.conn.CloneVT()}); err != nil {
+				return err
+			}
 		}
 	}
+	return nil
 }
 
 // announceAll tells every running mod about a roster it has not seen.
 func (s *Sandbox) announceAll(ctx context.Context) {
 	for _, run := range s.mods {
-		s.announceTo(ctx, run)
+		if err := s.announceTo(ctx, run); err != nil {
+			s.failed(run.name, err)
+		}
 	}
 }
 

@@ -35,6 +35,12 @@ type Build struct {
 	records *persist.Store
 }
 
+// Slug reports whether slug is a valid mod slug, which can name a directory
+// of the mod's own on every platform.
+func Slug(slug string) error {
+	return rules.Slug(slug)
+}
+
 // ReadBuild reads the built mod in dist through its manifest.
 func ReadBuild(dist fs.FS) (*Build, error) {
 	// Read the manifest.

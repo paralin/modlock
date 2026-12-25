@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/paralin/modlock/cli"
+	"github.com/paralin/modlock/internal/plaintext"
 	"github.com/paralin/modlock/internal/play"
 	"github.com/paralin/modlock/internal/report"
 	"github.com/paralin/modlock/publish"
@@ -36,9 +37,9 @@ func (p *printer) describe(event *cli.Event) []line {
 			{label: "run", text: play.RunHint},
 		}
 	case *cli.Event_Linked:
-		lines := []line{{flush: true, text: "linked to " + body.Linked.GetModName() + " (" + body.Linked.GetSlug() + ")"}}
+		lines := []line{{flush: true, text: "linked to " + plaintext.Line(body.Linked.GetModName()) + " (" + plaintext.Line(body.Linked.GetSlug()) + ")"}}
 		if repository := body.Linked.GetRepository(); repository != "" {
-			lines = append(lines, line{flush: true, text: "source: " + repository})
+			lines = append(lines, line{flush: true, text: "source: " + plaintext.Line(repository)})
 		}
 		return lines
 	case *cli.Event_Host:
@@ -76,22 +77,22 @@ func describeHost(event *control.HostEvent, name string) []line {
 		}
 		return one(report.Ready, "server ready on "+body.Ready.GetMap())
 	case *control.HostEvent_Joined:
-		return one(report.Arrive, name+" joined")
+		return one(report.Arrive, plaintext.Line(name)+" joined")
 	case *control.HostEvent_Left:
 		if name != "" {
-			return one(report.Leave, name+" left")
+			return one(report.Leave, plaintext.Line(name)+" left")
 		}
 	case *control.HostEvent_Chat:
-		return []line{{lead: body.Chat.GetName() + ":", tone: bold, text: body.Chat.GetText()}}
+		return []line{{lead: plaintext.Line(body.Chat.GetName()) + ":", tone: bold, text: plaintext.Line(body.Chat.GetText())}}
 	case *control.HostEvent_Started:
 		if body.Started.GetReloaded() {
-			return one(report.Reload, body.Started.GetMod()+" reloaded")
+			return one(report.Reload, plaintext.Line(body.Started.GetMod())+" reloaded")
 		}
-		return one(report.Good, body.Started.GetMod()+" started")
+		return one(report.Good, plaintext.Line(body.Started.GetMod())+" started")
 	case *control.HostEvent_Log:
-		return []line{{lead: "[" + body.Log.GetMod() + "]", tone: dim, text: body.Log.GetText()}}
+		return []line{{lead: "[" + plaintext.Line(body.Log.GetMod()) + "]", tone: dim, text: plaintext.Text(body.Log.GetText())}}
 	case *control.HostEvent_Message:
-		return []line{{lead: "[" + body.Message.GetMod() + "]", tone: dim, text: describeMessage(body.Message)}}
+		return []line{{lead: "[" + plaintext.Line(body.Message.GetMod()) + "]", tone: dim, text: plaintext.Text(describeMessage(body.Message))}}
 	case *control.HostEvent_Failed:
 		text := body.Failed.GetError()
 		if mod := body.Failed.GetMod(); mod != "" {

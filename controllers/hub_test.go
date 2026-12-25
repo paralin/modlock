@@ -3,6 +3,9 @@ package controllers
 import (
 	"context"
 	"net"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -41,16 +44,16 @@ func TestHubBindsOwnSlot(t *testing.T) {
 
 	// The guest's and stranger's frames reach no one; the host's own reach
 	// slot 1.
-	theirs.Frame(frame)
-	none.Frame(frame)
-	own.Frame(frame)
+	_ = theirs.Frame(frame)
+	_ = none.Frame(frame)
+	_ = own.Frame(frame)
 	if len(events) != 1 || events[0].GetPlayer() != 1 || len(events[0].GetFrames()) != 1 {
 		t.Fatalf("events after the frames: %v", events)
 	}
 
 	// Once slot 2 is watched the guest feeds it, and only it.
 	want(&pb.ControllerWant{Player: 1, Epoch: 7}, &pb.ControllerWant{Player: 2, Epoch: 8})
-	theirs.Frame(frame)
+	_ = theirs.Frame(frame)
 	if last := events[len(events)-1]; last.GetPlayer() != 2 {
 		t.Fatalf("guest frame went to %d", last.GetPlayer())
 	}
@@ -61,7 +64,7 @@ func TestHubBindsOwnSlot(t *testing.T) {
 	if theirs.Want().GetPlayer() != -1 || len(events) != 1 || !events[0].GetEnded() || events[0].GetPlayer() != 2 {
 		t.Fatalf("after release: slot %d, events %v", theirs.Want().GetPlayer(), events)
 	}
-	theirs.Frame(frame)
+	_ = theirs.Frame(frame)
 	if len(events) != 1 {
 		t.Fatalf("unbound guest fed: %v", events)
 	}
@@ -92,7 +95,7 @@ func TestHubBindsVerifiedAccount(t *testing.T) {
 		if feed.Want().GetPlayer() != -1 {
 			t.Fatalf("%s bound to %v", feed.guest, feed.Want())
 		}
-		feed.Frame(&pb.ControllerFrame{Epoch: 3, Full: true})
+		_ = feed.Frame(&pb.ControllerFrame{Epoch: 3, Full: true})
 	}
 	if len(events) != 0 {
 		t.Fatalf("frames from unbound feeds: %v", events)
@@ -156,6 +159,72 @@ func TestHubServeSendsChanges(t *testing.T) {
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestFrameLimitsEndOnlyTheirFeed streams two guests to a server. A frame over
+// the size limit, or frames faster than a reader sends them, end the feed that
+// sent them and its slot's stream, and the other guest's frames still arrive.
+func TestFrameLimitsEndOnlyTheirFeed(t *testing.T) {
+	large := &pb.ControllerFrame{Epoch: 1, Reason: strings.Repeat("a", maxFrameSize)}
+	for name, flood := range map[string][]*pb.ControllerFrame{
+		"size": {large},
+		"rate": slices.Repeat([]*pb.ControllerFrame{{Epoch: 1}}, 3*frameBurst),
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Watch both guests' slots.
+			var mu sync.Mutex
+			got := map[int32]int{}
+			ended := make(chan int32, 2)
+			hub := NewHub(func(frames *pb.ControllerFrames) {
+				mu.Lock()
+				defer mu.Unlock()
+				got[frames.GetPlayer()] += len(frames.GetFrames())
+				if frames.GetEnded() {
+					ended <- frames.GetPlayer()
+				}
+			})
+			hub.Joined(1, "203.0.113.9:27005", 71)
+			hub.Joined(2, "198.51.100.2:27005", 72)
+			hub.Members(map[string]uint64{"loud": 71, "quiet": 72})
+			hub.Wanted(&pb.ControllerWants{Wants: []*pb.ControllerWant{{Player: 1, Epoch: 1}, {Player: 2, Epoch: 1}}})
+			quiet := hub.Open("quiet")
+
+			// Flood the first guest's stream until the server ends it.
+			mux := srpc.NewMux()
+			if err := SRPCRegisterControllerFeed(mux, guestFeed{hub: hub, guest: "loud"}); err != nil {
+				t.Fatal(err)
+			}
+			client := NewSRPCControllerFeedClient(srpc.NewClient(srpc.NewServerPipe(srpc.NewServer(mux))))
+			strm, err := client.Feed(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer strm.Close()
+			for _, frame := range flood {
+				if strm.Send(frame) != nil {
+					break
+				}
+			}
+			select {
+			case slot := <-ended:
+				if slot != 1 {
+					t.Fatalf("slot %d ended, want 1", slot)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("the feed did not end")
+			}
+
+			// Feed the second guest after it.
+			if err := quiet.Frame(&pb.ControllerFrame{Epoch: 1, Full: true}); err != nil {
+				t.Fatal(err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if got[2] != 1 || got[1] >= len(flood) {
+				t.Fatalf("frames by slot: %v", got)
+			}
+		})
 	}
 }
 

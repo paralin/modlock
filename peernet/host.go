@@ -55,10 +55,10 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	hub := controllers.NewHub(func(frames *pb.ControllerFrames) {
 		queue(&HostEvent{Body: &HostEvent_Controllers{Controllers: frames}})
 	})
-	guests := &sessionServer{mods: start.GetStart().GetMods(), screens: session.NewScreens(0), chat: session.NewChat(), controllers: hub}
+	guests := &sessionServer{content: contentShare{mods: start.GetStart().GetMods()}, screens: session.NewScreens(0), chat: session.NewChat(), controllers: hub}
 	lobby := &hostedLobby{
 		req:     start.GetStart().GetLobby(),
-		mods:    guests.mods,
+		mods:    guests.content.mods,
 		rebuilt: make(chan struct{}, 1),
 		results: make(chan *control.ServiceResult, 16),
 		events:  queue,

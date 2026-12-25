@@ -19,8 +19,8 @@ var errOtherSession = errors.New("the join code names another session")
 type sessionServer struct {
 	// session is the join code's secret.
 	session uint64
-	// mods are the directories of the built mods the server runs.
-	mods []string
+	// content shares the content of the built mods the server runs.
+	content contentShare
 	// screens holds every player's screen.
 	screens *session.Screens
 	// chat holds the newest lines said.
@@ -80,17 +80,19 @@ func (s *sessionServer) Watch(req *WatchRequest, strm SRPCSession_WatchStream) e
 	}
 }
 
-// Content streams the hosted mods' content addons, read from their build
-// directories on each call so a guest gets the newest build.
+// Content streams the hosted mods' content addons. Each call checks the build
+// directories, so a guest gets the newest build, and guests who read one build
+// at once share one copy in memory.
 func (s *sessionServer) Content(req *ContentRequest, strm SRPCSession_ContentStream) error {
 	// Refuse a guest without the join code.
 	if req.GetSession() != s.session {
 		return errOtherSession
 	}
-	files, err := session.ReadContent(s.mods)
+	files, release, err := s.content.take()
 	if err != nil {
 		return err
 	}
+	defer release()
 	return sendContent(files, strm.Send)
 }
 

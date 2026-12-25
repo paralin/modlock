@@ -14,6 +14,7 @@ import (
 	"github.com/paralin/modlock/files"
 	"github.com/paralin/modlock/internal/rules"
 	"github.com/paralin/modlock/metrics"
+	"github.com/paralin/modlock/persist"
 	"github.com/paralin/modlock/settings"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
@@ -85,6 +86,8 @@ type Sandbox struct {
 	binder boards.Binder
 	// boards ranks each mod's scores for the session, by slug.
 	boards map[string]*boards.Local
+	// tempRecords holds temporary persist directories by slug until close.
+	tempRecords map[string]string
 }
 
 // handoffKey names one mod's handoff state: the game's, or the player's.
@@ -136,7 +139,8 @@ func newSandbox(config Config) *Sandbox {
 		roster:   newRoster(),
 		entities: newEntityIndex(),
 		worlds:   map[string]*modWorld{},
-		binder:   boards.Binder{Seat: standIn},
+		binder:      boards.Binder{Seat: standIn},
+		tempRecords: map[string]string{},
 	}
 }
 
@@ -227,7 +231,9 @@ func (s *Sandbox) Call(ctx context.Context, call *control.ModCall) error {
 			return
 		}
 
-		// Call the service. A mod that trapped also reports its failure.
+		// Call the service. A mod that trapped also reports its failure, and
+		// the other mods hear of the bots the call added or a trap removed.
+		defer s.announceAll(ctx)
 		request := &wasm.ServiceCall{Service: call.GetService(), Method: call.GetMethod(), Payload: call.GetPayload()}
 		reply := &wasm.ServiceReply{}
 		if err := s.attempt(ctx, mod, "Serve", request, reply); err != nil {
@@ -332,6 +338,8 @@ func (s *Sandbox) load(ctx context.Context, path string) {
 	// Load its module and start it in the world.
 	run, err := s.start(ctx, name, build)
 	if err != nil {
+		s.roster.take(name)
+		s.takeWorld(name)
 		s.restoreWorld(name, world)
 		s.roster.restore(snapshot)
 		fail(err)
@@ -381,12 +389,12 @@ func (s *Sandbox) start(ctx context.Context, name string, build *Build) (*runnin
 	// that it has no such method and keeps asking for its players.
 	err = run.mod.Deliver(ctx, "Start", &wasm.StartEvent{Args: s.config.Args, Source: source}, run.wants)
 	if err == nil {
-		s.announceTo(ctx, run)
+		err = s.announceTo(ctx, run)
 	}
 	if err == nil && s.config.Map != "" {
 		err = run.mod.Deliver(ctx, "World", &wasm.WorldEvent{Map: s.config.Map}, nil)
 		if err == nil {
-			s.announceTo(ctx, run)
+			err = s.announceTo(ctx, run)
 		}
 	}
 	if err != nil {
@@ -470,9 +478,6 @@ func (s *Sandbox) deliver(ctx context.Context, mod *running, method string, requ
 		return true
 	}
 	if ctx.Err() == nil {
-		if mod.mod == nil {
-			s.roster.take(mod.name)
-		}
 		s.failed(mod.name, err)
 		s.announceAll(ctx)
 	}
@@ -491,8 +496,10 @@ func (s *Sandbox) attempt(ctx context.Context, mod *running, method string, requ
 		s.log(mod.name, "slow: "+method+" took "+strconv.FormatInt(took.Milliseconds(), 10)+" ms")
 	}
 
-	// An error from a closed instance stops the mod.
+	// An error from a closed instance stops the mod and clears what it placed.
 	if err != nil && ctx.Err() == nil && mod.mod.Stopped() {
+		s.roster.take(mod.name)
+		s.takeWorld(mod.name)
 		_ = mod.mod.Close(ctx)
 		mod.mod = nil
 	}
@@ -641,6 +648,11 @@ func (s *Sandbox) close() {
 		}
 	}
 	_ = s.cache.Close(ctx)
+	for slug, dir := range s.tempRecords {
+		if err := os.RemoveAll(dir); err != nil {
+			s.log(slug, "service "+persist.Service+": "+err.Error())
+		}
+	}
 }
 
 // do runs action on the session's goroutine and returns once it finished,

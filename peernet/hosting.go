@@ -2,6 +2,7 @@ package peernet
 
 import (
 	"context"
+	"errors"
 	"net"
 
 	"github.com/aperturerobotics/controllerbus/bus"
@@ -44,6 +45,8 @@ type hosting struct {
 	sessions *srpc.Server
 	// controllers binds each guest's controllers to their slot.
 	controllers *controllers.Hub
+	// streams limits the streams each guest holds.
+	streams guestStreams
 }
 
 // newHosting returns the session that forwards guests to the server on port
@@ -93,13 +96,23 @@ func (h *hosting) HandleDirective(_ context.Context, inst directive.Instance) ([
 // session ends, closing any other stream. Each stream holds the guest's link
 // while it is served.
 func (h *hosting) HandleMountedStream(_ context.Context, mounted link.MountedStream) error {
+	// Count the stream against its guest's limit.
+	guest := mounted.GetPeerID()
+	done, ok := h.streams.take(guest.String())
+	if !ok {
+		mounted.GetStream().Close()
+		return errors.New("the guest holds too many streams")
+	}
+
 	// Serve a session call, which checks the join code, or a controller feed,
 	// which feeds only the slot of the guest's own game stream.
-	guest := mounted.GetPeerID()
 	if id := mounted.GetProtocolID(); id == SessionProtocolID || id == controllers.FeedProtocolID {
 		go func() {
+			defer done()
 			defer h.holdLink(guest)()
-			h.sessions.HandleStream(withPeer(h.ctx, guest), mounted.GetStream())
+			strm := &progressStream{Stream: mounted.GetStream(), quiet: contentQuiet}
+			defer strm.Close()
+			h.sessions.HandleStream(withPeer(h.ctx, guest), strm)
 		}()
 		return nil
 	}
@@ -107,10 +120,12 @@ func (h *hosting) HandleMountedStream(_ context.Context, mounted link.MountedStr
 	// Take the guest's game stream.
 	messages, err := messagesOf(mounted)
 	if err != nil {
+		done()
 		return err
 	}
 	go func() {
 		// Hold the peer's link while this game stream runs.
+		defer done()
 		defer h.holdLink(guest)()
 
 		// Refuse a guest without the join code.

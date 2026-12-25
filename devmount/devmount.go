@@ -4,10 +4,10 @@
 // package lives in its own subdirectory named for its content, since a running
 // game holds the package it loaded open and Windows refuses to replace it; a
 // changed package goes beside the held one, and the next session prunes the
-// ones no game holds. Another program that mounts content in the same game,
-// such as a game client that refuses to start beside conflicting packages,
-// clears a stale mount through ClearStale instead of asking the player to edit
-// gameinfo.gi.
+// ones no game holds. Another
+// program that mounts content in the same game, such as a game client that
+// refuses to start beside conflicting packages, clears a stale mount through
+// ClearStale instead of asking the player to edit gameinfo.gi.
 package devmount
 
 import (
@@ -15,7 +15,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/paralin/modlock/internal/fsutil"
+	"github.com/paralin/modlock/internal/filelock"
+	"github.com/paralin/modlock/internal/fileretry"
 	"github.com/paralin/modlock/source2/gameinfo"
 	"github.com/pkg/errors"
 )
@@ -48,8 +49,12 @@ func PackagePath(gameDir, key string) string {
 // still holds. Prune before Hold, whose shared lock would count as live.
 func Prune(gameDir, keep string) error {
 	// Prune only while no other session holds the lock.
-	held, err := lockSessions(gameDir, true, false)
-	if err == fsutil.ErrLocked {
+	dir := Path(gameDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	held, err := filelock.Lock(filepath.Join(dir, lockName), true, false)
+	if err == filelock.ErrLocked {
 		return nil
 	}
 	if err != nil {
@@ -59,7 +64,6 @@ func Prune(gameDir, keep string) error {
 
 	// Remove every other package, and a package from before keyed
 	// directories, past the ones a running game holds.
-	dir := Path(gameDir)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
@@ -76,17 +80,11 @@ func Prune(gameDir, keep string) error {
 // file closes or the process exits, however it exits. Hold before mounting
 // and close after unmounting. Several sessions may hold at once.
 func Hold(gameDir string) (*os.File, error) {
-	return lockSessions(gameDir, false, true)
-}
-
-// lockSessions locks the lock file every live session holds shared, creating
-// the sessions' directory the first time.
-func lockSessions(gameDir string, exclusive, wait bool) (*os.File, error) {
 	dir := Path(gameDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	return fsutil.Lock(filepath.Join(dir, lockName), exclusive, wait)
+	return filelock.Lock(filepath.Join(dir, lockName), false, true)
 }
 
 // Mount adds the session's block for the package named key to the
@@ -112,9 +110,13 @@ func Unmount(gameDir string) error {
 // does when the session's server stops under it, so edit tries again while
 // the file is held.
 func edit(gameDir string, change func(source []byte) ([]byte, error)) error {
-	info := infoPath(gameDir)
-	return fsutil.Retry(func() error {
-		// Write the file only when the change alters it.
+	// Follow a linked file to the one the game reads, so the link stays.
+	info, err := filepath.EvalSymlinks(infoPath(gameDir))
+	if err != nil {
+		return err
+	}
+	return fileretry.Do(func() error {
+		// Change the file as it reads now.
 		source, err := os.ReadFile(info)
 		if err != nil {
 			return err
@@ -123,8 +125,42 @@ func edit(gameDir string, change func(source []byte) ([]byte, error)) error {
 		if err != nil || bytes.Equal(changed, source) {
 			return err
 		}
-		return os.WriteFile(info, changed, 0o644)
+		return replace(info, changed)
 	})
+}
+
+// replace puts data in the place of the file at path in one step. The game
+// reads its search paths from this file when it starts, so a full disk or a
+// session killed partway must leave the whole file it found.
+func replace(path string, data []byte) error {
+	// Keep the file's permissions.
+	stat, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+
+	// Write the new file whole beside the old one.
+	staged, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(staged.Name())
+	_, err = staged.Write(data)
+	if err == nil {
+		err = staged.Sync()
+	}
+	if closed := staged.Close(); err == nil {
+		err = closed
+	}
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(staged.Name(), stat.Mode().Perm()); err != nil {
+		return err
+	}
+
+	// Put it in place.
+	return os.Rename(staged.Name(), path)
 }
 
 // ClearStale unmounts a block that no live session holds, and returns
@@ -142,8 +178,12 @@ func ClearStale(gameDir string) error {
 	}
 
 	// Unmount only while no session holds the lock.
-	held, err := lockSessions(gameDir, true, false)
-	if err == fsutil.ErrLocked {
+	dir := Path(gameDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	held, err := filelock.Lock(filepath.Join(dir, lockName), true, false)
+	if err == filelock.ErrLocked {
 		return ErrRunning
 	}
 	if err != nil {
