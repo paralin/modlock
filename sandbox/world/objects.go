@@ -102,10 +102,13 @@ func (m *modWorld) object(handle uint32) (placedKind, error) {
 // moveObject places an object while its entity is live. An omitted facing
 // leaves the current one, but turns a text to zero angles, as the host does.
 func (m *modWorld) moveObject(request *objectspb.MoveObjectRequest) (hostcall.Message, error) {
+	// Find the object.
 	kind, err := m.object(request.GetObject())
 	if err != nil {
 		return nil, err
 	}
+
+	// Move its entity.
 	facing := request.GetFacing()
 	if facing == nil && kind == placedText {
 		facing = &geometry.EulerAngles{}
@@ -119,6 +122,7 @@ func (m *modWorld) moveObject(request *objectspb.MoveObjectRequest) (hostcall.Me
 // setText replaces a text's words. The host builds a text that is gone again;
 // the sandbox leaves it gone.
 func (m *modWorld) setText(request *objectspb.SetTextRequest) (hostcall.Message, error) {
+	// Find the text.
 	kind, err := m.object(request.GetObject())
 	if err != nil {
 		return nil, err
@@ -126,6 +130,8 @@ func (m *modWorld) setText(request *objectspb.SetTextRequest) (hostcall.Message,
 	if kind != placedText {
 		return nil, errors.New("the object is not text")
 	}
+
+	// Replace its words.
 	if text := m.index.entity(request.GetObject()); text != nil {
 		text.set("message_text", request.GetText())
 	}
@@ -154,6 +160,7 @@ func (m *modWorld) removeObject(request *objectspb.ObjectRequest) (hostcall.Mess
 
 // objectEntity answers with the live entity of a model, particle or fog volume.
 func (m *modWorld) objectEntity(request *objectspb.ObjectRequest) (hostcall.Message, error) {
+	// Refuse a text, whose entity the host does not name.
 	kind, err := m.object(request.GetObject())
 	if err != nil {
 		return nil, err
@@ -161,6 +168,8 @@ func (m *modWorld) objectEntity(request *objectspb.ObjectRequest) (hostcall.Mess
 	if kind == placedText {
 		return nil, errors.New("the object is text, which has no entity")
 	}
+
+	// Its number is its entity's handle while the entity lives.
 	if m.index.entity(request.GetObject()) == nil {
 		return nil, errors.New("the object is no longer live")
 	}
