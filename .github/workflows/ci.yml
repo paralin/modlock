@@ -52,20 +52,39 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # A shard that passes leaves a marker under a hash of what it read. A
+      # pull request that changes none of it finds the marker and builds
+      # nothing. A push to master always builds.
+      - name: Hash what the library tests read
+        id: inputs
+        run: |
+          hash=$(scripts/library-inputs.sh)
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: passed
+        with:
+          path: .library-passed
+          key: library-passed-${{ matrix.shard }}-${{ strategy.job-total }}-${{ steps.inputs.outputs.hash }}
       - uses: oven-sh/setup-bun@v2
+        if: github.event_name == 'push' || steps.passed.outputs.cache-hit != 'true'
       - uses: mlugg/setup-zig@v2
+        if: github.event_name == 'push' || steps.passed.outputs.cache-hit != 'true'
         with:
           version: 0.16.0
           # scriptc compiles with its own LLVM and uses Zig only to link, so a
           # Zig cache saves no time here.
           use-cache: false
       - name: Install Bun dependencies
+        if: github.event_name == 'push' || steps.passed.outputs.cache-hit != 'true'
         run: bun install --frozen-lockfile --ignore-scripts
       # The same test as bun run test:scriptc, limited to this shard's files.
       - name: Run the library tests as scriptc WebAssembly
+        if: github.event_name == 'push' || steps.passed.outputs.cache-hit != 'true'
         env:
           SCRIPTC_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: go test -timeout 60m -run '^TestScriptcSuite$' -v ./js
+        run: |
+          go test -timeout 60m -run '^TestScriptcSuite$' -v ./js
+          touch .library-passed
   windows-sdk:
     # The Master build workflow runs this build on pushes to master.
     if: github.event_name == 'pull_request'
