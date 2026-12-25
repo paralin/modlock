@@ -11,7 +11,8 @@
 // checks that free-for-all hooks for every attack. kPairSites has a row for each
 // place that asks about two heroes, kTraceSites one for each trace that names
 // the teams it visits, and kSearchSites one for each search that would find its
-// own user. When a game update moves one, the log names what the match loses,
+// own user. kQuerySites has a row for each shape of the search most abilities
+// share. When a game update moves one, the log names what the match loses,
 // and its signature and its row are all there is to mend.
 //
 // Only the Windows server has these places.
@@ -292,6 +293,40 @@ inline constexpr SearchSite kSearchSites[] = {
      4,
      nullptr,
      "Rat King's grenade flies back to Rat King"},
+};
+
+// QuerySite is where one of the game's shared area queries is about to return.
+// Each asks on behalf of an ability, and searches one shape for the ability's
+// target types.
+struct QuerySite {
+  CodeSite site;
+  Register ability;
+  // The offset from RSP of the stack argument that points at the list of
+  // results: a count, and at +8 the address of the entries.
+  size_t results;
+  const char* loss;
+};
+
+inline constexpr QuerySite kQuerySites[] = {
+    // lea r11, [rsp+0xd0]; mov rbx, [r11+0x18]
+    {{"team.ability-query-results", 0x1d, "4C 8D 9C 24 D0 00 00 00 49 8B 5B 18"},
+     &Context::rbx,
+     0x108,
+     "a projectile's blast may hit its own caster"},
+    // lea r11, [rsp+0x60]; mov rbx, [r11+0x28]
+    {{"team.ability-cone-query", 0x87, "4C 8D 5C 24 60 49 8B 5B 28"},
+     &Context::rdi,
+     0xb8,
+     "Bullet Dance spends shots on Haze, and other cones hurt their own caster"},
+    {{"team.ability-cylinder-query", 0x95, "4C 8D 5C 24 60 49 8B 5B 28"},
+     &Context::rsi,
+     0xb8,
+     "an ability's cylinder may find its own caster"},
+    // lea r11, [rsp+0x70]; mov rbx, [r11+0x28]
+    {{"team.ability-wedge-query", 0xa2, "4C 8D 5C 24 70 49 8B 5B 28"},
+     &Context::rdi,
+     0xd0,
+     "an ability's wedge may find its own caster"},
 };
 
 }  // namespace modlock::gameinterop::attack_sites

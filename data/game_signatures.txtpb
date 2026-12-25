@@ -721,6 +721,31 @@ signatures {
   shape: "tail of void QueryTargets(CBaseEntity* ability, int team, const Vector* origin, float radius, CBaseEntity* ignored, out, flags, max)"
 }
 
+# The same query for the other shapes, from the calls that read the ability's
+# flags and target types (slot 0xa58) to the end. At the lea the pattern ends
+# with, RDI is the ability, or RSI for the cylinder, and the list of results is
+# at [RSP+0xb8], or [RSP+0xd0] for the wedge, 12 bytes an entry.
+signatures {
+  id: "team.ability-cone-query"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 07 48 8B CF FF 90 60 0A 00 00 48 8B 17 48 8B CF 8B D8 FF 92 58 0A 00 00 8B 8C 24 C8 00 00 00 4C 8B C6 F3 0F 10 84 24 A8 00 00 00 48 8B D5 F3 0F 10 9C 24 A0 00 00 00 89 4C 24 58 48 B9 00 00 00 00 04 00 00 00 48 89 4C 24 50 8B 8C 24 C0 00 00 00 89 4C 24 48 41 8B CE 89 5C 24 40 89 44 24 38 48 8B 84 24 B8 00 00 00 48 89 44 24 30 48 8B 84 24 B0 00 00 00 48 89 44 24 28 F3 0F 11 44 24 20 E8 ?? ?? ?? ?? 4C 8D 5C 24 60 49 8B 5B 28"
+  shape: "tail of void QueryTargetsInCone(CBaseEntity* ability, int team, const Vector* origin, const Vector* direction, float range, float degrees, CBaseEntity* ignored, out, flags, max)"
+}
+
+signatures {
+  id: "team.ability-cylinder-query"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 06 48 8B CE FF 90 60 0A 00 00 48 8B 16 48 8B CE 8B F8 FF 92 58 0A 00 00 48 8B CE 8B D8 E8 ?? ?? ?? ?? 8B 94 24 C8 00 00 00 4C 8B C5 F3 0F 10 84 24 A8 00 00 00 F3 0F 10 9C 24 A0 00 00 00 0F B6 88 48 03 00 00 48 B8 00 00 00 00 04 00 00 00 89 54 24 58 8B 94 24 C0 00 00 00 48 89 44 24 50 48 8B 84 24 B8 00 00 00 89 54 24 48 49 8B D6 89 7C 24 40 89 5C 24 38 48 89 44 24 30 48 8B 84 24 B0 00 00 00 48 89 44 24 28 F3 0F 11 44 24 20 E8 ?? ?? ?? ?? 4C 8D 5C 24 60 49 8B 5B 28"
+  shape: "tail of void QueryTargetsInCylinder(CBaseEntity* ability, const Vector*, const Vector*, ..., CBaseEntity* ignored, out, flags, max)"
+}
+
+signatures {
+  id: "team.ability-wedge-query"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 07 48 8B CF FF 90 60 0A 00 00 48 8B 17 48 8B CF 8B D8 FF 92 58 0A 00 00 8B 8C 24 E8 00 00 00 4C 8B C6 F3 0F 10 84 24 C0 00 00 00 48 8B D5 F3 0F 10 8C 24 B8 00 00 00 F3 0F 10 9C 24 B0 00 00 00 89 4C 24 68 48 B9 00 00 00 00 04 00 00 00 48 89 4C 24 60 8B 8C 24 D8 00 00 00 89 4C 24 58 0F B6 8C 24 E0 00 00 00 89 5C 24 50 88 4C 24 48 41 8B CE 89 44 24 40 48 8B 84 24 D0 00 00 00 48 89 44 24 38 48 8B 84 24 C8 00 00 00 48 89 44 24 30 F3 0F 11 44 24 28 F3 0F 11 4C 24 20 E8 ?? ?? ?? ?? 4C 8D 5C 24 70 49 8B 5B 28"
+  shape: "tail of void QueryTargetsInWedge(CBaseEntity* ability, int team, const Vector* origin, const Vector* direction, float range, float degrees, float, CBaseEntity* ignored, out, flags, bool, max)"
+}
+
 # An aura's search for targets, from the store of its arguments to the query.
 # At +0xb3 RBX is the aura, RAX its carrier and EDI the target types, and R9 is
 # the entity to ignore, zeroed by the xor at +0xb0. The call at +0x47 returns
