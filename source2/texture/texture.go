@@ -47,6 +47,9 @@ type Texture struct {
 	// Pixels holds every mip as stored, smallest first, and aliases the
 	// resource Read was given.
 	Pixels []byte
+	// record is the resource's RED2 block, the compiler's record of how it made
+	// the texture, or nil without one. It aliases the resource as Pixels does.
+	record []byte
 }
 
 // Read reads a compiled texture's header and locates its mips.
@@ -60,7 +63,9 @@ func Read(compiled []byte) (*Texture, error) {
 	if !ok || len(d) < 40 {
 		return nil, errors.New("The resource has no texture header")
 	}
+	record, _ := resource.Find(blocks, "RED2")
 	t := &Texture{
+		record: record,
 		Flags:  int(binary.LittleEndian.Uint16(d[2:])),
 		Width:  int(binary.LittleEndian.Uint16(d[20:])),
 		Height: int(binary.LittleEndian.Uint16(d[22:])),
