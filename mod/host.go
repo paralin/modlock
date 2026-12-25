@@ -22,6 +22,10 @@ func Log(args ...any) {
 	_ = logLine(fmt.Sprint(args...))
 }
 
+// exchange sends the host one encoded call and returns its encoded reply; a
+// test replaces it to answer the calls itself.
+var exchange = hostExchange
+
 // invoke calls one Host method with request and decodes its answer into
 // response, which is nil for a method that answers nothing.
 func invoke(method string, request, response message) error {
@@ -36,7 +40,7 @@ func invoke(method string, request, response message) error {
 	}
 
 	// Exchange the call for the host's reply.
-	data, err = hostExchange(data)
+	data, err = exchange(data)
 	if err != nil {
 		return err
 	}

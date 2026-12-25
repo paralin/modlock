@@ -75,12 +75,18 @@ type library struct {
 }
 
 // lib is the library's state for the mod.
-var lib = &library{
-	views:       map[int32]*view{},
-	retained:    retained{screens: map[int32]*screen{}},
-	generations: map[int32]uint32{},
-	nextCue:     1,
-	nextRun:     1,
+var lib = newLibrary(send)
+
+// newLibrary returns a library that shows nobody anything yet and sends each
+// player's changes through send.
+func newLibrary(send func(p mod.Player, change *uipb.Change) bool) *library {
+	return &library{
+		views:       map[int32]*view{},
+		retained:    retained{send: send, screens: map[int32]*screen{}},
+		generations: map[int32]uint32{},
+		nextCue:     1,
+		nextRun:     1,
+	}
 }
 
 // viewOf returns what the mod shows player, made empty on first use.
@@ -204,6 +210,9 @@ func (l *library) forget(players []*mod.Connection) {
 // retained keeps only screens whose encoding the host accepted.
 // A refused reset discards retention so a later draw starts with a full screen.
 type retained struct {
+	// send applies a change to a player's screen, and reports whether the host
+	// accepted it.
+	send func(p mod.Player, change *uipb.Change) bool
 	// screens holds the last accepted screen per slot.
 	screens map[int32]*screen
 }
@@ -241,9 +250,9 @@ func (r *retained) draw(v *view, sheets []string) bool {
 
 	// Send the change; a failed send means the player may have left, so send
 	// the screen whole, and forget the screen when that fails too.
-	if change := diff(previous, next); change != nil && !send(v.player, change) {
+	if change := diff(previous, next); change != nil && !r.send(v.player, change) {
 		next = render(nil, v, root, display, sheets)
-		if !send(v.player, diff(nil, next)) {
+		if !r.send(v.player, diff(nil, next)) {
 			delete(r.screens, slot)
 			return false
 		}

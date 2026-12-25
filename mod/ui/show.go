@@ -24,7 +24,7 @@ func Hide(p mod.Player) bool {
 func (l *library) hide(p mod.Player) bool {
 	delete(l.views, p.Slot())
 	l.retained.invalidate(p.Slot())
-	return send(p, &uipb.Change{Reset_: true})
+	return l.retained.send(p, &uipb.Change{Reset_: true})
 }
 
 // HideHud hides parts of the game's own HUD from player until the next call;

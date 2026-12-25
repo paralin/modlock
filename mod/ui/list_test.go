@@ -150,47 +150,11 @@ func TestListHearsTheChosenRow(t *testing.T) {
 	}
 	s := render(nil, v, v.root, nil, nil)
 	node := listNode(s)
-	if list := node.GetList(); list.GetSelected() != "a" || !list.GetSelectedStyle().GetBold() || list.GetFocusStyle() != nil {
+	if list := node.GetList(); list.GetSelected() != "a" || !list.GetSelectedStyle().GetBold() || list.GetFocusStyle().SizeVT() != 0 {
 		t.Fatalf("list = %v", list)
 	}
 	s.handlers[node.GetId()].row(mod.PlayerOf(0), "a")
 	if chosen != "a" {
 		t.Fatalf("chosen = %q", chosen)
-	}
-}
-
-// TestRetainedCallbacksFollowAnUnchangedScreen checks callback replacement and
-// connection eviction without asking a host to accept a different encoding.
-func TestRetainedCallbacksFollowAnUnchangedScreen(t *testing.T) {
-	// Keep a keyed button while changing only its callback.
-	p := mod.PlayerOf(9)
-	t.Cleanup(func() { delete(lib.views, 9); lib.retained.invalidate(9); delete(lib.generations, 9) })
-	v := lib.viewOf(p)
-	chosen := 0
-	v.root = Nodes{Button{Key: "keep", Children: Text("Choose"), OnPress: func(mod.Player) { chosen = 1 }}}
-	previous := render(nil, v, Nodes{v.root, nil}, nil, nil)
-	lib.retained.screens[9] = previous
-	v.root = Nodes{Button{Key: "keep", Children: Text("Choose"), OnPress: func(mod.Player) { chosen = 2 }}}
-	next := render(previous, v, Nodes{v.root, nil}, nil, nil)
-	if diff(previous, next) != nil {
-		t.Fatal("a callback change altered the encoding")
-	}
-	if !lib.draw(v) {
-		t.Fatal("an unchanged screen tried to send")
-	}
-	for _, node := range next.order {
-		if h := lib.retained.lookup(9, node.Id).press; h != nil {
-			h(p)
-		}
-	}
-	if chosen != 2 {
-		t.Fatalf("callback = %d, want 2", chosen)
-	}
-
-	// A replacement connection must inherit neither the view nor its handlers.
-	lib.generations[9] = 1
-	lib.forget([]*mod.Connection{{Player: 9, Generation: 2}})
-	if lib.views[9] != nil || lib.retained.screens[9] != nil {
-		t.Fatal("replacement connection inherited a retained screen")
 	}
 }

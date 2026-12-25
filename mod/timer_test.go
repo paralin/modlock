@@ -8,13 +8,16 @@ import (
 
 // frame advances the game clock to seconds and runs the timers that are due.
 func frame(seconds float64) {
-	advanceTimers(seconds)
+	clock.advance(seconds)
 }
 
-// resetClock forgets every timer and the clock, as at the start of a mod.
+// resetClock gives the test a clock with no timer and no frame yet, as at the
+// start of a mod.
 func resetClock(t *testing.T) {
 	t.Helper()
-	clock.timers, clock.known, clock.now = nil, false, 0
+	held := clock
+	clock = gameClock{}
+	t.Cleanup(func() { clock = held })
 }
 
 func TestAfterAndEvery(t *testing.T) {

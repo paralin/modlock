@@ -351,6 +351,8 @@ func (e Range) draw(b *builder, n *uipb.Node, _ string) {
 	if !e.Disabled && (e.OnChange != nil || e.OnHold != nil || e.OnMove != nil) {
 		b.record(n.Id, handlers{hold: e.hold})
 	}
+
+	// Encode the handles in track order.
 	handles := make([]*uipb.RangeHandle, len(e.Handles))
 	for i, h := range e.Handles {
 		handles[i] = &uipb.RangeHandle{Name: h.Name, Value: h.Value}
