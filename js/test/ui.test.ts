@@ -576,6 +576,20 @@ test("a style names the game's faces, edges, paint and motion on the wire", () =
   expect(leave!.hover).toBeUndefined()
 })
 
+test('a prop goes when the next element sets another to undefined', () => {
+  // Both elements have two props, and the second lacks the first's tooltip.
+  const player = Player.of(2)
+  const hinted = (props: { tooltip?: string; image?: string }) =>
+    jsx('panel', { style: { x: 1 }, ...props })
+  show(player, hinted({ tooltip: 'Ready up' }))
+  const sends = sent.length
+  show(player, hinted({ image: undefined }))
+  expect(sent.length).toBe(sends + 1)
+  expect(sent.at(-1)!.change!.set!.map((node) => node.tooltip)).toEqual([
+    undefined,
+  ])
+})
+
 test('sparse and dense records send the same bytes', () => {
   // Every style field set, on a node with every common field, plus a bad color.
   const style: Style = {
