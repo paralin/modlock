@@ -210,6 +210,55 @@ inline constexpr PairSite kPairSites[] = {
      &Context::r10,
      Answer::kDiffer,
      "the beam of Lady Geist's drain on a rival flows the wrong way"},
+    // test al, al; jne rel8; mov edx, imm32
+    {{"team.shadow-mark-friend", 0xf, "84 C0 75 ?? BA"},
+     {&Context::rdi, Holds::kAbility},
+     {&Context::rbx},
+     &Context::rax,
+     Answer::kClear,
+     "Drifter's mark flies through a rival"},
+    // test al, al; jne rel32
+    {{"team.shadow-mark-hit", 0x1a, "84 C0 0F 85"},
+     {&Context::rsi, Holds::kAbility},
+     {&Context::r15},
+     &Context::rax,
+     Answer::kClear,
+     "Drifter's mark does nothing to a rival it hits"},
+    // test al, al; jne rel8; mov r9, rbp
+    {{"team.dazzling-orb-friend", 0x14, "84 C0 75 ?? 4C 8B CD"},
+     {&Context::rsi, Holds::kAbility},
+     {&Context::rdi},
+     &Context::rax,
+     Answer::kClear,
+     "Celeste's orb flies through a rival"},
+    // cmp r10b, [rdx+?]
+    {{"team.dazzling-orb-hit", 3, "44 3A 92"},
+     {&Context::rdx},
+     {&Context::r14},
+     &Context::r10,
+     Answer::kDiffer,
+     "Celeste's orb does not hurt a rival"},
+    // cmp [rdx+?], al
+    {{"team.dazzling-orb-burst", 0x10, "38 82"},
+     {&Context::rdx},
+     {&Context::r15},
+     &Context::rax,
+     Answer::kDiffer,
+     "Celeste's orb hits a rival without its burst"},
+    // cmp [rdi+?], al
+    {{"team.dazzling-orb-target", 7, "38 87"},
+     {&Context::rdx},
+     {&Context::rdi},
+     &Context::rax,
+     Answer::kDiffer,
+     "Celeste's orb never bounces to a rival"},
+    // cmp bl, [rax+?]
+    {{"team.leech-target", 0xf, "3A 98"},
+     {&Context::rax},
+     {&Context::rsi},
+     &Context::rbx,
+     Answer::kDiffer,
+     "Nurse Harrow's leeches ignore a rival"},
 };
 
 // TraceSite is where an attack that belongs to a hero sets up a trace. The game

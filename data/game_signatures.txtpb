@@ -1001,6 +1001,61 @@ signatures {
   shape: "where CCitadel_Modifier_LifeDrain starts its beam; at +0x1a RAX is the target, R10B its team and RDI the modifier; the next comparison with R10B picks the direction"
 }
 
+# Two places in Drifter's mark that ask whether what it touched is his friend: the
+# projectile, which flies through a friend, and the ability, which marks no friend.
+signatures {
+  id: "team.shadow-mark-friend"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 03 48 8B D7 48 8B CB FF 90 ?? ?? ?? ?? 84 C0 75 ?? BA 15 00 00 00"
+  shape: "at +0xf AL is the friend's yes, RBX the entity the projectile touched and RDI the ability; a yes lets the projectile through"
+}
+
+signatures {
+  id: "team.shadow-mark-hit"
+  modules: GAME_MODULE_SERVER
+  pattern: "49 8B 07 48 8B CE 48 8B 98 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B D0 49 8B CF FF D3 84 C0 0F 85 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 8E"
+  shape: "where the ability hears of its hit; at +0x1a AL is the friend's yes, R15 whom it hit and RSI the ability; a yes ends the ability there"
+}
+
+# Four places in Celeste's Dazzling Orb: where the orb asks whether what it touched
+# is her friend, where it hurts whom it hit, where it draws the hit, and where it
+# chooses whom to bounce to.
+signatures {
+  id: "team.dazzling-orb-friend"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 98 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B D0 48 8B CF FF D3 84 C0 75 ?? 4C 8B CD"
+  shape: "at +0x14 AL is the friend's yes, RDI the entity the projectile touched and RSI the ability; a yes lets the projectile through"
+}
+
+signatures {
+  id: "team.dazzling-orb-hit"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B D3 44 3A 92 ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 41 B0 08"
+  shape: "at +0x3 cmp r10b, [RDX+m_iTeamNum], where R10B is the team of target R14 and RDX the caster; a match takes no damage"
+}
+
+signatures {
+  id: "team.dazzling-orb-burst"
+  modules: GAME_MODULE_SERVER
+  pattern: "41 0F B6 87 ?? ?? ?? ?? 48 89 9C 24 ?? ?? ?? ?? 38 82 ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 49 8B 4E 10"
+  shape: "at +0x10 cmp [RDX+m_iTeamNum], al, where AL is the team of target R15 and RDX the caster; a match draws no hit"
+}
+
+signatures {
+  id: "team.dazzling-orb-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 82 ?? ?? ?? ?? 38 87 ?? ?? ?? ?? 75 ?? BA 2E 01 00 00"
+  shape: "at +0x7 cmp [candidate RDI+m_iTeamNum], al, the team of caster RDX; a match drops the candidate"
+}
+
+# Whom Nurse Harrow's leeches may hunt, leap at and bite.
+signatures {
+  id: "team.leech-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 9E ?? ?? ?? ?? 48 8B CF E8 ?? ?? ?? ?? 3A 98 ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 48 8B 06 48 8B CE FF 90"
+  shape: "at +0xf cmp bl, [RAX+m_iTeamNum], where BL is the team of target RSI and RAX the caster; a match turns the target down"
+}
+
 # Three areas that an item or an ability searches by itself. Each search names
 # enemy types and no user. The list it fills is a count, and at +8 the entries.
 signatures {
