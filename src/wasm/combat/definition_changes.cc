@@ -16,6 +16,7 @@
 #include "gameinterop/utl_vector.h"
 #include "modlock/gameinterop/ability_definitions.h"
 #include "modlock/gameinterop/bot_difficulty_definitions.h"
+#include "gameinterop/schema_layout.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/hero_definitions.h"
 #include "modlock/gameinterop/keyvalues.h"
@@ -484,6 +485,10 @@ unsigned char* Locate(unsigned char* definition, const Place& place) {
 // kBufferStringInlineEmpty is the allocated word of an empty CBufferString.
 constexpr uint32_t kBufferStringInlineEmpty = 0xc0000008u;
 
+// kBufferStringOwned marks the length of a CBufferString that frees its
+// characters.
+constexpr uint32_t kBufferStringOwned = 0x80000000u;
+
 // kBufferStringAllowHeap marks a CBufferString whose borrowed characters the
 // game may replace with a heap allocation without freeing the borrowed pointer.
 constexpr uint32_t kBufferStringAllowHeap = 0x80000000u;
@@ -744,6 +749,81 @@ std::vector<std::string> ChangeDefinition(const Definition& change, const Defini
     auto* from_storage = alike ? Locate(definition, *from) : nullptr;
     if (!to_storage || !from_storage) {
       problems.push_back(target + ": cannot copy " + source);
+      continue;
+    }
+    // Give a copied CUtlString its own allocation from the game's allocator.
+    if (to->type == "CUtlString") {
+      const char* src_chars = nullptr;
+      std::memcpy(&src_chars, from_storage, sizeof(src_chars));
+      const char* dst_chars = nullptr;
+      if (src_chars != nullptr && src_chars[0] != '\0') {
+        if (text.allocate == nullptr) {
+          problems.push_back(target + ": cannot copy " + source + ": the game's allocator is unavailable");
+          continue;
+        }
+        const size_t len = std::strlen(src_chars);
+        auto* owned = static_cast<char*>(text.allocate(len + 1));
+        if (owned == nullptr) {
+          problems.push_back(target + ": cannot copy " + source + ": the game's allocator is unavailable");
+          continue;
+        }
+        std::memcpy(owned, src_chars, len + 1);
+        dst_chars = owned;
+      }
+      undo.Save(to_storage, sizeof(dst_chars), world);
+      std::memcpy(to_storage, &dst_chars, sizeof(dst_chars));
+      continue;
+    }
+
+    // A buffer string (or resource name starting with one) borrows the source's
+    // characters with kBufferStringOwned cleared so the destructor won't double-free.
+    const bool starts_with_buf =
+        to->type == "CSoundEventName" || to->type == "CPanoramaImageName" ||
+        to->type.starts_with("CResourceNameTyped<");
+    if (starts_with_buf && to->size >= sizeof(BufferString)) {
+      std::vector<unsigned char> copy(from_storage, from_storage + to->size);
+      uint32_t length = 0;
+      std::memcpy(&length, copy.data(), sizeof(length));
+      length &= ~kBufferStringOwned;
+      std::memcpy(copy.data(), &length, sizeof(length));
+      undo.Save(to_storage, copy.size(), world);
+      std::memcpy(to_storage, copy.data(), copy.size());
+      continue;
+    }
+
+    // Refuse a container or class that owns memory we cannot safely duplicate.
+    auto owns_memory = [&](auto& self, std::string_view t) -> bool {
+      if (t.empty() || t.ends_with('*')) {
+        return false;
+      }
+      const std::string_view base = t.substr(0, t.find('['));
+      if (base.starts_with("CUtlSymbol") || base == "CUtlStringToken") {
+        return false;
+      }
+      constexpr auto kOwners = std::to_array<std::string_view>(
+          {"CUtl", "CNetworkUtl", "CBufferString", "CSoundEventName", "CPanoramaImageName",
+           "CResourceNameTyped<", "CPiecewiseCurve", "CStrongHandle", "CSmartPtr", "KeyValues3"});
+      if (std::ranges::any_of(kOwners, [&](std::string_view o) { return base.starts_with(o); })) {
+        return true;
+      }
+      auto scope = gameinterop::FindTypeScopeOf(schema, module_name);
+      if (!scope) {
+        return false;
+      }
+      auto found = gameinterop::FindDeclaredClassOf(*scope, std::string(base).c_str());
+      if (!found) {
+        return false;
+      }
+      const auto* info = static_cast<const gameinterop::schema::ClassInfo*>(*found);
+      const std::span bases(info->bases, info->base_count);
+      const std::span fields(info->fields, info->field_count);
+      return std::ranges::any_of(bases, [&](const auto& b) { return self(self, b.info->name); }) ||
+             std::ranges::any_of(fields, [&](const auto& f) {
+               return f.type != nullptr && f.type->name != nullptr && self(self, f.type->name);
+             });
+    };
+    if (owns_memory(owns_memory, to->type)) {
+      problems.push_back(target + ": cannot copy " + source + ": " + std::string(to->type) + " owns memory");
       continue;
     }
     undo.Save(to_storage, to->size, world);

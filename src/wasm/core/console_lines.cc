@@ -98,6 +98,7 @@ constexpr auto kRules = std::to_array<Rule>({
     {"tv_password", true, Family::kNetwork},
     {"tv_secret_code", false, Family::kNetwork},
     {"tv_encryptdata", true, Family::kNetwork},
+    {"playcast", false, Family::kNetwork},
     {"tv_playcast", true, Family::kNetwork},
     {"tv_overridemaster", false, Family::kNetwork},
     {"tv_advertise_watchable", false, Family::kNetwork},
@@ -143,7 +144,8 @@ constexpr auto kRules = std::to_array<Rule>({
 });
 
 // kSetters change the console variable their first argument names.
-constexpr auto kSetters = std::to_array<std::string_view>({"toggle", "incrementvar", "multvar"});
+constexpr auto kSetters =
+    std::to_array<std::string_view>({"toggle", "incrementvar", "multvar", "cyclevar"});
 
 // What reads each family in a refusal.
 std::string_view Describe(Family family) {

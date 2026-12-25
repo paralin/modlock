@@ -1,7 +1,6 @@
 #include "modlock/gameinterop/game_symbols.h"
 
 #include <algorithm>
-#include <cstring>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -9,7 +8,6 @@
 
 #include "memory_access.h"
 #include "modlock/gameinterop/signature.h"
-#include "try.h"
 
 namespace modlock::gameinterop {
 namespace {
@@ -19,7 +17,10 @@ std::expected<size_t, std::string> UniqueOffset(const ModuleImage& image,
                                                 const GameSignature& signature) {
   // Parse the pattern.
   const std::string id(signature.id);
-  MODLOCK_TRY(parsed, ParseSignature(id, signature.pattern));
+  auto parsed = ParseSignature(id, signature.pattern);
+  if (!parsed) {
+    return std::unexpected(parsed.error());
+  }
   if (parsed->bytes.empty()) {
     return std::unexpected("signature '" + id + "' has no pattern");
   }
@@ -121,7 +122,10 @@ const GameSignature* FindGameSignature(std::string_view id) {
 std::expected<void*, std::string> ResolveSignature(const ModuleImage& image,
                                                    const GameSignature& signature) {
   // A match target is the match itself.
-  MODLOCK_TRY(offset, UniqueOffset(image, signature));
+  const auto offset = UniqueOffset(image, signature);
+  if (!offset) {
+    return std::unexpected(offset.error());
+  }
   if (signature.target == SignatureTarget::kMatch) {
     return reinterpret_cast<void*>(image.base() + *offset);
   }
@@ -184,56 +188,13 @@ std::vector<GameDataGap> ResolveModuleSignatures(const ModuleImage& image, GameM
 std::expected<void, std::string> ResolveSignatures(const ModuleImage& image,
                                                    std::span<const SignatureCall> calls) {
   for (const auto& call : calls) {
-    MODLOCK_TRY(address, ResolveSignature(image, call.id));
+    auto address = ResolveSignature(image, call.id);
+    if (!address) {
+      return std::unexpected(address.error());
+    }
     *call.target = *address;
   }
   return {};
-}
-
-std::expected<uint32_t, std::string> EnumeratorValue(const ModuleImage& image,
-                                                     std::string_view name, int64_t limit) {
-  // View the image as text.
-  const auto bytes = image.image_bytes();
-  const std::string_view view(reinterpret_cast<const char*>(bytes.data()), bytes.size());
-
-  // The name is a whole NUL-terminated string, not a prefix of a longer one.
-  std::string needle;
-  needle.reserve(name.size() + 2);
-  needle.push_back('\0');
-  needle.append(name);
-  needle.push_back('\0');
-  const auto at = view.find(needle);
-  if (at == std::string_view::npos) {
-    return std::unexpected(std::string(name) + " is not in the game module");
-  }
-
-  // The enumerator records point at the string's address.
-  const uint64_t address = static_cast<uint64_t>(image.base()) + at + 1;
-  char pointer[sizeof(address)];
-  WriteAt(pointer, 0, address);
-  const std::string_view pointer_view(pointer, sizeof(pointer));
-
-  // Every enumerator record naming this string must agree on one value.
-  std::optional<int64_t> value;
-  for (auto hit = view.find(pointer_view); hit != std::string_view::npos;
-       hit = view.find(pointer_view, hit + 1)) {
-    // Each aligned record holds the string's address, then its value.
-    if (hit % alignof(uint64_t) != 0 || hit + 2 * sizeof(uint64_t) > view.size()) {
-      continue;
-    }
-    const auto candidate = ReadAt<int64_t>(view.data(), hit + sizeof(uint64_t));
-    if (candidate < 0 || candidate >= limit) {
-      continue;
-    }
-    if (value && *value != candidate) {
-      return std::unexpected(std::string(name) + " has conflicting values");
-    }
-    value = candidate;
-  }
-  if (!value) {
-    return std::unexpected(std::string(name) + " has no enumerator record");
-  }
-  return static_cast<uint32_t>(*value);
 }
 
 }  // namespace modlock::gameinterop

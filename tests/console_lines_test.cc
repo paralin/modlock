@@ -48,6 +48,8 @@ TEST(ConsoleLines, ModsChangeTheGameButNotWhatSurroundsIt) {
             "run_perftest is an engine file control, which a mod may not run");
   EXPECT_EQ(RefuseConsoleLine("sv_replay_group_id 7"),
             "sv_replay_group_id is an engine network control, which a mod may not run");
+  EXPECT_EQ(RefuseConsoleLine("playcast http://example.com/match"),
+            "playcast is an engine network control, which a mod may not run");
   EXPECT_EQ(RefuseConsoleLine("citadel_bot_pasterecording"),
             "citadel_bot_pasterecording is an engine process control, which a mod may not run");
 
@@ -85,11 +87,13 @@ TEST(ConsoleLines, ModsChangeTheGameButNotWhatSurroundsIt) {
             "incrementvar sets hostport is an engine network control, which a mod may not run");
   EXPECT_EQ(RefuseConsoleLine("multvar con_logfile 1 2 1"),
             "multvar sets con_logfile is an engine logging control, which a mod may not run");
+  EXPECT_EQ(RefuseConsoleLine("cyclevar sv_logfile 0 1"),
+            "cyclevar sets sv_logfile is an engine logging control, which a mod may not run");
   EXPECT_EQ(RefuseConsoleLine("give point_clientcommand"),
             "point_clientcommand runs console lines or loads entities past a mod's checks, which "
             "a mod may not use");
-  for (const auto* line :
-       {"toggle sv_cheats", "incrementvar host_timescale 0.1 2 0.1", "toggle", "give item_x"}) {
+  for (const auto* line : {"toggle sv_cheats", "incrementvar host_timescale 0.1 2 0.1",
+                           "cyclevar host_timescale 0.5 1 2", "toggle", "give item_x"}) {
     EXPECT_EQ(RefuseConsoleLine(line), "") << line;
   }
 
