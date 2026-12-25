@@ -224,6 +224,13 @@ inline constexpr PairSite kPairSites[] = {
      &Context::rax,
      Answer::kClear,
      "Drifter's mark does nothing to a rival it hits"},
+    // test al, al; jne rel8; mov rdx, rsi
+    {{"team.hunger-friend", 7, "84 C0 75 ?? 48 8B D6"},
+     {&Context::rbp, Holds::kAbility},
+     {&Context::rsi},
+     &Context::rax,
+     Answer::kClear,
+     "Drifter gets no extra damage against a rival who is alone"},
     // test al, al; jne rel8; mov r9, rbp
     {{"team.dazzling-orb-friend", 0x14, "84 C0 75 ?? 4C 8B CD"},
      {&Context::rsi, Holds::kAbility},
@@ -342,6 +349,14 @@ inline constexpr SearchSite kSearchSites[] = {
      4,
      nullptr,
      "Rat King's grenade flies back to Rat King"},
+    // cmp [rsp+0x50], ebp; mov eax, [rsp+0x64]
+    {{"team.hunger-company", 0xa, "39 6C 24 50 8B 44 24 64"},
+     {&Context::rdi, Holds::kAbility},
+     &Context::rsp,
+     0x50,
+     12,
+     nullptr,
+     "Drifter himself keeps a rival near him from being alone"},
 };
 
 // QuerySite is where one of the game's shared area queries is about to return.
