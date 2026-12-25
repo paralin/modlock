@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 
+	"github.com/paralin/modlock/internal/localpeer"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm/controllers"
 	"github.com/paralin/modlock/src/wasm/players"
@@ -29,10 +30,15 @@ const (
 // Control is the controller's end of the control link. It listens on a
 // loopback port and modlock-host dials it with --control; then the host
 // streams its events and takes reloads and the players' roles, each message
-// framed by its length as control.proto describes.
+// framed by its length as control.proto describes. Every program on the
+// computer can reach the port, so the link serves only a program of the user
+// that listens.
 type Control struct {
 	// listener accepts the host's connection.
 	listener net.Listener
+	// check returns why a connection is refused, or nil when a program of
+	// this user opened it.
+	check func(net.Conn) error
 	// requests carries requests to the host once it connects.
 	requests chan *control.ControlRequest
 }
@@ -43,7 +49,11 @@ func NewControl() (*Control, error) {
 	if err != nil {
 		return nil, errors.Wrap(err, "listen for the host")
 	}
-	return &Control{listener: listener, requests: make(chan *control.ControlRequest, queuedRequests)}, nil
+	return &Control{
+		listener: listener,
+		check:    localpeer.CheckUser,
+		requests: make(chan *control.ControlRequest, queuedRequests),
+	}, nil
 }
 
 // Address returns the address to pass to modlock-host --control.
@@ -115,12 +125,13 @@ func (c *Control) request(ctx context.Context, request *control.ControlRequest) 
 
 // Run accepts the host's connection and passes each host event to handle
 // until the host disconnects or ctx ends. It returns nil when the host
-// disconnects.
+// disconnects. A program of another user that connects first is closed unread,
+// and handle receives a failure event that says so.
 func (c *Control) Run(ctx context.Context, handle func(*control.HostEvent)) error {
 	// Accept one host; closing the listener ends the wait with ctx.
 	stop := context.AfterFunc(ctx, func() { _ = c.listener.Close() })
 	defer stop()
-	conn, err := c.listener.Accept()
+	conn, err := c.accept(handle)
 	if err != nil {
 		if ctx.Err() != nil {
 			return context.Canceled
@@ -153,6 +164,31 @@ func (c *Control) Run(ctx context.Context, handle func(*control.HostEvent)) erro
 			change.Generation = 0
 		}
 		handle(event)
+	}
+}
+
+// accept returns the first connection the check passes, closing those before
+// it. It reports the first refusal to handle, since a host refused in error
+// would otherwise look like one that never started.
+func (c *Control) accept(handle func(*control.HostEvent)) (net.Conn, error) {
+	reported := false
+	for {
+		// Take the next connection.
+		conn, err := c.listener.Accept()
+		if err != nil {
+			return nil, err
+		}
+		refusal := c.check(conn)
+		if refusal == nil {
+			return conn, nil
+		}
+
+		// Close one the link does not serve.
+		_ = conn.Close()
+		if !reported {
+			reported = true
+			handle(failedEvent(errors.Wrap(refusal, "refused a connection to the control link")))
+		}
 	}
 }
 

@@ -57,6 +57,7 @@ export const arena: Settings = {
   sv_hibernate_when_empty: false,
   citadel_solo_bot_match: false,
   citadel_koth_enabled: false,
+  citadel_christmas_broker_enabled: false,
   citadel_trooper_spawn_enabled: false,
   citadel_neutral_spawn_enabled: false,
   citadel_spawn_practice_bots: false,

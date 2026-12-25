@@ -2,6 +2,7 @@ package peernet
 
 import (
 	"context"
+	"time"
 
 	"github.com/aperturerobotics/go-websocket"
 	"github.com/paralin/modlock/src/host_app/control"
@@ -50,11 +51,19 @@ func (a *lobbyApplication) replay(ctx context.Context, conn *websocket.Conn) err
 	return writeLobbyResult(ctx, conn, a.result)
 }
 
+// lobbyWriteTimeout bounds sending one result, so a dead connection cannot
+// hold up the end of a session.
+const lobbyWriteTimeout = 10 * time.Second
+
 // writeLobbyResult sends one generated result as the existing binary message.
+// The socket drops without a close if a write's context ends, so the write
+// outlives ctx and its caller closes the socket normally once ctx has ended.
 func writeLobbyResult(ctx context.Context, conn *websocket.Conn, result *control.ServiceResult) error {
 	data, err := result.MarshalVT()
 	if err != nil {
 		return err
 	}
-	return conn.Write(ctx, websocket.MessageBinary, data)
+	sending, cancel := context.WithTimeout(context.WithoutCancel(ctx), lobbyWriteTimeout)
+	defer cancel()
+	return conn.Write(sending, websocket.MessageBinary, data)
 }

@@ -40,6 +40,7 @@ func Arena() []Setting {
 		SvHibernateWhenEmpty.To(false),
 		CitadelSoloBotMatch.To(false),
 		CitadelKothEnabled.To(false),
+		CitadelChristmasBrokerEnabled.To(false),
 		CitadelTrooperSpawnEnabled.To(false),
 		CitadelNeutralSpawnEnabled.To(false),
 		CitadelSpawnPracticeBots.To(false),
