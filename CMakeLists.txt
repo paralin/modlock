@@ -135,6 +135,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/abilities/ability_modifier.cc
   src/gameinterop/abilities/ability_owner_guard.cc
   src/gameinterop/abilities/ability_slots.cc
+  src/gameinterop/abilities/modifier_slots.cc
   src/gameinterop/abilities/modifier_states.cc
   src/gameinterop/combat/combat_event_decoders.cc
   src/gameinterop/combat/combat_events.cc
@@ -677,6 +678,7 @@ if(BUILD_TESTING)
     tests/gameinterop/modules/vtable_slot_hook_test.cc
     tests/gameinterop/entities/world_entities_test.cc
     tests/gameinterop/modules/mapped_module_image_test.cc
+    tests/gameinterop/abilities/modifier_slots_test.cc
     tests/gameinterop/abilities/modifier_states_test.cc
     tests/gameinterop/input/client_command_hook_test.cc
     tests/gameinterop/server/client_convar_queries_test.cc

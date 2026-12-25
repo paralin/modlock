@@ -271,27 +271,26 @@ std::expected<EngineServer, std::string> EngineServer::Bind(void* instance) {
   EngineServer server;
   server.instance_ = instance;
   server.command_slot_ = *slot;
+  if (const auto globals = ResolveVirtualSlot("engine-server.globals")) {
+    server.globals_slot_ = *globals;
+  }
   return server;
 }
 
 std::expected<EngineServer::SimulationClock, std::string> EngineServer::ReadClock() const {
-  // Find the globals slot in the instance's table.
+  // Find the globals call in the instance's table.
   if (!instance_) {
     return std::unexpected("engine server interface is unavailable");
   }
-  const auto slot = ResolveVirtualSlot("engine-server.globals");
-  if (!slot) {
-    return std::unexpected(slot.error());
-  }
   auto** table = DispatchTableOf(instance_);
-  if (!table || !table[*slot]) {
+  if (!globals_slot_ || !table || !table[*globals_slot_]) {
     return std::unexpected("server globals slot is unavailable");
   }
 
   // Call it.
   using GetGlobals = const void* (*)(void*);
-  const auto* globals =
-      static_cast<const unsigned char*>(reinterpret_cast<GetGlobals>(table[*slot])(instance_));
+  const auto* globals = static_cast<const unsigned char*>(
+      reinterpret_cast<GetGlobals>(table[*globals_slot_])(instance_));
   if (!globals) {
     return std::unexpected("server simulation globals are unavailable");
   }

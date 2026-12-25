@@ -477,6 +477,24 @@ signatures {
   shape: "CModifierProperty::AddModifier"
 }
 
+# Gives a modifier its slot in the ActiveModifiers string table: the last of
+# the free slots, or a new one. The pattern holds the offsets of the modifier's
+# slot and of the free slots, which the hook reads.
+signatures {
+  id: "modifier.assign-slot"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 ?? 57 48 83 EC ?? 83 BA 9C 00 00 00 00 48 8B DA 48 8B F9 0F 8D ?? ?? ?? ?? 48 63 91 60 05 00 00 48 89 74 24 ?? 85 D2 74 ?? 48 8B 81 68 05 00 00 8B 74 90 FC 8D 42 FF 89 81 60 05 00 00"
+  shape: "void CModifierGameSystem::AssignSlot(CBaseModifier* modifier)"
+}
+
+# Marks a modifier's entry removed and appends its slot to the free ones.
+signatures {
+  id: "modifier.free-slot"
+  modules: GAME_MODULE_SERVER
+  pattern: "55 41 56 41 57 48 81 EC ?? ?? 00 00 48 8D 6C 24 ?? 48 8B 02 4C 8B F2 48 89 9D ?? ?? 00 00 48 89 B5 ?? ?? 00 00 48 89 BD ?? ?? 00 00 48 8B F9 48 8B CA 4C 89 A5 ?? ?? 00 00 FF 90 ?? ?? 00 00 84 C0"
+  shape: "void CModifierGameSystem::FreeSlot(CBaseModifier* modifier)"
+}
+
 # modifier_remove uses this property call with a subclass hash, no caster
 # filter, and removal reason 6. The property runs callbacks and replication.
 signatures {
