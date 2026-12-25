@@ -3,6 +3,7 @@
 
 import {
   Kind,
+  type Menu,
   MenuMode,
   type Binding as BindingNode,
   type Node,
@@ -93,17 +94,7 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       break
     case 'menu':
       node.kind = Kind.MENU
-      node.menu = {
-        mode:
-          props.mode === 'hold'
-            ? MenuMode.HOLD
-            : props.mode === 'toggle'
-              ? MenuMode.TOGGLE
-              : MenuMode.MANUAL,
-        openLabel: props.openLabel,
-        openRequest: props.openRequest,
-        priority: props.priority,
-      }
+      node.menu = menu(props)
       node.children = place(layout, props.children, `${at}/`)
       break
     case 'menuClose':
@@ -111,18 +102,7 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       node.children = place(layout, props.children, `${at}/`)
       break
     case 'documentInput':
-      node.kind = Kind.DOCUMENT_INPUT
-      node.documentInput = {
-        placeholder: props.placeholder,
-        submitLabel: props.submitLabel,
-      }
-      node.disabled = props.disabled || !props.onSubmit
-      if (props.onSubmit && !node.disabled) {
-        layout.handle(node.id!).document = {
-          submit: props.onSubmit,
-          fail: props.onFailure,
-        }
-      }
+      documentInput(layout, node, props)
       break
     case 'documentOutput':
       node.kind = Kind.DOCUMENT_OUTPUT
@@ -140,22 +120,7 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       input(layout, node, child.type, props)
       break
     case 'list':
-      node.kind = Kind.LIST
-      node.list = {
-        rowHeight: props.rowHeight,
-        row: template(props.row),
-        focusStyle: wireStyle(props.focusStyle),
-        selectedStyle: wireStyle(props.selectedStyle),
-        selected:
-          typeof props.selected === 'string' ? props.selected : undefined,
-      }
-      layout.list(node.id!, {
-        rows: listRows(props.rows ?? []),
-        node,
-      })
-      if (props.onChange) {
-        layout.handle(node.id!).change = { handler: props.onChange }
-      }
+      list(layout, node, props)
       break
     case 'image':
       node.kind = Kind.IMAGE
@@ -169,26 +134,11 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
       node.scaling = scaling(props.scaling)
       break
     case 'button':
-      node.kind = Kind.BUTTON
-      node.sound = props.sound
-      node.disabled = props.disabled
-      if (props.submits) node.submits = true
-      focus(node, props)
-      // A disabled button's press runs nothing, whoever sends it.
-      if (props.onPress && !props.disabled) {
-        layout.handle(node.id!).press = { handler: props.onPress }
-      }
+      button(layout, node, props)
       node.children = place(layout, props.children, `${at}/`)
       break
     case 'layout':
-      node.kind = Kind.LAYOUT
-      node.layout = props.src ?? ''
-      node.data =
-        props.data === undefined ? '' : (JSON.stringify(props.data) ?? '')
-      if (props.onAction) {
-        layout.handle(node.id!).action = { handler: props.onAction }
-      }
-      node.bindings = bindings(layout, node.id!, props.bindings)
+      authored(layout, node, props)
       break
     default:
       node.kind = Kind.PANEL
@@ -196,6 +146,91 @@ function intrinsic(layout: Layout, child: UiElement, at: string): string[] {
   }
   layout.add(node)
   return [node.id!]
+}
+
+/** menu returns how a menu opens and what its opener says. */
+function menu(props: Props): Menu {
+  return {
+    mode:
+      props.mode === 'hold'
+        ? MenuMode.HOLD
+        : props.mode === 'toggle'
+          ? MenuMode.TOGGLE
+          : MenuMode.MANUAL,
+    openLabel: props.openLabel,
+    openRequest: props.openRequest,
+    priority: props.priority,
+  }
+}
+
+/**
+ * documentInput lays out a document's draft from props in node. One nobody
+ * takes the document of is disabled.
+ */
+function documentInput(layout: Layout, node: Node, props: Props): void {
+  // Describe the draft and its button.
+  node.kind = Kind.DOCUMENT_INPUT
+  node.documentInput = {
+    placeholder: props.placeholder,
+    submitLabel: props.submitLabel,
+  }
+  node.disabled = props.disabled || !props.onSubmit
+
+  // Take its documents only while it is enabled.
+  if (props.onSubmit && !node.disabled) {
+    layout.handle(node.id!).document = {
+      submit: props.onSubmit,
+      fail: props.onFailure,
+    }
+  }
+}
+
+/** list lays out a list from props in node, whose rows its window sends. */
+function list(layout: Layout, node: Node, props: Props): void {
+  // Describe the rows' look, and leave the rows themselves to the window.
+  node.kind = Kind.LIST
+  node.list = {
+    rowHeight: props.rowHeight,
+    row: template(props.row),
+    focusStyle: wireStyle(props.focusStyle),
+    selectedStyle: wireStyle(props.selectedStyle),
+    selected: typeof props.selected === 'string' ? props.selected : undefined,
+  }
+  layout.list(node.id!, { rows: listRows(props.rows ?? []), node })
+
+  // Hear the row the player chooses.
+  if (props.onChange) {
+    layout.handle(node.id!).change = { handler: props.onChange }
+  }
+}
+
+/** button describes a button from props in node, all but its children. */
+function button(layout: Layout, node: Node, props: Props): void {
+  // Describe the button and its place in the focus order.
+  node.kind = Kind.BUTTON
+  node.sound = props.sound
+  node.disabled = props.disabled
+  if (props.submits) node.submits = true
+  focus(node, props)
+
+  // A disabled button's press runs nothing, whoever sends it.
+  if (props.onPress && !props.disabled) {
+    layout.handle(node.id!).press = { handler: props.onPress }
+  }
+}
+
+/** authored lays out a layout of the mod's content addon from props in node. */
+function authored(layout: Layout, node: Node, props: Props): void {
+  // Name the layout and the data its script reads.
+  node.kind = Kind.LAYOUT
+  node.layout = props.src ?? ''
+  node.data = props.data === undefined ? '' : (JSON.stringify(props.data) ?? '')
+
+  // Hear its script's presses, then bind the panels the mod names.
+  if (props.onAction) {
+    layout.handle(node.id!).action = { handler: props.onAction }
+  }
+  node.bindings = bindings(layout, node.id!, props.bindings)
 }
 
 /**
