@@ -6,7 +6,7 @@
 // layout's script bundles only the one it calls.
 
 import { ActionPhase, type GameAction, type Overlay, type UiInputEvent } from '../../../src/wasm/ui/ui.pb.js'
-import { base64Url, utf8 } from '../wire.js'
+import { base64Url, isCommandWord, utf8 } from '../wire.js'
 import { isActionName, isModSlug, isNodeId } from './names.js'
 
 /** maxActionPayload bounds the text a layout's press carries, in bytes. */
@@ -229,6 +229,9 @@ export function writeGameAction(
   action: GameAction,
   phase: ActionPhase,
 ): string {
+  if (!isCommandWord(mod)) {
+    return ''
+  }
   return `modlockgame ${mod} ${action} ${phase}`
 }
 
@@ -240,6 +243,9 @@ export function writeOverlay(
   mod: string,
   overlay: Overlay,
 ): string {
+  if (!isCommandWord(mod)) {
+    return ''
+  }
   return `modlockoverlay ${mod} ${overlay}`
 }
 
@@ -253,7 +259,11 @@ export function writePlacement(
   hud: readonly [number, number, number, number],
   boxes: readonly (readonly [string, readonly [number, number, number, number]])[],
 ): string {
-  return `modlockplacement ${mod} ${Math.trunc(finite(screen[0]))} ${Math.trunc(finite(screen[1]))} ${Math.trunc(finite(hud[0]))} ${Math.trunc(finite(hud[1]))} ${Math.trunc(finite(hud[2]))} ${Math.trunc(finite(hud[3]))}${boxes.map((each) => ` ${each[0]} ${Math.trunc(finite(each[1][0]))} ${Math.trunc(finite(each[1][1]))} ${Math.trunc(finite(each[1][2]))} ${Math.trunc(finite(each[1][3]))}`).join('')}`
+  if (!isCommandWord(mod)) {
+    return ''
+  }
+  const safe = boxes.filter((each) => isCommandWord(each[0]))
+  return `modlockplacement ${mod} ${Math.trunc(finite(screen[0]))} ${Math.trunc(finite(screen[1]))} ${Math.trunc(finite(hud[0]))} ${Math.trunc(finite(hud[1]))} ${Math.trunc(finite(hud[2]))} ${Math.trunc(finite(hud[3]))}${safe.map((each) => ` ${each[0]} ${Math.trunc(finite(each[1][0]))} ${Math.trunc(finite(each[1][1]))} ${Math.trunc(finite(each[1][2]))} ${Math.trunc(finite(each[1][3]))}`).join('')}`
 }
 
 /**

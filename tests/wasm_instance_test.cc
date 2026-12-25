@@ -247,6 +247,7 @@ TEST(WasmInstance, PythonModAnswersEvents) {
       {"main.py", Text(HELLO_PYTHON_MAIN)},
       {"modlock/__init__.py", Text(library + "/__init__.py")},
       {"modlock/heroes.py", Text(library + "/heroes.py")},
+      {"modlock/hero_table.py", Text(library + "/hero_table.py")},
       {"modlock/wire.py", Text(library + "/wire.py")},
   }));
   ExpectHello(**instance, recorder, start, "Hello from Python!");
@@ -367,6 +368,7 @@ modlock.call_service_later("example.drills.v1", "Get", b"", ended(8))
 )"},
       {"modlock/__init__.py", Text(library + "/__init__.py")},
       {"modlock/heroes.py", Text(library + "/heroes.py")},
+      {"modlock/hero_table.py", Text(library + "/hero_table.py")},
       {"modlock/wire.py", Text(library + "/wire.py")},
   }));
   auto started = (*instance)->Deliver(Event("Start", start));

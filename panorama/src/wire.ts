@@ -82,3 +82,13 @@ export function base64Url(bytes: readonly number[]): string {
   }
   return written
 }
+
+/**
+ * isCommandWord reports whether text is one plain argument of a console
+ * command: not empty, and free of spaces, quotes, semicolons and control
+ * characters.
+ */
+export function isCommandWord(text: string): boolean {
+  // oxlint-disable-next-line no-control-regex
+  return /^[^\s"';\u0000-\u001f\u007f]+$/.test(text)
+}

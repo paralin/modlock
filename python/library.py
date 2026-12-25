@@ -195,8 +195,8 @@ class Cast[M]:
         # _reported is the player list the host reported since the last frame.
         self._reported: list[Connection] | None = None
         # _random draws the hero for "any". It is the cast's own, seeded when
-        # the mod makes the cast, because the runtime's shared generator
-        # starts from the same seed in every instance.
+        # the mod makes the cast, because a host older than this library may
+        # start the shared generator from the same seed in every instance.
         self._random = random.Random()
         _watch_players(self._report)
 

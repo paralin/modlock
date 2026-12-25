@@ -190,7 +190,7 @@ func notices(stack []notice) Node {
 			Flow:            Down,
 			HorizontalAlign: Left,
 			VerticalAlign:   Bottom,
-			Margin:          Edges{0, 0, 260, 24},
+			Margin:          Edges{0, 0, 340, 24},
 			Transition:      motion,
 		},
 		Exit:     exit,

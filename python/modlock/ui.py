@@ -91,8 +91,10 @@ from . import (
     UiPlacementEvent,
     UiWindowEvent,
     Wheel,
+    Connection,
     _call,
     _serve_ui,
+    _watch_players,
     _UiHandlers,
     on_player_return,
     players,
@@ -2166,7 +2168,7 @@ def _notices(stack: list[_Notice]) -> Element:
             "flow": "down",
             "horizontal_align": "left",
             "vertical_align": "bottom",
-            "margin": (0, 0, 260, 24),
+            "margin": (0, 0, 340, 24),
             "transition": _NOTICE_TRANSITION,
         },
         exit=_NOTICE_EXIT,
@@ -2257,6 +2259,26 @@ _serve_ui(
         tick=_tick,
     )
 )
+
+
+# _ui_generations holds each occupied slot's connection generation from the last
+# player list, to tell a new player in a slot from the one before.
+_ui_generations: dict[int, int] = {}
+
+
+def _forget(players: list[Connection]) -> None:
+    """_forget drops the view and screen of each slot whose player left, or
+    whose connection a new player took, so a new player starts from nothing."""
+    global _ui_generations
+    present = {connection.player.slot: connection.generation for connection in players}
+    for slot, generation in _ui_generations.items():
+        if present.get(slot) != generation:
+            _views.pop(slot, None)
+            _screens.pop(slot, None)
+    _ui_generations = present
+
+
+_watch_players(_forget)
 
 
 @on_player_return

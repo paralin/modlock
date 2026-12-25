@@ -970,7 +970,7 @@ function notices(stack: readonly Notice[]): Child {
     flow: 'down',
     horizontalAlign: 'left',
     verticalAlign: 'bottom',
-    margin: [0, 0, 260, 24],
+    margin: [0, 0, 340, 24],
     transition: noticeMotion.transition,
   }
   const labels = stack.map((notice) =>

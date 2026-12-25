@@ -517,3 +517,27 @@ func write(name string, data []byte) error {
 	}
 	return os.WriteFile(name, data, 0o644)
 }
+
+// Declarations returns every TypeScript declaration file (.d.ts) in library
+// outside the scriptc sources, keyed by slash path.
+func Declarations(library string) (map[string][]byte, error) {
+	// Walk the library outside scriptc and read every .d.ts file.
+	files := map[string][]byte{}
+	root := os.DirFS(library)
+	err := fs.WalkDir(root, ".", func(name string, entry fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case entry.IsDir() && name == Scriptc:
+			return fs.SkipDir
+		case entry.IsDir() || !strings.HasSuffix(name, ".d.ts"):
+			return nil
+		}
+		files[name], err = fs.ReadFile(root, name)
+		return err
+	})
+	if err != nil {
+		return nil, errors.Wrap(err, "read the library's declarations")
+	}
+	return files, nil
+}
