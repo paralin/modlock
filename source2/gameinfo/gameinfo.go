@@ -24,7 +24,9 @@ func markers(name string) (begin, end string) {
 // own line ahead of every other Game path and other tools' blocks, so its
 // files win while it is mounted. The block also names the engine's Mod and
 // Write paths, which the engine would otherwise take from its first path:
-// the ones the file already names, or else the Game path that came first.
+// the ones the file already names, or else the Game path that came first. When
+// that path is a folder inside the game's own directory, such as
+// citadel/addons, the block names the directory as a second Mod path.
 func Mount(source []byte, name string, paths ...string) ([]byte, error) {
 	// Start from the file without the tool's earlier block.
 	source, err := Unmount(source, name)

@@ -63,6 +63,46 @@ func TestMount(t *testing.T) {
 	}
 }
 
+// TestModPaths mounts a block into files whose first Game path is a mod folder.
+// A dedicated server reads its default key bindings from the Mod paths, so the
+// game's own directory has to be one of them.
+func TestModPaths(t *testing.T) {
+	const stock = "\t\t\tGame\t\t\t\tcitadel\r\n"
+	for _, test := range []struct {
+		// name says what the file holds ahead of the game's own path.
+		name string
+		// ahead are those lines.
+		ahead string
+		// roles are the lines the block names.
+		roles string
+	}{
+		{"a mod folder", "Game citadel/addons", `Mod "citadel/addons",Mod "citadel",Write "citadel/addons"`},
+		{"a mod folder with a backslash", `Game Citadel\addons`, `Mod "Citadel\addons",Mod "citadel",Write "Citadel\addons"`},
+		{"a mod folder and the roles", "Game citadel/addons,Mod citadel,Write citadel", `Mod "citadel",Write "citadel"`},
+		{"a mod folder that is one Mod path of two", "Game citadel/addons,Mod citadel/addons,Mod citadel", `Mod "citadel/addons",Mod "citadel",Write "citadel/addons"`},
+		{"a folder beside the game's", "Game citadel_mods", `Mod "citadel_mods",Write "citadel_mods"`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			// Mount the block, and compare the lines after its own path.
+			source := strings.Replace(stockFile, stock, "\t\t\t"+strings.ReplaceAll(test.ahead, ",", "\r\n\t\t\t")+"\r\n"+stock, 1)
+			mounted, err := Mount([]byte(source), "MODLOCK DEV", "citadel/modlock_dev")
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, block, _ := strings.Cut(string(mounted), "citadel/modlock_dev\r\n")
+			block, _, _ = strings.Cut(block, "\r\n\t\t\t// MODLOCK DEV END")
+			if roles := strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(block), "\r\n\t\t\t", ","), "\t\t\t", " "); roles != test.roles {
+				t.Errorf("the block names %s, want %s", roles, test.roles)
+			}
+
+			// Removing it restores every byte.
+			if restored, err := Unmount(mounted, "MODLOCK DEV"); err != nil || string(restored) != source {
+				t.Errorf("unmount left:\n%s\n%v", restored, err)
+			}
+		})
+	}
+}
+
 // TestSharedLine removes and replaces a block another program rewrote with
 // several of its entries, or its closing marker, on one line. The line goes
 // once and every line after the block stays.

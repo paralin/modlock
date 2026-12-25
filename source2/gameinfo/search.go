@@ -33,27 +33,33 @@ func readSearch(source []byte) (search, error) {
 	}
 	open++
 
-	// Walk its entries for the first Game path and the paths the first Mod
-	// and Write entries name.
+	// Walk its entries for the Game paths and the paths the first Mod and Write
+	// entries name.
 	first := -1
+	var games []string
 	var mod, write string
 	for index := open + 1; index < len(found); {
 		key := found[index].value
 		if key == "}" {
-			return placement(source, found, open, first, mod, write), nil
+			out := placement(source, found, open, first)
+			out.roles = roles(games, mod, write)
+			return out, nil
 		}
 		if index+1 >= len(found) || key == "{" || found[index+1].value == "}" || found[index+1].value == "{" {
 			break
 		}
-		kinds := strings.Split(strings.ToLower(key), "+")
-		if slices.Contains(kinds, "game") && first < 0 {
-			first = index
+		kinds, path := strings.Split(strings.ToLower(key), "+"), found[index+1].value
+		if slices.Contains(kinds, "game") {
+			games = append(games, path)
+			if first < 0 {
+				first = index
+			}
 		}
 		if slices.Contains(kinds, "mod") && mod == "" {
-			mod = found[index+1].value
+			mod = path
 		}
 		if slices.Contains(kinds, "write") && write == "" {
-			write = found[index+1].value
+			write = path
 		}
 
 		index = entryAfter(found, index)
@@ -77,12 +83,8 @@ func entryAfter(found []token, index int) int {
 }
 
 // placement puts the block on its own line ahead of the first Game path and
-// any other tool's marker comment above it. The block always names the Mod
-// and Write paths, as the file names them or else as the first Game path held
-// them: another tool's block that names them may be removed while this one
-// stays, and a block without them would hand them to its own paths.
-func placement(source []byte, found []token, open, first int, mod, write string) search {
-	// Go before the first Game path when it starts its own line.
+// any other tool's marker comment above it.
+func placement(source []byte, found []token, open, first int) search {
 	out := search{insertion: found[open].end}
 	if first < 0 {
 		return out
@@ -90,16 +92,49 @@ func placement(source []byte, found []token, open, first int, mod, write string)
 	if at, ok := lineEndBefore(source, found[first].start); ok && at > found[open].end {
 		out.insertion = commentsAbove(source, at, found[open].end)
 	}
+	return out
+}
 
-	// Name the roles the block's paths would otherwise take.
+// roles returns the Mod and Write entries of a block in a file with these Game
+// paths, whose first Mod and Write entries name mod and write, or none when the
+// file has no Game path. The block always names both roles, as the file names
+// them or else as the first Game path held them: another tool's block that names
+// them may be removed while this one stays, and a block without them would hand
+// them to its own paths.
+//
+// The game's own directory is a Mod path too when the first one is a folder
+// inside it, as in a file that puts citadel/addons ahead of citadel and names
+// no Mod path. The engine reads its default key bindings from the Mod paths, so
+// a dedicated server without that directory among them stops as it starts.
+func roles(games []string, mod, write string) [][2]string {
+	// Take the roles the file names, or the first Game path's.
+	if len(games) == 0 {
+		return nil
+	}
 	if mod == "" {
-		mod = found[first+1].value
+		mod = games[0]
 	}
 	if write == "" {
-		write = found[first+1].value
+		write = games[0]
 	}
-	out.roles = [][2]string{{"Mod", mod}, {"Write", write}}
-	return out
+	out := [][2]string{{"Mod", mod}}
+
+	// Add the Game path that holds the Mod path.
+	if own := slices.IndexFunc(games, func(game string) bool { return inside(mod, game) }); own >= 0 {
+		out = append(out, [2]string{"Mod", games[own]})
+	}
+	return append(out, [2]string{"Write", write})
+}
+
+// inside reports whether path is a folder somewhere below parent.
+func inside(path, parent string) bool {
+	return strings.HasPrefix(cleanPath(path), cleanPath(parent)+"/")
+}
+
+// cleanPath returns a search path as the engine compares it: in lower case,
+// with forward slashes and none at its end.
+func cleanPath(path string) string {
+	return strings.TrimSuffix(strings.ToLower(strings.ReplaceAll(path, `\`, "/")), "/")
 }
 
 // commentsAbove moves the line end at back over the comment lines directly
