@@ -173,42 +173,10 @@ void AbilityQueryThunk(safetyhook::Context& context) {
 // AbilityTypes returns the target types an ability searches for. The game makes
 // the same call just before the hook above, and FF 92 58 0A 00 00 at +0xee of
 // team.ability-query-ignored holds the slot. If the slot moves, that signature
-// no longer matches and neither hook is installed.
+// no longer matches, and neither that hook nor any QueryThunk is installed.
 uint32_t AbilityTypes(void* ability) {
   constexpr size_t kSlot = 0xa58 / sizeof(void*);
   return (*static_cast<uint32_t (***)(void*)>(ability))[kSlot](ability);
-}
-
-// Where an ability's area query returns, these stack arguments still name the
-// ignored entity and the list of results: a count, and at +8 the entries, which
-// start with a handle.
-constexpr size_t kAbilityQueryResults = 0x108;
-constexpr size_t kAbilityQueryStride = 12;
-
-// AbilityResultsThunk runs where an ability's area query is about to return:
-// RBX is the ability and EBP the team. A query has room for one ignored entity,
-// and some abilities name their projectile there. The hero then comes out of
-// the results instead.
-void AbilityResultsThunk(safetyhook::Context& context) {
-  if (!g_enabled) {
-    return;
-  }
-
-  auto* const list = *reinterpret_cast<uint8_t**>(context.rsp + kAbilityQueryResults);
-  auto& count = *reinterpret_cast<int32_t*>(list);
-  if (count <= 0) {
-    return;
-  }
-
-  auto* const ability = reinterpret_cast<void*>(context.rbx);
-  const auto team = static_cast<int>(context.rbp);
-  auto* const user = QueryHero(HeroBehind(OwnerOf(ability), kGameLookup), team);
-  if (user == nullptr || user == *reinterpret_cast<void**>(context.rsp + kAbilityQueryIgnored) ||
-      !LiftsTeamSkip(team, AbilityTypes(ability))) {
-    return;
-  }
-  count = DropResults(*reinterpret_cast<void**>(list + 8), count, kAbilityQueryStride,
-                      [user](void* entry) { return EntityAt(entry, 0) == user; });
 }
 
 // g_aura_types returns the target types an aura searches for.
@@ -364,6 +332,36 @@ void SearchThunk(Context& context) {
                       [user](void* entry) { return EntityAt(entry, 0) == user; });
 }
 
+// kQueryStride is the size of an entry in a query's results, which starts with
+// a handle.
+constexpr size_t kQueryStride = 12;
+
+// QueryThunk takes the hero that owns the ability out of the results of a query
+// that names enemy types only. The stock team skip kept that hero out. An ability
+// that shares its shots or its ticks among its targets would spend some on its
+// own caster, whom they never hurt.
+template <size_t Row>
+void QueryThunk(Context& context) {
+  constexpr const attack_sites::QuerySite& row = attack_sites::kQuerySites[Row];
+  if (!g_enabled) {
+    return;
+  }
+
+  auto* const list = *reinterpret_cast<uint8_t**>(context.rsp + row.results);
+  auto& count = *reinterpret_cast<int32_t*>(list);
+  if (count <= 0) {
+    return;
+  }
+
+  auto* const ability = reinterpret_cast<void*>(context.*row.ability);
+  auto* const user = HeroBehind(OwnerOf(ability), kGameLookup);
+  if (user == nullptr || !LiftsTeamSkip(TeamOf(user), AbilityTypes(ability))) {
+    return;
+  }
+  count = DropResults(*reinterpret_cast<void**>(list + 8), count, kQueryStride,
+                      [user](void* entry) { return EntityAt(entry, 0) == user; });
+}
+
 // Each of these has the thunk of each row.
 constexpr auto kPairThunks = []<size_t... Row>(std::index_sequence<Row...>) {
   return std::array<safetyhook::MidHookFn, sizeof...(Row)>{&PairThunk<Row>...};
@@ -374,13 +372,13 @@ constexpr auto kTraceThunks = []<size_t... Row>(std::index_sequence<Row...>) {
 constexpr auto kSearchThunks = []<size_t... Row>(std::index_sequence<Row...>) {
   return std::array<safetyhook::MidHookFn, sizeof...(Row)>{&SearchThunk<Row>...};
 }(std::make_index_sequence<std::size(attack_sites::kSearchSites)>{});
+constexpr auto kQueryThunks = []<size_t... Row>(std::index_sequence<Row...>) {
+  return std::array<safetyhook::MidHookFn, sizeof...(Row)>{&QueryThunk<Row>...};
+}(std::make_index_sequence<std::size(attack_sites::kQuerySites)>{});
 
 constexpr CodeSite kAbilityQuerySite{"team.ability-query-ignored", 0xf4,
                                      // mov rcx, [rip+?]; mov edx, eax; cmp byte [rcx+0x58], 0
                                      "48 8B 0D ?? ?? ?? ?? 8B D0 80 79 58 00"};
-constexpr CodeSite kAbilityResultsSite{"team.ability-query-results", 0x1d,
-                                       // lea r11, [rsp+0xd0]; mov rbx, [r11+0x18]
-                                       "4C 8D 9C 24 D0 00 00 00 49 8B 5B 18"};
 constexpr CodeSite kAuraQuerySite{"team.aura-query", 0xb3,
                                   // mov qword [rsp+0x40], 0; movaps xmm2, xmm6
                                   "48 C7 44 24 40 00 00 00 00 0F 28 D6"};
@@ -426,7 +424,7 @@ struct FreeForAllRelations::Impl {
   std::array<safetyhook::MidHook, std::size(attack_sites::kTraceSites)> traces;
   std::array<safetyhook::MidHook, std::size(attack_sites::kSearchSites)> searches;
   safetyhook::MidHook ability_query;
-  safetyhook::MidHook ability_results;
+  std::array<safetyhook::MidHook, std::size(attack_sites::kQuerySites)> queries;
   safetyhook::MidHook aura_query;
   safetyhook::MidHook aura_target;
 
@@ -437,7 +435,9 @@ struct FreeForAllRelations::Impl {
     g_enabled = false;
     aura_target.reset();
     aura_query.reset();
-    ability_results.reset();
+    for (auto& query : queries) {
+      query.reset();
+    }
     ability_query.reset();
     for (auto& search : searches) {
       search.reset();
@@ -611,21 +611,20 @@ std::expected<FreeForAllRelations, std::string> FreeForAllRelations::Install(
   report(fields ? impl->InstallCheck(server) : fields,
          "an ability may hit its own caster or help a rival");
 
-  const auto install = [&](const auto& rows, const auto& thunks, auto& hooks) {
+  const auto install = [&](const std::expected<void, std::string>& ready, const auto& rows,
+                           const auto& thunks, auto& hooks) {
     InstallRows(rows, std::cerr, [&](size_t row) {
-      return fields ? InstallAt(server, rows[row].site, thunks[row], hooks[row]) : fields;
+      return ready ? InstallAt(server, rows[row].site, thunks[row], hooks[row]) : ready;
     });
   };
-  install(attack_sites::kPairSites, kPairThunks, impl->pairs);
-  install(attack_sites::kTraceSites, kTraceThunks, impl->traces);
-  install(attack_sites::kSearchSites, kSearchThunks, impl->searches);
+  install(fields, attack_sites::kPairSites, kPairThunks, impl->pairs);
+  install(fields, attack_sites::kTraceSites, kTraceThunks, impl->traces);
+  install(fields, attack_sites::kSearchSites, kSearchThunks, impl->searches);
   const auto query =
       fields ? InstallAt(server, kAbilityQuerySite, &AbilityQueryThunk, impl->ability_query)
              : fields;
   report(query, "an ability's area may hit its own caster");
-  report(query ? InstallAt(server, kAbilityResultsSite, &AbilityResultsThunk, impl->ability_results)
-               : query,
-         "a projectile's blast may hit its own caster");
+  install(query, attack_sites::kQuerySites, kQueryThunks, impl->queries);
   const auto auras = fields ? ResolveAuraReads(server) : fields;
   report(auras ? InstallAt(server, kAuraQuerySite, &AuraQueryThunk, impl->aura_query) : auras,
          "an aura may hit its own carrier");
