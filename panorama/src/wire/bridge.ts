@@ -75,85 +75,90 @@ export class Bridge {
       this.loading = undefined
     }
 
-    // The keepalive is acknowledged like a part, so the page reads on.
-    if (title.startsWith(linePrefix)) {
-      if (title === this.lastTitle) return false
-      this.lastTitle = title
-      this.acknowledge()
-      try {
-        const part = JSON.parse(title.slice(linePrefix.length)) as {
-          chunk?: unknown
-        }
-        if (part.chunk === aliveLine) this.alive()
-      } catch {
-        $.Msg('[Modlock] could not read a line from the relay')
-      }
-      return false
-    }
-
     // A status title means the stream is not delivering; drop the screen
     // when it ended.
-    if (!title.startsWith(titlePrefix)) {
+    const line = title.startsWith(linePrefix)
+    if (!line && !title.startsWith(titlePrefix)) {
       this.parts = null
       this.lastTitle = ''
-      if (title === '') {
-        this.show(null)
-      }
+      if (title === '') this.show(null)
       return false
     }
 
-    // Skip a title already read.
-    if (title === this.lastTitle) {
-      return false
-    }
+    // Read each part of a line or a screen once.
+    if (title === this.lastTitle) return false
     this.lastTitle = title
+    if (line) this.readLine(title.slice(linePrefix.length))
+    else this.readPart(title.slice(titlePrefix.length))
+    return false
+  }
 
-    // Join the part to the screen it belongs to, and acknowledge it. The
-    // relay waits for the fragment to change; two fixed fragments keep the
-    // panel's history from growing with each part.
-    let screen: Screen
+  /**
+   * readLine reads a line that is no screen, such as the keepalive. It is
+   * acknowledged like a part, so the page reads on.
+   */
+  private readLine(line: string): void {
+    this.acknowledge()
     try {
-      const fields = title.slice(titlePrefix.length).split(':', 4)
-      const [id, offset, total] = fields.map(Number)
-      const chunk = title.slice(
-        titlePrefix.length + fields.join(':').length + 1,
-      )
-      // A screen with nothing on it, as after the player leaves, packs to
-      // no characters and arrives as one empty part.
-      if (fields.length !== 4 || !id || total === undefined || !(total >= 0)) {
-        throw new Error('a part of the screen is malformed')
-      }
-      if (offset === 0) {
-        this.parts = { id, total, text: '' }
-      }
-      const parts = this.parts
-      if (!parts || parts.id !== id || parts.text.length !== offset) {
-        throw new Error('a part of the screen is missing')
-      }
-      parts.text += chunk
-      this.acknowledge()
-      if (parts.text.length < parts.total) {
-        return false
-      }
-      this.parts = null
-      const bytes = unpackBytes(parts.text)
-      if (!bytes) {
-        throw new Error('the screen is not packed bytes')
-      }
-      screen = Screen.fromBinary(bytes)
+      const part = JSON.parse(line) as { chunk?: unknown }
+      if (part.chunk === aliveLine) this.alive()
+    } catch {
+      $.Msg('[Modlock] could not read a line from the relay')
+    }
+  }
+
+  /** readPart reads one part of a screen, and draws the screen it completes. */
+  private readPart(part: string): void {
+    // Join it to its screen. The page times out a part left unacknowledged and
+    // sends the screen again.
+    let screen: Screen | null
+    try {
+      screen = this.join(part)
     } catch (error) {
-      // The page times out the unacknowledged part and sends the screen again.
       $.Msg('[Modlock] could not read the screen: ', String(error))
       this.parts = null
-      return false
+      return
     }
 
     // Draw the complete screen.
+    if (!screen) return
     try {
       this.show(screen)
     } catch (error) {
       $.Msg('[Modlock] could not draw the screen: ', String(error))
     }
-    return false
+  }
+
+  /**
+   * join adds a part to the screen it belongs to and acknowledges it, and
+   * returns the screen once whole, or null while more is to come. The relay
+   * waits for the fragment to change; two fixed fragments keep the panel's
+   * history from growing with each part. It throws on a part it cannot place.
+   */
+  private join(part: string): Screen | null {
+    // Read the part's place. A screen with nothing on it, as after the player
+    // leaves, packs to no characters and arrives as one empty part.
+    const fields = part.split(':', 4)
+    const [id, offset, total] = fields.map(Number)
+    const chunk = part.slice(fields.join(':').length + 1)
+    if (fields.length !== 4 || !id || total === undefined || !(total >= 0)) {
+      throw new Error('a part of the screen is malformed')
+    }
+
+    // Add it where the parts before it end.
+    if (offset === 0) this.parts = { id, total, text: '' }
+    const parts = this.parts
+    if (!parts || parts.id !== id || parts.text.length !== offset) {
+      throw new Error('a part of the screen is missing')
+    }
+    parts.text += chunk
+    this.acknowledge()
+
+    // Unpack the whole screen.
+    if (parts.text.length < parts.total) return null
+    this.parts = null
+    const bytes = unpackBytes(parts.text)
+    if (!bytes) throw new Error('the screen is not packed bytes')
+    return Screen.fromBinary(bytes)
   }
 }
