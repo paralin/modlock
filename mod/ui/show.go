@@ -139,6 +139,15 @@ func InHudFrame(p mod.Player, on bool) bool {
 	return lib.update(p, func(v *view) { v.hudFrame = on })
 }
 
+// OverShop keeps player's interface visible and clickable while the player has
+// the stock shop open, in a client that otherwise hides interfaces under it.
+// It covers the whole interface, so show only what belongs beside the shop
+// while FollowOverlay reports the shop. The escape menu and popups still hide
+// it.
+func OverShop(p mod.Player, on bool) bool {
+	return lib.update(p, func(v *view) { v.overShop = on })
+}
+
 // AbilityDisplay shows viewer each row's abilities in place of the ones the
 // game shows for that player's hero: on the player's row of the game's Tab
 // screen, and for viewer's own row on viewer's ability bar too, in the game's

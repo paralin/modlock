@@ -49,6 +49,11 @@ The Go sample writes `int64(500)`, because Go's `WriteField` takes only a
 an `int64` even when the field is narrower, as the 32-bit `m_iHealth` is. A
 plain `500` is an `int`, and `WriteField` returns an error for it.
 
+A `handle` field can name no entity, such as the hook's victim while the hook
+holds nobody. `readField` then answers `undefined` in TypeScript, `nil` in Luau
+and Go, and `None` in Python. `readModifierField` does the same. A list keeps
+the entry, as the number 4294967295, so the others stay in place.
+
 For an animated prop, the host finds the `CBaseAnimGraphController` fields
 through the prop's body component.
 

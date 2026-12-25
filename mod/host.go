@@ -54,6 +54,18 @@ func invoke(method string, request, response message) error {
 	return response.UnmarshalVT(reply.GetResponse())
 }
 
+// noEntity is what the host reads for a handle that names no entity.
+const noEntity = 0xffffffff
+
+// fieldRead returns value, read as kind, or nil for a handle that names no
+// entity.
+func fieldRead(kind FieldType, value any) any {
+	if kind == FieldTypeHandle && value == any(float64(noEntity)) {
+		return nil
+	}
+	return value
+}
+
 // answer returns the reply carrying a handler's response or error. A nil
 // response answers nothing.
 func answer(response message, err error) *wasm.Reply {

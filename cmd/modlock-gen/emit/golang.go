@@ -245,11 +245,14 @@ func goDecode(c *schema.Call) string {
 	value := "response.Get" + lang.Camel(f.Name) + "()"
 	switch {
 	case f.Class != nil:
-		return goMake(f.Class, value)
+		value = goMake(f.Class, value)
 	case f.IsUnion():
-		return "from" + f.Message.Name + "(" + value + ")"
+		value = "from" + f.Message.Name + "(" + value + ")"
 	case f.Optional && f.Message == nil:
-		return "response." + lang.Camel(f.Name)
+		value = "response." + lang.Camel(f.Name)
+	}
+	if c.ReadAs != nil {
+		value = fmt.Sprintf("fieldRead(%s, %s)", goName(c.ReadAs.Name()), value)
 	}
 	return value
 }

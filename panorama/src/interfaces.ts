@@ -42,6 +42,12 @@ export interface InterfacesHost {
   }
   /** layer is the pass-through panel the interfaces draw in. */
   layer: Panel
+  /**
+   * overShop is a second such panel for the interfaces that ask to stay up
+   * over the stock shop, for a host that hides layer under it. Without it,
+   * every interface draws in layer.
+   */
+  overShop?: Panel
   /** command sends each line to the server. */
   command: Command
   /** overlay reads which stock overlay holds the player's input. */
@@ -94,6 +100,7 @@ export class Interfaces {
       },
       host.layouts,
       host.menuHost,
+      host.overShop,
     )
     this.overlays = new OverlayFollow(
       host.overlay,

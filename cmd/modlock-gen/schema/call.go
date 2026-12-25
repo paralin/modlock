@@ -24,6 +24,9 @@ type Call struct {
 	// whether it succeeded. A union response returns itself, through a field
 	// without a name whose message is the response.
 	Result *Field
+	// ReadAs is the parameter that says how the host reads the schema field
+	// the call returns, or nil for a call that returns no such value.
+	ReadAs *Member
 }
 
 // newCall resolves how the libraries present the Host method m.
@@ -60,6 +63,13 @@ func newCall(classes []*Class, m *Method) (*Call, error) {
 		c.Result = resultOf(classes, m, m.Response.Fields[0])
 	case !m.Response.IsEmpty():
 		return nil, errors.Errorf("%s: a response holds at most one field or one oneof", m.Name)
+	}
+	if f := c.Result; f != nil && !f.Repeated && f.Message != nil && f.Message.Name == "FieldValue" {
+		for _, p := range c.Params {
+			if p.Field != nil && p.Field.Enum != nil && p.Field.Enum.Name == "FieldType" {
+				c.ReadAs = p
+			}
+		}
 	}
 	return c, nil
 }

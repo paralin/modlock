@@ -260,6 +260,7 @@ export {
   type Placement,
   type PlacementHandler,
   inHudFrame,
+  overShop,
   abilityDisplay,
   type AbilityRow,
   type ShownAbility,

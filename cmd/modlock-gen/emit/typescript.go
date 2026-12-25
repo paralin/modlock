@@ -328,10 +328,16 @@ func (w *typeScript) decodeResult(c *schema.Call) string {
 	}
 
 	// A response without its message has no result.
+	var decoded string
 	if f.Message != nil && !f.Repeated && !f.Optional && !f.IsUnion() {
-		return fmt.Sprintf("%s === undefined ? undefined : %s", value, w.decode(f, value))
+		decoded = fmt.Sprintf("%s === undefined ? undefined : %s", value, w.decode(f, value))
+	} else {
+		decoded = w.decodeField(f, value)
 	}
-	return w.decodeField(f, value)
+	if c.ReadAs != nil {
+		return fmt.Sprintf("fieldRead(%s, %s)", lang.LowerCamel(c.ReadAs.Name()), decoded)
+	}
+	return decoded
 }
 
 // zero returns the TypeScript value of an unset scalar field.

@@ -184,7 +184,10 @@ func (w *python) read(c *schema.Call) string {
 		value = "response." + name
 	}
 	if c.Result.Class != nil && len(c.Response.Fields) == 1 && c.Response.Fields[0].Class == nil {
-		return c.Result.Class.Name + "(" + value + ")"
+		value = c.Result.Class.Name + "(" + value + ")"
+	}
+	if c.ReadAs != nil {
+		value = fmt.Sprintf("_field_read(%s, %s)", w.Name(c.ReadAs.Name()), value)
 	}
 	return value
 }

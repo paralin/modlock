@@ -44,6 +44,16 @@ def _call(method: str, request_type: str, request: Any, response_type: str | Non
     return wire.decode(_SCHEMA, response_type, reply["response"])
 
 
+# _NO_ENTITY is what the host reads for a handle that names no entity.
+_NO_ENTITY = 0xFFFFFFFF
+
+
+def _field_read(type: str, value: Any) -> Any:
+    """_field_read returns value, read as type, or None for a handle that
+    names no entity."""
+    return None if type == "handle" and value == _NO_ENTITY else value
+
+
 def _with(options: Any, name: str, value: Any) -> dict[str, Any]:
     """_with returns the fields of options with value under name."""
     request = {f.name: getattr(options, f.name) for f in dataclasses.fields(options)}
@@ -6232,6 +6242,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(50, "measure", "string"),
             wire.Field(51, "frame", "enum", enum=_Frame),
             wire.Field(52, "follows_placement", "bool"),
+            wire.Field(57, "over_shop", "bool"),
             wire.Field(54, "bindings", "message", repeated=True, message="Binding"),
             wire.Field(55, "list", "message", message="List"),
         ],
@@ -7102,12 +7113,14 @@ def read_field(entity: int, class_name: str, field: str, type: FieldType) -> Fie
     citadel_gamerules entity reads. The parts of an entity's model that its
     body component holds read through the entity too: CGameSceneNode, and for
     a model entity CSkeletonInstance and CModelState, such as the uint64
-    m_MeshGroupMask of CModelState that chooses which mesh groups draw.
+    m_MeshGroupMask of CModelState that chooses which mesh groups draw. The
+    libraries answer no value for a handle that names no entity, which the
+    host sends as 4294967295.
     """
     response = _call("ReadField", "ReadFieldRequest", {"entity": entity, "class_name": class_name, "field": field, "type": type}, "FieldResponse")
     if response is None:
         return None
-    return response["value"]
+    return _field_read(type, response["value"])
 
 
 def read_modifier_field(entity: int, modifier: str, class_name: str, field: str, type: FieldType) -> FieldValue | None:
@@ -7116,12 +7129,12 @@ def read_modifier_field(entity: int, modifier: str, class_name: str, field: str,
     pawn holding modifier_citadel_orbit_camera. The answer holds no value
     while the entity lacks the modifier. The host cannot check the modifier's
     class, so a wrong class reads the wrong bytes, though never past readable
-    memory.
+    memory. A handle that names no entity answers no value, as in ReadField.
     """
     response = _call("ReadModifierField", "ReadModifierFieldRequest", {"entity": entity, "modifier": modifier, "class_name": class_name, "field": field, "type": type}, "FieldResponse")
     if response is None:
         return None
-    return response["value"]
+    return _field_read(type, response["value"])
 
 
 def write_field(entity: int, class_name: str, field: str, type: FieldType, value: FieldValue) -> bool:
@@ -7141,7 +7154,8 @@ def write_field(entity: int, class_name: str, field: str, type: FieldType, value
 def read_field_list(entity: int, class_name: str, field: str, type: FieldType) -> list[FieldValue]:
     """read_field_list reads a field that holds a list, such as the m_vecBannedHeroes
     of CCitadelGameRules. The type is the type of one element: a number, a
-    handle, a boolean or a vector. A list of structures cannot be read.
+    handle, a boolean or a vector. A list of structures cannot be read. A
+    handle that names no entity keeps its place in the list as 4294967295.
     """
     response = _call("ReadFieldList", "ReadFieldRequest", {"entity": entity, "class_name": class_name, "field": field, "type": type}, "FieldListResponse")
     if response is None:

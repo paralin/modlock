@@ -37,6 +37,15 @@ local function call(method: string, requestType: string, request: any, responseT
 	return wire.decode(schema, responseType, reply.response)
 end
 
+-- noEntity is what the host reads for a handle that names no entity.
+local noEntity = 0xffffffff
+
+-- fieldRead returns value, read as type, or nil for a handle that names no
+-- entity.
+local function fieldRead(type: string, value: any): any
+	return if type == "handle" and value == noEntity then nil else value
+end
+
 -- with returns a copy of options that holds value under name.
 local function with(options: any, name: string, value: any): any
 	local request = table.clone(options)
@@ -6275,6 +6284,7 @@ schema.Node = {
 	{ number = 50, name = "measure", kind = "string" },
 	{ number = 51, name = "frame", kind = "enum", enum = Frame },
 	{ number = 52, name = "followsPlacement", kind = "bool" },
+	{ number = 57, name = "overShop", kind = "bool" },
 	{ number = 54, name = "bindings", kind = "message", repeated = true, message = "Binding" },
 	{ number = 55, name = "list", kind = "message", message = "List" },
 }
@@ -6898,13 +6908,15 @@ end
 -- citadel_gamerules entity reads. The parts of an entity's model that its
 -- body component holds read through the entity too: CGameSceneNode, and for
 -- a model entity CSkeletonInstance and CModelState, such as the uint64
--- m_MeshGroupMask of CModelState that chooses which mesh groups draw.
+-- m_MeshGroupMask of CModelState that chooses which mesh groups draw. The
+-- libraries answer no value for a handle that names no entity, which the
+-- host sends as 4294967295.
 function modlock.readField(entity: number, className: string, field: string, type: FieldType): FieldValue?
 	local response = call("ReadField", "ReadFieldRequest", { entity = entity, className = className, field = field, type = type }, "FieldResponse")
 	if response == nil then
 		return nil
 	end
-	return response.value
+	return fieldRead(type, response.value)
 end
 
 -- readModifierField reads one schema field of a modifier the entity holds,
@@ -6912,13 +6924,13 @@ end
 -- pawn holding modifier_citadel_orbit_camera. The answer holds no value
 -- while the entity lacks the modifier. The host cannot check the modifier's
 -- class, so a wrong class reads the wrong bytes, though never past readable
--- memory.
+-- memory. A handle that names no entity answers no value, as in ReadField.
 function modlock.readModifierField(entity: number, modifier: string, className: string, field: string, type: FieldType): FieldValue?
 	local response = call("ReadModifierField", "ReadModifierFieldRequest", { entity = entity, modifier = modifier, className = className, field = field, type = type }, "FieldResponse")
 	if response == nil then
 		return nil
 	end
-	return response.value
+	return fieldRead(type, response.value)
 end
 
 -- writeField updates a schema field on a live entity and networks the
@@ -6936,7 +6948,8 @@ end
 
 -- readFieldList reads a field that holds a list, such as the m_vecBannedHeroes
 -- of CCitadelGameRules. The type is the type of one element: a number, a
--- handle, a boolean or a vector. A list of structures cannot be read.
+-- handle, a boolean or a vector. A list of structures cannot be read. A
+-- handle that names no entity keeps its place in the list as 4294967295.
 function modlock.readFieldList(entity: number, className: string, field: string, type: FieldType): { FieldValue }
 	local response = call("ReadFieldList", "ReadFieldRequest", { entity = entity, className = className, field = field, type = type }, "FieldListResponse")
 	if response == nil then

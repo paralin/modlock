@@ -1783,6 +1783,16 @@ def in_hud_frame(player: Player, on: bool) -> bool:
     return _draw(player)
 
 
+def over_shop(player: Player, on: bool) -> bool:
+    """over_shop keeps player's interface visible and clickable while the
+    player has the stock shop open, in a client that otherwise hides
+    interfaces under it. It covers the whole interface, so show only what
+    belongs beside the shop while follow_overlay reports "shop". The escape
+    menu and popups still hide it."""
+    _view(player).over_shop = on
+    return _draw(player)
+
+
 def ability_display(viewer: Player, rows: Sequence[AbilityRow] = ()) -> bool:
     """ability_display shows viewer each row's abilities in place of the ones
     the game shows for that player's hero: on the player's row of the game's
@@ -2070,6 +2080,8 @@ class _View:
     placement: PlacementHandler | None = None
     # hud_frame is true while the interface is drawn in the HUD's frame.
     hud_frame: bool = False
+    # over_shop is true while the interface stays up over the stock shop.
+    over_shop: bool = False
     # display is the abilities shown on Tab's rows and the ability bar.
     display: list[AbilityRow] = field(default_factory=list[AbilityRow])
     notices: list[_Notice] = field(default_factory=list[_Notice])
@@ -2222,6 +2234,7 @@ def _render(previous: _Screen | None, view: _View, display: list[dict[str, Any]]
             "follows_overlay": view.overlay is not None,
             "follows_placement": view.placement is not None,
             "frame": "hud" if view.hud_frame else "screen",
+            "over_shop": view.over_shop,
             "ability_display": display,
         }
     )

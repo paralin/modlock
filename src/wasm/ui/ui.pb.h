@@ -12479,6 +12479,7 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
     kFollowsOverlayFieldNumber = 49,
     kFollowsPlacementFieldNumber = 52,
     kFrameFieldNumber = 51,
+    kOverShopFieldNumber = 57,
     kTextEntryFieldNumber = 19,
     kSliderFieldNumber = 20,
     kToggleFieldNumber = 21,
@@ -13192,6 +13193,16 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
   void _internal_set_frame(::modlock::wasm::ui::Frame value);
 
   public:
+  // bool over_shop = 57;
+  void clear_over_shop() ;
+  bool over_shop() const;
+  void set_over_shop(bool value);
+
+  private:
+  bool _internal_over_shop() const;
+  void _internal_set_over_shop(bool value);
+
+  public:
   // .modlock.wasm.ui.TextEntry text_entry = 19;
   bool has_text_entry() const;
   private:
@@ -13300,7 +13311,7 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
   inline bool has_input() const;
   inline void clear_has_input();
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<5, 56,
+  static const ::google::protobuf::internal::TcParseTable<5, 57,
                                    19, 197,
                                    9>
       _table_;
@@ -13378,6 +13389,7 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
     bool follows_overlay_;
     bool follows_placement_;
     int frame_;
+    bool over_shop_;
     union InputUnion {
       constexpr InputUnion() : _constinit_{} {}
       ::google::protobuf::internal::ConstantInitialized _constinit_;
@@ -17371,6 +17383,31 @@ inline bool Node::_internal_follows_placement() const {
 inline void Node::_internal_set_follows_placement(bool value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.follows_placement_ = value;
+}
+
+// bool over_shop = 57;
+inline void Node::clear_over_shop() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.over_shop_ = false;
+  ClearHasBit(_impl_._has_bits_[1],
+                  0x00080000U);
+}
+inline bool Node::over_shop() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.over_shop)
+  return _internal_over_shop();
+}
+inline void Node::set_over_shop(bool value) {
+  _internal_set_over_shop(value);
+  SetHasBit(_impl_._has_bits_[1], 0x00080000U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.over_shop)
+}
+inline bool Node::_internal_over_shop() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.over_shop_;
+}
+inline void Node::_internal_set_over_shop(bool value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.over_shop_ = value;
 }
 
 // repeated .modlock.wasm.ui.Binding bindings = 54;

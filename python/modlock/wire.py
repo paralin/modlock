@@ -330,6 +330,6 @@ def encode(schema: Schema, name: str, value: Any) -> bytes:
         elif field.repeated:
             for item in v:
                 parts.append(_tag(field, kind) + _bytes(schema, field, item))
-        elif field.optional or not _zero(field, v):
+        elif field.optional or field.union is not None or not _zero(field, v):
             parts.append(_tag(field, kind) + _bytes(schema, field, v))
     return b"".join(parts)

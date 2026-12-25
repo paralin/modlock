@@ -449,7 +449,7 @@ function encode(schema: Schema, name: string, value: any): string
 			for _, item in v do
 				table.insert(parts, tag(field, kind) .. bytes(schema, field, item))
 			end
-		elseif field.optional or not (v == false or v == 0 or v == "" or field.enum and field.enum[v] == 0) then
+		elseif field.optional or field.union or not (v == false or v == 0 or v == "" or field.enum and field.enum[v] == 0) then
 			table.insert(parts, tag(field, kind) .. bytes(schema, field, v))
 		end
 	end

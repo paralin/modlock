@@ -126,7 +126,10 @@ func (w *luau) read(c *schema.Call) string {
 	}
 	value := "response" + w.index(c.Result)
 	if c.Result.Class != nil && len(c.Response.Fields) == 1 && c.Response.Fields[0].Class == nil {
-		return c.Result.Class.Name + ".new(" + value + ")"
+		value = c.Result.Class.Name + ".new(" + value + ")"
+	}
+	if c.ReadAs != nil {
+		value = fmt.Sprintf("fieldRead(%s, %s)", w.Name(c.ReadAs.Name()), value)
 	}
 	return value
 }

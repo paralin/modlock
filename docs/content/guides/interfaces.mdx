@@ -254,6 +254,16 @@ On a screen wider than 16:9, a player can keep the HUD in the middle 16:9, and t
 </div>
 
 <div className="api-entry">
+<span data-only="ts">`overShop`</span>
+<span data-only="luau">`ui.overShop`</span>
+<span data-only="python">`ui.over_shop`</span>
+<span data-only="go">`ui.OverShop`</span>
+
+Keep the interface visible and clickable while the player has the shop open. See [Keep a panel up over the shop](#keep-a-panel-up-over-the-shop).
+
+</div>
+
+<div className="api-entry">
 <span data-only="ts">`abilityDisplay`</span>
 <span data-only="luau">`ui.abilityDisplay`</span>
 <span data-only="python">`ui.ability_display`</span>
@@ -381,6 +391,24 @@ at least one mod follows them.
 followOverlay(player, (player, overlay) => {
   if (overlay === 'none') resumeRound(player)
   else pauseRound(player)
+})
+```
+
+### Keep a panel up over the shop
+
+A client can hide mods' interfaces while the shop is open, so that they don't
+cover it. If your mod adds a panel that belongs beside the shop, call
+`overShop(player, true)` to keep your interface visible and clickable there. The
+escape menu and popups can still hide it.
+
+`overShop` applies to everything your mod shows that player. Use it with
+`followOverlay` to show only the shop panel while the shop is open:
+
+```ts
+overShop(player, true)
+followOverlay(player, (player, overlay) => {
+  if (overlay === 'shop') showShopPanel(player)
+  else showHud(player)
 })
 ```
 

@@ -39,6 +39,8 @@ type view struct {
 	placement func(p mod.Player, placement Placement)
 	// hudFrame is true while the interface is drawn in the HUD's frame.
 	hudFrame bool
+	// overShop is true while the interface stays up over the stock shop.
+	overShop bool
 	// display is the abilities shown on Tab's rows and the ability bar.
 	display []AbilityRow
 	// notices are the toasts showing, oldest first.

@@ -1694,14 +1694,16 @@ func HideCues(rules []*CueRule) error {
 // citadel_gamerules entity reads. The parts of an entity's model that its
 // body component holds read through the entity too: CGameSceneNode, and for
 // a model entity CSkeletonInstance and CModelState, such as the uint64
-// m_MeshGroupMask of CModelState that chooses which mesh groups draw.
+// m_MeshGroupMask of CModelState that chooses which mesh groups draw. The
+// libraries answer no value for a handle that names no entity, which the
+// host sends as 4294967295.
 func ReadField(entity uint32, className, field string, kind FieldType) (any, error) {
 	request := &fieldspb.ReadFieldRequest{Entity: entity, ClassName: className, Field: field, Type: kind}
 	response := &fieldspb.FieldResponse{}
 	if err := invoke("ReadField", request, response); err != nil {
 		return nil, err
 	}
-	return fromFieldValue(response.GetValue()), nil
+	return fieldRead(kind, fromFieldValue(response.GetValue())), nil
 }
 
 // ReadModifierField reads one schema field of a modifier the entity holds,
@@ -1709,14 +1711,14 @@ func ReadField(entity uint32, className, field string, kind FieldType) (any, err
 // pawn holding modifier_citadel_orbit_camera. The answer holds no value
 // while the entity lacks the modifier. The host cannot check the modifier's
 // class, so a wrong class reads the wrong bytes, though never past readable
-// memory.
+// memory. A handle that names no entity answers no value, as in ReadField.
 func ReadModifierField(entity uint32, modifier, className, field string, kind FieldType) (any, error) {
 	request := &fieldspb.ReadModifierFieldRequest{Entity: entity, Modifier: modifier, ClassName: className, Field: field, Type: kind}
 	response := &fieldspb.FieldResponse{}
 	if err := invoke("ReadModifierField", request, response); err != nil {
 		return nil, err
 	}
-	return fromFieldValue(response.GetValue()), nil
+	return fieldRead(kind, fromFieldValue(response.GetValue())), nil
 }
 
 // WriteField updates a schema field on a live entity and networks the
@@ -1740,7 +1742,8 @@ func WriteField(entity uint32, className, field string, kind FieldType, value an
 
 // ReadFieldList reads a field that holds a list, such as the m_vecBannedHeroes
 // of CCitadelGameRules. The type is the type of one element: a number, a
-// handle, a boolean or a vector. A list of structures cannot be read.
+// handle, a boolean or a vector. A list of structures cannot be read. A
+// handle that names no entity keeps its place in the list as 4294967295.
 func ReadFieldList(entity uint32, className, field string, kind FieldType) ([]any, error) {
 	request := &fieldspb.ReadFieldRequest{Entity: entity, ClassName: className, Field: field, Type: kind}
 	response := &fieldspb.FieldListResponse{}

@@ -176,6 +176,7 @@ export class AddonLayouts implements Layouts {
 interface Mod {
   readonly generation: bigint
   readonly frame: Frame
+  readonly overShop: boolean
   readonly followsPlacement: boolean
   /** addon is the content addon the tree names, or ''. */
   readonly addon: string
@@ -237,6 +238,8 @@ export class Drawing {
   private last: Screen | null = null
   /** hud is the panel that fills the HUD's frame, once a mod asks for it. */
   private hud: Panel | null = null
+  /** overHud is the HUD frame inside overShop when a separate layer is given. */
+  private overHud: Panel | null = null
   /** gated holds the parts that hide in chat or show while a player speaks. */
   private gated: Held[] = []
   private chatBox: Panel | null = null
@@ -252,6 +255,7 @@ export class Drawing {
     private readonly change?: Change,
     private readonly menuHost?: MenuHost,
     window?: Window,
+    private readonly overShop?: Panel,
   ) {
     // Every part that waits for time shares one agenda.
     const schedule = panorama.Schedule?.bind(panorama)
@@ -367,11 +371,15 @@ export class Drawing {
   }
 
   /** hudFrame returns the panel that fills the HUD's frame, making it once. */
-  private hudFrame(): Panel {
-    // A frame the game deleted with the HUD is made again.
-    if (this.hud?.IsValid()) return this.hud
-    const hud = this.panorama.CreatePanel('Panel', this.parent, 'ModlockHud')
-    this.hud = hud
+  private hudFrame(over = false): Panel {
+    // Reuse a valid frame, or create one under the over-shop layer when active.
+    const base = over && this.overShop ? this.overShop : this.parent
+    const useOver = base === this.overShop
+    const existing = useOver ? this.overHud : this.hud
+    if (existing?.IsValid()) return existing
+    const hud = this.panorama.CreatePanel('Panel', base, 'ModlockHud')
+    if (useOver) this.overHud = hud
+    else this.hud = hud
 
     // It passes clicks through and fills the screen. The game's HUD sheet sizes
     // its clamp_width, so the frame narrows to the middle 1920 layout units
@@ -406,6 +414,7 @@ export class Drawing {
     const state: Mod = {
       generation: tree.generation ?? 0n,
       frame: root.frame ?? Frame.SCREEN,
+      overShop: !!root.overShop,
       followsPlacement: !!root.followsPlacement,
       addon: tree.addon ?? '',
       routes,
@@ -414,7 +423,9 @@ export class Drawing {
     this.mods.set(mod, state)
     if (
       old &&
-      (old.generation !== state.generation || old.frame !== state.frame)
+      (old.generation !== state.generation ||
+        old.frame !== state.frame ||
+        old.overShop !== state.overShop)
     ) {
       this.panels.clear([mod])
     }
@@ -430,7 +441,9 @@ export class Drawing {
       links: this.linksOf(mod),
       seen: new Set(),
     }
-    const parent = state.frame === Frame.HUD ? this.hudFrame() : this.parent
+    const base = state.overShop && this.overShop ? this.overShop : this.parent
+    const parent =
+      state.frame === Frame.HUD ? this.hudFrame(state.overShop) : base
     this.drawNode(draw, '', root, null, parent, undefined)
     this.measureLists(draw)
 
@@ -1161,6 +1174,7 @@ export function createDrawing(
   report: (report: DrawingReport) => void,
   layouts?: Layouts,
   menuHost?: MenuHost,
+  overShop?: Panel,
 ): Drawing {
   return new Drawing(
     panorama,
@@ -1177,6 +1191,7 @@ export function createDrawing(
     menuHost,
     (mod, node, first, count, focus) =>
       report({ case: 'window', value: { mod, node, first, count, focus } }),
+    overShop,
   )
 }
 

@@ -309,6 +309,17 @@ export function inHudFrame(player: Player, on: boolean): boolean {
   return update(player, { hudFrame: on })
 }
 
+/**
+ * overShop keeps player's interface visible and clickable while the player
+ * has the stock shop open, in a client that otherwise hides interfaces under
+ * it. It covers the whole interface, so show only what belongs beside the
+ * shop while followOverlay reports 'shop'. The escape menu and popups still
+ * hide it.
+ */
+export function overShop(player: Player, on: boolean): boolean {
+  return update(player, { overShop: on })
+}
+
 /** placed runs the handler of the mod that follows a player's placement. */
 export function placed(event: UiPlacementEvent): void {
   const { player, screen, hud, measured } = event
@@ -682,6 +693,8 @@ interface View {
   readonly placement: { readonly handler: PlacementHandler } | undefined
   /** hudFrame is true while the interface is drawn in the HUD's frame. */
   readonly hudFrame: boolean
+  /** overShop is true while the interface stays up over the stock shop. */
+  readonly overShop: boolean
   /** display is the abilities shown on Tab's rows and the ability bar. */
   readonly display: readonly AbilityRow[]
   notices: readonly Notice[]
@@ -745,6 +758,7 @@ function view(player: Player): View {
       overlay: undefined,
       placement: undefined,
       hudFrame: false,
+      overShop: false,
       display: [],
       notices: [],
     }
@@ -921,6 +935,7 @@ function compose(
     followsOverlay: current.overlay !== undefined,
     followsPlacement: current.placement !== undefined,
     frame: current.hudFrame ? Frame.HUD : Frame.SCREEN,
+    overShop: current.overShop,
     abilityDisplay: displayRows(player, current.display),
   }
 

@@ -1423,6 +1423,11 @@ type Node struct {
 	// screen's size, the HUD's frame and the bounds of each measured node: once
 	// when the root starts to follow, then each time one of them changes.
 	FollowsPlacement bool `protobuf:"varint,52,opt,name=follows_placement,json=followsPlacement,proto3" json:"followsPlacement,omitempty"`
+	// OverShop keeps the mod's interface visible and clickable while the
+	// player has the stock shop open, on the root only. A renderer that hides
+	// mod interfaces under the shop leaves this one showing; the escape menu
+	// and popups still hide it.
+	OverShop bool `protobuf:"varint,57,opt,name=over_shop,json=overShop,proto3" json:"overShop,omitempty"`
 	// Bindings set parts of a layout node's layout, which keeps the fonts, art
 	// and localized strings its author drew: each binding names a panel by its
 	// id within the layout, and the renderer sets only what the binding sets.
@@ -1821,6 +1826,13 @@ func (x *Node) GetFrame() Frame {
 func (x *Node) GetFollowsPlacement() bool {
 	if x != nil {
 		return x.FollowsPlacement
+	}
+	return false
+}
+
+func (x *Node) GetOverShop() bool {
+	if x != nil {
+		return x.OverShop
 	}
 	return false
 }
@@ -4845,6 +4857,7 @@ func (m *Node) CloneVT() *Node {
 	r.Measure = m.Measure
 	r.Frame = m.Frame
 	r.FollowsPlacement = m.FollowsPlacement
+	r.OverShop = m.OverShop
 	r.Children = protobuf_go_lite.CloneSlice(m.Children)
 	r.Style = protobuf_go_lite.CloneVTValue(m.Style)
 	r.HideHud = protobuf_go_lite.CloneSlice(m.HideHud)
@@ -6248,6 +6261,9 @@ func (this *Node) EqualVT(that *Node) bool {
 		return false
 	}
 	if !protobuf_go_lite.EqualVTSliceImplicit(this.Timelines, that.Timelines, func() *Timeline { return &Timeline{} }) {
+		return false
+	}
+	if this.OverShop != that.OverShop {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -9313,6 +9329,11 @@ func (x *Node) MarshalProtoJSON(s *json.MarshalState) {
 		}
 		s.WriteArrayEnd()
 	}
+	if x.OverShop || s.HasField("overShop") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("overShop")
+		s.WriteBool(x.OverShop)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -9659,6 +9680,9 @@ func (x *Node) UnmarshalProtoJSON(s *json.UnmarshalState) {
 				}
 				x.Timelines = append(x.Timelines, v)
 			})
+		case "over_shop", "overShop":
+			s.AddField("over_shop")
+			x.OverShop = s.ReadBool()
 		}
 	})
 }
@@ -13736,6 +13760,13 @@ func (m *Node) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		}
 		i -= size
 	}
+	if m.OverShop {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.OverShop)
+		i--
+		dAtA[i] = 0x3
+		i--
+		dAtA[i] = 0xc8
+	}
 	if len(m.Timelines) > 0 {
 		for iNdEx := len(m.Timelines) - 1; iNdEx >= 0; iNdEx-- {
 			size, err := m.Timelines[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
@@ -17583,6 +17614,7 @@ func (m *Node) SizeVT() (n int) {
 		l = e.SizeVT()
 		n += protobuf_go_lite.SizeMessage(2, l)
 	}
+	n += protobuf_go_lite.SizeBoolNonZero(2, m.OverShop)
 	n += len(m.unknownFields)
 	return n
 }
@@ -19075,6 +19107,10 @@ func (x *Node) MarshalProtoText() string {
 			}
 		}
 		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.OverShop != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "over_shop")
+		protobuf_go_lite.TextWriteBool(&sb, x.OverShop)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -21546,6 +21582,16 @@ func (m *Node) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 57:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field OverShop", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.OverShop = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
