@@ -24,13 +24,28 @@ path containing `{addon}`.
 | Layouts, scripts                      | `content/layout/`, `content/scripts/`, shaped like the game's `panorama/` | `file://{resources}/layout/{addon}/board.xml`      |
 | Style sheets                          | `content/styles/`                                                         | `file://{resources}/styles/{addon}/scoreboard.css` |
 | Images: `.png`, `.svg` or `.vtex_c`   | `content/images/`                                                         | `file://{images}/{addon}/mark.png`                 |
-| Compiled models, materials, particles | `content/models/`, `content/materials/`, `content/particles/`             | `models/{addon}/pawn.vmdl`                         |
+| Compiled models, particles            | `content/models/`, `content/particles/`                                   | `models/{addon}/pawn.vmdl`                         |
+| Compiled materials                    | `content/materials/`                                                      | `materials/ASSET-NAME/wall.vmat`                   |
+| Compiled shaders                      | `content/shaders/`                                                        | `ASSET-NAME_sky`                                   |
 | Compiled map archives for scene panels | `content/maps/` (`.vpk` archives)                                         | `scene-SLUG/board`                                 |
 
 For example, `content/layout/scoreboard.xml` builds to
 `build/panorama/layout/SLUG-DIGEST/scoreboard.vxml_c`, and a model under
-`content/models/` builds to `models/SLUG-DIGEST/`. The other kinds follow the
-same pattern.
+`content/models/` builds to `models/SLUG-DIGEST/`. Scripts, style sheets, images
+and particles follow the same pattern.
+
+A compiled material embeds the paths of the files it uses, so the names of
+materials and shaders do not change with the digest. They use the mod's asset
+name:
+
+- If the slug has a hyphen, the asset name is the slug. The materials of
+  `stone-arena` build to `materials/stone-arena/`.
+- If it has none, add `-assets`. The materials of `arena` build to
+  `materials/arena-assets/`, and its shader `sky_pc_50_ps.vcs` builds to
+  `shaders/vfx/arena-assets_sky_pc_50_ps.vcs`.
+- If the slug already ends in `-assets`, add `-assets` again.
+
+Compile your materials at that path, so that the paths inside them match.
 
 Code-only updates keep the addon name and paths. Clients can still use resources from the previous release.
 

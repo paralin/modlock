@@ -24,10 +24,11 @@ import (
 // mod's content addon, without the addon's name. A file at
 // content/<kind>/<path>, such as content/layout/inventory.xml, builds to
 // panorama/<kind>/<addon>/<path> in the built mod, and one in an asset kind,
-// such as content/models/pawn.vmdl_c, to models/<addon>/pawn.vmdl_c. A scene
-// panel's compiled map archive, content/maps/board.vpk, builds to
-// maps/scene-<slug>/board.vpk, which sits loose beside the addon archive on
-// the game's search path.
+// such as content/models/pawn.vmdl_c, to models/<addon>/pawn.vmdl_c. Materials
+// and shaders build under the mod's check.AssetName instead. A scene panel's
+// compiled map archive, content/maps/board.vpk, builds to
+// maps/scene-<slug>/board.vpk, which sits loose beside the addon archive on the
+// game's search path.
 const ContentDir = "content"
 
 // addonToken matches a path to one of the addon's own files, which a layout,

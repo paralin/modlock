@@ -249,3 +249,48 @@ func TestContentPathRoundTrip(t *testing.T) {
 		t.Error("ContentName accepted traversal path")
 	}
 }
+
+// TestContentPathPassesContentName verifies that a guest accepts every path the
+// build places content at, whether or not the mod's slug has a hyphen, and that
+// no two mods build the same path, even when one's slug is another's asset name.
+func TestContentPathPassesContentName(t *testing.T) {
+	// Place each kind of content for each shape of slug.
+	kinds := map[string]string{
+		"layout":    "hud.vxml_c",
+		"scripts":   "hud.vjs_c",
+		"styles":    "hud.vcss_c",
+		"images":    "mark.vtex_c",
+		"models":    "pawn.vmdl_c",
+		"materials": "stone/wall.vmat_c",
+		"particles": "spark.vpcf_c",
+		"shaders":   "sky_pc_50_ps.vcs",
+		"maps":      "board.vpk",
+	}
+	owners := make(map[string]string)
+	for _, slug := range []string{"arena", "a", "2048", "my-mod", "arena-assets", "arena-assets-assets", "assets", "arena-two"} {
+		addon := AddonName(slug, []byte{1, 2, 3, 4})
+		dist := fstest.MapFS{}
+		for kind, rest := range kinds {
+			place := ContentPath(kind, slug, addon, rest)
+			if _, err := ContentName(place); err != nil {
+				t.Errorf("ContentName refuses the %s of the mod %s: %v", kind, slug, err)
+			}
+			if other, taken := owners[place]; taken {
+				t.Errorf("the mods %s and %s both build %s", other, slug, place)
+			}
+			owners[place] = slug
+			dist[place] = &fstest.MapFile{Data: []byte("ok")}
+		}
+		if err := Content(dist, addon); err != nil {
+			t.Errorf("Content refuses the mod %s: %v", slug, err)
+		}
+	}
+
+	// A mod may not place files under a name without a hyphen, where the
+	// game's own lie.
+	for _, stock := range []string{"materials/arena/wall.vmat_c", "shaders/vfx/arena_sky_pc_50_ps.vcs"} {
+		if err := Content(fstest.MapFS{stock: {Data: []byte("bad")}}, "arena-01020304"); err == nil {
+			t.Errorf("Content accepts %s", stock)
+		}
+	}
+}
