@@ -9558,13 +9558,15 @@ Settings = TypedDict(
 # ARENA empties a map for a mode of its own: the server runs frames with no
 # one connected, which it otherwise skips, and no solo bot match, King of the
 # Hill, troopers, jungle camps or practice bots start, nor does a player
-# start on a zipline. A mode applies it with its own settings after it:
+# start on a zipline or get a free item from the Christmas Broker. A mode
+# applies it with its own settings after it:
 #
 #   console.apply({**console.ARENA, "citadel_allow_duplicate_heroes": True})
 ARENA: Settings = {
     "sv_hibernate_when_empty": False,
     "citadel_solo_bot_match": False,
     "citadel_koth_enabled": False,
+    "citadel_christmas_broker_enabled": False,
     "citadel_trooper_spawn_enabled": False,
     "citadel_neutral_spawn_enabled": False,
     "citadel_spawn_practice_bots": False,

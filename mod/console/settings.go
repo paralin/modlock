@@ -31,8 +31,9 @@ func Apply(settings ...Setting) []string {
 // Arena returns the settings that empty a map for a mode of its own. The
 // server runs frames with no one connected, which it otherwise skips, and no
 // solo bot match, King of the Hill, troopers, jungle camps or practice bots
-// start, nor does a player start on a zipline. A mode applies them before its
-// own settings, which may override them.
+// start, nor does a player start on a zipline or get a free item from the
+// Christmas Broker. A mode applies them before its own settings, which may
+// override them.
 //
 //	console.Apply(append(console.Arena(), console.CitadelAllowDuplicateHeroes.To(true))...)
 func Arena() []Setting {
@@ -40,6 +41,7 @@ func Arena() []Setting {
 		SvHibernateWhenEmpty.To(false),
 		CitadelSoloBotMatch.To(false),
 		CitadelKothEnabled.To(false),
+		CitadelChristmasBrokerEnabled.To(false),
 		CitadelTrooperSpawnEnabled.To(false),
 		CitadelNeutralSpawnEnabled.To(false),
 		CitadelSpawnPracticeBots.To(false),

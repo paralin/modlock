@@ -351,7 +351,8 @@ export function apply(settings: Settings): (keyof Variables)[] {
  * arena empties a map for a mode of its own: the server runs frames with no
  * one connected, which it otherwise skips, and no solo bot match, King of
  * the Hill, troopers, jungle camps or practice bots start, nor does a player
- * start on a zipline. A mode applies it with its own settings after it:
+ * start on a zipline or get a free item from the Christmas Broker. A mode
+ * applies it with its own settings after it:
  *
  *   apply({ ...arena, citadel_allow_duplicate_heroes: true })
  */
@@ -359,6 +360,7 @@ export const arena: Settings = {
   sv_hibernate_when_empty: false,
   citadel_solo_bot_match: false,
   citadel_koth_enabled: false,
+  citadel_christmas_broker_enabled: false,
   citadel_trooper_spawn_enabled: false,
   citadel_neutral_spawn_enabled: false,
   citadel_spawn_practice_bots: false,
