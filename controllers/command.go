@@ -2,6 +2,7 @@ package controllers
 
 import (
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -61,15 +62,7 @@ func (b *binder) fits(info *pb.ControllerInfo) bool {
 		}
 	}
 	for _, button := range b.binding.GetButtons() {
-		switch {
-		case !buttonValid(button):
-		case button.Raw != nil && button.GetRaw() >= info.GetButtons():
-			return false
-		case button.Gamepad != nil && !info.GetGamepad():
-			return false
-		case button.Threshold != nil && !axisFits(info, button.GetThreshold().Raw, button.GetThreshold().Gamepad):
-			return false
-		case button.Hat != nil && button.GetHat().GetHat() >= info.GetHats():
+		if !buttonFits(info, button) {
 			return false
 		}
 	}
@@ -99,32 +92,28 @@ func (b *binder) command(st *pb.ControllerState, at time.Time) *Command {
 
 	// Hold each button's bits while its input is held.
 	for i, button := range b.binding.GetButtons() {
-		if !buttonValid(button) {
+		source := sourceOf(button)
+		if source == sourceNone {
 			continue
 		}
 		cmd.Mask |= button.GetBits()
-		if b.pressed(i, button, st) {
+		if b.pressed(i, button, source, st) {
 			cmd.Buttons |= button.GetBits()
 		}
 	}
 	return cmd
 }
 
-// pressed reports whether button entry i is held in st, moving a
-// threshold's latch.
-func (b *binder) pressed(i int, button *pb.ButtonBinding, st *pb.ControllerState) bool {
-	switch {
-	case button.Raw != nil:
+// pressed reports whether button entry i, which reads source, is held in st,
+// moving a threshold's latch.
+func (b *binder) pressed(i int, button *pb.ButtonBinding, source buttonSource, st *pb.ControllerState) bool {
+	switch source {
+	case sourceRaw:
 		buttons := st.GetButtons()
 		return int(button.GetRaw()) < len(buttons) && buttons[button.GetRaw()]
-	case button.Gamepad != nil:
-		for _, held := range st.GetGamepad().GetHeld() {
-			if held == button.GetGamepad() {
-				return true
-			}
-		}
-		return false
-	case button.Hat != nil:
+	case sourceGamepad:
+		return slices.Contains(st.GetGamepad().GetHeld(), button.GetGamepad())
+	case sourceHat:
 		hats := st.GetHats()
 		hat := button.GetHat()
 		return int(hat.GetHat()) < len(hats) && hats[hat.GetHat()]&hat.GetMask() != 0
@@ -165,33 +154,81 @@ func (b *binder) axes() []*pb.AxisBinding {
 	return out
 }
 
-// buttonValid reports whether a button entry has exactly one valid source
-// and some bits, as the host checks before it sends one.
-func buttonValid(button *pb.ButtonBinding) bool {
-	// Count the sources set; exactly one must be, with some bits.
-	sources := 0
-	for _, set := range []bool{button.Raw != nil, button.Gamepad != nil, button.Threshold != nil, button.Hat != nil} {
+// buttonSource is the kind of input a button entry reads.
+type buttonSource uint8
+
+const (
+	// sourceNone is an entry the binder ignores.
+	sourceNone buttonSource = iota
+	// sourceRaw is a raw button.
+	sourceRaw
+	// sourceGamepad is a button of the gamepad layer.
+	sourceGamepad
+	// sourceThreshold is an axis past a threshold.
+	sourceThreshold
+	// sourceHat is a hat direction.
+	sourceHat
+)
+
+// sourceOf returns the kind of input a button entry reads, or sourceNone unless
+// the entry has exactly one valid source and some bits, as the host checks
+// before it sends one.
+func sourceOf(button *pb.ButtonBinding) buttonSource {
+	// Find the one source set. Each is an optional field, whose presence is what
+	// chooses it.
+	source := sourceNone
+	for kind, set := range [...]bool{
+		sourceRaw:       button.Raw != nil,
+		sourceGamepad:   button.Gamepad != nil,
+		sourceThreshold: button.Threshold != nil,
+		sourceHat:       button.Hat != nil,
+	} {
+		if set && source != sourceNone {
+			return sourceNone
+		}
 		if set {
-			sources++
+			source = buttonSource(kind)
 		}
 	}
-	if sources != 1 || button.GetBits() == 0 {
-		return false
-	}
 
-	// Check the chosen source itself.
-	switch {
-	case button.Gamepad != nil:
+	// Ignore an entry without bits, or whose source names no input.
+	if button.GetBits() == 0 || !sourceNamesInput(button, source) {
+		return sourceNone
+	}
+	return source
+}
+
+// sourceNamesInput reports whether the button entry's source, the only one
+// set, names an input a device may have.
+func sourceNamesInput(button *pb.ButtonBinding, source buttonSource) bool {
+	switch source {
+	case sourceGamepad:
 		_, named := pb.GamepadButton_name[int32(button.GetGamepad())]
 		return named && button.GetGamepad() != pb.GamepadButton_GAMEPAD_BUTTON_UNKNOWN
-	case button.Hat != nil:
+	case sourceHat:
 		return button.GetHat().GetMask()&hatDirections != 0
-	case button.Threshold != nil:
+	case sourceThreshold:
 		t := button.GetThreshold()
 		direction := t.GetDirection() == pb.ThresholdDirection_THRESHOLD_DIRECTION_ABOVE ||
 			t.GetDirection() == pb.ThresholdDirection_THRESHOLD_DIRECTION_BELOW
 		return direction && axisSourceValid(t.Raw, t.Gamepad) &&
 			!math.IsNaN(float64(t.GetThreshold())) && !math.IsNaN(float64(t.GetHysteresis()))
+	}
+	return true
+}
+
+// buttonFits reports whether the device info has the input the button entry
+// reads. Every device fits an entry the binder ignores.
+func buttonFits(info *pb.ControllerInfo, button *pb.ButtonBinding) bool {
+	switch sourceOf(button) {
+	case sourceRaw:
+		return button.GetRaw() < info.GetButtons()
+	case sourceGamepad:
+		return info.GetGamepad()
+	case sourceThreshold:
+		return axisFits(info, button.GetThreshold().Raw, button.GetThreshold().Gamepad)
+	case sourceHat:
+		return button.GetHat().GetHat() < info.GetHats()
 	}
 	return true
 }

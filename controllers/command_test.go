@@ -1,16 +1,12 @@
 package controllers
 
 import (
+	"math"
 	"testing"
 	"time"
 
 	pb "github.com/paralin/modlock/src/wasm/controllers"
 )
-
-// ptr returns a pointer to v, for the binding's optional fields.
-func ptr[T any](v T) *T {
-	return &v
-}
 
 // TestCommandMapsAxesAndButtons applies a radio's binding: raw channels to
 // the four command axes with one inverted, a switch channel read as arm, a
@@ -18,19 +14,19 @@ func ptr[T any](v T) *T {
 func TestCommandMapsAxesAndButtons(t *testing.T) {
 	binding := &pb.CommandBinding{
 		Axes: []*pb.AxisBinding{
-			{Axis: pb.CommandAxis_COMMAND_AXIS_FORWARD, Raw: ptr[uint32](0)},
-			{Axis: pb.CommandAxis_COMMAND_AXIS_LEFT, Raw: ptr[uint32](1), Invert: ptr(true)},
-			{Axis: pb.CommandAxis_COMMAND_AXIS_UP, Raw: ptr[uint32](2)},
-			{Axis: pb.CommandAxis_COMMAND_AXIS_ROLL, Raw: ptr[uint32](3)},
+			{Axis: pb.CommandAxis_COMMAND_AXIS_FORWARD, Raw: new(uint32(0))},
+			{Axis: pb.CommandAxis_COMMAND_AXIS_LEFT, Raw: new(uint32(1)), Invert: new(true)},
+			{Axis: pb.CommandAxis_COMMAND_AXIS_UP, Raw: new(uint32(2))},
+			{Axis: pb.CommandAxis_COMMAND_AXIS_ROLL, Raw: new(uint32(3))},
 			// A second entry for an axis is ignored.
-			{Axis: pb.CommandAxis_COMMAND_AXIS_ROLL, Raw: ptr[uint32](4)},
+			{Axis: pb.CommandAxis_COMMAND_AXIS_ROLL, Raw: new(uint32(4))},
 		},
 		Buttons: []*pb.ButtonBinding{
-			{Bits: 0x40, Threshold: &pb.AxisThreshold{Raw: ptr[uint32](5), Direction: pb.ThresholdDirection_THRESHOLD_DIRECTION_ABOVE, Threshold: 0.5, Hysteresis: ptr[float32](0.2)}},
-			{Bits: 0x1000, Raw: ptr[uint32](1)},
+			{Bits: 0x40, Threshold: &pb.AxisThreshold{Raw: new(uint32(5)), Direction: pb.ThresholdDirection_THRESHOLD_DIRECTION_ABOVE, Threshold: 0.5, Hysteresis: new(float32(0.2))}},
+			{Bits: 0x1000, Raw: new(uint32(1))},
 			{Bits: 0x8, Hat: &pb.HatPosition{Hat: 0, Mask: 1}},
 		},
-		Marker: ptr[uint64](1 << 41),
+		Marker: new(uint64(1 << 41)),
 	}
 	b := newBinder(binding)
 	radio := &pb.ControllerInfo{Axes: 8, Buttons: 2, Hats: 1}
@@ -56,6 +52,88 @@ func TestCommandMapsAxesAndButtons(t *testing.T) {
 	}
 }
 
+// TestSourceOf ignores an entry with no source or several, without bits, or
+// whose source names no input.
+func TestSourceOf(t *testing.T) {
+	above := pb.ThresholdDirection_THRESHOLD_DIRECTION_ABOVE
+	nan := float32(math.NaN())
+	for name, test := range map[string]struct {
+		button *pb.ButtonBinding
+		want   buttonSource
+	}{
+		"raw":               {&pb.ButtonBinding{Bits: 1, Raw: new(uint32(0))}, sourceRaw},
+		"gamepad":           {&pb.ButtonBinding{Bits: 1, Gamepad: new(pb.GamepadButton_GAMEPAD_BUTTON_SOUTH)}, sourceGamepad},
+		"threshold":         {&pb.ButtonBinding{Bits: 1, Threshold: &pb.AxisThreshold{Raw: new(uint32(0)), Direction: above}}, sourceThreshold},
+		"hat":               {&pb.ButtonBinding{Bits: 1, Hat: &pb.HatPosition{Mask: 1}}, sourceHat},
+		"no bits":           {&pb.ButtonBinding{Raw: new(uint32(0))}, sourceNone},
+		"no source":         {&pb.ButtonBinding{Bits: 1}, sourceNone},
+		"two sources":       {&pb.ButtonBinding{Bits: 1, Raw: new(uint32(0)), Hat: &pb.HatPosition{Mask: 1}}, sourceNone},
+		"an empty second":   {&pb.ButtonBinding{Bits: 1, Raw: new(uint32(0)), Hat: &pb.HatPosition{}}, sourceNone},
+		"unknown gamepad":   {&pb.ButtonBinding{Bits: 1, Gamepad: new(pb.GamepadButton_GAMEPAD_BUTTON_UNKNOWN)}, sourceNone},
+		"unnamed gamepad":   {&pb.ButtonBinding{Bits: 1, Gamepad: new(pb.GamepadButton(999))}, sourceNone},
+		"no hat direction":  {&pb.ButtonBinding{Bits: 1, Hat: &pb.HatPosition{Mask: 0x10}}, sourceNone},
+		"no threshold side": {&pb.ButtonBinding{Bits: 1, Threshold: &pb.AxisThreshold{Raw: new(uint32(0))}}, sourceNone},
+		"no threshold axis": {&pb.ButtonBinding{Bits: 1, Threshold: &pb.AxisThreshold{Direction: above}}, sourceNone},
+		"no threshold":      {&pb.ButtonBinding{Bits: 1, Threshold: &pb.AxisThreshold{Raw: new(uint32(0)), Direction: above, Threshold: nan}}, sourceNone},
+	} {
+		if got := sourceOf(test.button); got != test.want {
+			t.Errorf("%s reads source %d, want %d", name, got, test.want)
+		}
+	}
+}
+
+// TestBinderPicksADeviceWithEveryInput passes over a device that lacks the one
+// input a binding reads, and holds a button only while the device has it.
+func TestBinderPicksADeviceWithEveryInput(t *testing.T) {
+	// Name each input with a device that has it and a state that holds it.
+	leftX := new(pb.GamepadAxis_GAMEPAD_AXIS_LEFT_X)
+	above := pb.ThresholdDirection_THRESHOLD_DIRECTION_ABOVE
+	south := pb.GamepadButton_GAMEPAD_BUTTON_SOUTH
+	for name, test := range map[string]struct {
+		button *pb.ButtonBinding
+		has    *pb.ControllerInfo
+		held   *pb.ControllerState
+	}{
+		"raw":     {&pb.ButtonBinding{Bits: 1, Raw: new(uint32(2))}, &pb.ControllerInfo{Buttons: 3}, &pb.ControllerState{Buttons: []bool{false, false, true}}},
+		"hat":     {&pb.ButtonBinding{Bits: 1, Hat: &pb.HatPosition{Hat: 1, Mask: 4}}, &pb.ControllerInfo{Hats: 2}, &pb.ControllerState{Hats: []uint32{0, 6}}},
+		"gamepad": {&pb.ButtonBinding{Bits: 1, Gamepad: new(south)}, &pb.ControllerInfo{Gamepad: true}, &pb.ControllerState{Gamepad: &pb.Gamepad{Held: []pb.GamepadButton{south}}}},
+		"stick": {
+			&pb.ButtonBinding{Bits: 1, Threshold: &pb.AxisThreshold{Gamepad: leftX, Direction: above, Threshold: 0.5}},
+			&pb.ControllerInfo{Gamepad: true}, &pb.ControllerState{Gamepad: &pb.Gamepad{LeftX: 1}},
+		},
+		"axis": {
+			&pb.ButtonBinding{Bits: 1, Threshold: &pb.AxisThreshold{Raw: new(uint32(1)), Direction: above, Threshold: 0.5}},
+			&pb.ControllerInfo{Axes: 2}, &pb.ControllerState{Axes: []float32{0, 1}},
+		},
+	} {
+		// The empty device has nothing, and its state holds nothing.
+		b := newBinder(&pb.CommandBinding{Buttons: []*pb.ButtonBinding{test.button}})
+		if !b.picks(test.has) || b.picks(&pb.ControllerInfo{}) {
+			t.Errorf("a binding of a %s picks the wrong device", name)
+		}
+		if b.command(&pb.ControllerState{}, time.Time{}).Buttons != 0 || b.command(test.held, time.Time{}).Buttons != 1 {
+			t.Errorf("a bound %s is held wrongly", name)
+		}
+	}
+	if !newBinder(&pb.CommandBinding{Buttons: []*pb.ButtonBinding{{Bits: 1}}}).picks(&pb.ControllerInfo{}) {
+		t.Error("an entry the binder ignores keeps a device from being picked")
+	}
+}
+
+// TestReadAxis clamps what it reads, and rests where the state lacks the axis
+// or holds no number.
+func TestReadAxis(t *testing.T) {
+	st := &pb.ControllerState{Axes: []float32{2, -2, float32(math.NaN())}, Gamepad: &pb.Gamepad{RightTrigger: 0.5}}
+	for axis, want := range []float32{1, -1, 0, 0} {
+		if got := readAxis(st, new(uint32(axis)), nil); got != want {
+			t.Errorf("raw axis %d reads %v, want %v", axis, got, want)
+		}
+	}
+	if got := readAxis(st, nil, new(pb.GamepadAxis_GAMEPAD_AXIS_RIGHT_TRIGGER)); got != 0.5 {
+		t.Errorf("the right trigger reads %v, want 0.5", got)
+	}
+}
+
 // TestThresholdIgnoresNoise holds a switch channel at its threshold with
 // noise smaller than the hysteresis: the bit sets on the first crossing and
 // never toggles, and clears only once the switch moves away.
@@ -67,7 +145,7 @@ func TestThresholdIgnoresNoise(t *testing.T) {
 		}
 		b := newBinder(&pb.CommandBinding{Buttons: []*pb.ButtonBinding{{
 			Bits:      0x40,
-			Threshold: &pb.AxisThreshold{Raw: ptr[uint32](6), Direction: direction, Threshold: sign * 0.5, Hysteresis: ptr[float32](0.1)},
+			Threshold: &pb.AxisThreshold{Raw: new(uint32(6)), Direction: direction, Threshold: sign * 0.5, Hysteresis: new(float32(0.1))},
 		}}})
 		held := func(v float32) bool {
 			axes := make([]float32, 7)
@@ -108,8 +186,8 @@ func TestThresholdIgnoresNoise(t *testing.T) {
 // matching device.
 func TestCommandFollowsDevice(t *testing.T) {
 	binding := &pb.CommandBinding{
-		Guid: ptr("0300abcd"),
-		Axes: []*pb.AxisBinding{{Axis: pb.CommandAxis_COMMAND_AXIS_UP, Gamepad: ptr(pb.GamepadAxis_GAMEPAD_AXIS_LEFT_TRIGGER)}},
+		Guid: new("0300abcd"),
+		Axes: []*pb.AxisBinding{{Axis: pb.CommandAxis_COMMAND_AXIS_UP, Gamepad: new(pb.GamepadAxis_GAMEPAD_AXIS_LEFT_TRIGGER)}},
 	}
 	pad := func(id uint32, guid string, trigger float32) *device {
 		return &device{
