@@ -1185,7 +1185,8 @@ class Ability:
     # it.
     entity: int = 0
     # upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-    # its upgrades.
+    # its upgrades. An item's quality is stored here too; read it from
+    # enhanced and corrupted, since a game update can move its bits.
     upgrades: int = 0
     # charges is the charges the ability holds.
     charges: int = 0
@@ -1204,6 +1205,12 @@ class Ability:
     recharge_end: float = 0.0
     # imbues names the abilities an imbuing item strengthens.
     imbues: list[str] = dataclasses.field(default_factory=lambda: list[str]())
+    # enhanced is true for an enhanced item, as Street Brawl gives. It is false
+    # for an ability that is not an item.
+    enhanced: bool = False
+    # corrupted is true for a corrupted item, as the Broker sells. An item can
+    # be enhanced and corrupted at once, and a standard item is neither.
+    corrupted: bool = False
 
     @classmethod
     def of(cls, **fields: Any) -> Self:
@@ -1240,6 +1247,15 @@ class AbilityOptions:
     # keeps its end time (adjust with cooldown_end). Persists on this hero's
     # ability until the mod stops, the hero changes, or the ability is replaced.
     cooldown: float | None = None
+    # enhanced makes an item enhanced, or takes that away when false. The item
+    # keeps its other upgrades. The call fails for an ability that is not an
+    # item, and for an item the game has no enhanced version of.
+    enhanced: bool | None = None
+    # corrupted makes an item corrupted, with the bonuses and the penalty the
+    # game gives it this match, or takes that away when false. The call fails
+    # for an ability that is not an item, and for an item the game has no
+    # corrupted version of, such as most items of the first two tiers.
+    corrupted: bool | None = None
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -4003,7 +4019,8 @@ class Player:
 
     def set_ability(self, options: AbilityOptions) -> bool:
         """set_ability changes the upgrades, charges or timers of one of the hero's
-        abilities. An omitted option stays as it is.
+        abilities, or the quality of one of its items. An omitted option stays as
+        it is.
         """
         return _call("SetAbility", "AbilityOptions", _with(options, "player", self)) is not None
 
@@ -4023,6 +4040,16 @@ class Player:
         rejects—and fails without buying if the ability cannot be imbued.
         """
         return _call("BuyItem", "BuyItemRequest", {"player": self, "item": item, "imbue": imbue, "source": source}) is not None
+
+    def keep_item_quality(self, active: bool | None = None) -> bool:
+        """keep_item_quality keeps the quality of the player's items when the shop
+        builds them into a bigger one: an item bought with an enhanced or a
+        corrupted component is enhanced or corrupted too, where the game has that
+        version of it. Without this the game sells the bigger item standard. It
+        lasts through deaths and hero changes until it is released, the player
+        leaves or the mod stops.
+        """
+        return _call("KeepItemQuality", "KeepItemQualityRequest", {"player": self, "active": active}) is not None
 
     def train_ability(self, slot: int) -> bool:
         """train_ability trains or upgrades whatever ability the hero holds in a
@@ -4456,6 +4483,8 @@ _SCHEMA: wire.Schema = {
             wire.Field(10, "recharge_start", "float"),
             wire.Field(11, "recharge_end", "float"),
             wire.Field(12, "imbues", "string", repeated=True),
+            wire.Field(13, "enhanced", "bool"),
+            wire.Field(14, "corrupted", "bool"),
         ],
     ),
     "AbilityOptions": (
@@ -4469,6 +4498,8 @@ _SCHEMA: wire.Schema = {
             wire.Field(6, "recharge_end", "float", optional=True),
             wire.Field(7, "max_charges", "int32", optional=True),
             wire.Field(8, "cooldown", "float", optional=True),
+            wire.Field(9, "enhanced", "bool", optional=True),
+            wire.Field(10, "corrupted", "bool", optional=True),
         ],
     ),
     "GiveItemRequest": (
@@ -4486,6 +4517,13 @@ _SCHEMA: wire.Schema = {
             wire.Field(2, "item", "string"),
             wire.Field(3, "imbue", "uint32", optional=True),
             wire.Field(4, "source", "uint32", optional=True),
+        ],
+    ),
+    "KeepItemQualityRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "active", "bool", optional=True),
         ],
     ),
     "TrainAbilityRequest": (

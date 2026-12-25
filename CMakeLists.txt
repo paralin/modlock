@@ -135,8 +135,10 @@ add_library(modlock_sdk SHARED
   src/gameinterop/abilities/ability_modifier.cc
   src/gameinterop/abilities/ability_owner_guard.cc
   src/gameinterop/abilities/ability_slots.cc
+  src/gameinterop/abilities/item_quality.cc
   src/gameinterop/abilities/modifier_slots.cc
   src/gameinterop/abilities/modifier_states.cc
+  src/gameinterop/abilities/purchase_hook.cc
   src/gameinterop/combat/combat_event_decoders.cc
   src/gameinterop/combat/combat_events.cc
   src/gameinterop/combat/free_for_all_relations.cc
@@ -235,6 +237,7 @@ add_library(modlock_sdk SHARED
   src/wasm/game/game.cc
   src/wasm/game/game_services_voice.cc
   src/wasm/heroes/hero_abilities.cc
+  src/wasm/heroes/hero_item_quality.cc
   src/wasm/heroes/hero_builds.cc
   ${CMAKE_CURRENT_BINARY_DIR}/src/wasm/hero_builds_data.cc
   src/wasm/game/match.cc
@@ -650,6 +653,7 @@ if(BUILD_TESTING)
   add_executable(modlock_tests
     tests/gameinterop/abilities/ability_charge_limit_test.cc
     tests/gameinterop/abilities/ability_definitions_test.cc
+    tests/gameinterop/abilities/item_quality_test.cc
     tests/gameinterop/abilities/ability_input_hook_test.cc
     tests/gameinterop/abilities/ability_modifier_test.cc
     tests/host/callbacks_test.cc

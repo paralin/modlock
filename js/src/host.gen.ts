@@ -791,7 +791,8 @@ export interface Ability {
   readonly entity: number
   /**
    * upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-   * its upgrades.
+   * its upgrades. An item's quality is stored here too; read it from
+   * enhanced and corrupted, since a game update can move its bits.
    */
   readonly upgrades: number
   /** charges is the charges the ability holds. */
@@ -813,6 +814,16 @@ export interface Ability {
   readonly rechargeEnd: number
   /** imbues names the abilities an imbuing item strengthens. */
   readonly imbues: string[]
+  /**
+   * enhanced is true for an enhanced item, as Street Brawl gives. It is false
+   * for an ability that is not an item.
+   */
+  readonly enhanced: boolean
+  /**
+   * corrupted is true for a corrupted item, as the Broker sells. An item can
+   * be enhanced and corrupted at once, and a standard item is neither.
+   */
+  readonly corrupted: boolean
 }
 
 /** fromAbility decodes an Ability. */
@@ -830,6 +841,8 @@ function fromAbility(message: abilitiesPb.Ability): Ability {
     rechargeStart: message.rechargeStart ?? 0,
     rechargeEnd: message.rechargeEnd ?? 0,
     imbues: message.imbues ?? [],
+    enhanced: message.enhanced ?? false,
+    corrupted: message.corrupted ?? false,
   }
 }
 
@@ -875,6 +888,19 @@ export interface AbilityOptions {
    * ability until the mod stops, the hero changes, or the ability is replaced.
    */
   cooldown?: number
+  /**
+   * enhanced makes an item enhanced, or takes that away when false. The item
+   * keeps its other upgrades. The call fails for an ability that is not an
+   * item, and for an item the game has no enhanced version of.
+   */
+  enhanced?: boolean
+  /**
+   * corrupted makes an item corrupted, with the bonuses and the penalty the
+   * game gives it this match, or takes that away when false. The call fails
+   * for an ability that is not an item, and for an item the game has no
+   * corrupted version of, such as most items of the first two tiers.
+   */
+  corrupted?: boolean
 }
 
 /** toAbilityOptions encodes an AbilityOptions. */
@@ -887,6 +913,8 @@ function toAbilityOptions(value: AbilityOptions): abilitiesPb.AbilityOptions {
     rechargeEnd: value.rechargeEnd,
     maxCharges: value.maxCharges === undefined ? undefined : int32(value.maxCharges),
     cooldown: value.cooldown,
+    enhanced: value.enhanced,
+    corrupted: value.corrupted,
   }
 }
 
@@ -5178,7 +5206,8 @@ export class Player {
 
   /**
    * setAbility changes the upgrades, charges or timers of one of the hero's
-   * abilities. An omitted option stays as it is.
+   * abilities, or the quality of one of its items. An omitted option stays as
+   * it is.
    */
   setAbility(options: AbilityOptions): boolean {
     return call('SetAbility', abilitiesPb.AbilityOptions.toBinary({ player: this.slot, ...toAbilityOptions(options) })) !== undefined
@@ -5203,6 +5232,18 @@ export class Player {
    */
   buyItem(item: string, imbue?: number, source?: number): boolean {
     return call('BuyItem', abilitiesPb.BuyItemRequest.toBinary({ player: this.slot, item, imbue, source })) !== undefined
+  }
+
+  /**
+   * keepItemQuality keeps the quality of the player's items when the shop
+   * builds them into a bigger one: an item bought with an enhanced or a
+   * corrupted component is enhanced or corrupted too, where the game has that
+   * version of it. Without this the game sells the bigger item standard. It
+   * lasts through deaths and hero changes until it is released, the player
+   * leaves or the mod stops.
+   */
+  keepItemQuality(active?: boolean): boolean {
+    return call('KeepItemQuality', abilitiesPb.KeepItemQualityRequest.toBinary({ player: this.slot, active })) !== undefined
   }
 
   /**

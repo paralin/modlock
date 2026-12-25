@@ -305,7 +305,8 @@ service Host {
   }
 
   // SetAbility changes the upgrades, charges or timers of one of the hero's
-  // abilities. An omitted option stays as it is.
+  // abilities, or the quality of one of its items. An omitted option stays as
+  // it is.
   rpc SetAbility(modlock.wasm.abilities.AbilityOptions) returns (Empty);
 
   // GiveItem gives the hero an item, enabled and free. A hero that owns it
@@ -320,6 +321,14 @@ service Host {
   // abilities placed by ReplaceAbility, which buydependentitem normally
   // rejects—and fails without buying if the ability cannot be imbued.
   rpc BuyItem(modlock.wasm.abilities.BuyItemRequest) returns (Empty);
+
+  // KeepItemQuality keeps the quality of the player's items when the shop
+  // builds them into a bigger one: an item bought with an enhanced or a
+  // corrupted component is enhanced or corrupted too, where the game has that
+  // version of it. Without this the game sells the bigger item standard. It
+  // lasts through deaths and hero changes until it is released, the player
+  // leaves or the mod stops.
+  rpc KeepItemQuality(modlock.wasm.abilities.KeepItemQualityRequest) returns (Empty);
 
   // TrainAbility trains or upgrades whatever ability the hero holds in a
   // slot, 0 to 3, as the player holding the upgrade key and pressing the

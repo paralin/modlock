@@ -1530,6 +1530,7 @@ Buying costs souls. Grants bypass the shop.
 
 - `player.abilities(): Ability[]`
 - `player.setAbility(options: AbilityOptions): boolean`
+- `player.keepItemQuality(active?: boolean): boolean`
 - `player.replaceAbility(index: number, ability: string, keep?: boolean): boolean`
 - `player.refreshAbility(ability: string): boolean`
 - `player.giveModifier(modifier: string, seconds: number): boolean`
@@ -1541,6 +1542,7 @@ Buying costs souls. Grants bypass the shop.
 
 - `player:abilities(): { Ability }`
 - `player:setAbility(options: AbilityOptions): boolean`
+- `player:keepItemQuality(active: boolean?): boolean`
 - `player:replaceAbility(index: number, ability: string, keep: boolean?): boolean`
 - `player:refreshAbility(ability: string): boolean`
 - `player:giveModifier(modifier: string, seconds: number): boolean`
@@ -1552,6 +1554,7 @@ Buying costs souls. Grants bypass the shop.
 
 - `player.abilities() -> list[Ability]`
 - `player.set_ability(options: AbilityOptions) -> bool`
+- `player.keep_item_quality(active: bool | None = None) -> bool`
 - `player.replace_ability(index: int, ability: str, keep: bool | None = None) -> bool`
 - `player.refresh_ability(ability: str) -> bool`
 - `player.give_modifier(modifier: str, seconds: float) -> bool`
@@ -1563,6 +1566,7 @@ Buying costs souls. Grants bypass the shop.
 
 - `p.Abilities() ([]*Ability, error)`
 - `p.SetAbility(options *AbilityOptions) error`
+- `p.KeepItemQuality(active *bool) error`
 - `p.ReplaceAbility(index uint32, ability string, keep *bool) error`
 - `p.RefreshAbility(ability string) error`
 - `p.GiveModifier(modifier string, seconds float32) error`

@@ -84,13 +84,20 @@ std::expected<abilities::AbilitiesResponse, std::string> Heroes::Abilities(
     return std::unexpected(live.error());
   }
 
-  // Answer each ability's name, slot and timers.
+  // Answer each ability's name, slot and timers. A game without qualities has
+  // reported it, and its items read standard.
   abilities::AbilitiesResponse response;
+  const auto qualities = services_.Qualities();
   for (const auto& ability : live->abilities) {
     // Name the ability, its slot and its entity.
     auto* out = response.add_abilities();
     if (auto definition = live->definitions->Find(ability.subclass_id)) {
       out->set_name(definition->name);
+      if (qualities && definition->IsItem()) {
+        const auto quality = (*qualities)->Of(gameinterop::UpgradeBits(ability.upgrade_info));
+        out->set_enhanced(quality.enhanced);
+        out->set_corrupted(quality.corrupted);
+      }
     }
     out->set_slot(ability.slot);
     out->set_entity(ability.handle);
@@ -142,21 +149,16 @@ std::expected<void, std::string> Heroes::SetAbility(const abilities::AbilityOpti
     return std::unexpected(ability.error());
   }
 
-  // Apply the requested upgrades.
-  if (request.has_upgrades()) {
-    auto items = services_.Items();
-    if (!items) {
-      return std::unexpected(items.error());
+  // Apply the requested upgrades and quality at once.
+  if (request.has_upgrades() || request.has_enhanced() || request.has_corrupted()) {
+    const auto bits =
+        WithQuality(request, *ability,
+                    request.has_upgrades() ? request.upgrades()
+                                           : gameinterop::UpgradeBits(ability->upgrade_info));
+    if (!bits) {
+      return std::unexpected(bits.error());
     }
-    const gameinterop::AbilityUpgrade upgrade{
-        .subclass_id = ability->subclass_id,
-        .slot = ability->slot,
-        .upgrade_info = gameinterop::PackUpgradeInfo(
-            gameinterop::UpgradeLowWord(ability->upgrade_info), request.upgrades()),
-    };
-    if (auto applied = players_.Observer().ApplyAbilityUpgrades(
-            request.player(), std::span(&upgrade, 1), (*items)->set_bits);
-        !applied) {
+    if (auto applied = SetUpgrades(request.player(), *ability, *bits); !applied) {
       return applied;
     }
   }
