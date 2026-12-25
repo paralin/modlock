@@ -64,9 +64,6 @@ func (g *GameMaterials) read(name string) ([]byte, error) {
 	return nil, errors.Errorf("no %s", name)
 }
 
-// Known returns every material asked for so far.
-func (g *GameMaterials) Known() Table { return g.known }
-
 // Material returns the material named, or a gray one when it cannot be read.
 func (g *GameMaterials) Material(name string) *Material {
 	// Read each material once.

@@ -3915,7 +3915,13 @@ export type Player = {
 	-- startingSouls sets the souls the player's hero spawns with.
 	startingSouls: (self: Player, souls: number) -> boolean,
 	-- resetHero rebuilds the player's hero as it first spawned, without items,
-	-- ability upgrades, levels or ability points, holding souls.
+	-- ability upgrades, levels or ability points, holding souls. The game does
+	-- not count its starting gold, citadel_player_starting_gold, toward a level.
+	-- When souls is at least the starting gold, the hero gets the level of a
+	-- stock hero with that net worth. When it is less, souls count in full, and
+	-- the hero's net worth reads souls plus the starting gold. The game pays a
+	-- new hero its starting gold after the hero's first frame, on top of a reset
+	-- made in that frame, so reset a new hero only once it holds the gold.
 	resetHero: (self: Player, souls: number) -> boolean,
 	-- heal restores health to the player's hero, up to its maximum.
 	heal: (self: Player, amount: number) -> boolean,
@@ -4375,7 +4381,13 @@ function Player.startingSouls(self: Player, souls: number): boolean
 end
 
 -- resetHero rebuilds the player's hero as it first spawned, without items,
--- ability upgrades, levels or ability points, holding souls.
+-- ability upgrades, levels or ability points, holding souls. The game does
+-- not count its starting gold, citadel_player_starting_gold, toward a level.
+-- When souls is at least the starting gold, the hero gets the level of a
+-- stock hero with that net worth. When it is less, souls count in full, and
+-- the hero's net worth reads souls plus the starting gold. The game pays a
+-- new hero its starting gold after the hero's first frame, on top of a reset
+-- made in that frame, so reset a new hero only once it holds the gold.
 function Player.resetHero(self: Player, souls: number): boolean
 	return call("ResetHero", "ResetHeroRequest", { player = self, souls = souls }) ~= nil
 end

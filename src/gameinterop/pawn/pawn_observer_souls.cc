@@ -205,9 +205,19 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::ResetStartingSoul
     return std::unexpected("native hero reset changed pawn ownership");
   }
 
+  // The reset leaves the game's starting gold in the wallet. To find a level,
+  // the game subtracts that gold from the wallet plus the spent souls. Spending
+  // only the excess over souls would make that sum zero, which is level 1, so
+  // spend all of it and grant souls on top.
+  int64_t balance = (*sample->currencies)[kSouls];
+  if (balance > souls) {
+    Spend(modify, PawnForSlot(slot), kSouls, static_cast<int32_t>(balance));
+    balance = 0;
+  }
+
   // Bring the balance to the starting souls.
-  const int64_t delta = static_cast<int64_t>(souls) - (*sample->currencies)[kSouls];
-  if (delta < INT32_MIN || delta > INT32_MAX) {
+  const int64_t delta = souls - balance;
+  if (delta > INT32_MAX) {
     return std::unexpected("native starting currency adjustment exceeds integer range");
   }
 
