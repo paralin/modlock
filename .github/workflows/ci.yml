@@ -56,8 +56,9 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.16.0
-          # Each shard builds different files, so each keeps its own cache.
-          cache-key: scriptc-${{ matrix.shard }}
+          # scriptc compiles with its own LLVM and uses Zig only to link, so a
+          # Zig cache saves no time here.
+          use-cache: false
       - name: Install Bun dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       # The same test as bun run test:scriptc, limited to this shard's files.
