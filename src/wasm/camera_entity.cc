@@ -29,6 +29,11 @@ constexpr std::string_view kLeadName = "pre_intro_camera";
 // axes.
 constexpr uint32_t kAtControls = 0x40;
 
+// kGlideModel is the model that rides each camera, one of the game's own and
+// among its smallest, and kGlideScale makes it smaller than a pixel.
+constexpr std::string_view kGlideModel = "models/dev/zipline_cylinder.vmdl";
+constexpr float kGlideScale = 0.001F;
+
 // kDefaultFov is the field of view of a camera whose request gives none.
 constexpr float kDefaultFov = 90;
 
@@ -85,6 +90,48 @@ std::expected<uint32_t, std::string> Camera::CreateCamera(
     return std::unexpected(shown.error());
   }
   return created->entity();
+}
+
+std::expected<uint32_t, std::string> Camera::CreateGlide(
+    const players::EntityCameraRequest& request, uint32_t camera) {
+  // Place the model at the camera.
+  objects::ModelOptions options;
+  options.set_resource(std::string(kGlideModel));
+  *options.mutable_position() = request.position();
+  *options.mutable_facing() = request.facing();
+  options.set_scale(kGlideScale);
+  const auto model = world_.CreateModel(options);
+  if (!model) {
+    return std::unexpected(model.error());
+  }
+
+  // Send it to the camera's player alone, and let the camera carry it.
+  entities::ShowEntityOnlyToRequest audience;
+  audience.set_entity(model->object());
+  audience.add_players(request.player());
+  entities::FireInputRequest parent;
+  parent.set_entity(model->object());
+  parent.set_input("SetParent");
+  parent.mutable_value()->set_text("!activator");
+  parent.set_activator(camera);
+  const auto carried = [&]() -> std::expected<void, std::string> {
+    if (auto shown = world_.ShowEntityOnlyTo(audience); !shown) {
+      return shown;
+    }
+    if (auto parented = world_.FireInput(parent); !parented) {
+      return std::unexpected(parented.error());
+    }
+    return {};
+  }();
+
+  // One that does not ride the camera is of no use.
+  if (!carried) {
+    entities::EntityRequest removal;
+    removal.set_entity(model->object());
+    static_cast<void>(world_.RemoveEntity(removal));
+    return std::unexpected(carried.error());
+  }
+  return model->object();
 }
 
 std::expected<std::optional<uint32_t>, std::string> Camera::Hold(int32_t slot, uint32_t pawn) {
@@ -235,7 +282,7 @@ void Camera::Close(int32_t slot) {
 }
 
 void Camera::RemoveCameras(const EntityView& view) {
-  for (const auto handle : {std::optional(view.camera), view.lead}) {
+  for (const auto handle : {view.glide, std::optional(view.camera), view.lead}) {
     if (handle) {
       entities::EntityRequest removal;
       removal.set_entity(*handle);
@@ -269,6 +316,13 @@ std::expected<Camera::EntityView, std::string> Camera::CreateCameras(
     return std::unexpected(camera.error());
   }
   view.camera = *camera;
+
+  // A camera without the model still renders, in steps.
+  if (const auto glide = CreateGlide(request, *camera)) {
+    view.glide = *glide;
+  } else {
+    services_.Report("entity camera smoothness", glide.error());
+  }
   if (request.blend()) {
     return view;
   }
