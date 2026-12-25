@@ -154,7 +154,7 @@ const loader = new LayoutLoader(
  * the events nothing else handles. Called with a selector #id, it finds that
  * panel in context's subtree.
  */
-function layoutPanorama(context: DomPanel) {
+export function layoutPanorama(context: DomPanel) {
   const find = (selector: string) =>
     selector.startsWith('#')
       ? context.FindChildTraverse(selector.slice(1))
