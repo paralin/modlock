@@ -1,7 +1,7 @@
 package settings
 
 import (
-	"path/filepath"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -32,6 +32,16 @@ func TestValidate(t *testing.T) {
 		"no kind":     {func(s *settings.Setting) { s.Kind = settings.Setting_KIND_UNKNOWN }, "kind"},
 		"twice":       {func(s *settings.Setting) { s.Choices[1].Value = "corner" }, "twice"},
 		"bounds":      {func(s *settings.Setting) { s.Kind, s.Min, s.Max = settings.Setting_KIND_NUMBER, 2, 1 }, "min"},
+		"step":        {func(s *settings.Setting) { s.Kind, s.Max, s.Step = settings.Setting_KIND_NUMBER, 1, -1 }, "step"},
+		"switch":      {func(s *settings.Setting) { s.Kind = settings.Setting_KIND_SWITCH }, ""},
+		"no choices":  {func(s *settings.Setting) { s.Choices = nil }, "1 to 64 choices"},
+		"many choices": {func(s *settings.Setting) {
+			for i := range choiceLimit {
+				s.Choices = append(s.Choices, &settings.SettingChoice{Value: fmt.Sprint(i)})
+			}
+		}, "1 to 64 choices"},
+		"long choice label": {func(s *settings.Setting) { s.Choices[0].Label = strings.Repeat("a", labelLimit+1) }, "short label"},
+		"choice words":      {func(s *settings.Setting) { s.Choices[0].Value = "top left" }, "short word"},
 	} {
 		setting := layout()
 		test.edit(setting)
@@ -40,34 +50,87 @@ func TestValidate(t *testing.T) {
 			t.Errorf("%s: got %v, want %q", name, err, test.fail)
 		}
 	}
+
+	// A manifest names each setting once and bounds how many it declares.
 	if err := Validate(&wasm.Manifest{Settings: []*settings.Setting{layout(), layout()}}); err == nil {
 		t.Error("accepted a setting declared twice")
 	}
+	many := &wasm.Manifest{}
+	for i := range limit + 1 {
+		setting := layout()
+		setting.Key = fmt.Sprint("layout", i)
+		many.Settings = append(many.Settings, setting)
+	}
+	if err := Validate(many); err == nil || !strings.Contains(err.Error(), "more than 32 settings") {
+		t.Errorf("%d settings: got %v", limit+1, err)
+	}
 }
 
-// TestFile keeps values across opens.
-func TestFile(t *testing.T) {
-	// Store two values in turn.
-	path := filepath.Join(t.TempDir(), "settings.json")
-	file, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, value := range []string{"corner", "center"} {
-		if err := file.Store("hud", 7, "layout", value); err != nil {
-			t.Fatal(err)
+// TestCanonical checks which values each kind of setting accepts, and the text
+// it holds them as.
+func TestCanonical(t *testing.T) {
+	choice := &settings.Setting{Kind: settings.Setting_KIND_CHOICE, Choices: []*settings.SettingChoice{{Value: "corner"}}}
+	toggle := &settings.Setting{Kind: settings.Setting_KIND_SWITCH}
+	number := &settings.Setting{Kind: settings.Setting_KIND_NUMBER, Min: 0.5, Max: 2, Step: 0.1}
+	smooth := &settings.Setting{Kind: settings.Setting_KIND_NUMBER, Min: -1, Max: 1}
+	for _, test := range []struct {
+		setting *settings.Setting
+		value   string
+		want    string
+		ok      bool
+	}{
+		{choice, "corner", "corner", true},
+		{choice, "Corner", "", false},
+		{toggle, "true", "true", true},
+		{toggle, "1", "", false},
+		{number, "0.70", "0.7", true},
+		{number, "2e0", "2", true},
+		{number, "0.75", "", false},
+		{number, "0.4", "", false},
+		{number, "2.1", "", false},
+		{number, "NaN", "", false},
+		{number, "one", "", false},
+		{smooth, "0.123", "0.123", true},
+		{smooth, "Inf", "", false},
+		{&settings.Setting{}, "", "", false},
+	} {
+		got, ok := Canonical(test.setting, test.value)
+		if ok != test.ok || ok && got != test.want {
+			t.Errorf("%s %q: got %q, %v; want %q, %v", test.setting.GetKind(), test.value, got, ok, test.want, test.ok)
 		}
 	}
+}
 
-	// A new open reads the last value, for that player only.
-	reopened, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
+// TestDefault checks the value a player starts with: the declared one, or the
+// first choice, off or the lowest number.
+func TestDefault(t *testing.T) {
+	choices := []*settings.SettingChoice{{Value: "corner"}, {Value: "center"}}
+	for _, test := range []struct {
+		setting *settings.Setting
+		want    string
+	}{
+		{&settings.Setting{Kind: settings.Setting_KIND_CHOICE, Choices: choices, DefaultValue: "center"}, "center"},
+		{&settings.Setting{Kind: settings.Setting_KIND_CHOICE, Choices: choices}, "corner"},
+		{&settings.Setting{Kind: settings.Setting_KIND_CHOICE}, ""},
+		{&settings.Setting{Kind: settings.Setting_KIND_SWITCH, DefaultValue: "true"}, "true"},
+		{&settings.Setting{Kind: settings.Setting_KIND_SWITCH}, "false"},
+		{&settings.Setting{Kind: settings.Setting_KIND_NUMBER, Min: 1.5, Max: 3, DefaultValue: "2.0"}, "2"},
+		{&settings.Setting{Kind: settings.Setting_KIND_NUMBER, Min: 1.5, Max: 3}, "1.5"},
+		{&settings.Setting{}, ""},
+	} {
+		if got := Default(test.setting); got != test.want {
+			t.Errorf("%v starts at %q, want %q", test.setting, got, test.want)
+		}
 	}
-	if value, ok := reopened.Value("hud", 7, "layout"); value != "center" || !ok {
-		t.Fatalf("got %q, %v; want center", value, ok)
+}
+
+// TestFind finds a declared setting by its key alone.
+func TestFind(t *testing.T) {
+	manifest := &wasm.Manifest{Settings: []*settings.Setting{{Key: "layout"}, {Key: "size"}}}
+	if got := Find(manifest, "size"); got != manifest.GetSettings()[1] {
+		t.Errorf("found %v, want size", got)
 	}
-	if _, ok := reopened.Value("hud", 8, "layout"); ok {
-		t.Fatal("another player read the value")
+	if got := Find(manifest, "Size"); got != nil {
+		t.Errorf("found %v for a key the mod does not declare", got)
 	}
 }
