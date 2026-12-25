@@ -110,6 +110,20 @@ class MODLOCK_API WasmHostObserver {
   // belong to the build that made them.
   virtual void Called(std::string_view /*mod*/, const wasm::profile::CallProfile& /*calls*/) {}
 
+  // Commanded carries a line that mod sent to the server console, just before
+  // the line runs, so a host that runs one mod after another can read what the
+  // line is about to change and put it back once the mod ends.
+  // SplitConsoleLine finds the variables a line names. The engine runs the
+  // line after the call that sent it, so its change is not visible before then.
+  //
+  // Only a line that runs is reported: not one a mod may not run, nor one sent
+  // on a host without a game. A line sent before the server's first world is
+  // reported when that world starts and the line runs, even when mod has
+  // stopped by then. A line mod sends while it stops, as when an observer calls
+  // it from Halted, runs and is reported as any other. Once mod has stopped it
+  // sends no more.
+  virtual void Commanded(std::string_view /*mod*/, std::string_view /*line*/) {}
+
   // ControllersWanted notifies the controller whenever the set of players with
   // watched controllers changes, so it can relay subscriptions to those
   // clients.

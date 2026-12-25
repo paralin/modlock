@@ -8,7 +8,6 @@
 #include "modlock/gameinterop/console_variables.h"
 #include "modlock/gameinterop/player_selection.h"
 #include "modlock/wasm_console_lines.h"
-#include "wasm/console_lines.h"
 #include "wasm/game/game.h"
 
 namespace modlock::wasm {
@@ -62,44 +61,34 @@ std::expected<gameinterop::ClientConvarQueries*, std::string> GameServices::Conv
   return &**convar_queries_;
 }
 
-std::expected<void, std::string> GameServices::ServerCommand(std::string command) {
-  // Refuse a line that reaches outside the game.
-  if (auto refused = RefuseConsoleLine(command); !refused.empty()) {
-    return std::unexpected(std::move(refused));
-  }
+std::expected<void, std::string> GameServices::ServerCommand(std::string mod, std::string command) {
+  return console_.Send(std::move(mod), std::move(command));
+}
 
-  // Hold the line until the world starts.
-  if (!started_) {
-    pending_commands_.push_back(std::move(command));
-    return {};
-  }
-
+std::expected<ConsoleQueue::Run, std::string> GameServices::OpenConsole() {
   // Resolve the engine server that runs console lines.
   auto server = Server();
   if (!server) {
     return std::unexpected(server.error());
   }
 
-  // A command that sets a variable may name a development-only or
-  // cheat-protected one, and a cheat command runs only with cheats on; the
-  // console otherwise refuses both. A name finds a variable or a command, and
-  // the other call changes nothing. With cheats on, clients keep the command.
-  if (auto variables = gameinterop::ConsoleVariables::Resolve()) {
-    const auto cheats = variables->ReadBool("sv_cheats").value_or(false);
-    for (const auto& run : SplitConsoleLine(command)) {
-      const std::string name(run.name);
-      static_cast<void>(variables->AllowServerChanges(name.c_str()));
-      if (!cheats) {
-        static_cast<void>(variables->AllowServerRun(name.c_str()));
+  return [server = *server](const std::string& line) {
+    // A command that sets a variable may name a development-only or
+    // cheat-protected one, and a cheat command runs only with cheats on; the
+    // console otherwise refuses both. A name finds a variable or a command, and
+    // the other call changes nothing. With cheats on, clients keep the command.
+    if (auto variables = gameinterop::ConsoleVariables::Resolve()) {
+      const auto cheats = variables->ReadBool("sv_cheats").value_or(false);
+      for (const auto& run : SplitConsoleLine(line)) {
+        const std::string name(run.name);
+        static_cast<void>(variables->AllowServerChanges(name.c_str()));
+        if (!cheats) {
+          static_cast<void>(variables->AllowServerRun(name.c_str()));
+        }
       }
     }
-  }
-
-  // Run the line on the server console.
-  if (!(*server)->ServerCommand((command + '\n').c_str())) {
-    return std::unexpected("the server console is unavailable");
-  }
-  return {};
+    return server->ServerCommand((line + '\n').c_str());
+  };
 }
 
 void GameServices::Report(std::string_view source, std::string_view error) {
@@ -107,18 +96,14 @@ void GameServices::Report(std::string_view source, std::string_view error) {
 }
 
 void GameServices::WorldStarting() {
-  started_ = true;
-  auto pending = std::exchange(pending_commands_, {});
-  for (auto& command : pending) {
-    if (auto run = ServerCommand(std::move(command)); !run) {
-      Report("server command", run.error());
-    }
+  for (const auto& error : console_.Start()) {
+    Report("server command", error);
   }
 }
 
 void GameServices::WorldReady() {
   // Mods loaded after the world started never saw it start.
-  if (!started_) {
+  if (!console_.Started()) {
     WorldStarting();
   }
   world_ready_ = true;

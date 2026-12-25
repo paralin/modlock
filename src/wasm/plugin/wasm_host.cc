@@ -119,6 +119,11 @@ WasmHost::WasmHost(std::filesystem::path interpreters) : impl_(std::make_unique<
   impl_->game.Controllers().Listen([impl = impl_.get()](const auto& wants) {
     impl->Notify([&](WasmHostObserver& observer) { observer.ControllersWanted(wants); });
   });
+
+  // Report each console line a mod runs to them too.
+  impl_->game.OnCommanded([impl = impl_.get()](std::string_view mod, std::string_view line) {
+    impl->Notify([&](WasmHostObserver& observer) { observer.Commanded(mod, line); });
+  });
 }
 
 WasmHost::~WasmHost() = default;

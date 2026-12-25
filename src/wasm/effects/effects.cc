@@ -38,11 +38,12 @@ std::expected<gameinterop::engine::ScreenEffectState, std::string> ScreenState(
 
 }  // namespace
 
-Effects::Effects(GameServices& services, EngineHost* engine, Roster& players)
-    : services_(services), engine_(engine), players_(players) {}
+Effects::Effects(GameServices& services, EngineHost* engine, Roster& players,
+                 std::function<std::string()> mod)
+    : services_(services), engine_(engine), players_(players), mod_(std::move(mod)) {}
 
 std::expected<void, std::string> Effects::ServerCommand(const ServerCommandRequest& request) {
-  return services_.ServerCommand(request.command());
+  return services_.ServerCommand(mod_(), request.command());
 }
 
 std::expected<void, std::string> Effects::Chat(const effects::ChatRequest& request) {
