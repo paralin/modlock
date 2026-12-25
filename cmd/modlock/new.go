@@ -8,7 +8,7 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
-	"github.com/paralin/modlock/internal/prompt"
+	"github.com/paralin/modlock/internal/terminal/prompt"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"

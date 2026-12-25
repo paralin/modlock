@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/paralin/modlock/cli"
-	"github.com/paralin/modlock/internal/plaintext"
-	"github.com/paralin/modlock/internal/prompt"
+	"github.com/paralin/modlock/internal/terminal/plaintext"
+	"github.com/paralin/modlock/internal/terminal/prompt"
 )
 
 // Printer reports progress as text for a person or, with --json, as one

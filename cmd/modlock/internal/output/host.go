@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/paralin/modlock/cli"
-	"github.com/paralin/modlock/internal/plaintext"
+	"github.com/paralin/modlock/internal/terminal/plaintext"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm/profile"
 )

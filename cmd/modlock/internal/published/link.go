@@ -10,7 +10,7 @@ import (
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/account"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
-	"github.com/paralin/modlock/internal/plaintext"
+	"github.com/paralin/modlock/internal/terminal/plaintext"
 	"github.com/paralin/modlock/project"
 	modpublish "github.com/paralin/modlock/publish"
 	"github.com/pkg/errors"

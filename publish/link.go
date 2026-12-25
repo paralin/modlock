@@ -8,7 +8,7 @@ import (
 
 	"github.com/paralin/modlock/check"
 	"github.com/paralin/modlock/internal/fileretry"
-	"github.com/paralin/modlock/internal/plaintext"
+	"github.com/paralin/modlock/internal/terminal/plaintext"
 	"github.com/pkg/errors"
 )
 

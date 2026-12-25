@@ -1,6 +1,6 @@
 package publish
 
-import "github.com/paralin/modlock/internal/plaintext"
+import "github.com/paralin/modlock/internal/terminal/plaintext"
 
 // clean makes the event's text safe to print. Players and mods write it.
 func (e *PlaytestEvent) clean() {
