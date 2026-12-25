@@ -13,7 +13,10 @@ import { frames } from './registry.js'
  */
 const seated = new Map<number, { generation: number; want: Want }>()
 
-/** respawnDelay is the seconds a fallen hero waits, or undefined for the game's own time. */
+/**
+ * respawnDelay is the seconds a fallen hero waits, or undefined for the game's
+ * own time.
+ */
 let respawnDelay: number | undefined
 
 /** unseated is the want of a player the mod did not seat: only the respawn delay. */

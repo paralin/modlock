@@ -71,11 +71,21 @@ export type Press = (mod: string, node: string, action?: string) => void
 interface DrawnMod {
   readonly generation: bigint
   readonly frame: Frame
+  readonly overShop: boolean
   readonly followsPlacement: boolean
   readonly nodes: ReadonlyMap<string, Drawn>
 }
 
-/** Drawing keeps the panels of every mod's tree under one parent. */
+/** Layer is a full-screen panel that trees hang from, and the HUD's frame in it. */
+interface Layer {
+  readonly panel: Panel
+  readonly hud: HudFrame
+}
+
+/**
+ * Drawing keeps the panels of every mod's tree under one parent, or under two
+ * when the host gives another for the trees that stay up over the shop.
+ */
 export class Drawing {
   /** mods holds what the last draw drew of each mod. */
   private readonly mods = new Map<string, DrawnMod>()
@@ -95,16 +105,20 @@ export class Drawing {
   private readonly timelines: ModTimelines
   private readonly gates: Gates
   private readonly tree: TreeDrawer
-  private readonly hud: HudFrame
+  /** under holds the trees the host may hide while the shop is open. */
+  private readonly under: Layer
+  /** over holds the trees whose root asks to stay up over the shop. */
+  private readonly over: Layer
 
   constructor(
     private readonly panorama: Panorama,
-    private readonly parent: Panel,
+    parent: Panel,
     private readonly press: Press,
     layouts?: Layouts,
     private readonly change?: Change,
     menuHost?: MenuHost,
     window?: Window,
+    overShop?: Panel,
   ) {
     // The parts that only need the game or the panels as last drawn.
     this.painter = new Painter(panorama, (...at) => this.current(...at))
@@ -113,12 +127,17 @@ export class Drawing {
     this.menus = new Menus(panorama, menuHost)
     this.cues = new SoundCues(panorama)
     this.gates = new Gates(panorama, parent)
-    this.hud = new HudFrame(panorama, parent)
     this.clocks = new LabelClocks(
       panorama,
       (what, fn) => this.painter.attempt(what, fn),
       () => this.all(),
     )
+
+    // A host with one layer draws every interface in it.
+    this.under = { panel: parent, hud: new HudFrame(panorama, parent) }
+    this.over = overShop
+      ? { panel: overShop, hud: new HudFrame(panorama, overShop) }
+      : this.under
 
     // A list draws its screen again as it scrolls, and tells the mod which
     // row the player chose.
@@ -241,13 +260,14 @@ export class Drawing {
 
   /**
    * placement reads where the screen laid out each mod whose root follows
-   * placement, in layout units from the screen's top left. The HUD's frame is
-   * made only once a mod follows placement.
+   * placement, in layout units from the screen's top left. Both layers fill
+   * the screen, so one measures for both. The HUD's frame is made only once a
+   * mod follows placement.
    */
   placement(): Map<string, Measured> {
     return measureRoots(
-      this.parent,
-      () => this.hud.panel(),
+      this.under.panel,
+      () => this.under.hud.panel(),
       new Map(
         [...this.mods]
           .filter(([, drawn]) => drawn.followsPlacement)
@@ -287,13 +307,18 @@ export class Drawing {
 
     // A clear followed by a redraw can share one sampled screen. Its new
     // generation still replaces the previous layout and its script state.
-    // A root moved to another frame hangs from another panel, so it is
-    // drawn anew as for a new lifetime.
+    // A root moved to another frame or layer hangs from another panel, so it
+    // is drawn anew as for a new lifetime.
     const root = nodes.get('') ?? { id: '' }
     const generation = tree.generation ?? 0n
     const frame = root.frame ?? Frame.SCREEN
+    const overShop = !!root.overShop
+    const layer = overShop ? this.over : this.under
     const old = this.mods.get(mod)
-    const same = old?.generation === generation && old.frame === frame
+    const same =
+      old?.generation === generation &&
+      old.frame === frame &&
+      old.overShop === overShop
     if (old && !same) this.tree.clear([old.nodes])
 
     // Draw the nodes, reusing panels only within the same UI lifetime.
@@ -304,7 +329,7 @@ export class Drawing {
       drawn: new Map(),
     }
     this.tree.draw(pass, root, {
-      parent: frame === Frame.HUD ? this.hud.panel() : this.parent,
+      parent: frame === Frame.HUD ? layer.hud.panel() : layer.panel,
       region: tree.region,
     })
     this.rows.bind(mod, lists, pass.drawn)
@@ -315,6 +340,7 @@ export class Drawing {
     this.mods.set(mod, {
       generation,
       frame,
+      overShop,
       followsPlacement: !!root.followsPlacement,
       nodes: pass.drawn,
     })

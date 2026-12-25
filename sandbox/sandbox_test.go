@@ -2,7 +2,6 @@ package sandbox
 
 import (
 	"context"
-	"encoding/binary"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,23 +22,11 @@ import (
 
 // TestSandbox runs a Go mod that answers /hello: the stand-in player joins,
 // the command reaches the mod and its chat comes back as a message, an
-// unknown command and a press in a missing mod go unhandled, a layout press
-// the game could not carry is refused, and a reload restarts the mod, whose
-// new instance hears the player join again.
+// unknown command and a press in a missing mod go unhandled, and a reload
+// restarts the mod, whose new instance hears the player join again.
 func TestSandbox(t *testing.T) {
-	// Build the mod.
-	dist := t.TempDir()
-	cmd := exec.Command("go", "build", "-buildmode=c-shared", "-o", filepath.Join(dist, "mod.wasm"), "../check/testdata/hello")
-	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build the mod: %v\n%s", err, out)
-	}
-	manifest := `{"slug": "hello", "version": "0.1.0", "runtime": "RUNTIME_WASM", "entry": "mod.wasm"}`
-	if err := os.WriteFile(filepath.Join(dist, "mod.json"), []byte(manifest), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
 	// Start the sandbox, keeping each event as one line.
+	dist := buildHello(t)
 	var mu sync.Mutex
 	var events []string
 	messaged := make(chan struct{}, 1)
@@ -74,18 +61,6 @@ func TestSandbox(t *testing.T) {
 	if pressed, err := box.Press(ctx, "missing", 0, "button", "", ""); err != nil || pressed {
 		t.Fatalf("press in a missing mod: pressed %v, %v", pressed, err)
 	}
-
-	// A layout's press the game could not carry is refused before any mod.
-	for _, refused := range [][2]string{
-		{"buy now", ""},
-		{"", "{}"},
-		{"buy", string(make([]byte, 181))},
-		{"buy", "\xff"},
-	} {
-		if pressed, err := box.Press(ctx, "hello", 0, "card", refused[0], refused[1]); err == nil || pressed {
-			t.Fatalf("press %q %q: pressed %v, %v", refused[0], refused[1], pressed, err)
-		}
-	}
 	if err := box.Reload(ctx, dist); err != nil {
 		t.Fatal(err)
 	}
@@ -106,6 +81,46 @@ func TestSandbox(t *testing.T) {
 	}
 	if !slices.Equal(events, want) {
 		t.Fatalf("got events\n%q\nwant\n%q", events, want)
+	}
+}
+
+// buildHello builds the hello mod in a new directory and returns it.
+func buildHello(t *testing.T) string {
+	t.Helper()
+	dist := t.TempDir()
+	cmd := exec.Command("go", "build", "-buildmode=c-shared", "-o", filepath.Join(dist, "mod.wasm"), "../check/testdata/hello")
+	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build the mod: %v\n%s", err, out)
+	}
+	writeHelloManifest(t, dist, "")
+	return dist
+}
+
+// writeHelloManifest writes the hello mod's manifest to its build in dist,
+// with more after its last field.
+func writeHelloManifest(t *testing.T, dist, more string) {
+	t.Helper()
+	manifest := `{"slug": "hello", "version": "0.1.0", "runtime": "RUNTIME_WASM", "entry": "mod.wasm"` + more + `}`
+	if err := os.WriteFile(filepath.Join(dist, "mod.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestSandboxRefusesPress refuses a layout's press the game could not carry,
+// even for a mod that is not running.
+func TestSandboxRefusesPress(t *testing.T) {
+	box := Start(t.Context(), Config{Events: func(*control.HostEvent) {}})
+	defer box.Stop()
+	for _, refused := range [][2]string{
+		{"buy now", ""},
+		{"", "{}"},
+		{"buy", string(make([]byte, 181))},
+		{"buy", "\xff"},
+	} {
+		if pressed, err := box.Press(t.Context(), "hello", 0, "card", refused[0], refused[1]); err == nil || pressed {
+			t.Errorf("press %q %q: pressed %v, %v", refused[0], refused[1], pressed, err)
+		}
 	}
 }
 
@@ -267,95 +282,4 @@ func countPlaced(t *testing.T, box *Sandbox) (targets, bots int) {
 		t.Fatal(err)
 	}
 	return len(found.GetEntities()), len(seated.GetPlayers()) - 1
-}
-
-// trapMoment is when the mod writeTrapMod writes first traps.
-type trapMoment int
-
-const (
-	// onRequest traps on a command, a service call or the second report of the
-	// roster.
-	onRequest trapMoment = iota
-	// onFirstReport traps on the first report of the roster too.
-	onFirstReport
-	// onInitialize traps as the module initializes.
-	onInitialize
-)
-
-// writeTrapMod writes the build of a mod named trap, which traps at moment, and
-// returns its directory. The mod places an info_target and a bot when it
-// starts, or as its module initializes when it traps there.
-func writeTrapMod(t *testing.T, moment trapMoment) string {
-	// Encode the two calls that place them, one after the other in memory.
-	t.Helper()
-	target, _ := (&entities.EntityOptions{DesignerName: "info_target"}).MarshalVT()
-	bot, _ := (&players.BotOptions{Hero: &players.BotOptions_HeroId{HeroId: 1}}).MarshalVT()
-	createTarget, _ := (&wasm.Call{Method: "CreateEntity", Request: target}).MarshalVT()
-	addBot, _ := (&wasm.Call{Method: "AddBot", Request: bot}).MarshalVT()
-
-	// constant pushes an i32 below 8192, and place makes both calls.
-	const buffer = 1024
-	constant := func(v int) []byte { return []byte{0x41, byte(v&0x7f | 0x80), byte(v >> 7)} }
-	place := slices.Concat(
-		constant(0), constant(len(createTarget)), []byte{0x10, 0, 0x1a},
-		constant(len(createTarget)), constant(len(addBot)), []byte{0x10, 0, 0x1a},
-	)
-
-	// The byte after the calls says whether the mod heard of the roster.
-	heard := len(createTarget) + len(addBot)
-	calls := slices.Concat(createTarget, addBot, []byte{0})
-	if moment == onFirstReport {
-		calls[heard] = 1
-	}
-
-	// when runs body if the second letter of the event's method, which follows
-	// the message's tag and length and the first letter, is letter.
-	when := func(letter byte, body []byte) []byte {
-		return slices.Concat(constant(buffer+3), []byte{0x2d, 0, 0}, constant(int(letter)), []byte{0x46, 0x04, 0x40}, body, []byte{0x0b})
-	}
-	trap := []byte{0x00}
-	report := slices.Concat(
-		constant(heard), []byte{0x2d, 0, 0, 0x04, 0x40}, trap, []byte{0x0b},
-		constant(heard), constant(1), []byte{0x3a, 0, 0},
-	)
-	event := slices.Concat(
-		constant(buffer), []byte{0x20, 0, 0x10, 1}, // Read the event into buffer.
-		when('t', place),  // Start
-		when('l', report), // PlayersChanged
-		when('o', trap),   // Command
-		when('e', trap),   // Serve
-		[]byte{0x42, 0, 0x0b},
-	)
-	initialize := []byte{0x0b}
-	if moment == onInitialize {
-		initialize = slices.Concat(place, trap, initialize)
-	}
-
-	// Assemble the module; every section and body carries its length.
-	sized := func(parts ...[]byte) []byte {
-		body := slices.Concat(parts...)
-		return append(binary.AppendUvarint(nil, uint64(len(body))), body...)
-	}
-	section := func(id byte, parts ...[]byte) []byte { return append([]byte{id}, sized(parts...)...) }
-	name := func(text string) []byte { return sized([]byte(text)) }
-	module := slices.Concat(
-		[]byte("\x00asm\x01\x00\x00\x00"),
-		section(1, []byte{4, 0x60, 2, 0x7f, 0x7f, 1, 0x7f, 0x60, 2, 0x7f, 0x7f, 0, 0x60, 1, 0x7f, 1, 0x7e, 0x60, 0, 0}),
-		section(2, []byte{2}, name("modlock"), name("host_call"), []byte{0, 0}, name("modlock"), name("host_read"), []byte{0, 1}),
-		section(3, []byte{2, 2, 3}),
-		section(5, []byte{1, 0, 1}),
-		section(7, []byte{3}, name("memory"), []byte{2, 0}, name("modlock_event"), []byte{0, 2}, name("_initialize"), []byte{0, 3}),
-		section(10, []byte{2}, sized([]byte{0}, event), sized([]byte{0}, initialize)),
-		section(11, []byte{1, 0}, constant(0), []byte{0x0b}, sized(calls)),
-	)
-
-	// Write the build.
-	dir := t.TempDir()
-	manifest := `{"slug": "trap", "version": "0.1.0", "runtime": "RUNTIME_WASM", "entry": "mod.wasm"}`
-	for file, data := range map[string][]byte{"mod.json": []byte(manifest), "mod.wasm": module} {
-		if err := os.WriteFile(filepath.Join(dir, file), data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return dir
 }

@@ -17,8 +17,8 @@
 
 #include "host_app/control_link.h"
 #include "host_app/fixtures.h"
+#include "host_app/game_dump/world_dump.h"
 #include "host_app/score_connections.h"
-#include "host_app/world_dump.h"
 #include "modlock/engine_host.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/game_symbols.h"

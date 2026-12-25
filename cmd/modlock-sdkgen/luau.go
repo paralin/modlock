@@ -55,6 +55,15 @@ local function call(method: string, requestType: string, request: any, responseT
 	return wire.decode(schema, responseType, reply.response)
 end
 
+-- noEntity is what the host reads for a handle that names no entity.
+local noEntity = 0xffffffff
+
+-- fieldRead returns value, read as type, or nil for a handle that names no
+-- entity.
+local function fieldRead(type: string, value: any): any
+	return if type == "handle" and value == noEntity then nil else value
+end
+
 -- with returns a copy of options that holds value under name.
 local function with(options: any, name: string, value: any): any
 	local request = table.clone(options)
@@ -426,6 +435,9 @@ func (w *luauWriter) writeCall(c *call) {
 	value := "response" + luauIndex(lowerCamel(c.result.name))
 	if made := c.result.class; made != nil {
 		value = made.name + ".new(" + value + ")"
+	}
+	if c.readAs != nil {
+		value = fmt.Sprintf("fieldRead(%s, %s)", luauLocal(c.readAs.name), value)
 	}
 	fmt.Fprintf(&w.out, "\treturn %s\nend\n\n", value)
 }

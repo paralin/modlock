@@ -1,0 +1,174 @@
+// Contract tests for what a mod places in the world: the host's own World runs
+// over a fake game, and its calls make, move, hide and remove entities of each
+// kind.
+#include <chrono>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "gtest/gtest.h"
+#include "tests/wasm/world/world_fixture.h"
+
+namespace world_test {
+
+namespace {
+
+TEST_F(WorldTest, AnObjectsNumberIsItsEntityHandle) {
+  const auto model = Model();
+  const auto text = Text("one");
+  EXPECT_TRUE(Now().Live(model));
+  EXPECT_EQ(Now().Find(model).name, "prop_dynamic_override");
+  EXPECT_TRUE(Now().Live(text));
+  EXPECT_EQ(Now().Find(text).name, "point_worldtext");
+}
+
+TEST_F(WorldTest, MoveEntityKeepsEachKindsWay) {
+  // Turn one of each kind in place.
+  const std::vector<std::pair<uint32_t, std::string>> placed{
+      {Model(), "set"}, {Text("one"), "teleport"}, {Particle(), "teleport"}, {Unit(), "set"}};
+  for (const auto& [handle, way] : placed) {
+    const auto before = Now().Find(handle).position;
+    entities::MoveEntityRequest turn;
+    turn.set_entity(handle);
+    turn.mutable_facing()->set_yaw(30);
+    EXPECT_EQ(Ask("MoveEntity", turn), "");
+    EXPECT_EQ(Now().Find(handle).position, before);
+    EXPECT_EQ(Now().Find(handle).facing, (Vector{0, 30, 0}));
+    EXPECT_EQ(Now().Find(handle).moved, way);
+
+    // Place it without turning it, and give it a velocity.
+    entities::MoveEntityRequest place;
+    place.set_entity(handle);
+    place.mutable_position()->set_x(8);
+    place.mutable_velocity()->set_z(9);
+    EXPECT_EQ(Ask("MoveEntity", place), "");
+    EXPECT_EQ(Now().Find(handle).position, (Vector{8, 0, 0}));
+    EXPECT_EQ(Now().Find(handle).facing, (Vector{0, 30, 0}));
+    EXPECT_EQ(Now().Find(handle).velocity, (Vector{0, 0, 9}));
+
+    // Once it is gone there is nothing to move. A removed particle stays
+    // until its end cap has played.
+    EXPECT_EQ(Ask("RemoveEntity", Named(handle)), "");
+    services_->elapsed = std::chrono::seconds(3);
+    world_->Frame();
+    EXPECT_EQ(Ask("MoveEntity", place), "no live entity has that handle");
+  }
+}
+
+TEST_F(WorldTest, OnlyTheModsOwnEntitiesAreHiddenOrRemoved) {
+  // Any live entity moves, as a projectile or a hero does.
+  const auto hero = Game::Of(Game::Create(nullptr, "player", -1)).handle;
+  entities::MoveEntityRequest move;
+  move.set_entity(hero);
+  move.mutable_position()->set_x(8);
+  EXPECT_EQ(Ask("MoveEntity", move), "");
+  EXPECT_EQ(Now().Find(hero).position, (Vector{8, 0, 0}));
+
+  // Nothing else touches what the mod did not create.
+  const std::string refused = "the mod did not create the entity";
+  EXPECT_EQ(Ask("RemoveEntity", Named(hero)), refused);
+  EXPECT_EQ(Ask("SetEntityHidden", Hidden(hero, kBob, true)), refused);
+  EXPECT_EQ(Ask("ShowEntityOnlyTo", OnlyTo(hero, kAnn)), refused);
+  EXPECT_EQ(Ask("ShowEntityToAll", Named(hero)), refused);
+  EXPECT_TRUE(Now().Live(hero));
+  EXPECT_EQ(Receivers({hero}), Strings{"AB"});
+
+  // The object calls still take objects alone.
+  objects::ObjectRequest object;
+  object.set_object(Unit());
+  EXPECT_EQ(Ask("RemoveObject", object), "no object has that identifier");
+  EXPECT_TRUE(Now().Live(object.object()));
+}
+
+TEST_F(WorldTest, AHiddenEntityStaysHiddenWhileItRetires) {
+  // Hide a unit from Bob, then remove it.
+  const auto unit = Unit();
+  EXPECT_EQ(Ask("SetEntityHidden", Hidden(unit, kBob, true)), "");
+  EXPECT_EQ(Receivers({unit}), Strings{"A"});
+  EXPECT_EQ(Ask("RemoveEntity", Named(unit)), "");
+
+  // Until a frame finds it gone, its index stays kept from Bob alone.
+  EXPECT_EQ(Receivers({unit}), Strings{"A"});
+  world_->Frame();
+  EXPECT_EQ(Receivers({unit}), Strings{"AB"});
+}
+
+TEST_F(WorldTest, ALimitEndsWithItsEntityAndPlayer) {
+  // A unit the game removes takes its limit with it, so whatever takes its
+  // index next reaches everyone.
+  const auto unit = Unit();
+  EXPECT_EQ(Ask("SetEntityHidden", Hidden(unit, kBob, true)), "");
+  Game::Remove(Now().Find(unit).memory.data());
+  world_->Frame();
+  EXPECT_EQ(Receivers({unit}), Strings{"AB"});
+
+  // Whoever takes Bob's slot sees every entity but those shown only to him.
+  const auto hidden = Model();
+  const auto shown = Model();
+  EXPECT_EQ(Ask("SetEntityHidden", Hidden(hidden, kBob, true)), "");
+  EXPECT_EQ(Ask("ShowEntityOnlyTo", OnlyTo(shown, kBob)), "");
+  EXPECT_EQ(Receivers({hidden, shown}), (Strings{"A", "B"}));
+  world_->Leave(kBob);
+  EXPECT_EQ(Receivers({hidden, shown}), (Strings{"AB", "-"}));
+}
+
+TEST_F(WorldTest, HidingAModelHidesWhatIsParentedToIt) {
+  // Hang a trail on a model in a world that holds only objects.
+  const auto model = Model();
+  const auto trail = Particle(model);
+  EXPECT_EQ(Ask("SetEntityHidden", Hidden(model, kBob, true)), "");
+  EXPECT_EQ(Receivers({model, trail}), (Strings{"A", "A"}));
+}
+
+TEST_F(WorldTest, ATextKeepsItsNumberAndLimitsWhenItIsBuiltAgain) {
+  // Hide one text from Bob and show another only to him.
+  const auto hidden = Text("one");
+  const auto shown = Text("one");
+  EXPECT_EQ(Ask("SetEntityHidden", Hidden(hidden, kBob, true)), "");
+  EXPECT_EQ(Ask("ShowEntityOnlyTo", OnlyTo(shown, kBob)), "");
+
+  // One refuses its new words, and the game removed the other. Its index is
+  // free for anyone while it is gone.
+  Now().refuse_message = true;
+  Game::Remove(Now().Find(shown).memory.data());
+  world_->Frame();
+  EXPECT_EQ(Receivers({shown}), Strings{"AB"});
+
+  // Both come back as new entities with the limits they had.
+  std::vector<uint32_t> rebuilt;
+  for (const auto text : {hidden, shown}) {
+    objects::SetTextRequest words;
+    words.set_object(text);
+    words.set_text("two");
+    EXPECT_EQ(Ask("SetText", words), "");
+    EXPECT_FALSE(Now().Live(text));
+    rebuilt.push_back(Now().entities.back().handle);
+  }
+  world_->Frame();
+  EXPECT_EQ(Receivers(rebuilt), (Strings{"A", "B"}));
+
+  // The number still names it: Bob sees both, and both can go.
+  EXPECT_EQ(Ask("SetEntityHidden", Hidden(hidden, kBob, false)), "");
+  EXPECT_EQ(Ask("ShowEntityToAll", Named(shown)), "");
+  EXPECT_EQ(Receivers(rebuilt), (Strings{"AB", "AB"}));
+  for (const auto text : {hidden, shown}) {
+    entities::AliveResponse removed;
+    EXPECT_EQ(Ask("RemoveEntity", Named(text), &removed), "");
+    EXPECT_TRUE(removed.alive());
+  }
+  EXPECT_EQ(Now().Living(), 0U);
+}
+
+TEST_F(WorldTest, TheWorldsEndRemovesEveryKind) {
+  // End a world that holds an object and a unit.
+  Model();
+  Unit();
+  EXPECT_EQ(Now().Living(), 2U);
+  world_->WorldEnding();
+  EXPECT_EQ(Now().Living(), 0U);
+}
+
+}  // namespace
+
+}  // namespace world_test

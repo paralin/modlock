@@ -70,10 +70,14 @@ func (Problems) Error() string {
 
 // located is one error script reports.
 type located struct {
+	// Message says what is wrong.
 	Message string `json:"message"`
-	File    string `json:"file"`
-	Line    uint32 `json:"line"`
-	Column  uint32 `json:"column"`
+	// File is the source file, or empty for an error with no place.
+	File string `json:"file"`
+	// Line counts from one.
+	Line uint32 `json:"line"`
+	// Column counts from zero.
+	Column uint32 `json:"column"`
 }
 
 // Bundle bundles source and the library into one minified script for QuickJS
@@ -109,13 +113,15 @@ func Bundle(ctx context.Context, source Source, output io.Writer) (bundled, sour
 		return nil, nil, err
 	}
 
-	// Run it. It exits 2 for a script that does not bundle.
+	// Run it.
 	var stdout, stderr bytes.Buffer
 	bundle := exec.CommandContext(ctx, node, "--input-type=module-typescript", "--eval", script, string(options))
 	bundle.Dir = source.Dir
 	bundle.Stdout = &stdout
 	bundle.Stderr = &stderr
 	err = bundle.Run()
+
+	// It exits 2 for a script that does not bundle.
 	if err == nil {
 		sourceMap, _ = os.ReadFile(mapOut)
 		return stdout.Bytes(), sourceMap, nil

@@ -3,7 +3,8 @@
 
 import type { Player } from '../host.gen.js'
 import { motion, shades, sizes, sounds, tones } from '../theme.js'
-import type { Child, Style, UiElement } from '../ui-types.js'
+import type { Child, UiElement } from '../ui/element-types.js'
+import type { Style } from '../ui/style-types.js'
 import { element } from './text.js'
 
 /** ActionProps make a button in the game's menu look. */

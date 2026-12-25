@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 
 #include "modlock/export.h"
@@ -75,6 +76,8 @@ class MODLOCK_API EngineServer {
   void* instance_ = nullptr;
   // command_slot_ is ServerCommand's resolved dispatch table index.
   size_t command_slot_ = 0;
+  // globals_slot_ is GetServerGlobals' index, when it resolved.
+  std::optional<size_t> globals_slot_;
 };
 
 }  // namespace modlock::gameinterop

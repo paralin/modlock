@@ -1,5 +1,5 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, describe, expect, spyOn, test } from 'bun:test'
 
 import type { DomPanel } from './dom.js'
 
@@ -7,7 +7,7 @@ import type { DomPanel } from './dom.js'
 // keeps state for the page, such as its Escape listener, so this is the one
 // test file that registers a page and imports it. happy-dom has no
 // FontFaceSet; its fonts are always ready.
-GlobalRegistrator.register()
+GlobalRegistrator.register({ url: 'http://localhost/' })
 afterAll(() => GlobalRegistrator.unregister())
 Object.defineProperty(document, 'fonts', {
   value: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
@@ -358,4 +358,387 @@ test('a callback for the next frame waits for a paint', async () => {
     requestAnimationFrame(() => order.push('paint'))
   })
   expect(order).toEqual(['paint', 'callback'])
+})
+
+describe('style', () => {
+  // drawn returns the element of a panel whose style was set to each value in
+  // turn.
+  const drawn = (...patches: Record<string, string>[]) => {
+    const panel = new Panel('Panel', '')
+    for (const patch of patches) panel.applyStyle(patch)
+    return panel.element
+  }
+
+  test("a share of the parent's flow grows, and a plain size does not", () => {
+    const element = drawn({ width: 'fill-parent-flow( 1.5 )' })
+    expect(element.classList.contains('grow-width')).toBe(true)
+    expect(element.style.getPropertyValue('--grow')).toBe('1.5')
+    expect(element.style.width).toBe('')
+
+    const plain = drawn({ width: 'fill-parent-flow(1)' }, { width: '40px' })
+    expect(plain.classList.contains('grow-width')).toBe(false)
+    expect(plain.style.width).toBe('40px')
+    const grown = drawn({ width: '40px' }, { width: 'fill-parent-flow(1)' })
+    expect(grown.style.width).toBe('')
+    expect(drawn({ height: 'fit-children' }).style.height).toBe('')
+  })
+
+  test('an offset takes a panel out of the flow until it is cleared', () => {
+    const offset = { x: '5px', y: '7px' }
+    expect(drawn(offset).style).toMatchObject({
+      position: 'absolute',
+      left: '5px',
+      top: '7px',
+    })
+    expect(drawn(offset, { x: '' }).style.position).toBe('absolute')
+    expect(drawn(offset, { x: '', y: '' }).style.position).toBe('')
+
+    // One that ignores its parent's flow stays out of it.
+    const ignoring = drawn({ ignoreParentFlow: 'true', x: '5px' }, { x: '' })
+    expect(ignoring.style.position).toBe('absolute')
+  })
+
+  test('each axis has its own overflow', () => {
+    const axes = (value: string) => {
+      const { overflowX, overflowY } = drawn({ overflow: value }).style
+      return [overflowX, overflowY]
+    }
+    expect(axes('squish scroll')).toEqual(['hidden', 'auto'])
+    expect(axes('noclip')).toEqual(['visible', 'visible'])
+    expect(axes('')).toEqual(['', ''])
+  })
+
+  test("Panorama's own values become the browser's", () => {
+    const { style, dataset, classList } = drawn({
+      flowChildren: 'right-wrap',
+      horizontalAlign: 'center',
+      'font-weight': 'semi-bold',
+      textShadow: '1px 2px 3px 4.0 #000000',
+      transitionProperty: 'opacity, pre-transform-rotate2d',
+      visibility: 'collapse',
+      soundOut: 'Click',
+    })
+    expect(classList.contains('flow-right-wrap')).toBe(true)
+    expect(classList.contains('flow-none')).toBe(false)
+    expect(dataset.ha).toBe('center')
+    expect(style.fontWeight).toBe('600')
+    expect(style.textShadow).toBe('1px 2px 3px #000000')
+    expect(style.transitionProperty).toBe('opacity, rotate')
+    expect(style.display).toBe('none')
+    expect(style.cssText).not.toContain('sound')
+  })
+
+  test("a vertical percentage margin is of the parent's height", () => {
+    // The parent is 200 tall inside 10 of padding at its top.
+    document.body.replaceChildren()
+    const [parent, child] = [new Panel('Panel', ''), new Panel('Panel', '')]
+    parent.applyStyle({ height: '210px', padding: '10px 0px 0px 0px' })
+    const height = (value: number) =>
+      Object.defineProperty(parent.element, 'clientHeight', {
+        value,
+        configurable: true,
+      })
+    height(210)
+    child.SetParent(parent)
+    document.body.append(parent.element)
+    child.style.margin = '10% 5% 25% 0px'
+    const { style } = child.element
+    const sides = () => [
+      style.marginTop,
+      style.marginRight,
+      style.marginBottom,
+      style.marginLeft,
+    ]
+    expect(sides()).toEqual(['20px', '5%', '50px', '0px'])
+
+    // Setting one side keeps the other's percentage, of the height by then.
+    height(110)
+    child.style.marginTop = '3px'
+    expect(sides()).toEqual(['3px', '5%', '25px', '0px'])
+
+    // Under a height that follows its children the browser resolves it.
+    parent.style.height = 'fit-children'
+    child.style.marginBottom = '25%'
+    expect(style.marginBottom).toBe('25%')
+  })
+})
+
+test('a label fills its places from the nearest panel that has them', async () => {
+  const [root, card, label] = [
+    new Panel('Panel', 'root'),
+    new Panel('Panel', 'card'),
+    new Panel('Label', 'label'),
+  ]
+  card.SetParent(root)
+  label.SetParent(card)
+  label.text = '{s:name} has {d:souls}{s:unset}'
+  root.SetDialogVariable('name', 'Ana')
+  root.SetDialogVariableInt('souls', 12.9)
+
+  // The label waits for the task to set all of its variables.
+  expect(label.element.textContent).toBe('{s:name} has {d:souls}{s:unset}')
+  await settle()
+  expect(label.element.textContent).toBe('Ana has 12{s:unset}')
+
+  card.SetDialogVariable('name', '<b>Bo</b>')
+  await settle()
+  expect(label.element.textContent).toBe('<b>Bo</b> has 12{s:unset}')
+  label.html = true
+  expect(label.element.querySelector('b')?.textContent).toBe('Bo')
+
+  // A panel that was never given text keeps its children.
+  card.html = true
+  expect(card.Children()).toEqual([label])
+})
+
+describe('layouts', () => {
+  // serve answers the page's fetches from files for the length of a test, and
+  // counts them. A path the page asked for stays fetched, so each test serves
+  // its own.
+  const serve = async (
+    files: Record<string, string>,
+    run: (asked: string[]) => Promise<void>,
+  ) => {
+    const asked: string[] = []
+    const answer = (path: unknown) => {
+      asked.push(String(path))
+      const text = files[String(path)]
+      return Promise.resolve(
+        new Response(text ?? 'missing', { status: text ? 200 : 404 }),
+      )
+    }
+    const fetching = spyOn(globalThis, 'fetch').mockImplementation(
+      answer as typeof fetch,
+    )
+    try {
+      await run(asked)
+    } finally {
+      fetching.mockRestore()
+    }
+  }
+
+  // loaded lets the page fetch, build, run and style a layout.
+  const loaded = async () => {
+    for (let turn = 0; turn < 5; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+  }
+
+  // host puts a panel for a layout on the page.
+  const host = () => {
+    document.body.replaceChildren()
+    const panel = new Panel('Panel', 'host')
+    document.body.append(panel.element)
+    return panel
+  }
+
+  test('a layout describes its panel and builds the ones inside', async () => {
+    const board = `<root><Panel class="Board  Wide" style="width: 10px; opacity: 0.5;" hittest="false">
+      <Label id="title" text="Hi {s:name}"/>
+      <Panel id="inner"><Image id="face" heroid="6"/></Panel>
+    </Panel></root>`
+    await serve({ '/layout/a/board.xml': board }, async (asked) => {
+      // A width the drawing already gave the panel stays.
+      const panel = host()
+      panel.style.width = '99px'
+      panel.SetDialogVariable('name', 'Ana')
+      const path = 'file://{resources}/layout/a/board.xml'
+      expect(panel.BLoadLayout(path)).toBe(true)
+      await loaded()
+      expect(panel.layoutfile).toBe(path)
+      expect(panel.BHasClass('Board') && panel.BHasClass('Wide')).toBe(true)
+      expect([panel.style.width, panel.style.opacity]).toEqual(['99px', '0.5'])
+      expect(panel.hittest).toBe(false)
+      expect(panel.Children().map(({ id }) => id)).toEqual(['title', 'inner'])
+      expect(panel.FindChildTraverse('title')?.text).toBe('Hi Ana')
+      expect(panel.FindChildTraverse('face')?.heroid).toBe(6)
+
+      // A second panel shares the first one's fetch.
+      expect(host().BLoadLayout('/layout/a/board.xml')).toBe(true)
+      await loaded()
+      expect(asked).toEqual(['/layout/a/board.xml'])
+
+      // The page cannot read a path outside its layouts.
+      expect(host().BLoadLayout('file:///etc/board.xml')).toBe(false)
+    })
+  })
+
+  test("a layout's events run in its own scripts' scope", async () => {
+    const files = {
+      '/layout/b/votes.xml': `<root>
+        <scripts><include src="file://{resources}/scripts/b/votes.js"/></scripts>
+        <snippets><snippet name="row"><Panel class="Row" onactivate="vote('row')"/></snippet></snippets>
+        <Panel><Button id="yes" onactivate="vote('yes')"/></Panel>
+      </root>`,
+      '/scripts/b/votes.js': `
+        const cast = []
+        function vote(name) {
+          cast.push(name)
+          $.GetContextPanel().SetAttributeString('cast', cast.join())
+        }`,
+    }
+    await serve(files, async () => {
+      const panel = host()
+      panel.BLoadLayout('/layout/b/votes.xml')
+      await loaded()
+      click(panel.FindChildTraverse('yes')!)
+
+      // A snippet loaded below the layout votes through the same script.
+      const row = domPanorama.CreatePanel('Panel', panel, 'row')
+      expect(row.BLoadLayoutSnippet('row')).toBe(true)
+      expect(row.BLoadLayoutSnippet('none')).toBe(false)
+      expect(row.BHasClass('Row')).toBe(true)
+      click(row)
+      expect(panel.GetAttributeString('cast', '')).toBe('yes,row')
+    })
+  })
+
+  test('a sheet styles what its layout holds, under what code writes', async () => {
+    const files = {
+      '/layout/c/card.xml': `<root>
+        <styles><include src="file://{resources}/styles/c/card.css"/></styles>
+        <Panel><Label id="name" class="Name"/></Panel>
+      </root>`,
+      '/styles/c/card.css': `
+        #name { color: blue; }
+        .Name.Lit { opacity: 1; }
+        .Name { color: red; opacity: 0.4; }
+        .Name { opacity: 0.5; }
+        .Name:nonsense( { color: green; }`,
+    }
+    await serve(files, async () => {
+      const panel = host()
+      panel.BLoadLayout('/layout/c/card.xml')
+      await loaded()
+      const name = panel.FindChildTraverse('name')!
+      const { style } = name.element
+      expect([style.color, style.opacity]).toEqual(['blue', '0.5'])
+
+      // A class that comes and goes runs the cascade again.
+      name.AddClass('Lit')
+      await loaded()
+      expect(style.opacity).toBe('1')
+      name.RemoveClass('Lit')
+      await loaded()
+      expect(style.opacity).toBe('0.5')
+
+      // What code writes wins over the sheet's next value too, and clearing it
+      // gives that value back.
+      name.style.opacity = '0.7'
+      name.AddClass('Lit')
+      await loaded()
+      expect(style.opacity).toBe('0.7')
+      name.ClearPropertyFromCode('opacity')
+      expect(style.opacity).toBe('1')
+    })
+  })
+})
+
+test('one text tooltip moves to the panel that asks for it', async () => {
+  document.body.replaceChildren()
+  const top = new Panel('Panel', 'top')
+  const [first, second] = [new Panel('Panel', 'a'), new Panel('Panel', 'b')]
+  first.SetParent(top)
+  second.SetParent(top)
+  document.body.append(top.element)
+  const tooltips = () =>
+    top.Children().filter(({ paneltype }) => paneltype === 'TooltipBase')
+  const shown = () =>
+    tooltips()
+      .filter((each) => each.BHasClass('TooltipVisible'))
+      .map((each) => each.FindChildTraverse('TextLabel')?.text)
+
+  // A token shows with the values of the panel it is about.
+  first.SetDialogVariable('gold', '5')
+  domPanorama.DispatchEvent('UIShowTextTooltip', first, '#Costs {s:gold}')
+  expect(shown()).toEqual(['#Costs 5'])
+
+  // The next one, by its panel's id, takes the same tooltip over, and its
+  // style class goes with it.
+  domPanorama.DispatchEvent('UIShowTextTooltipStyled', 'b', 'Hi', 'Warn')
+  expect(tooltips()).toHaveLength(1)
+  expect(shown()).toEqual(['Hi'])
+  expect(tooltips()[0]?.BHasClass('Warn')).toBe(true)
+  domPanorama.DispatchEvent('UIShowTextTooltip', second, 7)
+  expect(tooltips()[0]?.BHasClass('Warn')).toBe(false)
+  expect(shown()).toEqual(['7'])
+
+  // A title tooltip is another one, and hiding it leaves the first up.
+  domPanorama.DispatchEvent('UIShowTitleTextTooltip', first, 'Title', 'Body')
+  expect(shown()).toEqual(['7', 'Body'])
+  domPanorama.DispatchEvent('UIHideTitleTextTooltip', first)
+  expect(shown()).toEqual(['7'])
+  domPanorama.DispatchEvent('UIHideTextTooltip', second)
+  expect(shown()).toEqual([])
+
+  // A tooltip leaves with the panel it is on now, not one it was on before.
+  const frames = () => new Promise((resolve) => setTimeout(resolve, 50))
+  domPanorama.DispatchEvent('UIShowTextTooltip', second, 'Bye')
+  first.DeleteAsync()
+  await frames()
+  expect(shown()).toEqual(['Bye'])
+  second.DeleteAsync()
+  await frames()
+  expect(shown()).toEqual([])
+})
+
+test('a drag follows the pointer that pressed, and is not also a click', async () => {
+  // A slot and a target on a page drawn at half the screen's size.
+  document.body.replaceChildren()
+  const top = new Panel('Panel', 'top')
+  const [slot, target] = [new Panel('Panel', 'slot'), new Panel('Panel', 'to')]
+  slot.SetParent(top)
+  target.SetParent(top)
+  document.body.append(top.element)
+  const size = { value: 1920 }
+  Object.defineProperty(top.element, 'offsetWidth', size)
+  top.element.getBoundingClientRect = () => new DOMRect(0, 0, 960, 540)
+  slot.element.getBoundingClientRect = () => new DOMRect(50, 20, 40, 40)
+
+  // The slot drags a panel of its own, and logs what it hears.
+  const ghost = new Panel('Panel', 'ghost')
+  ghost.SetParent(slot)
+  const log: string[] = []
+  slot.SetDraggable(true)
+  slot.SetPanelEvent('DragStart', (_, settings) => {
+    Object.assign(settings as object, { displayPanel: ghost })
+  })
+  slot.SetPanelEvent('DragEnd', () => void log.push('end'))
+  slot.SetPanelEvent('onactivate', () => void log.push('click'))
+  target.SetPanelEvent('DragDrop', () => void log.push('drop'))
+  const point = (kind: string, on: DomPanel, x: number, y: number, id = 1) => {
+    document.elementFromPoint = () => on.element
+    const init = { bubbles: true, cancelable: true, button: 0, pointerId: id }
+    on.element.dispatchEvent(
+      new PointerEvent(kind, { ...init, clientX: x, clientY: y }),
+    )
+  }
+
+  // A press that stays put is a click.
+  point('pointerdown', slot, 60, 30)
+  point('pointerup', slot, 60, 30)
+  click(slot)
+  expect(log.splice(0)).toEqual(['click'])
+
+  // One that moves lifts the display panel to the top, held where the press
+  // took hold of the slot, in the screen's own units. Another pointer does
+  // not move it.
+  point('pointerdown', slot, 60, 30)
+  point('pointermove', slot, 100, 80)
+  point('pointermove', slot, 300, 300, 2)
+  expect(ghost.GetParent()?.id).toBe('top')
+  expect([ghost.style.x, ghost.style.y]).toEqual(['180px', '140px'])
+  expect(domPanorama.MousePosition()).toEqual({ x: 300, y: 300 })
+  point('pointerup', target, 200, 80)
+  click(slot)
+  expect(log.splice(0)).toEqual(['drop', 'end'])
+
+  // Escape ends a drag with no drop, and the next click is a click again.
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  point('pointerdown', slot, 60, 30)
+  point('pointermove', target, 200, 80)
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  point('pointerup', target, 200, 80)
+  click(slot)
+  expect(log).toEqual(['end', 'click'])
 })

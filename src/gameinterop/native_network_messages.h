@@ -1,5 +1,7 @@
 #pragma once
 
+#include <google/protobuf/message_lite.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -53,11 +55,9 @@ inline constexpr int16_t kPingWheelMessageId = 312;
 inline constexpr int16_t kQuickResponseMessageId = 315;
 inline constexpr int16_t kAbilityPingMessageId = 331;
 
-// The net messages that query a client's console variable and carry its
-// answer: svc_GetCvarValue (CSVCMsg_GetCvarValue) and clc_RespondCvarValue
-// (CCLCMsg_RespondCvarValue).
+// svc_GetCvarValue (CSVCMsg_GetCvarValue), the net message that queries a
+// client's console variable. The client's answer is known by its class.
 inline constexpr int16_t kGetCvarValueMessageId = 58;
-inline constexpr int16_t kRespondCvarValueMessageId = 25;
 
 // net_SetConVar (CNETMsg_SetConVar) sets a client's replicated console
 // variables. A client accepts it for any variable flagged replicated,
@@ -82,6 +82,12 @@ struct EventSystem {
 // ResolveNetworkMessages and ResolveEventSystem find them in the running game.
 std::expected<void*, std::string> ResolveNetworkMessages();
 std::expected<EventSystem, std::string> ResolveEventSystem();
+
+// ParseFramed reads one message as the engine serializes it, a varint byte
+// count and then the protobuf, into message. It returns false when the count
+// is not exactly what follows it, or when serialized is empty or longer than
+// kMaxUserMessageSize.
+bool ParseFramed(std::span<const uint8_t> serialized, google::protobuf::MessageLite& message);
 
 // NetworkMessageIdOf reads the 32-bit message ID from a native serializer.
 inline int32_t NetworkMessageIdOf(const void* serializer) {

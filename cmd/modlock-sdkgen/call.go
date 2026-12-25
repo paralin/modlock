@@ -29,6 +29,9 @@ type call struct {
 	// whether it succeeded. A union response returns itself, through a
 	// result field without a name whose message is the response.
 	result *field
+	// readAs is the parameter that says how the host reads the schema field
+	// the call returns, or nil for a call that returns no such value.
+	readAs *param
 }
 
 // returnsResponse reports whether c returns its whole response, a union,
@@ -96,6 +99,13 @@ func (s *schema) calls() ([]*call, error) {
 			c.result = m.result(m.response.fields[0])
 		default:
 			return nil, fmt.Errorf("%s: a response holds at most one field or one oneof", m.name)
+		}
+		if f := c.result; f != nil && !f.repeated && f.message != nil && f.message.name == "FieldValue" {
+			for _, p := range c.params {
+				if p.field != nil && p.field.enum != nil && p.field.enum.name == "FieldType" {
+					c.readAs = p
+				}
+			}
 		}
 		calls = append(calls, c)
 	}

@@ -1,9 +1,9 @@
 // Camera curves: values over time for playCamera to send to a player's camera.
 // A curve is a list of spans played one after another. A span the game's lerp
 // can draw, straight or shaped by its bias and gain, plays as one lerp; any
-// other span is sampled into short lerps. Every constructor and combinator here builds spans, so they
-// compose: keyframes through points, smooth curves, speeds, orbits, waves,
-// chains, repeats and reversals.
+// other span is sampled into short lerps. Every constructor and combinator here
+// builds spans, so they compose: keyframes through points, smooth curves,
+// speeds, orbits, waves, chains, repeats and reversals.
 
 import type { CameraValue, Vector } from './host.gen.js'
 

@@ -113,3 +113,38 @@ func TestShipDirLocales(t *testing.T) {
 		t.Fatalf("check.Locales on built output failed: %v", err)
 	}
 }
+
+// TestOpenRefuses refuses a project whose manifest is missing, does not
+// parse, or leaves out what the build needs, with the reason.
+func TestOpenRefuses(t *testing.T) {
+	for name, test := range map[string]struct{ manifest, want string }{
+		"missing":     {"", "read mod.json"},
+		"not JSON":    {"{", "parse mod.json"},
+		"bad enum":    {`{"slug": "duel", "version": "1.0.0", "language": "LANGUAGE_BASIC"}`, "parse mod.json"},
+		"bad slug":    {`{"slug": "The Duel", "version": "1.0.0", "language": "LANGUAGE_GO"}`, "slug"},
+		"bad version": {`{"slug": "duel", "version": "../1.0", "language": "LANGUAGE_GO"}`, "version"},
+		"bad map":     {`{"slug": "duel", "version": "1.0.0", "map": "../arena", "language": "LANGUAGE_GO"}`, "map"},
+		"no language": {`{"slug": "duel", "version": "1.0.0"}`, "names no language"},
+	} {
+		dir := t.TempDir()
+		if test.manifest != "" {
+			writeFile(t, dir, ManifestFile, test.manifest)
+		}
+		if p, err := Open(dir); p != nil || err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: got %v, %v; want %q", name, p, err, test.want)
+		}
+	}
+}
+
+// TestModlockVersion records the release this program was built as, and
+// nothing for a build from a source checkout.
+func TestModlockVersion(t *testing.T) {
+	previous := Version
+	defer func() { Version = previous }()
+	for _, want := range []string{"", "v1.2.3"} {
+		Version = want
+		if got := modlockVersion(); got != want {
+			t.Errorf("a build at version %q records %q", want, got)
+		}
+	}
+}

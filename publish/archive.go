@@ -29,6 +29,7 @@ const playScript = "@echo off\r\ncd /d \"%~dp0\"\r\nmodlock.exe play mod\r\nif e
 // command line of release version, and mod under mod/, in one folder named
 // for the mod. It returns the archive's path in dir.
 func Archive(ctx context.Context, mod *Mod, version, dir string) (string, error) {
+	// Find the command line and the mod's files.
 	command, err := WindowsCommand(ctx, version)
 	if err != nil {
 		return "", err
@@ -37,6 +38,8 @@ func Archive(ctx context.Context, mod *Mod, version, dir string) (string, error)
 	if err != nil {
 		return "", err
 	}
+
+	// Write to a file beside the archive, which a failure leaves as it was.
 	folder := mod.Manifest.GetSlug() + "-" + mod.Manifest.GetVersion()
 	target := filepath.Join(dir, folder+".zip")
 	file, err := os.Create(target + ".tmp")
@@ -94,12 +97,15 @@ func addPath(archive *zip.Writer, name, source string) error {
 // executable on Windows, or the release's copy, downloaded into the user
 // cache the first time.
 func WindowsCommand(ctx context.Context, version string) (string, error) {
+	// Only a published release has a copy to download.
 	if runtime.GOOS == "windows" && runtime.GOARCH == "amd64" {
 		return os.Executable()
 	}
 	if !fetch.Published(version) {
 		return "", errors.New("this modlock build has no release, so it has no Windows command line to pack")
 	}
+
+	// Download it into the cache unless it is there.
 	dir, err := fetch.Cache("command", version)
 	if err != nil {
 		return "", err

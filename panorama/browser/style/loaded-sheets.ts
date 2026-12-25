@@ -39,16 +39,18 @@ export function keepSheets(element: Element): void {
   }
 }
 
-// scope records that rules style element, once.
+/** scope records that rules style element, once. */
 function scope(element: Element, rules: readonly Rule[]): void {
   if (scopes.some((s) => s.element === element && s.rules === rules)) return
   scopes.push({ element, rules })
 }
 
-// restyle runs the cascade again once the current task's changes are done,
-// however many ask for it, and writes each panel's changed values. It runs
-// before the browser paints, so a new panel first shows with its sheet values,
-// as Panorama's do, rather than transitioning to them from the defaults.
+/**
+ * restyle runs the cascade again once the current task's changes are done,
+ * however many ask for it, and writes each panel's changed values. It runs
+ * before the browser paints, so a new panel first shows with its sheet values,
+ * as Panorama's do, rather than transitioning to them from the defaults.
+ */
 function restyle(): void {
   if (pending) return
   pending = true

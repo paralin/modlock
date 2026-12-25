@@ -1,7 +1,7 @@
 // The guard hides a panel by an inline style and marks what the style
 // replaced, so any later guard can give the panel back as it was.
 
-import { clearVisibility } from '../visibility.js'
+import { clearVisibility } from './visibility.js'
 import type { GuardPanel } from './panel.js'
 
 /**

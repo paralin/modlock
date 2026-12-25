@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -46,54 +47,61 @@ func newCommand(out *output.Printer) *cli.Command {
 			&cli.StringFlag{Name: "language", Usage: "the source language: typescript, javascript, luau, python or go (default: asks, or typescript without a terminal)"},
 		},
 		Action: func(c *cli.Context) error {
-			// Ask a person at a terminal for what the arguments leave out.
 			if c.NArg() > 1 {
 				return errors.New("modlock new takes one directory, such as: modlock new my-mod")
 			}
-			ask := out.Prompt()
-			dir, name, err := newTarget(ask, c.Args().First(), c.String("name"))
-			if err != nil {
-				return cancelled(err)
-			}
-			chosen, err := newLanguage(ask, c.String("language"))
-			if err != nil {
-				return cancelled(err)
-			}
-
-			// Fetch this release's library, or the newest one from a
-			// development build.
-			version := Version
-			if version == "dev" {
-				version = "latest"
-			}
-			created, err := project.New(c.Context, dir, name, chosen.manifest, version, os.Stderr)
-			if err != nil {
-				return err
-			}
-			out.Note("created", created.Manifest.GetSlug(), "in", created.Dir)
-
-			// Offer the Modlock extension to an editor without it.
-			chosenEditor := preferredEditor()
-			if ask != nil && chosenEditor != nil && os.Getenv("CI") == "" && !chosenEditor.has(project.Extension) {
-				if err := offerExtension(c.Context, out, ask, *chosenEditor); err != nil {
-					return cancelled(err)
-				}
-			}
-
-			// Open the project in the editor, and give the next steps as
-			// separate lines: Windows PowerShell has no && to join them.
-			opened, err := openEditor(ask, chosenEditor, created.Dir)
-			if err != nil {
-				return cancelled(err)
-			}
-			if !opened && chosen.manifest == wasm.Manifest_LANGUAGE_PYTHON {
-				out.Note("open the", dir, "folder itself in your editor, so that it finds the modlock library")
-			}
-			out.Note("next: cd", dir)
-			out.Note("then:", invocation(), "dev")
-			return nil
+			return cancelled(create(c.Context, out, c.Args().First(), c.String("name"), c.String("language")))
 		},
 	}
+}
+
+// create makes a project at dir, called name, in the language languageFlag
+// names, and offers to open it in the person's editor. At a terminal it asks
+// for each one that is empty.
+func create(ctx context.Context, out *output.Printer, dir, name, languageFlag string) error {
+	// Ask a person at a terminal for what the arguments leave out.
+	ask := out.Prompt()
+	dir, name, err := newTarget(ask, dir, name)
+	if err != nil {
+		return err
+	}
+	chosen, err := newLanguage(ask, languageFlag)
+	if err != nil {
+		return err
+	}
+
+	// Fetch this release's library, or the newest one from a
+	// development build.
+	version := Version
+	if version == "dev" {
+		version = "latest"
+	}
+	created, err := project.New(ctx, dir, name, chosen.manifest, version, os.Stderr)
+	if err != nil {
+		return err
+	}
+	out.Note("created", created.Manifest.GetSlug(), "in", created.Dir)
+
+	// Offer the Modlock extension to an editor without it.
+	chosenEditor := preferredEditor()
+	if ask != nil && chosenEditor != nil && os.Getenv("CI") == "" && !chosenEditor.has(project.Extension) {
+		if err := offerExtension(ctx, out, ask, *chosenEditor); err != nil {
+			return err
+		}
+	}
+
+	// Open the project in the editor, and give the next steps as
+	// separate lines: Windows PowerShell has no && to join them.
+	opened, err := openEditor(ask, chosenEditor, created.Dir)
+	if err != nil {
+		return err
+	}
+	if !opened && chosen.manifest == wasm.Manifest_LANGUAGE_PYTHON {
+		out.Note("open the", dir, "folder itself in your editor, so that it finds the modlock library")
+	}
+	out.Note("next: cd", dir)
+	out.Note("then:", invocation(), "dev")
+	return nil
 }
 
 // invocation returns how the person runs modlock from a terminal: by name

@@ -14,8 +14,10 @@ const verticalMargins = new WeakMap<HTMLElement, VerticalMargins>()
 /** marginScratch expands a margin declaration with the browser's own parser. */
 const marginScratch = document.createElement('div').style
 
-// marginBasis watches each panel with vertical percentage margins, to see
-// it laid out under a parent, and that parent, to see the basis change.
+/**
+ * marginBasis watches each panel with vertical percentage margins, to see
+ * it laid out under a parent, and that parent, to see the basis change.
+ */
 const marginBasis = new ResizeObserver((entries) => {
   for (const { target } of entries) {
     const element = target as HTMLElement
@@ -80,11 +82,13 @@ export function applyMargin(
   writeVerticalMargins(element)
 }
 
-// writeVerticalMargins writes a panel's vertical percentage margins as
-// pixels of its parent's content height. Under a parent whose height
-// follows its children, a margin of the parent's height would change that
-// height and resize it again without end, so the browser's resolution
-// stays there.
+/**
+ * writeVerticalMargins writes a panel's vertical percentage margins as
+ * pixels of its parent's content height. Under a parent whose height
+ * follows its children, a margin of the parent's height would change that
+ * height and resize it again without end, so the browser's resolution
+ * stays there.
+ */
 function writeVerticalMargins(element: HTMLElement): void {
   const vertical = verticalMargins.get(element)
   if (!vertical) return
@@ -104,9 +108,11 @@ function writeVerticalMargins(element: HTMLElement): void {
   }
 }
 
-// verticalMarginBasis returns the content height of a panel's parent, or
-// null when the panel has no parent or the parent's height is not definite:
-// neither the stage nor set by a height or fill-parent-flow.
+/**
+ * verticalMarginBasis returns the content height of a panel's parent, or
+ * null when the panel has no parent or the parent's height is not definite:
+ * neither the stage nor set by a height or fill-parent-flow.
+ */
 function verticalMarginBasis(element: HTMLElement): number | null {
   // Find the parent, and whether its height is definite.
   const parent = element.parentElement

@@ -31,17 +31,11 @@ export function serveEvents(d: Dispatch): void {
 }
 
 /**
- * revision counts the moments the game may have changed under the mod: each
- * event the host delivers, since the game runs between events, and each call
- * that is not read-only, since the mod itself may have changed the game. Two
- * reads made at the same revision inside one event see the same game, so a
- * reader may keep what it read until the revision moves.
- */
-let revision = 0
-
-/**
- * pawnRev counts the moments a player's Pawn may have changed: each event
- * delivery and each host call that is not known to leave every pawn intact.
+ * pawnRev counts the moments a player's Pawn may have changed: each event the
+ * host delivers, since the game runs between events, and each host call that
+ * is not known to leave every pawn intact, since the mod itself may have
+ * changed one. Two reads made at the same revision inside one event see the
+ * same pawns, so a reader may keep what it read until the revision moves.
  */
 let pawnRev = 0
 
@@ -105,17 +99,9 @@ let inEvent = 0
 let events = 0
 
 /**
- * gameRevision returns the current revision while an event is running, or
- * undefined outside one, where the game may change between any two calls
- * and nothing read may be kept.
- */
-export function gameRevision(): number | undefined {
-  return inEvent > 0 ? revision : undefined
-}
-
-/**
  * pawnRevision returns the current pawn revision while an event is running,
- * or undefined outside one.
+ * or undefined outside one, where the game may change between any two calls
+ * and nothing read may be kept.
  */
 export function pawnRevision(): number | undefined {
   return inEvent > 0 ? pawnRev : undefined
@@ -143,14 +129,12 @@ export function deliver(call: Uint8Array): Uint8Array {
   // a whole, and the next event starts from a new revision all the same.
   const depth = inEvent
   events++
-  revision++
   pawnRev++
   inEvent = depth + 1
 
-  // Deliver the event and advance revisions for the game work that follows.
+  // Deliver the event and advance the revision for the game work that follows.
   const reply = dispatch(call)
   inEvent = depth
-  revision++
   pawnRev++
   return reply
 }
@@ -270,9 +254,10 @@ function fallbackReply(bytes: Uint8Array): Uint8Array | undefined {
  * call calls one Host method with its encoded request and returns the
  * encoded response, or undefined when the call failed; the host logs why.
  * The response may be a view into the reply the transport returned. The call
- * may change the game, so it moves the revision. A caller that knows what the
- * call names sets keeps when it leaves every player's Pawn as it was, as
- * moving a text does and moving a hero does not.
+ * may change a player's Pawn, so it moves the revision unless keepsPawns lists
+ * the method. A caller that knows what the call names sets keeps when it
+ * leaves every player's Pawn as it was, as moving a text does and moving a
+ * hero does not.
  */
 export function call(
   method: string,
@@ -280,7 +265,6 @@ export function call(
   keeps = false,
 ): Uint8Array | undefined {
   const reply = transport(encodeCall(method, request))
-  revision++
   if (!keeps && !keepsPawns.has(method)) pawnRev++
   return decodeReply(reply)
 }

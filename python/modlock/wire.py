@@ -278,9 +278,10 @@ def _zero(field: Field, value: Any) -> bool:
 def encode(schema: Schema, name: str, value: Any) -> bytes:
     """encode returns the message name holding value, which may be None for
     an empty message. It leaves out fields that are None, and the zero values
-    the receiver assumes. A oneof's value takes the first case its type
-    matches, unless the message holds the value under the case's own name,
-    as it must when two cases share a type."""
+    the receiver assumes, which a message that holds only a oneof has none of.
+    A oneof's value takes the first case its type matches, unless the message
+    holds the value under the case's own name, as it must when two cases share
+    a type."""
     if value is None:
         return b""
     parts: list[bytes] = []
@@ -309,6 +310,6 @@ def encode(schema: Schema, name: str, value: Any) -> bytes:
         elif field.repeated:
             for item in v:
                 parts.append(_tag(field, kind) + _bytes(schema, field, item))
-        elif field.optional or not _zero(field, v):
+        elif field.optional or field.union is not None or not _zero(field, v):
             parts.append(_tag(field, kind) + _bytes(schema, field, v))
     return b"".join(parts)

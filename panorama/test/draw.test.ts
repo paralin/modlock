@@ -608,3 +608,39 @@ test('draws a root in the HUD frame and reads where each measured node sits', ()
   expect(root.children.filter((each) => each !== hud)).toHaveLength(1)
   expect(drawing.placement().size).toBe(0)
 })
+
+test('draws the interfaces that stay over the shop in the layer the host keeps up', () => {
+  // The host gives a second layer, and the mod asks to stay up.
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const over = new FakePanel('Panel', 'OverShop')
+  const drawing = new Drawing(
+    $,
+    root,
+    () => {},
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    over,
+  )
+  const label = { id: 'a', kind: 'KIND_LABEL', text: 'hi' }
+  const overShop = { id: '', children: ['a'], overShop: true }
+  drawing.draw(screen(overShop, label))
+  expect(root.children).toHaveLength(0)
+  expect(over.children).toHaveLength(1)
+
+  // In the HUD's frame it hangs from that layer's own frame.
+  drawing.draw(screen({ ...overShop, frame: 'FRAME_HUD' }, label))
+  expect(over.FindChild('ModlockHud')!.children).toHaveLength(1)
+  expect(root.FindChild('ModlockHud')).toBeNull()
+
+  // Taking the flag back draws it anew in the first layer.
+  drawing.draw(screen({ id: '', children: ['a'] }, label))
+  expect(over.FindChild('ModlockHud')!.children).toHaveLength(0)
+  expect(root.children).toHaveLength(1)
+
+  // A host with one layer draws every interface there.
+  const single = new FakePanel('Panel', 'ModlockUi')
+  new Drawing($, single, () => {}).draw(screen(overShop, label))
+  expect(single.children).toHaveLength(1)
+})

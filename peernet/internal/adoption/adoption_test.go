@@ -62,3 +62,39 @@ func TestSendKeepsTheSocketWhenTheSessionEnds(t *testing.T) {
 		t.Fatal("the store received", id)
 	}
 }
+
+// TestOffer restarts the mod for a configuration it does not run, once each
+// time the store offers it.
+func TestOffer(t *testing.T) {
+	// Adopt the first configuration.
+	first, second := &control.ServiceReply{Id: "apply-1"}, &control.ServiceReply{Id: "apply-2"}
+	setups := &Application{}
+	offer := func(next *control.ServiceReply, want bool) {
+		t.Helper()
+		if got := setups.Offer(next); got != want {
+			t.Errorf("offering %v restarts the mod: %v, want %v", next, got, want)
+		}
+	}
+	offer(nil, false)
+	offer(first, true)
+	offer(first.CloneVT(), false)
+	setups.adopt(&control.ServiceResult{Id: "apply-1"})
+
+	// A failed one leaves the first running, and may be offered again after it.
+	offer(second, true)
+	setups.adopt(&control.ServiceResult{Id: "apply-2", Error: "no such map"})
+	offer(first, false)
+	offer(second, true)
+
+	// An adopted one takes the first one's place.
+	setups.adopt(&control.ServiceResult{Id: "apply-2"})
+	offer(first, true)
+	offer(nil, false)
+}
+
+// TestReplayNothing writes nothing before the first result.
+func TestReplayNothing(t *testing.T) {
+	if err := (&Application{}).Replay(t.Context(), nil); err != nil {
+		t.Error(err)
+	}
+}

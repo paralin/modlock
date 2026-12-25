@@ -6,17 +6,16 @@ import type {
   Timeline as WireTimeline,
 } from '../../../src/wasm/ui/ui.pb.js'
 import type { GameAction, Player } from '../host.gen.js'
+import type { Child, UiElement } from './element-types.js'
 import type {
   AbilityBarHandler,
   AbilityRow,
   ActionHandler,
-  Child,
   HudPart,
   OverlayHandler,
   PlacementHandler,
-  Style,
-  UiElement,
-} from '../ui-types.js'
+} from './screen-types.js'
+import type { Style } from './style-types.js'
 
 /** View is what the mod shows one player: its interface and its notices. */
 export interface View {
@@ -43,6 +42,8 @@ export interface View {
   readonly placement: { readonly handler: PlacementHandler } | undefined
   /** hudFrame is true while the interface is drawn in the HUD's frame. */
   readonly hudFrame: boolean
+  /** overShop is true while the interface stays up over the stock shop. */
+  readonly overShop: boolean
   /** display is the abilities shown on Tab's rows and the ability bar. */
   readonly display: readonly AbilityRow[]
   notices: readonly Notice[]
@@ -85,6 +86,7 @@ export function view(player: Player): View {
       overlay: undefined,
       placement: undefined,
       hudFrame: false,
+      overShop: false,
       display: [],
       notices: [],
     }

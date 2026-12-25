@@ -3,7 +3,7 @@
 // built and encoded.
 
 import { Kind, type Node } from '../../../src/wasm/ui/ui.pb.js'
-import type { UiElement } from '../ui-types.js'
+import type { UiElement } from './element-types.js'
 import type {
   Handlers,
   ListState,
@@ -39,9 +39,11 @@ export class Layout {
   private readonly extrasLog: string[]
   private readonly elementsAt: string[]
   private readonly elementsRecord: Placed[]
-  // compared holds each element same compared, with the element it was
-  // compared to and the answer, so an element compared while its parent was
-  // is not compared again when it is placed: each pair is walked once.
+  /**
+   * compared holds each element same compared, with the element it was
+   * compared to and the answer, so an element compared while its parent was
+   * is not compared again when it is placed: each pair is walked once.
+   */
   private readonly compared: Map<
     UiElement,
     { readonly last: UiElement; readonly same: boolean }
@@ -81,7 +83,10 @@ export class Layout {
     return this.part
   }
 
-  /** finishLayer sets the top-level ids, fills list windows, and returns the built part. */
+  /**
+   * finishLayer sets the top-level ids, fills list windows, and returns the
+   * built part.
+   */
   finishLayer(slot: number, top: string[]): Part {
     this.part.top = top
     fillLists(slot, this.part)

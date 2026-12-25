@@ -67,6 +67,7 @@ func (p *pending[F]) claim(request uint64) (F, bool) {
 
 // serviceCalls owns pending host-service completions, separate from inbound services.
 type serviceCalls struct {
+	// pending keeps each call's completion until the host replies.
 	pending[func(reply []byte, err error)]
 }
 

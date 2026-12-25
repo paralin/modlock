@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -98,5 +99,59 @@ func TestPrepareCompletesPrefix(t *testing.T) {
 	}
 	if got := count(); got != 1 {
 		t.Fatalf("complete prefix: %d setups, want 1", got)
+	}
+}
+
+// TestNewestProton takes the highest version in any library, Experimental only
+// when no numbered release is installed, and no other tool.
+func TestNewestProton(t *testing.T) {
+	first, second := t.TempDir(), t.TempDir()
+	install := func(library, name string) string {
+		t.Helper()
+		dir := filepath.Join(library, "steamapps", "common", name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "proton"), nil, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	libraries := []string{first, second}
+	expect := func(want string) {
+		t.Helper()
+		if got, err := newestProton(libraries); err != nil || got != want {
+			t.Fatalf("took %q, %v, want %q", got, err, want)
+		}
+	}
+
+	// Without one there is nothing to run the host.
+	install(first, "Proton EasyAntiCheat Runtime")
+	if _, err := newestProton(libraries); err == nil {
+		t.Fatal("took a tool that is not a Proton")
+	}
+
+	// Each better one installed is taken.
+	expect(install(second, "Proton - Experimental"))
+	expect(install(first, "Proton 9.0 (Beta)"))
+	newest := install(second, "Proton 10.0")
+	expect(newest)
+	install(first, "Proton 9.0")
+	expect(newest)
+}
+
+// TestProtonCommand runs the host in its prefix, inside the runtime the Proton
+// requires, with each path as Wine sees it.
+func TestProtonCommand(t *testing.T) {
+	p := &proton{dir: "/proton", prefix: "/prefix", runtime: "/runtime/run", steam: "/steam"}
+	cmd := p.command("/host/modlock-host.exe", "--game-dir", windowsPath("/games/Deadlock"))
+	want := []string{"/runtime/run", "--", filepath.Join("/proton", "proton"), "runinprefix", "/host/modlock-host.exe", "--game-dir", `Z:\games\Deadlock`}
+	if !slices.Equal(cmd.Args, want) {
+		t.Errorf("runs %q, want %q", cmd.Args, want)
+	}
+	for _, entry := range []string{"STEAM_COMPAT_DATA_PATH=/prefix", "STEAM_COMPAT_CLIENT_INSTALL_PATH=/steam", "SteamAppId=" + DeadlockAppID} {
+		if !slices.Contains(cmd.Env, entry) {
+			t.Errorf("the environment lacks %s", entry)
+		}
 	}
 }

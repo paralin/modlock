@@ -71,7 +71,10 @@ export class Cursor {
   }
 }
 
-/** ScreenHud holds the HUD, cursor, and host-report settings requested by a screen's roots. */
+/**
+ * ScreenHud holds the HUD, cursor, and host-report settings requested by a
+ * screen's roots.
+ */
 export interface ScreenHud {
   /** hiddenParts lists the parts of the game's HUD that screen's roots hide. */
   hiddenParts: HudPart[]
@@ -91,7 +94,10 @@ export interface ScreenHud {
    * tree's generation.
    */
   placementMods: Map<string, bigint>
-  /** abilityBarMods lists the mods whose roots in screen ask for clicks on the ability bar. */
+  /**
+   * abilityBarMods lists the mods whose roots in screen ask for clicks on the
+   * ability bar.
+   */
   abilityBarMods: string[]
   /**
    * abilityRows lists the rows screen's roots show on Tab and the ability bar,

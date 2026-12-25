@@ -405,10 +405,11 @@ local function tag(field: Field, kind: number): string
 end
 
 -- encode returns the message name holding value. It leaves out fields that
--- are nil, and the zero values the receiver assumes. A map's entries go in
--- no set order, as the protobuf wire allows. A oneof's value is
--- either under a case's own name, which picks that case, or under the
--- oneof's name, which takes the first case of its Luau type.
+-- are nil, and the zero values the receiver assumes, which a message that
+-- holds only a oneof has none of. A map's entries go in no set order, as the
+-- protobuf wire allows. A oneof's value is either under a case's own name,
+-- which picks that case, or under the oneof's name, which takes the first case
+-- of its Luau type.
 function encode(schema: Schema, name: string, value: any): string
 	local parts = {}
 	local cases: { [string]: boolean } = {}
@@ -449,7 +450,7 @@ function encode(schema: Schema, name: string, value: any): string
 			for _, item in v do
 				table.insert(parts, tag(field, kind) .. bytes(schema, field, item))
 			end
-		elseif field.optional or not (v == false or v == 0 or v == "") then
+		elseif field.optional or field.union or not (v == false or v == 0 or v == "") then
 			table.insert(parts, tag(field, kind) .. bytes(schema, field, v))
 		end
 	end

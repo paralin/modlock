@@ -16,9 +16,11 @@ const changed = new Set<LabelText>()
  * nearest first.
  */
 export class LabelText {
-  // refill fills again the text of each label with places in the subtree of
-  // a panel whose dialog variables changed, once for each label however many
-  // of its panels changed.
+  /**
+   * refill fills again the text of each label with places in the subtree of
+   * a panel whose dialog variables changed, once for each label however many
+   * of its panels changed.
+   */
   private static refill(): void {
     const from = [...changed]
     changed.clear()
@@ -81,8 +83,10 @@ export class LabelText {
     return localize(token, this.variables, (name) => this.variable(name))
   }
 
-  // variable returns the value of name held by this panel or the nearest one
-  // above it.
+  /**
+   * variable returns the value of name held by this panel or the nearest one
+   * above it.
+   */
   private variable(name: string): string | undefined {
     const value = this.variables[name]
     if (value !== undefined) return value
@@ -90,14 +94,16 @@ export class LabelText {
     return above ? texts.get(above)?.variable(name) : undefined
   }
 
-  // fill fills text's places from the dialog variables.
+  /** fill fills text's places from the dialog variables. */
   private fill(text: string): string {
     return fillPlaces(text, (name) => this.variable(name))
   }
 
-  // write shows the text with its places filled, as HTML when the label asked
-  // for it. A panel that never received text is left alone, so filling a
-  // parent's variables cannot drop its children.
+  /**
+   * write shows the text with its places filled, as HTML when the label asked
+   * for it. A panel that never received text is left alone, so filling a
+   * parent's variables cannot drop its children.
+   */
   private write(): void {
     if (this.source === null) return
     const filled = this.fill(this.source)

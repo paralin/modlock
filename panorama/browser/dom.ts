@@ -179,9 +179,11 @@ export function layoutPanorama(context: DomPanel) {
   })
 }
 
-// Escape runs oncancel on the focused panel, or the nearest one above it that
-// has it, once. A context menu is not special: it goes only when a focused
-// descendant reaches an oncancel that deletes it.
+/**
+ * cancel runs oncancel, on Escape, on the focused panel or the nearest one
+ * above it that has it, once. A context menu is not special: it goes only when
+ * a focused descendant reaches an oncancel that deletes it.
+ */
 function cancel(event: KeyboardEvent): void {
   if (event.key !== 'Escape') return
   DomPanel.at(document.activeElement)?.bubble('oncancel', () => {

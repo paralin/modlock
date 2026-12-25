@@ -8,6 +8,10 @@ import {
   PickupResponse,
   SetEntityHiddenRequest,
 } from '../../src/wasm/entities/entities.pb.js'
+import {
+  FieldListResponse,
+  FieldResponse,
+} from '../../src/wasm/fields/fields.pb.js'
 import { NpcResponse } from '../../src/wasm/npcs/npcs.pb.js'
 import { ObjectResponse } from '../../src/wasm/objects/objects.pb.js'
 import {
@@ -18,9 +22,21 @@ import {
 import { Lane, ZiplineRequest } from '../../src/wasm/movement/movement.pb.js'
 import { TraceResult } from '../../src/wasm/combat/combat.pb.js'
 import { Call, Reply } from '../../src/wasm/wasm.pb.js'
-import { CCitadel_BreakableProp, create } from '../src/entities.js'
+import {
+  CCitadel_Ability_Hook,
+  CCitadel_BreakableProp,
+  create,
+} from '../src/entities.js'
 import * as generated from '../src/host.gen.js'
-import { Entity, type Pawn, Player, WorldObject } from '../src/host.gen.js'
+import {
+  Entity,
+  type Pawn,
+  Player,
+  readField,
+  readFieldList,
+  readModifierField,
+  WorldObject,
+} from '../src/host.gen.js'
 import { bind, call, deliver } from '../src/host.js'
 import * as modlock from '../src/index.js'
 import { onFrame } from '../src/index.js'
@@ -401,4 +417,35 @@ test('a trace the host cannot run never reads as a miss', () => {
   // Only invalid options fail the call.
   next = Reply.toBinary({ error: 'a trace ignores at most two entities' })
   expect(modlock.trace({ ...line, ignore: [1, 2, 3] })).toBeUndefined()
+})
+
+test('a handle that names no entity reads as undefined', () => {
+  // Every field holds the same number.
+  const noEntity = 0xffffffff
+  let held = noEntity
+  bind((bytes) => {
+    const value = { value: { case: 'number' as const, value: held } }
+    const list = Call.fromBinary(bytes).method === 'ReadFieldList'
+    return Reply.toBinary({
+      response: list
+        ? FieldListResponse.toBinary({ values: [value] })
+        : FieldResponse.toBinary({ value }),
+    })
+  })
+  const victim = [1, 'CCitadel_Ability_Hook', 'm_hHookVictim'] as const
+  expect(readField(...victim, 'handle')).toBeUndefined()
+  expect(
+    readModifierField(1, 'modifier', 'CBaseModifier', 'm_hCaster', 'handle'),
+  ).toBeUndefined()
+  expect(new CCitadel_Ability_Hook(1).m_hHookVictim).toBeUndefined()
+
+  // In a field of another type, or in a list, it is only a number.
+  expect(readField(1, 'CBaseEntity', 'm_spawnflags', 'uint32')).toBe(noEntity)
+  expect(readFieldList(...victim, 'handle')).toEqual([noEntity])
+
+  // Another handle reads as it is, 0 too.
+  for (held of [0, 42]) {
+    expect(readField(...victim, 'handle')).toBe(held)
+    expect(new CCitadel_Ability_Hook(1).m_hHookVictim?.handle).toBe(held)
+  }
 })

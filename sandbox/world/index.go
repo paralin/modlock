@@ -52,10 +52,13 @@ func (x *index) ofClass(class string) []uint32 {
 // remove takes out the entity with handle and returns it, or nil when it was
 // already gone.
 func (x *index) remove(handle uint32) *entity {
+	// Find the entity.
 	removed := x.entity(handle)
 	if removed == nil {
 		return nil
 	}
+
+	// Leave a hole at its handle, and its name and class without it.
 	x.names.move(handle, removed.name, "")
 	x.classes.move(handle, removed.class, "")
 	x.order[handle-FirstEntity] = nil
@@ -72,6 +75,7 @@ func (x *index) restore(handle uint32, restored *entity) {
 // write stores raw under field of the entity with handle, which moves to its
 // new targetname and class when the write changes them.
 func (x *index) write(handle uint32, field string, raw any) {
+	// Write the field, then list the entity under what it is called now.
 	written := x.entity(handle)
 	name, class := written.name, written.class
 	written.set(field, raw)

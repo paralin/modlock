@@ -102,10 +102,13 @@ func (m *modWorld) entityClass(request *entities.EntityRequest) (hostcall.Messag
 
 // readField answers with one schema field.
 func (m *modWorld) readField(request *fields.ReadFieldRequest) (hostcall.Message, error) {
+	// Find the entity.
 	found := m.index.entity(request.GetEntity())
 	if found == nil {
 		return nil, errNotLive
 	}
+
+	// Read the field as the type the request names.
 	value, err := found.read(request)
 	if err != nil {
 		return nil, err
@@ -115,10 +118,13 @@ func (m *modWorld) readField(request *fields.ReadFieldRequest) (hostcall.Message
 
 // readFieldList answers with the elements of one list field.
 func (m *modWorld) readFieldList(request *fields.ReadFieldRequest) (hostcall.Message, error) {
+	// Find the entity.
 	found := m.index.entity(request.GetEntity())
 	if found == nil {
 		return nil, errNotLive
 	}
+
+	// Read its elements as the type the request names.
 	values, err := found.readList(request)
 	if err != nil {
 		return nil, err
@@ -187,6 +193,7 @@ func (m *modWorld) writeFieldList(request *fields.WriteFieldListRequest) (hostca
 // checkValue returns value as a keyvalue, with {addon} expanded in a string,
 // or refuses one that does not fit kind.
 func (m *modWorld) checkValue(kind fields.FieldType, value *fields.FieldValue) (any, error) {
+	// Refuse a value that does not fit.
 	if kind == fields.FieldType_FIELD_TYPE_UNKNOWN {
 		return nil, errUnknownType
 	}
@@ -194,6 +201,8 @@ func (m *modWorld) checkValue(kind fields.FieldType, value *fields.FieldValue) (
 	if raw == nil || fieldValue(raw, kind) == nil {
 		return nil, errMisfit
 	}
+
+	// Expand a string, which may name the mod's content.
 	if text, ok := raw.(string); ok && kind == fields.FieldType_FIELD_TYPE_STRING {
 		return m.expand(text), nil
 	}
@@ -228,10 +237,13 @@ func (m *modWorld) spawnNpc(request *npcs.NpcOptions) (hostcall.Message, error) 
 
 // createPickup places a pickup, which no one collects here.
 func (m *modWorld) createPickup(request *entities.CreatePickupRequest) (hostcall.Message, error) {
+	// Name the class of its kind.
 	class := "citadel_item_pickup"
 	if request.GetKind() == entities.PickupKind_PICKUP_KIND_URN {
 		class = "citadel_item_pickup_idol"
 	}
+
+	// Place it.
 	handle, err := m.create(&entities.EntityOptions{DesignerName: class, Position: request.GetPosition()})
 	if err != nil {
 		return nil, err

@@ -13,6 +13,7 @@ const HideoutHeroConvar = "citadel_hideout_hero_id"
 
 // convarQueries owns the default module's waiting console variable queries.
 type convarQueries struct {
+	// pending keeps each query's completion until the client answers.
 	pending[func(value string, miss ConvarMiss)]
 }
 

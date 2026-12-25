@@ -190,7 +190,7 @@ func (d *device) withEdges(st *pb.ControllerState) *pb.ControllerState {
 	out := st.CloneVT()
 	out.Pressed = append(out.Pressed, d.pressed...)
 	out.Released = append(out.Released, d.released...)
-	if out.Gamepad != nil {
+	if d.pad != 0 {
 		out.Gamepad.Pressed = append(out.Gamepad.Pressed, d.padPressed...)
 		out.Gamepad.Released = append(out.Gamepad.Released, d.padReleased...)
 	}

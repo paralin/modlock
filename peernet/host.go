@@ -238,13 +238,7 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	defer s.hosting.Store(false)
 
 	// Queue each change for the caller in order, the join code first.
-	events := make(chan *HostEvent, eventQueue)
-	send := func(event *HostEvent) {
-		select {
-		case events <- event:
-		case <-ctx.Done():
-		}
-	}
+	events, send := queueEvents(ctx)
 	code := newJoinCode(s.local)
 	send(&HostEvent{Body: &HostEvent_JoinCode{JoinCode: code.String()}})
 
@@ -269,16 +263,25 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	// Hold the dev lobby beside the session, when asked for, and close it
 	// before the call returns.
 	if req := start.GetLobby(); req != nil {
-		held := newLobby(s, req, server, send)
-		var closed sync.WaitGroup
-		closed.Go(func() { held.hold(ctx) })
-		defer func() {
-			cancel()
-			closed.Wait()
-		}()
+		defer newLobby(s, req, server, send).start(ctx, cancel)()
 	}
-
 	return sendEvents(ctx, events, strm.Send)
+}
+
+// eventQueue is how many events wait for the caller of Host, and how many
+// results of its server wait for the lobby, before the next one blocks.
+const eventQueue = 16
+
+// queueEvents returns a queue of events and the call that adds one, which
+// waits for room until ctx ends.
+func queueEvents(ctx context.Context) (<-chan *HostEvent, func(*HostEvent)) {
+	events := make(chan *HostEvent, eventQueue)
+	return events, func(event *HostEvent) {
+		select {
+		case events <- event:
+		case <-ctx.Done():
+		}
+	}
 }
 
 // sendEvents sends each event in order until ctx ends or a send fails.
@@ -294,10 +297,6 @@ func sendEvents(ctx context.Context, events <-chan *HostEvent, send func(*HostEv
 		}
 	}
 }
-
-// eventQueue is how many events wait for the caller of Host, and how many
-// results of its server wait for the lobby, before the next one blocks.
-const eventQueue = 16
 
 // hostedServer keeps what the caller of Host reports of its game server.
 type hostedServer struct {
@@ -478,10 +477,13 @@ func (s *Service) Join(req *JoinRequest, strm SRPCPeerNet_JoinStream) error {
 // session, reporting each step meanwhile and ending at the deadline with its
 // cause.
 func (s *Service) linkHost(ctx context.Context, code JoinCode, lobby bool, send func(*JoinEvent) error) (*gamelink.Client, error) {
+	// Follow the host's presence until the join links or fails.
 	found := newPresence()
 	follow, stop := context.WithCancel(ctx)
 	defer stop()
 	go found.follow(follow, s.node.GetBus(), s.local, code.Host)
+
+	// Dial the host, reporting each step.
 	return awaitLink(ctx, s.admission, found, joinDeadline, lobby, func(ctx context.Context) (*gamelink.Client, error) {
 		return gamelink.Dial(ctx, s.node.GetBus(), GameProtocolID, s.local, code.Host, code.Session)
 	}, send)
@@ -536,6 +538,7 @@ func (s *Service) watch(ctx context.Context, host SRPCSessionClient, req *WatchR
 		select {
 		case <-ctx.Done():
 			return
+		//gostyle:timer backoff
 		case <-time.After(time.Second):
 		}
 	}

@@ -265,6 +265,16 @@ function ui.inHudFrame(player: Player, on: boolean): boolean
 	return screen.draw(player)
 end
 
+-- overShop keeps player's interface visible and clickable while the player
+-- has the stock shop open, in a client that otherwise hides interfaces under
+-- it. It covers the whole interface, so show only what belongs beside the
+-- shop while followOverlay reports 'shop'. The escape menu and popups still
+-- hide it.
+function ui.overShop(player: Player, on: boolean): boolean
+	view.of(player).overShop = on
+	return screen.draw(player)
+end
+
 -- abilityDisplay shows viewer each row's abilities in place of the ones the
 -- game shows for that player's hero: on the player's row of the game's Tab
 -- screen, and for viewer's own row on viewer's ability bar too, in the

@@ -3,16 +3,24 @@ package play
 import (
 	"context"
 	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
+	"github.com/paralin/modlock/cmd/modlock/internal/account"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/cmd/modlock/internal/output/outputtest"
 	"github.com/paralin/modlock/peernet"
+	"github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/session"
 	"github.com/pkg/errors"
+	"github.com/s4wave/spacewave/net/peer"
 )
 
 // TestJoinStepLines gives each step a joiner can reach its own line, so a
@@ -108,5 +116,66 @@ func TestGuestWithoutALaunchNamesTheLine(t *testing.T) {
 	failed := &peernet.JoinEvent{Body: &peernet.JoinEvent_Failed{Failed: &peernet.JoinFailure{Message: "the host left"}}}
 	if err := g.follow(t.Context(), &standInStream{events: []*peernet.JoinEvent{failed}}); err == nil || err.Error() != "the host left" {
 		t.Errorf("a failed join gave %v", err)
+	}
+}
+
+// TestJoinRequest takes a join code as it is, and asks the service of a lobby
+// link who hosts it, as the signed-in player.
+func TestJoinRequest(t *testing.T) {
+	// Name a host for one lobby.
+	key, err := peernet.LoadKey(filepath.Join(t.TempDir(), "peer.pem"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := peer.IDFromPrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := &publish.DevLobbyHost{PeerId: id.String(), Secret: 77}
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer given" {
+			t.Errorf("the service got %q", r.Header.Get("Authorization"))
+		}
+		data, _ := host.MarshalVT()
+		_, _ = w.Write(data)
+	}))
+	defer service.Close()
+	config := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "AppData"} {
+		t.Setenv(name, config)
+	}
+	path, err := account.SessionFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := (&publish.Session{Origin: service.URL, Token: "given", ExpiresAt: time.Now().Add(time.Hour).UnixMilli()}).MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, session, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Read a code and a link.
+	code := peernet.JoinCode{Host: id, Session: 77}.String()
+	if got, err := joinRequest(t.Context(), code, service.URL); err != nil || got.GetCode() != code || got.GetLobby() {
+		t.Errorf("the code asks for %v, %v", got, err)
+	}
+	if got, err := joinRequest(t.Context(), service.URL+"/lobby?lobby=1", service.URL); err != nil || got.GetCode() != code || !got.GetLobby() {
+		t.Errorf("the link asks for %v, %v", got, err)
+	}
+
+	// Send the sign-in to no other service, and take only a real host.
+	for _, link := range []string{"https://evil.example/lobby?lobby=1", service.URL + "/lobby"} {
+		if got, err := joinRequest(t.Context(), link, service.URL); err == nil || !strings.Contains(err.Error(), "a lobby link is a lobby page on "+service.URL) {
+			t.Errorf("%s asks for %v, %v", link, got, err)
+		}
+	}
+	host.PeerId = "nobody"
+	if got, err := joinRequest(t.Context(), service.URL+"/lobby?lobby=1", service.URL); err == nil || !strings.Contains(err.Error(), "read the lobby's host") {
+		t.Errorf("a lobby without a real host asks for %v, %v", got, err)
 	}
 }

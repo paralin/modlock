@@ -47,6 +47,7 @@ func sourceFiles(dir string, extensions ...string) ([]string, error) {
 // LibraryDir, leaving files that already match alone.
 func installTree(dir string, library fs.FS) error {
 	return fs.WalkDir(library, ".", func(name string, entry fs.DirEntry, err error) error {
+		// Read the library's file.
 		if err != nil || entry.IsDir() {
 			return err
 		}
@@ -54,6 +55,8 @@ func installTree(dir string, library fs.FS) error {
 		if err != nil {
 			return err
 		}
+
+		// Write it unless the project holds the same.
 		target := filepath.Join(dir, LibraryDir, filepath.FromSlash(name))
 		if existing, err := os.ReadFile(target); err == nil && bytes.Equal(existing, content) {
 			return nil

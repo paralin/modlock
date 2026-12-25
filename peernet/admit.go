@@ -217,12 +217,10 @@ func (a *Admission) Run(ctx context.Context) {
 			if in.Token == "" {
 				a.set(AdmissionState_ADMISSION_STATE_SIGNED_OUT, in, "")
 			}
-			select {
-			case <-a.wake:
-				continue
-			case <-ctx.Done():
+			if !a.awaitWake(ctx, nil) {
 				return
 			}
+			continue
 		}
 
 		// Hold the socket until it drops or the saved sign-in changes.
@@ -244,15 +242,24 @@ func (a *Admission) Run(ctx context.Context) {
 
 		// Retry a dropped socket after a growing wait.
 		a.set(AdmissionState_ADMISSION_STATE_CONNECTING, in, err.Error())
-		select {
 		//gostyle:timer backoff
-		case <-time.After(retry):
-		case <-a.wake:
-		case <-ctx.Done():
+		if !a.awaitWake(ctx, time.After(retry)) {
 			return
 		}
 		retry = min(retry*2, admitRetryMax)
 	}
+}
+
+// awaitWake waits for a wake or for elapsed, which is nil to wait for a wake
+// alone, and reports whether ctx is still open.
+func (a *Admission) awaitWake(ctx context.Context, elapsed <-chan time.Time) bool {
+	select {
+	case <-a.wake:
+	case <-elapsed:
+	case <-ctx.Done():
+		return false
+	}
+	return true
 }
 
 // watch rouses Run after each change to the saved sign-in until ctx ends. A
@@ -314,9 +321,10 @@ func hold(ctx context.Context, origin, token string, key crypto.PrivKey, admitte
 	}
 	defer conn.CloseNow()
 	admitted()
+	closed := conn.CloseRead(ctx)
 
 	// Ping it until either side closes it.
-	closed := conn.CloseRead(ctx)
+	//gostyle:timer deadline
 	ticker := time.NewTicker(admitPing)
 	defer ticker.Stop()
 	for {

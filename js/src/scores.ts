@@ -32,7 +32,10 @@ export interface ScoreOptions {
   tiebreak?: number
   /** key identifies the round or run in this game across retries and reloads. */
   key?: string
-  /** earnedAt is when the score was earned in Unix milliseconds, or the host's receipt time. */
+  /**
+   * earnedAt is when the score was earned in Unix milliseconds, or the host's
+   * receipt time.
+   */
   earnedAt?: number
   /** evidence names what shows the run, such as a recording. */
   evidence?: string

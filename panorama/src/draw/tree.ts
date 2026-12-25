@@ -32,7 +32,10 @@ import { specOf } from './look/spec.js'
 import { layerOf, lookOf, type NodeLook } from './look/style.js'
 import type { ModTimelines } from './timeline.js'
 
-/** Pass is one drawing of a mod's tree: its nodes, those drawn before and those drawn now. */
+/**
+ * Pass is one drawing of a mod's tree: its nodes, those drawn before and those
+ * drawn now.
+ */
 export interface Pass {
   readonly mod: string
   readonly nodes: ReadonlyMap<string, Node>

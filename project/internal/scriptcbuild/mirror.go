@@ -150,6 +150,7 @@ const wasmModule = ".wasm"
 // wasmReplaced returns the file a WebAssembly module stands in for, and
 // whether file is one.
 func wasmReplaced(file string) (string, bool) {
+	// Only TypeScript code is stood in for, never a declaration file.
 	ext := filepath.Ext(file)
 	if ext != ".ts" && ext != ".tsx" {
 		return "", false
@@ -158,6 +159,8 @@ func wasmReplaced(file string) (string, bool) {
 	if !strings.HasSuffix(stem, wasmModule) || strings.HasSuffix(stem, ".d"+wasmModule) {
 		return "", false
 	}
+
+	// Drop the mark to name the file.
 	return strings.TrimSuffix(stem, wasmModule) + ext, true
 }
 

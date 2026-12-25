@@ -24,7 +24,7 @@ func Hide(p mod.Player) bool {
 func (l *library) hide(p mod.Player) bool {
 	delete(l.views, p.Slot())
 	l.retained.invalidate(p.Slot())
-	return send(p, &uipb.Change{Reset_: true})
+	return l.retained.send(p, &uipb.Change{Reset_: true})
 }
 
 // HideHud hides parts of the game's own HUD from player until the next call;
@@ -79,6 +79,15 @@ func CursorFree(p mod.Player) (free, ok bool) {
 // interface aligned to the frame's edges lines up with the game's HUD.
 func InHudFrame(p mod.Player, on bool) bool {
 	return lib.update(p, func(v *view) { v.hudFrame = on })
+}
+
+// OverShop keeps player's interface visible and clickable while the player has
+// the stock shop open, in a client that otherwise hides interfaces under it.
+// It covers the whole interface, so show only what belongs beside the shop
+// while FollowOverlay reports the shop. The escape menu and popups still hide
+// it.
+func OverShop(p mod.Player, on bool) bool {
+	return lib.update(p, func(v *view) { v.overShop = on })
 }
 
 // Sheet adds the style sheet at path in the mod's content styles directory,

@@ -127,88 +127,91 @@ add_library(modlock_sdk SHARED
   src/camera/camera_path.cc
   src/engine_host.cc
   src/plugin_library.cc
-  src/gameinterop/ability_charge_limit.cc
-  src/gameinterop/ability_cooldown.cc
-  src/gameinterop/ability_creation.cc
-  src/gameinterop/ability_definitions.cc
-  src/gameinterop/ability_input_hook.cc
-  src/gameinterop/ability_modifier.cc
-  src/gameinterop/ability_slots.cc
-  src/gameinterop/projectile_impact_hook.cc
-  src/gameinterop/voice_hook.cc
-  src/gameinterop/movement_hook.cc
-  src/gameinterop/bot_creation.cc
-  src/gameinterop/bot_difficulty_definitions.cc
-  src/gameinterop/command_hook.cc
-  src/gameinterop/bot_hero_guard.cc
-  src/gameinterop/own_shot_guard.cc
-  src/gameinterop/client_command_hook.cc
-  src/gameinterop/server_addons.cc
-  src/gameinterop/combat_event_decoders.cc
-  src/gameinterop/combat_events.cc
-  src/gameinterop/connection_tracker.cc
-  src/gameinterop/vacated_seats.cc
-  src/gameinterop/console_variables.cc
-  src/gameinterop/engine_server.cc
-  src/gameinterop/ability_owner_guard.cc
-  src/gameinterop/entity_abi.cc
-  src/gameinterop/entity_dynamics.cc
-  src/gameinterop/frame_hook.cc
-  src/gameinterop/full_updates.cc
-  src/gameinterop/free_for_all_relations.cc
-  src/gameinterop/hero_pair.cc
-  src/gameinterop/transmit_hook.cc
-  src/gameinterop/view_origin_hook.cc
-  src/gameinterop/frame_timing.cc
-  src/gameinterop/game_data.cc
-  src/gameinterop/game_rules.cc
-  src/gameinterop/game_signatures.cc
+  src/gameinterop/abilities/ability_charge_limit.cc
+  src/gameinterop/abilities/ability_cooldown.cc
+  src/gameinterop/abilities/ability_creation.cc
+  src/gameinterop/abilities/ability_definitions.cc
+  src/gameinterop/abilities/ability_input_hook.cc
+  src/gameinterop/abilities/ability_modifier.cc
+  src/gameinterop/abilities/ability_owner_guard.cc
+  src/gameinterop/abilities/ability_slots.cc
+  src/gameinterop/abilities/modifier_slots.cc
+  src/gameinterop/abilities/modifier_states.cc
+  src/gameinterop/combat/combat_event_decoders.cc
+  src/gameinterop/combat/combat_events.cc
+  src/gameinterop/combat/free_for_all_relations.cc
+  src/gameinterop/combat/hero_pair.cc
+  src/gameinterop/combat/native_damage.cc
+  src/gameinterop/combat/native_trace.cc
+  src/gameinterop/combat/own_shot_guard.cc
+  src/gameinterop/combat/projectile_impact_hook.cc
+  src/gameinterop/combat/stamina_observer.cc
+  src/gameinterop/entities/entity_abi.cc
+  src/gameinterop/entities/entity_dynamics.cc
+  src/gameinterop/entities/entity_list.cc
+  src/gameinterop/entities/keyvalues.cc
+  src/gameinterop/entities/schema.cc
+  src/gameinterop/entities/world_entities.cc
+  src/gameinterop/entities/world_entities_restore.cc
+  src/gameinterop/entities/world_entities_spawn.cc
+  src/gameinterop/input/client_command_hook.cc
+  src/gameinterop/input/command_hook.cc
+  src/gameinterop/input/movement_hook.cc
+  src/gameinterop/messages/native_chat_hook.cc
+  src/gameinterop/messages/native_effect_filter.cc
+  src/gameinterop/messages/native_network_messages.cc
+  src/gameinterop/messages/native_ping_filter.cc
+  src/gameinterop/messages/native_post_filter.cc
+  src/gameinterop/messages/native_user_messages.cc
+  src/gameinterop/messages/voice_hook.cc
+  src/gameinterop/modules/enumerators.cc
+  src/gameinterop/modules/game_data.cc
+  src/gameinterop/modules/game_signatures.cc
+  src/gameinterop/modules/game_symbols.cc
+  src/gameinterop/modules/signature.cc
+  src/gameinterop/modules/thunk_owner.cc
+  src/gameinterop/modules/virtual_slots.cc
+  src/gameinterop/modules/vtable_slot_hook.cc
+  src/gameinterop/pawn/pawn_functions.cc
+  src/gameinterop/pawn/pawn_observer.cc
+  src/gameinterop/pawn/pawn_observer_abilities.cc
+  src/gameinterop/pawn/pawn_observer_ability_changes.cc
+  src/gameinterop/pawn/pawn_observer_camera.cc
+  src/gameinterop/pawn/pawn_observer_freeze.cc
+  src/gameinterop/pawn/pawn_observer_items.cc
+  src/gameinterop/pawn/pawn_observer_layout.cc
+  src/gameinterop/pawn/pawn_observer_players.cc
+  src/gameinterop/pawn/pawn_observer_pose.cc
+  src/gameinterop/pawn/pawn_observer_restore.cc
+  src/gameinterop/pawn/pawn_observer_sample.cc
+  src/gameinterop/pawn/pawn_observer_seams.cc
+  src/gameinterop/pawn/pawn_observer_selection.cc
+  src/gameinterop/pawn/pawn_observer_souls.cc
+  src/gameinterop/pawn/pawn_observer_stamina.cc
+  src/gameinterop/pawn/setpawn_observe.cc
+  src/gameinterop/pawn/teleport_pawn_control.cc
+  src/gameinterop/players/bot_creation.cc
+  src/gameinterop/players/bot_difficulty_definitions.cc
+  src/gameinterop/players/bot_hero_guard.cc
+  src/gameinterop/players/connection_tracker.cc
+  src/gameinterop/players/hero_definitions.cc
+  src/gameinterop/players/hero_initialization.cc
+  src/gameinterop/players/player_selection.cc
+  src/gameinterop/players/respawn_guard.cc
+  src/gameinterop/players/vacated_seats.cc
+  src/gameinterop/server/client_convar_queries.cc
+  src/gameinterop/server/console_variables.cc
+  src/gameinterop/server/engine_server.cc
+  src/gameinterop/server/frame_hook.cc
+  src/gameinterop/server/frame_timing.cc
+  src/gameinterop/server/full_updates.cc
+  src/gameinterop/server/game_rules.cc
+  src/gameinterop/server/match_clock.cc
+  src/gameinterop/server/server_addons.cc
+  src/gameinterop/server/startup_server_probe.cc
+  src/gameinterop/server/transmit_hook.cc
+  src/gameinterop/server/view_origin_hook.cc
   ${CMAKE_CURRENT_BINARY_DIR}/src/gameinterop/game_signatures_data.cc
-  src/gameinterop/enumerators.cc
-  src/gameinterop/game_symbols.cc
-  src/gameinterop/hero_definitions.cc
-  src/gameinterop/hero_initialization.cc
-  src/gameinterop/keyvalues.cc
-  src/gameinterop/match_clock.cc
-  src/gameinterop/native_chat_hook.cc
-  src/gameinterop/native_effect_filter.cc
-  src/gameinterop/native_network_messages.cc
-  src/gameinterop/native_ping_filter.cc
-  src/gameinterop/native_post_filter.cc
-  src/gameinterop/native_damage.cc
-  src/gameinterop/native_trace.cc
-  src/gameinterop/native_user_messages.cc
-  src/gameinterop/client_convar_queries.cc
-  src/gameinterop/modifier_states.cc
-  src/gameinterop/pawn_functions.cc
-  src/gameinterop/pawn_observer.cc
-  src/gameinterop/pawn_observer_abilities.cc
-  src/gameinterop/pawn_observer_ability_changes.cc
-  src/gameinterop/pawn_observer_camera.cc
-  src/gameinterop/pawn_observer_freeze.cc
-  src/gameinterop/pawn_observer_items.cc
-  src/gameinterop/pawn_observer_layout.cc
-  src/gameinterop/pawn_observer_players.cc
-  src/gameinterop/pawn_observer_pose.cc
-  src/gameinterop/pawn_observer_restore.cc
-  src/gameinterop/pawn_observer_sample.cc
-  src/gameinterop/pawn_observer_seams.cc
-  src/gameinterop/pawn_observer_selection.cc
-  src/gameinterop/pawn_observer_souls.cc
-  src/gameinterop/pawn_observer_stamina.cc
-  src/gameinterop/player_selection.cc
-  src/gameinterop/respawn_guard.cc
-  src/gameinterop/setpawn_observe.cc
-  src/gameinterop/signature.cc
-  src/gameinterop/stamina_observer.cc
-  src/gameinterop/startup_server_probe.cc
-  src/gameinterop/teleport_pawn_control.cc
-  src/gameinterop/virtual_slots.cc
-  src/gameinterop/vtable_slot_hook.cc
-  src/gameinterop/thunk_owner.cc
-  src/gameinterop/world_entities.cc
-  src/gameinterop/world_entities_restore.cc
-  src/gameinterop/world_entities_spawn.cc
   src/host.cc
   src/host_app/game_paths.cc
   src/host_app/stdio_guard.cc
@@ -222,88 +225,88 @@ add_library(modlock_sdk SHARED
   src/render/world_text_game_factory.cc
   src/step/digest.cc
   src/step/step_module.cc
-  src/wasm/instance.cc
+  src/wasm/runtime/instance.cc
   src/wasm/module_cache.cc
-  src/wasm/stack_samples.cc
-  src/wasm/runtime.cc
-  src/wasm/definition_changes.cc
-  src/wasm/definition_entries.cc
-  src/wasm/definition_paths.cc
-  src/wasm/game.cc
-  src/wasm/game_services_voice.cc
-  src/wasm/hero_abilities.cc
-  src/wasm/hero_builds.cc
+  src/wasm/runtime/stack_samples.cc
+  src/wasm/runtime/runtime.cc
+  src/wasm/definitions/definition_changes.cc
+  src/wasm/definitions/definition_entries.cc
+  src/wasm/definitions/definition_paths.cc
+  src/wasm/game/game.cc
+  src/wasm/game/game_services_voice.cc
+  src/wasm/heroes/hero_abilities.cc
+  src/wasm/heroes/hero_builds.cc
   ${CMAKE_CURRENT_BINARY_DIR}/src/wasm/hero_builds_data.cc
-  src/wasm/match.cc
-  src/wasm/entity_fields.cc
-  src/wasm/field_storage.cc
-  src/wasm/modifier_masks.cc
-  src/wasm/roster.cc
-  src/wasm/world.cc
-  src/wasm/world_entity_calls.cc
-  src/wasm/world_objects.cc
-  src/wasm/world_units.cc
-  src/wasm/apart_players.cc
-  src/wasm/fields.cc
-  src/wasm/modifier_holds.cc
-  src/wasm/heroes.cc
-  src/wasm/camera.cc
-  src/wasm/camera_entity.cc
-  src/wasm/camera_operations.cc
-  src/wasm/hero_movement.cc
-  src/wasm/step_model.cc
-  src/wasm/input.cc
-  src/wasm/projectiles.cc
-  src/wasm/restores.cc
-  src/wasm/seating.cc
-  src/wasm/voice.cc
-  src/wasm/cues.cc
-  src/wasm/effects.cc
-  src/wasm/effects_combat.cc
-  src/wasm/call_profile.cc
-  src/wasm/service_calls.cc
-  src/wasm/stand_in_calls.cc
-  src/wasm/worker.cc
+  src/wasm/game/match.cc
+  src/wasm/fields/entity_fields.cc
+  src/wasm/fields/field_storage.cc
+  src/wasm/modifiers/modifier_masks.cc
+  src/wasm/players/roster.cc
+  src/wasm/world/world.cc
+  src/wasm/world/world_entity_calls.cc
+  src/wasm/world/world_objects.cc
+  src/wasm/world/world_units.cc
+  src/wasm/players/apart_players.cc
+  src/wasm/fields/fields.cc
+  src/wasm/modifiers/modifier_holds.cc
+  src/wasm/heroes/heroes.cc
+  src/wasm/camera/camera.cc
+  src/wasm/camera/camera_entity.cc
+  src/wasm/camera/camera_operations.cc
+  src/wasm/movement/hero_movement.cc
+  src/wasm/movement/step_model.cc
+  src/wasm/input/input.cc
+  src/wasm/combat/projectiles.cc
+  src/wasm/restores/restores.cc
+  src/wasm/seating/seating.cc
+  src/wasm/effects/voice.cc
+  src/wasm/effects/cues.cc
+  src/wasm/effects/effects.cc
+  src/wasm/effects/effects_combat.cc
+  src/wasm/profile/call_profile.cc
+  src/wasm/plugin/service_calls.cc
+  src/wasm/plugin/stand_in_calls.cc
+  src/wasm/plugin/worker.cc
   src/wasm/console_lines.cc
   src/wasm/entity_rules.cc
-  src/wasm/game_services.cc
-  src/wasm/game_services_input.cc
-  src/wasm/hero_restore.cc
-  src/wasm/attendance.cc
-  src/wasm/controller_table.cc
-  src/wasm/input_changes.cc
-  src/wasm/visibility.cc
-  src/wasm/npc_restore.cc
-  src/wasm/client_text.cc
-  src/wasm/ui.cc
-  src/wasm/ui_check.cc
-  src/wasm/ui_documents.cc
-  src/wasm/ui_locales.cc
-  src/wasm/ui_reports.cc
-  src/wasm/settings.cc
-  src/wasm/metrics.cc
-  src/wasm/file_settings.cc
+  src/wasm/game/game_services.cc
+  src/wasm/game/game_services_input.cc
+  src/wasm/restores/hero_restore.cc
+  src/wasm/players/attendance.cc
+  src/wasm/controllers/controller_table.cc
+  src/wasm/input/input_changes.cc
+  src/wasm/world/visibility.cc
+  src/wasm/restores/npc_restore.cc
+  src/wasm/ui/client_text.cc
+  src/wasm/ui/ui.cc
+  src/wasm/ui/ui_check.cc
+  src/wasm/ui/ui_documents.cc
+  src/wasm/ui/ui_locales.cc
+  src/wasm/ui/ui_reports.cc
+  src/wasm/settings/settings.cc
+  src/wasm/metrics/metrics.cc
+  src/wasm/settings/file_settings.cc
   src/wasm/files.cc
-  src/wasm/locales.cc
-  src/wasm/build.cc
-  src/wasm/player_scope.cc
-  src/wasm/step_table.cc
-  src/wasm/combat_queue.cc
-  src/wasm/definition_tuning.cc
-  src/wasm/handoff_state.cc
+  src/wasm/ui/locales.cc
+  src/wasm/plugin/build.cc
+  src/wasm/players/player_scope.cc
+  src/wasm/movement/step_table.cc
+  src/wasm/combat/combat_queue.cc
+  src/wasm/definitions/definition_tuning.cc
+  src/wasm/plugin/handoff_state.cc
   src/wasm/mod_log.cc
-  src/wasm/mods.cc
-  src/wasm/plugin_game.cc
-  src/wasm/restart_offer.cc
-  src/wasm/skipped_frames.cc
-  src/wasm/wasm_plugin.cc
-  src/wasm/wasm_plugin_calls.cc
-  src/wasm/wasm_plugin_combat.cc
-  src/wasm/wasm_plugin_events.cc
-  src/wasm/wasm_plugin_players.cc
-  src/wasm/wasm_plugin_restart.cc
-  src/wasm/wasm_plugin_ui.cc
-  src/wasm/wasm_host.cc
+  src/wasm/plugin/mods.cc
+  src/wasm/plugin/plugin_game.cc
+  src/wasm/plugin/restart_offer.cc
+  src/wasm/plugin/skipped_frames.cc
+  src/wasm/plugin/wasm_plugin.cc
+  src/wasm/plugin/wasm_plugin_calls.cc
+  src/wasm/plugin/wasm_plugin_combat.cc
+  src/wasm/plugin/wasm_plugin_events.cc
+  src/wasm/plugin/wasm_plugin_players.cc
+  src/wasm/plugin/wasm_plugin_restart.cc
+  src/wasm/plugin/wasm_plugin_ui.cc
+  src/wasm/plugin/wasm_host.cc
   ${MODLOCK_SDK_PROTO_SOURCES}
 )
 add_library(modlock::sdk ALIAS modlock_sdk)
@@ -340,8 +343,8 @@ endif()
 
 if(WIN32)
   target_sources(modlock_sdk PRIVATE
-    src/gameinterop/windows/mapped_module_image.cc
-    src/gameinterop/windows/native_memory.cc
+    src/gameinterop/modules/windows/mapped_module_image.cc
+    src/gameinterop/modules/windows/native_memory.cc
     src/host_app/windows/engine_log.cc
     src/host_app/windows/import_patch.cc
     src/host_app/windows/vconsole_port.cc
@@ -358,13 +361,13 @@ if(WIN32)
   # The native memory guard uses __try and __except, which Clang accepts only
   # with Microsoft extensions.
   if(NOT MSVC)
-    set_source_files_properties(src/gameinterop/windows/native_memory.cc
+    set_source_files_properties(src/gameinterop/modules/windows/native_memory.cc
       PROPERTIES COMPILE_OPTIONS -fms-extensions)
   endif()
 else()
   target_sources(modlock_sdk PRIVATE
-    src/gameinterop/unsupported/mapped_module_image.cc
-    src/gameinterop/unsupported/native_memory.cc)
+    src/gameinterop/modules/unsupported/mapped_module_image.cc
+    src/gameinterop/modules/unsupported/native_memory.cc)
 endif()
 
 target_link_libraries(modlock_sdk PRIVATE ${CMAKE_DL_LIBS})
@@ -386,16 +389,16 @@ endif()
 add_executable(modlock-host
   src/host_app/control_link.cc
   src/host_app/fixtures.cc
-  src/host_app/game_dump.cc
-  src/host_app/game_dump_console.cc
-  src/host_app/game_dump_entities.cc
-  src/host_app/game_dump_schemas.cc
+  src/host_app/game_dump/game_dump.cc
+  src/host_app/game_dump/game_dump_console.cc
+  src/host_app/game_dump/game_dump_entities.cc
+  src/host_app/game_dump/game_dump_schemas.cc
+  src/host_app/game_dump/world_dump.cc
   src/host_app/host_run.cc
   src/host_app/main.cc
   src/host_app/options.cc
   src/host_app/packet_socket.cc
   src/host_app/score_connections.cc
-  src/host_app/world_dump.cc
   src/host_app/control/control.pb.cc
   src/host_app/dump/dump.pb.cc)
 target_include_directories(modlock-host PRIVATE src)
@@ -644,102 +647,110 @@ if(BUILD_TESTING)
   # modlock_tests holds the cases that need only the SDK and the host sources
   # they test.
   add_executable(modlock_tests
-    tests/ability_charge_limit_test.cc
-    tests/ability_definitions_test.cc
-    tests/ability_input_hook_test.cc
-    tests/ability_modifier_test.cc
-    tests/callbacks_test.cc
-    tests/camera_path_test.cc
-    tests/combat_events_test.cc
-    tests/console_lines_test.cc
-    tests/console_variables_test.cc
-    tests/engine_server_test.cc
-    tests/entity_rules_test.cc
-    tests/frame_clock_test.cc
-    tests/game_symbols_test.cc
-    tests/gameinterop_ability_owner_guard_test.cc
-    tests/gameinterop_connection_tracker_test.cc
-    tests/gameinterop_frame_hook_test.cc
-    tests/gameinterop_frame_timing_test.cc
-    tests/gameinterop_hero_definitions_test.cc
-    tests/gameinterop_hero_initialization_test.cc
-    tests/gameinterop_keyvalues_test.cc
-    tests/gameinterop_projectile_contact_test.cc
-    tests/gameinterop_resource_service_test.cc
-    tests/gameinterop_schema_abi_test.cc
-    tests/gameinterop_signature_test.cc
-    tests/gameinterop_teleport_test.cc
-    tests/gameinterop_thunk_owner_test.cc
-    tests/gameinterop_transmit_hook_test.cc
-    tests/gameinterop_virtual_slots_test.cc
-    tests/gameinterop_vtable_slot_hook_test.cc
-    tests/gameinterop_world_entities_test.cc
-    tests/mapped_module_image_test.cc
-    tests/modifier_states_test.cc
-    tests/client_command_hook_test.cc
-    tests/client_convar_queries_test.cc
-    tests/code_bytes_test.cc
-    tests/code_site_test.cc
-    tests/list_entry_test.cc
-    tests/native_chat_hook_test.cc
-    tests/native_effect_filter_test.cc
-    tests/own_shot_guard_test.cc
-    tests/hero_pair_test.cc
-    tests/native_ping_filter_test.cc
-    tests/net_listen_boot_test.cc
-    tests/pawn_observer_ability_test.cc
-    tests/pawn_observer_selection_test.cc
-    tests/pawn_observer_test.cc
-    tests/plugin_host_test.cc
-    tests/precache_list_test.cc
-    tests/preparation_movement_test.cc
-    tests/quake_movement_test.cc
-    tests/schema_enum_test.cc
-    tests/setpawn_observe_test.cc
-    tests/stdio_guard_test.cc
-    tests/step_table_test.cc
-    tests/team_seating_test.cc
-    tests/wasm_combat_queue_test.cc
-    tests/wasm_definition_changes_test.cc
-    tests/wasm_definition_text_fields_test.cc
-    tests/wasm_field_storage_test.cc
-    tests/wasm_files_test.cc
-    tests/wasm_frame_pacer_test.cc
-    tests/wasm_handoff_state_test.cc
-    tests/wasm_hero_picks_test.cc
-    tests/wasm_hero_restore_test.cc
-    tests/wasm_locales_test.cc
-    tests/wasm_metrics_test.cc
-    tests/wasm_module_cache_test.cc
-    tests/wasm_npc_restore_test.cc
-    tests/wasm_restart_offer_test.cc
-    tests/wasm_settings_test.cc
-    tests/wasm_ui_test.cc
-    tests/world_effect_game_factory_test.cc
-    tests/world_text_game_factory_test.cc
-    src/wasm/combat_queue.cc
+    tests/gameinterop/abilities/ability_charge_limit_test.cc
+    tests/gameinterop/abilities/ability_definitions_test.cc
+    tests/gameinterop/abilities/ability_input_hook_test.cc
+    tests/gameinterop/abilities/ability_modifier_test.cc
+    tests/host/callbacks_test.cc
+    tests/camera/camera_path_test.cc
+    tests/gameinterop/combat/combat_events_test.cc
+    tests/wasm/console_lines_test.cc
+    tests/gameinterop/server/console_variables_test.cc
+    tests/gameinterop/server/engine_server_test.cc
+    tests/wasm/entity_rules_test.cc
+    tests/host/frame_clock_test.cc
+    tests/gameinterop/modules/game_symbols_test.cc
+    tests/gameinterop/abilities/ability_owner_guard_test.cc
+    tests/gameinterop/players/connection_tracker_test.cc
+    tests/gameinterop/server/frame_hook_test.cc
+    tests/gameinterop/server/frame_timing_test.cc
+    tests/gameinterop/players/hero_definitions_test.cc
+    tests/gameinterop/players/hero_initialization_test.cc
+    tests/gameinterop/entities/keyvalues_test.cc
+    tests/gameinterop/combat/projectile_contact_test.cc
+    tests/gameinterop/entities/resource_service_test.cc
+    tests/gameinterop/entities/schema_abi_test.cc
+    tests/gameinterop/modules/signature_test.cc
+    tests/gameinterop/entities/teleport_test.cc
+    tests/gameinterop/modules/thunk_owner_test.cc
+    tests/gameinterop/server/transmit_hook_test.cc
+    tests/gameinterop/modules/virtual_slots_test.cc
+    tests/gameinterop/modules/vtable_slot_hook_test.cc
+    tests/gameinterop/entities/world_entities_test.cc
+    tests/gameinterop/modules/mapped_module_image_test.cc
+    tests/gameinterop/abilities/modifier_slots_test.cc
+    tests/gameinterop/abilities/modifier_states_test.cc
+    tests/gameinterop/input/client_command_hook_test.cc
+    tests/gameinterop/server/client_convar_queries_test.cc
+    tests/gameinterop/code_bytes_test.cc
+    tests/gameinterop/code_site_test.cc
+    tests/gameinterop/list_entry_test.cc
+    tests/gameinterop/messages/native_chat_hook_test.cc
+    tests/gameinterop/messages/native_effect_filter_test.cc
+    tests/gameinterop/combat/own_shot_guard_test.cc
+    tests/gameinterop/result_list_test.cc
+    tests/gameinterop/combat/hero_pair_test.cc
+    tests/gameinterop/messages/native_ping_filter_test.cc
+    tests/net/listen_boot_test.cc
+    tests/gameinterop/pawn/pawn_observer_ability_test.cc
+    tests/gameinterop/pawn/pawn_observer_hero_change_test.cc
+    tests/gameinterop/pawn/pawn_observer_items_test.cc
+    tests/gameinterop/pawn/pawn_observer_stamina_test.cc
+    tests/gameinterop/pawn/pawn_observer_selection_test.cc
+    tests/gameinterop/pawn/pawn_observer_test.cc
+    tests/host/plugin_host_test.cc
+    tests/gameinterop/server/precache_list_test.cc
+    tests/gameinterop/pawn/preparation_movement_test.cc
+    tests/quake/movement_test.cc
+    tests/gameinterop/entities/schema_enum_test.cc
+    tests/gameinterop/pawn/setpawn_observe_test.cc
+    tests/host_app/stdio_guard_test.cc
+    tests/wasm/movement/step_table_test.cc
+    tests/wasm/seating/team_seating_test.cc
+    tests/wasm/combat/combat_queue_test.cc
+    tests/wasm/definitions/definition_changes_test.cc
+    tests/wasm/definitions/definition_text_fields_test.cc
+    tests/wasm/fields/field_storage_test.cc
+    tests/wasm/files_test.cc
+    tests/wasm/plugin/frame_pacer_test.cc
+    tests/wasm/plugin/handoff_state_test.cc
+    tests/wasm/heroes/hero_picks_test.cc
+    tests/wasm/restores/hero_restore_test.cc
+    tests/wasm/ui/locales_test.cc
+    tests/wasm/metrics/metrics_test.cc
+    tests/wasm/module_cache_test.cc
+    tests/wasm/restores/npc_restore_test.cc
+    tests/wasm/plugin/restart_offer_test.cc
+    tests/wasm/settings/settings_test.cc
+    tests/wasm/ui/ui_test.cc
+    tests/wasm/ui/ui_documents_test.cc
+    tests/wasm/ui/ui_layouts_test.cc
+    tests/wasm/ui/ui_lists_test.cc
+    tests/render/world_effect_game_factory_test.cc
+    tests/render/world_text_game_factory_test.cc
+    src/wasm/combat/combat_queue.cc
     src/wasm/console_lines.cc
-    src/wasm/definition_changes.cc
-    src/wasm/definition_entries.cc
-    src/wasm/definition_paths.cc
+    src/wasm/definitions/definition_changes.cc
+    src/wasm/definitions/definition_entries.cc
+    src/wasm/definitions/definition_paths.cc
     src/wasm/entity_rules.cc
-    src/wasm/field_storage.cc
+    src/wasm/fields/field_storage.cc
     src/wasm/files.cc
-    src/wasm/locales.cc
-    src/wasm/handoff_state.cc
-    src/wasm/hero_restore.cc
-    src/wasm/metrics.cc
+    src/wasm/ui/locales.cc
+    src/wasm/plugin/handoff_state.cc
+    src/wasm/restores/hero_restore.cc
+    src/wasm/metrics/metrics.cc
     src/wasm/module_cache.cc
-    src/wasm/npc_restore.cc
-    src/wasm/restart_offer.cc
-    src/wasm/settings.cc
-    src/wasm/client_text.cc
-    src/wasm/ui.cc
-    src/wasm/ui_check.cc
-    src/wasm/ui_documents.cc
-    src/wasm/ui_locales.cc
-    src/wasm/ui_reports.cc
-    src/wasm/visibility.cc
+    src/wasm/restores/npc_restore.cc
+    src/wasm/plugin/restart_offer.cc
+    src/wasm/settings/settings.cc
+    src/wasm/ui/client_text.cc
+    src/wasm/ui/ui.cc
+    src/wasm/ui/ui_check.cc
+    src/wasm/ui/ui_documents.cc
+    src/wasm/ui/ui_locales.cc
+    src/wasm/ui/ui_reports.cc
+    src/wasm/world/visibility.cc
     ${modlock_quake_sources})
   target_include_directories(modlock_tests PRIVATE src)
   target_compile_definitions(modlock_tests PRIVATE
@@ -750,7 +761,7 @@ if(BUILD_TESTING)
   # modlock_mod_tests holds the cases that run built mods: the Go example and
   # the Luau and Python examples on their runtimes, and a Go mod that serves
   # and calls extension services, against the host and its fixtures.
-  # wasm_instance_test runs the Go example mod, so it builds it with Go, and
+  # language_mods_test runs the Go example mod, so it builds it with Go, and
   # the Luau example on the Luau runtime.
   set(hello_go_wasm ${CMAKE_CURRENT_BINARY_DIR}/hello-go.wasm)
   file(GLOB_RECURSE hello_go_sources CONFIGURE_DEPENDS mod/*.go examples/hello-go/*.go src/*.pb.go)
@@ -771,29 +782,36 @@ if(BUILD_TESTING)
     DEPENDS ${extension_go_sources} go.mod)
   add_custom_target(extension_go_wasm DEPENDS ${extension_go_wasm})
   add_executable(modlock_mod_tests
-    tests/gameless_host_test.cc
-    tests/host_fixtures_test.cc
-    tests/step_module_test.cc
-    tests/wasm_host_test.cc
-    tests/wasm_instance_test.cc
-    tests/wasm_mod_log_test.cc
+    tests/host_app/gameless_host_test.cc
+    tests/host_app/host_fixtures_test.cc
+    tests/step/step_module_test.cc
+    tests/wasm/controllers/controller_table_test.cc
+    tests/wasm/players/attendance_test.cc
+    tests/wasm/players/player_scope_test.cc
+    tests/wasm/plugin/wasm_host_test.cc
+    tests/wasm/runtime/instance_test.cc
+    tests/wasm/runtime/language_mods_test.cc
+    tests/wasm/runtime/stack_samples_test.cc
+    tests/wasm/mod_log_test.cc
     src/host_app/control/control.pb.cc
     src/host_app/control_link.cc
     src/host_app/fixtures.cc
     src/host_app/packet_socket.cc
     src/host_app/score_connections.cc
-    src/wasm/attendance.cc
-    src/wasm/controller_table.cc
-    src/wasm/instance.cc
+    src/wasm/players/attendance.cc
+    src/wasm/controllers/controller_table.cc
+    src/wasm/runtime/instance.cc
     src/wasm/mod_log.cc
     src/wasm/module_cache.cc
-    src/wasm/player_scope.cc
-    src/wasm/runtime.cc
-    src/wasm/stack_samples.cc)
-  # wasm_world_test runs the host's own World, which the Windows library does
-  # not export.
+    src/wasm/players/player_scope.cc
+    src/wasm/runtime/runtime.cc
+    src/wasm/runtime/stack_samples.cc)
+  # These tests run the host's own World, which the Windows library does not
+  # export.
   if(NOT WIN32)
-    target_sources(modlock_mod_tests PRIVATE tests/wasm_world_test.cc)
+    target_sources(modlock_mod_tests PRIVATE
+      tests/wasm/world/world_mods_test.cc
+      tests/wasm/world/world_test.cc)
   endif()
   add_dependencies(modlock_mod_tests hello_go_wasm extension_go_wasm luau_runtime python_runtime
     quickjs_runtime)

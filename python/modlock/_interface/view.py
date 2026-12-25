@@ -55,6 +55,8 @@ class View:
     placement: PlacementHandler | None = None
     # hud_frame is true while the interface is drawn in the HUD's frame.
     hud_frame: bool = False
+    # over_shop is true while the interface stays up over the stock shop.
+    over_shop: bool = False
     # display is the abilities shown on Tab's rows and the ability bar.
     display: list[AbilityRow] = field(default_factory=lambda: list[AbilityRow]())
     notices: list[Notice] = field(default_factory=lambda: list[Notice]())

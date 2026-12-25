@@ -121,83 +121,95 @@ export class DomPanel implements Panel {
     }
   }
 
-  // listen runs this panel's handlers for native activation, context menu,
-  // hover, focus and wheel events, from their DOM equivalents.
+  /**
+   * listen runs this panel's handlers for native activation, context menu,
+   * hover, focus and wheel events, from their DOM equivalents.
+   */
   private listen(): void {
-    // A click activates the innermost panel that takes it.
-    this.element.addEventListener('click', (event) => {
-      if (!this.enabled) return
-      if (this.paneltype === 'ToggleButton') {
-        this.checked = !this.checked
-        event.stopPropagation()
-      }
-      const activate = this.handlers.get('onactivate')
-      if (activate) {
-        event.stopPropagation()
-        activate()
-      }
-    })
-
-    // A right click runs oncontextmenu on the innermost enabled panel that
-    // has one, with no arguments, as the click above runs onactivate, and
-    // keeps the browser's menu from showing. Creating a ContextMenuScript
-    // is separate: a handler may do it, and so may any other code.
-    this.element.addEventListener('contextmenu', (event) => {
-      if (targetPanel(event.target) !== this) return
-      // A menu is already up. This right click only closes it: it does not
-      // open another, and the browser's menu stays hidden.
-      if (page.dismissMenus()) {
-        event.preventDefault()
-        event.stopPropagation()
-        return
-      }
-      // A number entry's text field keeps the browser's paste menu. Its
-      // + and - buttons still run the entry's oncontextmenu.
-      if (isNumberField(event.target)) return
-      this.bubble('oncontextmenu', () => {
-        event.preventDefault()
-        event.stopPropagation()
-      })
+    // The pointer's presses and wheel take part in the page's own handling.
+    this.element.addEventListener('click', (event) => this.clicked(event))
+    this.element.addEventListener('contextmenu', (event) =>
+      this.rightClicked(event),
+    )
+    this.element.addEventListener('wheel', (event) => this.wheeled(event), {
+      passive: false,
     })
 
     // A form element's edits arrive as the event its panel type raises.
-    this.element.addEventListener('input', () =>
-      this.handlers.get(
-        this.paneltype === 'Slider' || this.paneltype === 'NumberEntry'
-          ? 'onvaluechanged'
-          : 'ontextentrychange',
-      )?.(),
-    )
-    this.element.addEventListener('change', () =>
-      this.handlers.get('oninputsubmit')?.(),
-    )
-    this.element.addEventListener('mouseenter', () =>
-      this.handlers.get('onmouseover')?.(),
-    )
-    this.element.addEventListener('mouseleave', () =>
-      this.handlers.get('onmouseout')?.(),
-    )
-    this.element.addEventListener('focus', () =>
-      this.handlers.get('onfocus')?.(),
-    )
-    this.element.addEventListener('blur', () => this.handlers.get('onblur')?.())
-    this.element.addEventListener(
-      'wheel',
-      (event) => {
-        // Wheel events belong to the enabled control under the pointer.
-        if (!this.enabled || event.deltaY === 0) return
-        mouse.x = event.clientX
-        mouse.y = event.clientY
-        const handled = this.handlers.get(
-          event.deltaY < 0 ? 'ScrollUp' : 'ScrollDown',
-        )?.()
-        if (handled) {
-          event.preventDefault()
-          event.stopPropagation()
-        }
-      },
-      { passive: false },
-    )
+    const edited =
+      this.paneltype === 'Slider' || this.paneltype === 'NumberEntry'
+        ? 'onvaluechanged'
+        : 'ontextentrychange'
+    for (const [event, panelEvent] of [
+      ['input', edited],
+      ['change', 'oninputsubmit'],
+      ['mouseenter', 'onmouseover'],
+      ['mouseleave', 'onmouseout'],
+      ['focus', 'onfocus'],
+      ['blur', 'onblur'],
+    ] as const) {
+      this.element.addEventListener(event, () =>
+        this.handlers.get(panelEvent)?.(),
+      )
+    }
+  }
+
+  /** clicked activates the innermost panel that takes a click. */
+  private clicked(event: MouseEvent): void {
+    // A toggle takes every click.
+    if (!this.enabled) return
+    if (this.paneltype === 'ToggleButton') {
+      this.checked = !this.checked
+      event.stopPropagation()
+    }
+
+    // Any other panel takes one it has a handler for.
+    const activate = this.handlers.get('onactivate')
+    if (activate) {
+      event.stopPropagation()
+      activate()
+    }
+  }
+
+  /**
+   * rightClicked runs oncontextmenu on the innermost enabled panel that has
+   * one, with no arguments, as a click runs onactivate, and keeps the
+   * browser's menu from showing. Creating a ContextMenuScript is separate: a
+   * handler may do it, and so may any other code.
+   */
+  private rightClicked(event: MouseEvent): void {
+    // The innermost panel under the pointer looks for the handler.
+    if (targetPanel(event.target) !== this) return
+    const claim = () => {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+
+    // A menu is already up. This right click only closes it: it does not
+    // open another, and the browser's menu stays hidden.
+    if (page.dismissMenus()) {
+      claim()
+      return
+    }
+
+    // A number entry's text field keeps the browser's paste menu. Its
+    // + and - buttons still run the entry's oncontextmenu.
+    if (!isNumberField(event.target)) this.bubble('oncontextmenu', claim)
+  }
+
+  /** wheeled gives the wheel to the enabled control under the pointer. */
+  private wheeled(event: WheelEvent): void {
+    // Put the pointer where the handler reads it.
+    if (!this.enabled || event.deltaY === 0) return
+    mouse.x = event.clientX
+    mouse.y = event.clientY
+
+    // Keep the page from scrolling where a handler took the step.
+    const step = event.deltaY < 0 ? 'ScrollUp' : 'ScrollDown'
+    if (this.handlers.get(step)?.()) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
   }
 
   // Panorama reports a panel's laid-out size in window pixels, the units of
@@ -290,7 +302,7 @@ export class DomPanel implements Panel {
     this.showHero()
   }
 
-  // showHero writes the hero stand-in's text: the hero's name, else its id.
+  /** showHero writes the hero stand-in's text: the hero's name, else its id. */
   private showHero() {
     const { id, name } = this.hero
     const label = name || (id === undefined ? '' : `hero ${id}`)
@@ -698,8 +710,10 @@ export class DomPanel implements Panel {
   }
 }
 
-// targetPanel is the panel an event's target belongs to, or the nearest one
-// above it. A text node belongs to its element.
+/**
+ * targetPanel is the panel an event's target belongs to, or the nearest one
+ * above it. A text node belongs to its element.
+ */
 function targetPanel(target: EventTarget | null): DomPanel | null {
   const element =
     target instanceof Element

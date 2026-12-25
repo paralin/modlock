@@ -41,75 +41,100 @@ func PublishCommand(out *output.Printer) *cli.Command {
 			&cli.BoolFlag{Name: "playtest", Usage: "build quickly and publish through the mod's link as the next playtest version, leaving mod.json as it is"},
 			&cli.BoolFlag{Name: "allow-fallback", Usage: "publish a mod that asks for RUNTIME_WASM on QuickJS when scriptc cannot compile it"},
 		},
-		Action: func(c *cli.Context) error {
-			// Read a given sign-in first, so a bad one fails before the build.
-			if c.Bool("playtest") && c.String("session-file") != "" {
-				return errors.New("--playtest publishes with the mod's link; leave out --session-file")
-			}
-			session, err := givenSession(c.String("session-file"), os.Stdin)
-			if err != nil {
-				return err
-			}
-
-			// Open the project. A playtest has its own quick build.
-			opened, err := build.Open(c)
-			if err != nil {
-				return err
-			}
-			if c.Bool("playtest") {
-				if c.String("to") != "hyperline" {
-					return errors.New("--playtest publishes to hyperline only")
-				}
-				return publishPlaytest(c, out, opened)
-			}
-
-			// Build and check the mod.
-			if err := build.Project(c.Context, out, opened, project.Release); err != nil {
-				return err
-			}
-			manifest, err := check.Mod(c.Context, os.DirFS(opened.Output()))
-			if err != nil {
-				return errors.Wrap(err, "check the built mod")
-			}
-			if err := checkRuntime(opened.Manifest.GetRuntime(), manifest.GetRuntime(), c.Bool("allow-fallback")); err != nil {
-				return err
-			}
-			mod := &modpublish.Mod{Dir: opened.Output(), Manifest: manifest, Notes: c.String("notes"), Prerelease: c.Bool("prerelease")}
-			name := manifest.GetSlug() + " " + manifest.GetVersion()
-
-			// Publish to the chosen place. Only Hyperline has prereleases.
-			if mod.Prerelease && c.String("to") != "hyperline" {
-				return errors.New("--prerelease publishes to hyperline only")
-			}
-			switch to := c.String("to"); to {
-			case "hyperline":
-				return publishHyperline(c, out, mod, name, session)
-			case "archive":
-				archive, err := modpublish.Archive(c.Context, mod, out.Version, c.String("out"))
-				if err != nil {
-					return err
-				}
-				out.Published("archive", nil, archive)
-				out.Note("wrote", archive)
-				return nil
-			case "github":
-				archive, err := modpublish.Archive(c.Context, mod, out.Version, os.TempDir())
-				if err != nil {
-					return err
-				}
-				defer os.Remove(archive)
-				tag := manifest.GetSlug() + "-v" + manifest.GetVersion()
-				if err := modpublish.GitHub(c.Context, opened.Dir, tag, archive, mod.Notes, os.Stderr); err != nil {
-					return err
-				}
-				out.Published("github", nil, tag)
-				out.Note("published", name, "to the GitHub release", tag)
-				return nil
-			default:
-				return errors.Errorf("--to names %q; choose hyperline, archive or github", to)
-			}
-		},
+		Action: func(c *cli.Context) error { return publishMod(c, out) },
 	}
+}
+
+// publishMod builds and checks the project the command names, and publishes it
+// to the place --to names.
+func publishMod(c *cli.Context, out *output.Printer) error {
+	// Read a given sign-in first, so a bad one fails before the build.
+	if c.Bool("playtest") && c.String("session-file") != "" {
+		return errors.New("--playtest publishes with the mod's link; leave out --session-file")
+	}
+	session, err := givenSession(c.String("session-file"), os.Stdin)
+	if err != nil {
+		return err
+	}
+
+	// Open the project. A playtest has its own quick build.
+	opened, err := build.Open(c)
+	if err != nil {
+		return err
+	}
+	if c.Bool("playtest") {
+		if c.String("to") != "hyperline" {
+			return errors.New("--playtest publishes to hyperline only")
+		}
+		return publishPlaytest(c, out, opened)
+	}
+
+	// Build and check the mod.
+	if err := build.Project(c.Context, out, opened, project.Release); err != nil {
+		return err
+	}
+	manifest, err := check.Mod(c.Context, os.DirFS(opened.Output()))
+	if err != nil {
+		return errors.Wrap(err, "check the built mod")
+	}
+	if err := checkRuntime(opened.Manifest.GetRuntime(), manifest.GetRuntime(), c.Bool("allow-fallback")); err != nil {
+		return err
+	}
+	mod := &modpublish.Mod{Dir: opened.Output(), Manifest: manifest, Notes: c.String("notes"), Prerelease: c.Bool("prerelease")}
+
+	// Publish to the chosen place. Only Hyperline has prereleases.
+	if mod.Prerelease && c.String("to") != "hyperline" {
+		return errors.New("--prerelease publishes to hyperline only")
+	}
+	switch to := c.String("to"); to {
+	case "hyperline":
+		return publishHyperline(c, out, mod, modName(manifest), session)
+	case "archive":
+		return publishArchive(c, out, mod)
+	case "github":
+		return publishGitHub(c, out, mod, opened.Dir)
+	default:
+		return errors.Errorf("--to names %q; choose hyperline, archive or github", to)
+	}
+}
+
+// modName names a mod's version to a person, such as "zombie-tag 1.0.0".
+func modName(manifest *wasm.Manifest) string {
+	return manifest.GetSlug() + " " + manifest.GetVersion()
+}
+
+// publishArchive writes mod as a zip into the --out directory.
+func publishArchive(c *cli.Context, out *output.Printer, mod *modpublish.Mod) error {
+	// Write the zip.
+	archive, err := modpublish.Archive(c.Context, mod, out.Version, c.String("out"))
+	if err != nil {
+		return err
+	}
+
+	// Say where it is.
+	out.Published("archive", nil, archive)
+	out.Note("wrote", archive)
+	return nil
+}
+
+// publishGitHub attaches mod's zip to the GitHub release for its version, in
+// the repository of the project at dir.
+func publishGitHub(c *cli.Context, out *output.Printer, mod *modpublish.Mod, dir string) error {
+	// Write the zip where it can be removed.
+	archive, err := modpublish.Archive(c.Context, mod, out.Version, os.TempDir())
+	if err != nil {
+		return err
+	}
+	defer os.Remove(archive)
+
+	// Attach it to the release.
+	tag := mod.Manifest.GetSlug() + "-v" + mod.Manifest.GetVersion()
+	if err := modpublish.GitHub(c.Context, dir, tag, archive, mod.Notes, os.Stderr); err != nil {
+		return err
+	}
+	out.Published("github", nil, tag)
+	out.Note("published", modName(mod.Manifest), "to the GitHub release", tag)
+	return nil
 }
 
 // givenSession reads the sign-in that --session-file names, from input for -,
@@ -234,7 +259,7 @@ func publishPlaytest(c *cli.Context, out *output.Printer, opened *project.Projec
 		return err
 	}
 	out.Published("hyperline", release, "")
-	name := manifest.GetSlug() + " " + version
+	name := modName(manifest)
 	if release.GetReviewState() == modpublish.ReviewState_REVIEW_STATE_REJECTED {
 		return errors.Errorf("%s was rejected: %s", name, release.GetReviewNote())
 	}

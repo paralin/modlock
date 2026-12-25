@@ -98,10 +98,13 @@ func (p *Project) buildScript(ctx context.Context, output io.Writer, mode Mode) 
 // fails without one, and editors read the same file. A project's own
 // configuration is never replaced.
 func (p *Project) writeMissingScriptConfig(output io.Writer) error {
+	// Keep the project's own.
 	file := filepath.Join(p.Dir, "tsconfig.json")
 	if _, err := os.Stat(file); !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+
+	// Write the default, and say so.
 	if err := os.WriteFile(file, []byte(starter.ScriptConfig(p.Manifest.GetLanguage())), 0o644); err != nil {
 		return errors.Wrap(err, "write the default tsconfig.json")
 	}
@@ -111,12 +114,11 @@ func (p *Project) writeMissingScriptConfig(output io.Writer) error {
 
 // buildMain checks the types of the mod's sources and builds its script.
 func (p *Project) buildMain(ctx context.Context, library string, output io.Writer, mode Mode) error {
+	// Check the types, locating each error.
 	tsgo, err := npm.Tsgo(ctx)
 	if err != nil {
 		return err
 	}
-
-	// Check the types, locating each error.
 	check := exec.CommandContext(ctx, tsgo, "--project", p.Dir, "--pretty", "false")
 	if problems, err := p.run(check, output, diagnostic.Tsgo); err != nil {
 		return &CheckError{Err: errTypes, Diagnostics: problems}
@@ -205,15 +207,18 @@ func (p *Project) bundleRelease(ctx context.Context, library, entry string, outp
 // and the output and add to what every bundle sets. A script that does not
 // bundle fails with failure and the problems, which it prints to output.
 func (p *Project) bundleDev(library string, output io.Writer, failure error, options api.BuildOptions) ([]api.OutputFile, error) {
-	// Bundle it.
-	options.AbsWorkingDir = p.Dir
-	options.SourcesContent = api.SourcesContentExclude
+	// Bundle the script and the library into one script QuickJS runs.
 	options.Bundle = true
 	options.Format = api.FormatIIFE
 	options.Platform = api.PlatformNeutral
 	options.MainFields = []string{"module", "main"}
 	options.Target = api.ES2023
 	options.Alias = map[string]string{"modlock": library}
+
+	// Name sources from the project, leaving out their text and esbuild's own
+	// printing.
+	options.AbsWorkingDir = p.Dir
+	options.SourcesContent = api.SourcesContentExclude
 	options.LogLevel = api.LogLevelSilent
 	result := api.Build(options)
 
@@ -256,10 +261,13 @@ func (p *Project) workerEntries() ([]string, error) {
 // into one script, with the bundler the mod's own script uses: Rolldown for a
 // release and esbuild for a dev build. The types were checked with the mod's.
 func (p *Project) buildWorkers(ctx context.Context, library string, output io.Writer, mode Mode) error {
+	// A mod without workers has nothing to build.
 	entries, err := p.workerEntries()
 	if err != nil || len(entries) == 0 {
 		return err
 	}
+
+	// Bundle each into the data directory the host reads workers from.
 	data := filepath.Join(p.Output(), check.DataDir)
 	if err := os.MkdirAll(data, 0o755); err != nil {
 		return err
@@ -428,12 +436,15 @@ func installDeclarations(library, dir string) error {
 	// Remove the rest: every other file, and each directory that holds none of
 	// them. The walk starts at the directory a linked package leads to.
 	err = fs.WalkDir(os.DirFS(installed), ".", func(name string, entry fs.DirEntry, err error) error {
+		// Keep what this install holds.
 		if err != nil {
 			return err
 		}
 		if _, ok := files[name]; ok || (entry.IsDir() && dirs[name]) {
 			return nil
 		}
+
+		// Remove anything else, a directory with all it holds.
 		if err := os.RemoveAll(filepath.Join(installed, filepath.FromSlash(name))); err != nil {
 			return err
 		}

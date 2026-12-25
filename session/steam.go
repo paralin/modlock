@@ -6,12 +6,40 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 
 	"github.com/paralin/modlock/session/host"
+	"github.com/paralin/modlock/session/internal/steamclient"
+	"github.com/paralin/modlock/source2/vconsole"
 	"github.com/pkg/errors"
 )
+
+// ErrNoGame marks the errors that mean this computer cannot run a Deadlock
+// server: the system is not Windows or Linux, or Steam or the game is missing.
+var ErrNoGame = errors.New("this computer cannot run Deadlock")
+
+// noGameError is an error that means the game cannot run here.
+type noGameError struct {
+	// error is the cause, whose message the error keeps.
+	error
+}
+
+// noGame marks err with ErrNoGame.
+func noGame(err error) error {
+	return &noGameError{err}
+}
+
+// Is matches ErrNoGame.
+func (e *noGameError) Is(target error) bool {
+	return target == ErrNoGame
+}
+
+// Unwrap returns the cause.
+func (e *noGameError) Unwrap() error {
+	return e.error
+}
 
 // libraryPath matches one library's path in libraryfolders.vdf.
 var libraryPath = regexp.MustCompile(`"path"\s+"((?:[^"\\]|\\.)*)"`)
@@ -37,14 +65,8 @@ type Steam struct {
 
 // FindSteam locates the Steam installation and reads its library folders.
 func FindSteam() (*Steam, error) {
-	// Take the first installation directory that has a library.
-	var root string
-	for _, candidate := range steamRoots() {
-		if _, err := os.Stat(filepath.Join(candidate, "steamapps")); err == nil {
-			root = candidate
-			break
-		}
-	}
+	// Find the client.
+	root := steamclient.Find()
 	if root == "" {
 		return nil, errors.New("cannot find Steam; install Steam and Deadlock first")
 	}
@@ -127,13 +149,62 @@ func lastAccount(users []byte) uint64 {
 // request; the game keeps running on its own.
 func (s *Steam) LaunchDeadlock(ctx context.Context, options ...string) error {
 	// Ask Steam to launch the game, reaping the client command in the background.
-	command := append(steamCommand(s.Root), "-applaunch", host.DeadlockAppID)
+	command := append(steamclient.Command(s.Root), "-applaunch", host.DeadlockAppID)
 	cmd := exec.CommandContext(ctx, command[0], append(command[1:], options...)...)
 	if err := cmd.Start(); err != nil {
 		return errors.Wrap(err, "start Steam")
 	}
 	go func() { _ = cmd.Wait() }()
 	return nil
+}
+
+// JoinOptions returns the options that launch the Deadlock client into the
+// server at address, with more before the ones that join. They keep the client
+// secure, so the player can still queue for a match.
+func JoinOptions(address string, more ...string) []string {
+	return append(append([]string{"-console", "-condebug"}, more...), "+connect", address)
+}
+
+// clientOptions returns the options that launch the Deadlock client into the
+// session's server, and the port of its console, or zero without one. Only a
+// session that asks for the console launches the client insecure, which keeps
+// the player out of matchmaking until they restart the game.
+func clientOptions(config Config) ([]string, int, error) {
+	// Join the session's server.
+	address := "127.0.0.1:" + strconv.Itoa(int(config.Host.Port))
+	if !config.VConsole {
+		return JoinOptions(address), 0, nil
+	}
+
+	// Open the game's console.
+	port := config.VConsolePort
+	if port == 0 {
+		var err error
+		if port, err = vconsole.FreePort(); err != nil {
+			return nil, 0, err
+		}
+	}
+	return JoinOptions(address, vconsole.Options(port)...), port, nil
+}
+
+// findGame finds a system that runs the host, Steam and the game, or returns
+// an error marked ErrNoGame.
+func findGame() (*Steam, *host.Game, error) {
+	// Only Windows, or Linux through Proton, runs the host.
+	if runtime.GOOS != "windows" && runtime.GOOS != "linux" {
+		return nil, nil, noGame(errors.New("Deadlock servers run on Windows, or on Linux through Proton"))
+	}
+
+	// Find Steam and the game it installed.
+	steam, err := FindSteam()
+	if err != nil {
+		return nil, nil, noGame(err)
+	}
+	dir, err := steam.Deadlock()
+	if err != nil {
+		return nil, nil, noGame(err)
+	}
+	return steam, &host.Game{Dir: dir, Steam: steam.Root, Libraries: steam.Libraries}, nil
 }
 
 // sameDirectory reports whether a and b name the same directory.

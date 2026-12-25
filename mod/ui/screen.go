@@ -121,6 +121,7 @@ func render(previous *screen, v *view, root Node, display []*uipb.AbilityRow, sh
 		FollowsOverlay:    v.overlay != nil,
 		FollowsPlacement:  v.placement != nil,
 		Frame:             frame(v.hudFrame),
+		OverShop:          v.overShop,
 		AbilityDisplay:    display,
 	})
 

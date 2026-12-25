@@ -77,6 +77,8 @@ export type View = {
 	placement: PlacementHandler?,
 	-- hudFrame is true while the interface is drawn in the HUD's frame.
 	hudFrame: boolean,
+	-- overShop is true while the interface stays up over the stock shop.
+	overShop: boolean,
 	-- display is the abilities shown on Tab's rows and the ability bar.
 	display: { AbilityRow },
 	-- notices are the toasts showing, oldest first.
@@ -105,6 +107,7 @@ function view.of(player: Player): View
 		timelines = {},
 		actions = {},
 		hudFrame = false,
+		overShop = false,
 		display = {},
 		notices = {},
 		windows = {},

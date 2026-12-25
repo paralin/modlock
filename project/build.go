@@ -130,6 +130,7 @@ var errTypes = errors.New("the mod has type errors")
 // run runs tool in the project directory, printing to output. A failed run
 // returns the problems locate finds in what the tool printed.
 func (p *Project) run(tool *exec.Cmd, output io.Writer, locate func(dir string, printed []byte) []*cli.Diagnostic) ([]*cli.Diagnostic, error) {
+	// Keep what the tool prints beside showing it.
 	var printed bytes.Buffer
 	tool.Dir = p.Dir
 	tool.Stdout = io.MultiWriter(output, &printed)
@@ -142,8 +143,9 @@ func (p *Project) run(tool *exec.Cmd, output io.Writer, locate func(dir string, 
 
 // buildGo vets the Go project and compiles it to a WebAssembly module.
 func (p *Project) buildGo(ctx context.Context, output io.Writer) error {
-	// Vet and compile for WASI.
+	// Both steps build for WASI and locate their problems the same way.
 	run := func(source string, arguments ...string) error {
+		// Name the step that found the problems.
 		cmd := exec.CommandContext(ctx, "go", arguments...)
 		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
 		problems, err := p.run(cmd, output, func(dir string, printed []byte) []*cli.Diagnostic {

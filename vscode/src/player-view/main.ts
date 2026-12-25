@@ -8,8 +8,8 @@ import { DomPanel, domPanorama } from '../../../panorama/browser/dom.js'
 import { Drawing } from '../../../panorama/src/draw.js'
 import { Screen } from '../../../src/wasm/ui/ui.pb.js'
 
-import type { Asked, Shown } from '../player-view.js'
 import type { Line } from '../session.js'
+import type { Asked, Shown } from './view.js'
 
 /** vscode is the webview's channel to the extension. */
 declare function acquireVsCodeApi(): { postMessage(asked: Asked): void }

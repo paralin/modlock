@@ -17,12 +17,23 @@ import (
 // relayOrigin is the relay page's origin in these tests.
 const relayOrigin = "https://relay.example"
 
-// TestScreensServeEachPlayer streams the local player's screen to the relay
-// page, and carries another player's screen to a mirror as changes, as a host
-// does for a guest.
-func TestScreensServeEachPlayer(t *testing.T) {
-	// Another player joins and is shown a panel; the local player is not.
-	const local, guest = 76561198000000001, 76561198000000002
+// guest is the account of another player in these tests, in slot 0.
+const guest = 76561198000000002
+
+// guestScreens returns the screens of a server the guest joined, where the
+// arena mod shows it a button labeled text.
+func guestScreens(text string) *Screens {
+	screens := NewScreens(0)
+	screens.Handle(joined(0, guest))
+	screens.Handle(shown(0, "arena", text))
+	return screens
+}
+
+// TestRelayStreamsTheLocalPlayer streams the local player's screen to the
+// relay page, and nothing of another player's.
+func TestRelayStreamsTheLocalPlayer(t *testing.T) {
+	// The guest is shown a button; the local player is not.
+	const local = 76561198000000001
 	screens := NewScreens(local)
 	server := httptest.NewServer(NewRelay(relayOrigin, screens.Screen))
 	defer server.Close()
@@ -31,8 +42,7 @@ func TestScreensServeEachPlayer(t *testing.T) {
 	screens.Handle(joined(1, local))
 
 	// The stream starts with the local player's empty screen.
-	request := relayRequest(t, server.URL+"/panorama/stream")
-	response, err := http.DefaultClient.Do(request)
+	response, err := http.DefaultClient.Do(relayRequest(t, server.URL+"/panorama/stream"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +63,18 @@ func TestScreensServeEachPlayer(t *testing.T) {
 		t.Fatalf("unexpected screen %v", screen)
 	}
 
-	// The other player's screen reaches a mirror whole.
+	// A player who leaves has an empty screen.
+	screens.Handle(&control.HostEvent{Body: &control.HostEvent_Left{Left: &control.PlayerLeft{Slot: 1}}})
+	if screen, present, _ := screens.Player(local); present || len(screen.GetTrees()) != 0 {
+		t.Fatalf("a player who left kept a screen: %v, present %v", screen, present)
+	}
+}
+
+// TestMirrorFollowsAGuest carries another player's screen to a mirror as
+// changes, as a host does for a guest.
+func TestMirrorFollowsAGuest(t *testing.T) {
+	// The first screen reaches the mirror whole.
+	screens := guestScreens("Ready")
 	mirror := NewMirror()
 	sent, present, _ := screens.Player(guest)
 	if !present {
@@ -73,59 +94,69 @@ func TestScreensServeEachPlayer(t *testing.T) {
 		t.Fatalf("the mirror shows %v", screen)
 	}
 
-	// A reload clears and redraws before the guest samples. Identical nodes
-	// still start another lifetime, carried through a daemon snapshot and diff.
-	screens.Handle(&control.HostEvent{Body: &control.HostEvent_Ui{Ui: &control.UiChanged{Mod: "arena", Change: &ui.Change{Reset_: true}}}})
+	// A tree the mod hides is cleared.
+	screens.Handle(hidden(0, "arena"))
+	gone, _, _ := screens.Player(guest)
+	mirror.Apply(Changes(now, gone), false, false)
+	if screen, _ := mirror.Screen(); len(screen.GetTrees()) != 0 {
+		t.Fatalf("the hidden tree stayed: %v", screen)
+	}
+}
+
+// TestReloadStartsALifetime clears and redraws the same nodes before the guest
+// samples them. They start another lifetime, which a daemon's snapshot and the
+// guest's changes both carry.
+func TestReloadStartsALifetime(t *testing.T) {
+	// Reload the mod, then relay the server's snapshot.
+	screens := guestScreens("Go")
+	before, _, _ := screens.Player(guest)
+	screens.Handle(hidden(0, "arena"))
 	screens.Handle(shown(0, "arena", "Go"))
 	relay := NewScreens(0)
 	for _, event := range screens.Snapshot() {
 		relay.Handle(event)
 	}
 
-	// The guest's sampled delta preserves the lifetime, even though its
-	// previous frame and the replacement contain the same nodes.
-	reloaded, _, _ := relay.Player(guest)
-	changes = Changes(now, reloaded)
-	if !changes["arena"].GetReset_() || changes["arena"].GetGeneration() != now.GetTrees()[0].GetGeneration()+1 {
+	// The changes keep the lifetime, even though both frames hold the same
+	// nodes.
+	after, _, _ := relay.Player(guest)
+	changes := Changes(before, after)
+	if !changes["arena"].GetReset_() || changes["arena"].GetGeneration() != before.GetTrees()[0].GetGeneration()+1 {
 		t.Fatalf("the reload lost its lifetime: %v", changes)
 	}
-	mirror.Apply(changes, false, false)
-	if screen, _ := mirror.Screen(); !screen.EqualVT(reloaded) {
-		t.Fatalf("the mirrored reload differs: %v", screen)
-	}
-	now = reloaded
+	mirrorChanges(t, before, after)
+}
 
-	// A new owner starts another lifetime even with the same mod and nodes.
-	restarted := NewScreens(0)
-	restarted.Handle(joined(0, guest))
-	restarted.Handle(shown(0, "arena", "Go"))
-	fresh, _, _ := restarted.Player(guest)
-	if !Changes(sent, fresh)["arena"].GetReset_() {
-		t.Fatal("the restarted owner reused its initial lifetime")
-	}
-	changes = Changes(now, fresh)
-	if !changes["arena"].GetReset_() || changes["arena"].GetGeneration() == now.GetTrees()[0].GetGeneration() {
-		t.Fatalf("the restarted owner reused its lifetime: %v", changes)
-	}
+// TestRestartStartsALifetime gives a new owner's screen another lifetime than
+// any of the last owner's, even with the same mod and nodes.
+func TestRestartStartsALifetime(t *testing.T) {
+	// Take the last owner's first screen and the one after a reload.
+	screens := guestScreens("Go")
+	first, _, _ := screens.Player(guest)
+	screens.Handle(hidden(0, "arena"))
+	screens.Handle(shown(0, "arena", "Go"))
+	reloaded, _, _ := screens.Player(guest)
 
-	// Mirroring the new owner preserves its stamp through the next relay.
-	mirror.Apply(changes, false, false)
-	if screen, _ := mirror.Screen(); !screen.EqualVT(fresh) {
-		t.Fatalf("the restarted screen differs: %v", screen)
+	// Compare the new owner's with each.
+	fresh, _, _ := guestScreens("Go").Player(guest)
+	for _, before := range []*ui.Screen{first, reloaded} {
+		changes := Changes(before, fresh)
+		if !changes["arena"].GetReset_() || changes["arena"].GetGeneration() == before.GetTrees()[0].GetGeneration() {
+			t.Fatalf("the restarted owner reused a lifetime: %v", changes)
+		}
+		mirrorChanges(t, before, fresh)
 	}
-	now = fresh
+}
 
-	// A tree the mod hides is cleared on the mirror, and a player who
-	// leaves has an empty screen.
-	screens.Handle(&control.HostEvent{Body: &control.HostEvent_Ui{Ui: &control.UiChanged{Mod: "arena", Change: &ui.Change{Reset_: true}}}})
-	gone, _, _ := screens.Player(guest)
-	mirror.Apply(Changes(now, gone), false, false)
-	if screen, _ := mirror.Screen(); len(screen.GetTrees()) != 0 {
-		t.Fatalf("the hidden tree stayed: %v", screen)
-	}
-	screens.Handle(&control.HostEvent{Body: &control.HostEvent_Left{Left: &control.PlayerLeft{Slot: 1}}})
-	if screen, present, _ := screens.Player(local); present || len(screen.GetTrees()) != 0 {
-		t.Fatalf("a player who left kept a screen: %v, present %v", screen, present)
+// mirrorChanges checks that a mirror showing before shows after once it has
+// their changes, lifetime included.
+func mirrorChanges(t *testing.T, before, after *ui.Screen) {
+	t.Helper()
+	mirror := NewMirror()
+	mirror.Apply(Changes(&ui.Screen{}, before), true, false)
+	mirror.Apply(Changes(before, after), false, false)
+	if screen, _ := mirror.Screen(); !screen.EqualVT(after) {
+		t.Fatalf("the mirror shows %v, want %v", screen, after)
 	}
 }
 
@@ -309,6 +340,11 @@ func shown(slot int32, mod, text string) *control.HostEvent {
 		{Id: "b", Kind: ui.Kind_KIND_BUTTON, Text: text},
 	}}
 	return &control.HostEvent{Body: &control.HostEvent_Ui{Ui: &control.UiChanged{Mod: mod, Slot: slot, Change: change}}}
+}
+
+// hidden is the event of mod clearing what it shows the player in slot.
+func hidden(slot int32, mod string) *control.HostEvent {
+	return &control.HostEvent{Body: &control.HostEvent_Ui{Ui: &control.UiChanged{Mod: mod, Slot: slot, Change: &ui.Change{Reset_: true}}}}
 }
 
 // TestServedNamesContentAddons shows the renderer which content addon holds

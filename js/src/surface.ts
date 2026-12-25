@@ -59,7 +59,10 @@ export interface SurfaceTrackerOptions extends SurfaceRayOptions {
   readonly lookahead?: number
   /** near is the minimum reach past radius even at rest, in units (default 40). */
   readonly near?: number
-  /** fanAngle is the half-angle around velocity for the four fan rays, in radians (default 0.35). */
+  /**
+   * fanAngle is the half-angle around velocity for the four fan rays, in
+   * radians (default 0.35).
+   */
   readonly fanAngle?: number
   /** maxHalf is the largest half-extent measured from a hit, in units (default 4096). */
   readonly maxHalf?: number
@@ -71,9 +74,15 @@ export interface SurfaceTrackerOptions extends SurfaceRayOptions {
   readonly probeLift?: number
   /** measuresPerFrame caps new surfaces measured in one prepare() call (default 2). */
   readonly measuresPerFrame?: number
-  /** hitSlack is how far past a held rectangle's edge a hit still counts as it (default 4). */
+  /**
+   * hitSlack is how far past a held rectangle's edge a hit still counts as it
+   * (default 4).
+   */
   readonly hitSlack?: number
-  /** trimsPerFrame caps held rectangles cut back to an edge in one prepare() call (default 2). */
+  /**
+   * trimsPerFrame caps held rectangles cut back to an edge in one prepare()
+   * call (default 2).
+   */
   readonly trimsPerFrame?: number
   /** normalizeNormal maps a traced normal to the unit normal the consumer stores. */
   readonly normalizeNormal?: (normal: Vector) => Vector

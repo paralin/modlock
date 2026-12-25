@@ -1,7 +1,6 @@
 package controllers
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"testing"
@@ -44,91 +43,122 @@ func TestServerStopWaitsForCompletion(t *testing.T) {
 	}
 }
 
-// TestServerAnswersUnavailable checks that each want epoch is answered before
-// SDL loads: opening at once, then unavailable with the load error, and that
-// a new epoch tries the load again while a zero epoch answers nothing.
-func TestServerAnswersUnavailable(t *testing.T) {
-	// A server whose SDL load always fails hands its frames to the test.
-	frames := make(chan *pb.ControllerFrame, 8)
-	opens := 0
-	s := &server{
-		ctx:    context.Background(),
+// failingServer is a server whose SDL load always fails, and the frames it
+// answers with.
+type failingServer struct {
+	*server
+	// frames holds the frames sent.
+	frames chan *pb.ControllerFrame
+	// opens counts the loads tried.
+	opens int
+}
+
+// newFailingServer returns a failing server that serves no wants yet.
+func newFailingServer(t *testing.T) *failingServer {
+	s := &failingServer{frames: make(chan *pb.ControllerFrame, 8)}
+	s.server = &server{
+		ctx:    t.Context(),
 		log:    slog.Default(),
-		answer: answer{send: func(f *pb.ControllerFrame) error { frames <- f; return nil }},
+		answer: answer{send: func(f *pb.ControllerFrame) error { s.frames <- f; return nil }},
 		open: func(*slog.Logger) (*Reader, error) {
-			opens++
+			s.opens++
 			return nil, ErrUnavailable
 		},
 		done: make(chan error, 1),
 	}
+	return s
+}
 
-	// next takes the next frame, which must be a full answer for epoch, and
-	// finish consumes the failed reader's completion as serve would.
-	next := func(epoch uint32, reader pb.ControllerReader) {
-		t.Helper()
+// ask gives the server a want for epoch.
+func (s *failingServer) ask(t *testing.T, epoch uint32) {
+	t.Helper()
+	if err := s.want(&pb.ControllerWant{Epoch: epoch}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// expectAnswers takes the two frames that answer epoch: opening at once, then
+// unavailable with the load error, each full and without devices.
+func (s *failingServer) expectAnswers(t *testing.T, epoch uint32) {
+	t.Helper()
+	for _, want := range []*pb.ControllerFrame{
+		{Epoch: epoch, Full: true, Reader: pb.ControllerReader_CONTROLLER_READER_OPENING},
+		{Epoch: epoch, Full: true, Reader: pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE, Reason: ErrUnavailable.Error()},
+	} {
 		select {
-		case f := <-frames:
-			if f.GetEpoch() != epoch || f.GetReader() != reader || !f.GetFull() || len(f.GetAdded())+len(f.GetChanged()) != 0 {
-				t.Fatalf("frame = %v; want full epoch %d %v", f, epoch, reader)
-			}
-			if reader == pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE && f.GetReason() != ErrUnavailable.Error() {
-				t.Fatalf("reason = %q; want %q", f.GetReason(), ErrUnavailable.Error())
+		case f := <-s.frames:
+			if !f.EqualVT(want) {
+				t.Fatalf("answered %v, want %v", f, want)
 			}
 		case <-time.After(time.Second):
-			t.Fatalf("no frame for epoch %d %v", epoch, reader)
+			t.Fatalf("no answer, want %v", want)
 		}
 	}
-	finish := func() {
-		t.Helper()
-		if err := <-s.done; err != nil {
-			t.Fatal(err)
-		}
-		s.cancel = nil
-	}
+}
 
-	// The first want opens, and the failed load answers why.
-	if err := s.want(&pb.ControllerWant{Epoch: 1}); err != nil {
+// finish consumes the failed reader's completion as serve would.
+func (s *failingServer) finish(t *testing.T) {
+	t.Helper()
+	if err := <-s.done; err != nil {
 		t.Fatal(err)
 	}
-	next(1, pb.ControllerReader_CONTROLLER_READER_OPENING)
-	next(1, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
-	finish()
+	s.cancel = nil
+}
 
-	// A new epoch tries the load again.
-	if err := s.want(&pb.ControllerWant{Epoch: 2}); err != nil {
-		t.Fatal(err)
-	}
-	next(2, pb.ControllerReader_CONTROLLER_READER_OPENING)
-	next(2, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
-	finish()
-	if opens != 2 {
-		t.Fatalf("opens = %d; want 2", opens)
+// TestServerAnswersUnavailable checks that each want epoch is answered before
+// SDL loads: opening at once, then unavailable with the load error, and that
+// a new epoch tries the load again while a zero epoch answers nothing.
+func TestServerAnswersUnavailable(t *testing.T) {
+	// Each epoch opens, and the failed load answers why.
+	s := newFailingServer(t)
+	for epoch := range uint32(2) {
+		s.ask(t, epoch+1)
+		s.expectAnswers(t, epoch+1)
+		s.finish(t)
 	}
 
 	// A want that arrives before serve collects the failed reader opens
 	// again too.
-	if err := s.want(&pb.ControllerWant{Epoch: 3}); err != nil {
-		t.Fatal(err)
-	}
-	next(3, pb.ControllerReader_CONTROLLER_READER_OPENING)
-	next(3, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
-	if err := s.want(&pb.ControllerWant{Epoch: 4}); err != nil {
-		t.Fatal(err)
-	}
-	next(4, pb.ControllerReader_CONTROLLER_READER_OPENING)
-	next(4, pb.ControllerReader_CONTROLLER_READER_UNAVAILABLE)
-	finish()
-	if opens != 4 {
-		t.Fatalf("opens = %d; want 4", opens)
+	s.ask(t, 3)
+	s.expectAnswers(t, 3)
+	s.ask(t, 4)
+	s.expectAnswers(t, 4)
+	s.finish(t)
+	if s.opens != 4 {
+		t.Fatalf("opens = %d; want 4", s.opens)
 	}
 
 	// No want answers nothing, and the stopped reader's state stays unsent.
-	if err := s.want(&pb.ControllerWant{Epoch: 0}); err != nil {
-		t.Fatal(err)
-	}
+	s.ask(t, 0)
 	select {
-	case f := <-frames:
+	case f := <-s.frames:
 		t.Fatalf("frame %v after want 0", f)
 	default:
+	}
+}
+
+// TestServeEndsWithItsWants returns once the wants close, and with the error of
+// a frame it could not send.
+func TestServeEndsWithItsWants(t *testing.T) {
+	// Serve wants that close after one.
+	s := newFailingServer(t)
+	wants := make(chan *pb.ControllerWant, 1)
+	wants <- &pb.ControllerWant{Epoch: 1}
+	served := make(chan error, 1)
+	go func() { served <- s.serve(wants) }()
+	s.expectAnswers(t, 1)
+	close(wants)
+	if err := <-served; err != nil {
+		t.Fatalf("serve = %v after the wants closed", err)
+	}
+
+	// Fail the first answer.
+	broken := errors.New("send failed")
+	s = newFailingServer(t)
+	s.answer.send = func(*pb.ControllerFrame) error { return broken }
+	wants = make(chan *pb.ControllerWant, 1)
+	wants <- &pb.ControllerWant{Epoch: 1}
+	if err := s.serve(wants); !errors.Is(err, broken) {
+		t.Fatalf("serve = %v, want %v", err, broken)
 	}
 }

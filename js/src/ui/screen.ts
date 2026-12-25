@@ -18,7 +18,8 @@ import { call } from '../host.js'
 import { itemId } from '../item-id.js'
 import { players } from '../players.js'
 import { speakers } from '../speakers.js'
-import type { AbilityRow, Child, HudPart } from '../ui-types.js'
+import type { Child } from './element-types.js'
+import type { AbilityRow, HudPart } from './screen-types.js'
 import {
   diff,
   type Handlers,
@@ -209,6 +210,7 @@ function compose(
     followsOverlay: current.overlay !== undefined,
     followsPlacement: current.placement !== undefined,
     frame: current.hudFrame ? Frame.HUD : Frame.SCREEN,
+    overShop: current.overShop,
     abilityDisplay: displayRows(player, current.display),
   }
 

@@ -250,6 +250,7 @@ export {
   type Placement,
   type PlacementHandler,
   inHudFrame,
+  overShop,
   abilityDisplay,
   type AbilityRow,
   type ShownAbility,
@@ -301,7 +302,10 @@ export function log(...parts: LogPart[]): void {
  */
 export type Service = (method: string, payload: Uint8Array) => Uint8Array
 
-/** serve answers the host's calls to service with handler, replacing its earlier handler. */
+/**
+ * serve answers the host's calls to service with handler, replacing its earlier
+ * handler.
+ */
 export function serve(service: string, handler: Service): void {
   services.set(service, { handler })
 }
@@ -408,7 +412,9 @@ declare module './host.gen.js' {
      * seat gives the player a hero on a team, skipping the game's team and
      * hero screens. Call it as the player joins:
      *
-     *     onPlayerJoin(({ connection }) => connection.player.seat({ hero: 'haze', team: 2 }))
+     *     onPlayerJoin(({ connection }) =>
+     *       connection.player.seat({ hero: 'haze', team: 2 }),
+     *     )
      *
      * The hero spawns on a later frame and triggers onSpawn. The library
      * retries the assignment until the player is seated, and reapplies it if

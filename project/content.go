@@ -47,6 +47,7 @@ var resourceSource = regexp.MustCompile(`^\.v[a-z0-9]+$`)
 // source anywhere. A content addon carries only what a player's game reads,
 // since each new addon is a new mount in every game.
 func uncompiled(kind, rest string) bool {
+	// Shaders and maps each have a compiled form of their own.
 	if kind == check.ShadersDir {
 		ext := path.Ext(rest)
 		return ext != ".vcs" && ext != ".ini"
@@ -54,6 +55,8 @@ func uncompiled(kind, rest string) bool {
 	if kind == check.MapsDir {
 		return path.Ext(rest) != ".vpk"
 	}
+
+	// The build compiles .png and .svg images; other assets come compiled.
 	if kind == "images" {
 		if ext := path.Ext(rest); ext == ".png" || ext == ".svg" {
 			return false
@@ -83,7 +86,10 @@ func checkSceneMapArchive(slug, rest string, data []byte) error {
 	}
 	compiled := path.Join(check.MapsDir, mapName+".vmap_c")
 	if _, ok := paths[compiled]; !ok {
-		return errors.Errorf("%s/%s/%s has no %s; save the map source as %s/%s.vmap before compiling it", ContentDir, check.MapsDir, rest, compiled, check.MapsDir, mapName)
+		return errors.Errorf(
+			"%s/%s/%s has no %s; save the map source as %s/%s.vmap before compiling it",
+			ContentDir, check.MapsDir, rest, compiled, check.MapsDir, mapName,
+		)
 	}
 	return nil
 }
@@ -185,9 +191,15 @@ func readSource(slug, file, name string) (contentSource, error) {
 	}
 	if uncompiled(kind, rest) {
 		if kind == check.MapsDir {
-			return contentSource{}, errors.Errorf("%s/%s: ship a scene panel map as a compiled .vpk archive compiled from %s/%s/<name>.vmap, not loose files", ContentDir, name, check.MapsDir, check.SceneMaps(slug))
+			return contentSource{}, errors.Errorf(
+				"%s/%s: ship a scene panel map as a compiled .vpk archive compiled from %s/%s/<name>.vmap, not loose files",
+				ContentDir, name, check.MapsDir, check.SceneMaps(slug),
+			)
 		}
-		return contentSource{}, errors.Errorf("%s/%s is a source the game cannot load: ship it compiled, as a _c resource, and keep sources such as a Hammer map's outside %s/", ContentDir, name, ContentDir)
+		return contentSource{}, errors.Errorf(
+			"%s/%s is a source the game cannot load: ship it compiled, as a _c resource, and keep sources such as a Hammer map's outside %s/",
+			ContentDir, name, ContentDir,
+		)
 	}
 
 	// Read the file and verify scene map archives match their scene path.

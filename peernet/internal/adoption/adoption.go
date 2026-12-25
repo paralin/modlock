@@ -65,6 +65,7 @@ func (a *Application) Replay(ctx context.Context, conn *websocket.Conn) error {
 // that the host is gone. So the write outlives ctx, and its caller closes the
 // socket normally once ctx has ended.
 func write(ctx context.Context, conn *websocket.Conn, result *control.ServiceResult) error {
+	// Encode the result, then write it on a context of its own.
 	data, err := result.MarshalVT()
 	if err != nil {
 		return err

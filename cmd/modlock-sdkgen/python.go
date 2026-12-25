@@ -62,6 +62,16 @@ def _call(method: str, request_type: str, request: Any, response_type: str | Non
     return wire.decode(_SCHEMA, response_type, reply["response"])
 
 
+# _NO_ENTITY is what the host reads for a handle that names no entity.
+_NO_ENTITY = 0xFFFFFFFF
+
+
+def _field_read(type: str, value: Any) -> Any:
+    """_field_read returns value, read as type, or None for a handle that
+    names no entity."""
+    return None if type == "handle" and value == _NO_ENTITY else value
+
+
 def _with(options: Any, name: str, value: Any) -> dict[str, Any]:
     """_with returns the fields of options with value under name."""
     request = {f.name: getattr(options, f.name) for f in dataclasses.fields(options)}
@@ -421,6 +431,9 @@ func (w *pythonWriter) writeCall(c *call, indent string) {
 	}
 	if made := c.result.class; made != nil {
 		value = made.name + "(" + value + ")"
+	}
+	if c.readAs != nil {
+		value = fmt.Sprintf("_field_read(%s, %s)", pythonName(c.readAs.paramName()), value)
 	}
 	fmt.Fprintf(&w.out, "%s    return %s\n", indent, value)
 }

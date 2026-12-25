@@ -60,8 +60,11 @@ type EntityCameraOptions struct {
 // EntityCamera drives one player's 6-DOF point_camera override while keeping
 // their living hero active.
 type EntityCamera struct {
-	player  Player
-	entity  uint32
+	// player looks through the camera.
+	player Player
+	// entity is the point_camera's handle.
+	entity uint32
+	// stopped is set once Stop closed the camera.
 	stopped bool
 }
 

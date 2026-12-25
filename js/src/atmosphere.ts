@@ -87,127 +87,110 @@ export interface AtmosphereOptions {
  * entities are skipped so the call works on any map.
  */
 export function setAtmosphere(options: AtmosphereOptions): void {
-  // Update direct sun tint, brightness, and ambient sky light on light_environment.
+  setLight(options)
+  setSky(options)
+  setVolumetricFog(options)
+  setGradientFog(options)
+}
+
+/** setLight sets the sun's tint and brightness and the ambient sky light. */
+function setLight(options: AtmosphereOptions): void {
+  // Look for the light only when an option sets it.
+  const { sunColor, sunBrightness, skyIntensity } = options
   if (
-    options.sunColor !== undefined ||
-    options.sunBrightness !== undefined ||
-    options.skyIntensity !== undefined
+    sunColor === undefined &&
+    sunBrightness === undefined &&
+    skyIntensity === undefined
   ) {
-    for (const light of findEntities('light_environment')) {
-      if (options.sunColor !== undefined) {
-        const [r, g, b] = options.sunColor
-        fireInput(light, 'SetColor', { color: packColor(r, g, b, 255) })
-      }
-      if (options.sunBrightness !== undefined) {
-        writeField(
-          light,
-          'CBarnLight',
-          'm_flBrightness',
-          'float32',
-          options.sunBrightness,
-        )
-      }
-      if (options.skyIntensity !== undefined) {
-        writeField(
-          light,
-          'CEnvironmentLight',
-          'm_flSkyIntensity',
-          'float32',
-          options.skyIntensity,
-        )
-      }
-    }
+    return
   }
 
-  // Scale the skybox exposure on env_sky.
-  if (options.skyBrightness !== undefined) {
-    for (const sky of findEntities('env_sky')) {
-      writeField(
-        sky,
-        'CEnvSky',
-        'm_flBrightnessScale',
-        'float32',
-        options.skyBrightness,
-      )
-    }
+  // Set each option given on every light of the map.
+  for (const light of findEntities('light_environment')) {
+    setColor(light, 'SetColor', sunColor)
+    setFloat(light, 'CBarnLight', 'm_flBrightness', sunBrightness)
+    setFloat(light, 'CEnvironmentLight', 'm_flSkyIntensity', skyIntensity)
+  }
+}
+
+/** setSky scales the skybox's exposure. */
+function setSky(options: AtmosphereOptions): void {
+  if (options.skyBrightness === undefined) return
+  for (const sky of findEntities('env_sky')) {
+    setFloat(sky, 'CEnvSky', 'm_flBrightnessScale', options.skyBrightness)
+  }
+}
+
+/** setVolumetricFog sets the volumetric fog's scattering, anisotropy and reach. */
+function setVolumetricFog(options: AtmosphereOptions): void {
+  // Look for the fog only when an option sets it.
+  const { volumetricScattering, volumetricAnisotropy, volumetricDrawDistance } =
+    options
+  if (
+    volumetricScattering === undefined &&
+    volumetricAnisotropy === undefined &&
+    volumetricDrawDistance === undefined
+  ) {
+    return
   }
 
-  // Tune GPU froxel volumetric fog scattering, anisotropy, and draw distance.
+  // Set each option given on every controller of the map.
+  const owner = 'CEnvVolumetricFogController'
+  for (const fog of findEntities('env_volumetric_fog_controller')) {
+    setFloat(fog, owner, 'm_flScattering', volumetricScattering)
+    setFloat(fog, owner, 'm_flAnisotropy', volumetricAnisotropy)
+    setFloat(fog, owner, 'm_flDrawDistance', volumetricDrawDistance)
+  }
+}
+
+/** setGradientFog sets the horizon haze's color, distances and opacity. */
+function setGradientFog(options: AtmosphereOptions): void {
+  // Look for the fog only when an option sets it.
+  const {
+    gradientFogColor,
+    gradientFogStart,
+    gradientFogEnd,
+    gradientFogMaxOpacity,
+  } = options
   if (
-    options.volumetricScattering !== undefined ||
-    options.volumetricAnisotropy !== undefined ||
-    options.volumetricDrawDistance !== undefined
+    gradientFogColor === undefined &&
+    gradientFogStart === undefined &&
+    gradientFogEnd === undefined &&
+    gradientFogMaxOpacity === undefined
   ) {
-    for (const fog of findEntities('env_volumetric_fog_controller')) {
-      if (options.volumetricScattering !== undefined) {
-        writeField(
-          fog,
-          'CEnvVolumetricFogController',
-          'm_flScattering',
-          'float32',
-          options.volumetricScattering,
-        )
-      }
-      if (options.volumetricAnisotropy !== undefined) {
-        writeField(
-          fog,
-          'CEnvVolumetricFogController',
-          'm_flAnisotropy',
-          'float32',
-          options.volumetricAnisotropy,
-        )
-      }
-      if (options.volumetricDrawDistance !== undefined) {
-        writeField(
-          fog,
-          'CEnvVolumetricFogController',
-          'm_flDrawDistance',
-          'float32',
-          options.volumetricDrawDistance,
-        )
-      }
-    }
+    return
   }
 
-  // Adjust atmospheric horizon haze color, distances, and opacity on env_gradient_fog.
-  if (
-    options.gradientFogColor !== undefined ||
-    options.gradientFogStart !== undefined ||
-    options.gradientFogEnd !== undefined ||
-    options.gradientFogMaxOpacity !== undefined
-  ) {
-    for (const fog of findEntities('env_gradient_fog')) {
-      if (options.gradientFogColor !== undefined) {
-        const [r, g, b] = options.gradientFogColor
-        fireInput(fog, 'SetFogColor', { color: packColor(r, g, b, 255) })
-      }
-      if (options.gradientFogStart !== undefined) {
-        writeField(
-          fog,
-          'CGradientFog',
-          'm_flFogStartDistance',
-          'float32',
-          options.gradientFogStart,
-        )
-      }
-      if (options.gradientFogEnd !== undefined) {
-        writeField(
-          fog,
-          'CGradientFog',
-          'm_flFogEndDistance',
-          'float32',
-          options.gradientFogEnd,
-        )
-      }
-      if (options.gradientFogMaxOpacity !== undefined) {
-        writeField(
-          fog,
-          'CGradientFog',
-          'm_flFogMaxOpacity',
-          'float32',
-          options.gradientFogMaxOpacity,
-        )
-      }
-    }
+  // Set each option given on every gradient fog of the map.
+  for (const fog of findEntities('env_gradient_fog')) {
+    setColor(fog, 'SetFogColor', gradientFogColor)
+    setFloat(fog, 'CGradientFog', 'm_flFogStartDistance', gradientFogStart)
+    setFloat(fog, 'CGradientFog', 'm_flFogEndDistance', gradientFogEnd)
+    setFloat(fog, 'CGradientFog', 'm_flFogMaxOpacity', gradientFogMaxOpacity)
   }
+}
+
+/** setColor sends an entity's color input rgb, where it is given. */
+function setColor(
+  handle: number,
+  input: string,
+  rgb: readonly [number, number, number] | undefined,
+): void {
+  if (rgb === undefined) return
+  const [r, g, b] = rgb
+  fireInput(handle, input, { color: packColor(r, g, b, 255) })
+}
+
+/**
+ * setFloat writes value to a float field that class owner declares, where it is
+ * given.
+ */
+function setFloat(
+  handle: number,
+  owner: string,
+  field: string,
+  value: number | undefined,
+): void {
+  if (value === undefined) return
+  writeField(handle, owner, field, 'float32', value)
 }

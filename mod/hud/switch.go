@@ -27,10 +27,14 @@ func (s Switch) Render() ui.Node {
 	if s.On {
 		track, knob, align, color = string(theme.Accent), string(theme.OnAccent), ui.Right, string(theme.Text)
 	}
+
+	// A press asks for the other state.
 	var onPress func(p mod.Player)
 	if s.OnToggle != nil {
 		onPress = func(p mod.Player) { s.OnToggle(p, !s.On) }
 	}
+
+	// The knob sits in the track, and the name reads to the right of it.
 	children := ui.Nodes{panel(ui.Style{
 		Width:         ui.Px(36),
 		Height:        ui.Px(20),

@@ -61,79 +61,82 @@ export class Menus {
     const key = `${mod}/${id}`
     const mode = menu.mode ?? MenuMode.MANUAL
     const old = this.surfaces.get(key)
-    let surface = old
-    if (old?.panel !== panel) {
-      const content = this.api.CreatePanel(
-        'Panel',
-        panel,
-        'ModlockMenuContent',
-        {
-          acceptsfocus: 'true',
-        },
-      )
-      content.hittest = false
-      content.style.width = '100%'
-      content.style.height = 'fit-children'
-      const opener = this.api.CreatePanel('Button', panel, 'ModlockMenuOpen')
-      const label = this.api.CreatePanel(
-        'Label',
-        opener,
-        'ModlockMenuOpenLabel',
-      )
-      label.hittest = false
-      Object.assign(opener.style, {
-        ...buttonRest,
-        padding: '8px 16px',
-        backgroundColor: '#39342d',
-      })
-      Object.assign(label.style, { color: '#ffefd7', fontSize: '18px' })
-      surface = {
-        mod,
-        panel,
-        content,
-        opener,
-        label,
-        mode,
-        priority: 0,
-        request: this.requests.get(key) ?? 0,
-        epoch: 0,
-      }
-      const mounted = surface
-      opener.SetPanelEvent('onactivate', () => {
-        if (this.surfaces.get(key) === mounted && opener.visible) {
-          this.open(mounted)
-        }
-      })
-      content.SetPanelEvent('oncancel', () => this.cancel(mounted))
-    }
+    const surface =
+      old?.panel === panel ? old : this.build(mod, key, panel, mode)
 
     // A mode change ends capture without treating a held key as a new press.
-    const current = surface!
-    if (current.mode !== mode) {
-      this.cancel(current)
-      current.mode = mode
+    if (surface.mode !== mode) {
+      this.cancel(surface)
+      surface.mode = mode
     }
-    current.priority = menu.priority ?? 0
-    current.content.style.flowChildren = flow
-    current.initial = undefined
-    current.label.text = menu.openLabel ?? ''
-    this.next.set(key, current)
+    surface.priority = menu.priority ?? 0
+    surface.content.style.flowChildren = flow
+    surface.initial = undefined
+    surface.label.text = menu.openLabel ?? ''
+    this.next.set(key, surface)
 
     // Consume each open request once; finish decides whether it waits.
-    if ((menu.openRequest ?? 0) > current.request) {
-      current.request = menu.openRequest!
+    if ((menu.openRequest ?? 0) > surface.request) {
+      surface.request = menu.openRequest!
       this.requests.delete(key)
-      this.requests.set(key, current.request)
+      this.requests.set(key, surface.request)
       if (this.requests.size > 512)
         this.requests.delete(this.requests.keys().next().value!)
       // Replacing a panel is a close, even if a redraw delivered a request.
-      if (!old || old === current)
+      if (!old || old === surface)
         this.requested = this.requested
-          ? keep(current, this.requested)
-          : current
+          ? keep(surface, this.requested)
+          : surface
     }
-    this.visibility(current)
-    return current
+    this.visibility(surface)
+    return surface
+  }
+
+  /** build makes the content and opener of a menu's new panel. */
+  private build(
+    mod: string,
+    key: string,
+    panel: Panel,
+    mode: MenuMode,
+  ): Surface {
+    // The content takes the focus while the menu is open.
+    const content = this.api.CreatePanel('Panel', panel, 'ModlockMenuContent', {
+      acceptsfocus: 'true',
+    })
+    content.hittest = false
+    content.style.width = '100%'
+    content.style.height = 'fit-children'
+
+    // The opener is a stock button that holds the menu's label.
+    const opener = this.api.CreatePanel('Button', panel, 'ModlockMenuOpen')
+    const label = this.api.CreatePanel('Label', opener, 'ModlockMenuOpenLabel')
+    label.hittest = false
+    Object.assign(opener.style, {
+      ...buttonRest,
+      padding: '8px 16px',
+      backgroundColor: '#39342d',
+    })
+    Object.assign(label.style, { color: '#ffefd7', fontSize: '18px' })
+
+    // Open from the opener, and close from the content's Escape.
+    const surface: Surface = {
+      mod,
+      panel,
+      content,
+      opener,
+      label,
+      mode,
+      priority: 0,
+      request: this.requests.get(key) ?? 0,
+      epoch: 0,
+    }
+    opener.SetPanelEvent('onactivate', () => {
+      if (this.surfaces.get(key) === surface && opener.visible) {
+        this.open(surface)
+      }
+    })
+    content.SetPanelEvent('oncancel', () => this.cancel(surface))
+    return surface
   }
 
   /** finish drops surfaces not reached by the current drawing. */

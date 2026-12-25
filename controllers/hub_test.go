@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/starpc/srpc"
+	"github.com/paralin/modlock/src/host_app/control"
 	pb "github.com/paralin/modlock/src/wasm/controllers"
 )
 
@@ -108,6 +109,29 @@ func TestHubBindsVerifiedAccount(t *testing.T) {
 	}
 }
 
+// TestHubFollowsTheServer binds a slot as the server reports a player who joins
+// it, never for a bot, watches it, and frees it as they leave.
+func TestHubFollowsTheServer(t *testing.T) {
+	hub := NewHub(func(*pb.ControllerFrames) {})
+	feed := hub.Open("")
+	join := func(slot int32, steamID uint64) {
+		hub.Follow(&control.HostEvent{Body: &control.HostEvent_Joined{Joined: &control.PlayerJoined{Slot: slot, Address: "loopback", SteamId: steamID}}})
+	}
+	join(0, 0)
+	if got := feed.Want().GetPlayer(); got != -1 {
+		t.Fatalf("bound to the bot in slot %d", got)
+	}
+	join(1, 76)
+	hub.Follow(&control.HostEvent{Body: &control.HostEvent_ControllersWanted{ControllersWanted: &pb.ControllerWants{Wants: []*pb.ControllerWant{{Player: 1, Epoch: 3}}}}})
+	if want := feed.Want(); want.GetPlayer() != 1 || want.GetEpoch() != 3 {
+		t.Fatalf("the player is bound as %v", want)
+	}
+	hub.Follow(&control.HostEvent{Body: &control.HostEvent_Left{Left: &control.PlayerLeft{Slot: 1}}})
+	if got := feed.Want().GetPlayer(); got != -1 {
+		t.Fatalf("still bound to slot %d", got)
+	}
+}
+
 // TestHubServeSendsChanges sees Serve send the current want, then
 // each change, and stop when its context ends.
 func TestHubServeSendsChanges(t *testing.T) {
@@ -143,7 +167,7 @@ func TestHubServeSendsChanges(t *testing.T) {
 
 	// A binding at the same epoch is sent with it, and an unchanged want is
 	// not sent again.
-	bound := &pb.ControllerWant{Player: 3, Epoch: 4, Binding: &pb.CommandBinding{Marker: ptr[uint64](1 << 41)}}
+	bound := &pb.ControllerWant{Player: 3, Epoch: 4, Binding: &pb.CommandBinding{Marker: new(uint64(1 << 41))}}
 	hub.Wanted(&pb.ControllerWants{Wants: []*pb.ControllerWant{bound}})
 	if w := next(); w.GetEpoch() != 4 || w.GetBinding().GetMarker() != 1<<41 {
 		t.Fatalf("bound want: %v", w)
@@ -191,12 +215,7 @@ func TestFrameLimitsEndOnlyTheirFeed(t *testing.T) {
 			quiet := hub.Open("quiet")
 
 			// Flood the first guest's stream until the server ends it.
-			mux := srpc.NewMux()
-			if err := SRPCRegisterControllerFeed(mux, guestFeed{hub: hub, guest: "loud"}); err != nil {
-				t.Fatal(err)
-			}
-			client := NewSRPCControllerFeedClient(srpc.NewClient(srpc.NewServerPipe(srpc.NewServer(mux))))
-			strm, err := client.Feed(t.Context())
+			strm, err := feedClient(t, hub, "loud").Feed(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -231,13 +250,25 @@ func TestFrameLimitsEndOnlyTheirFeed(t *testing.T) {
 // guestFeed serves the ControllerFeed for one guest, as a server does with
 // the peer its transport authenticated.
 type guestFeed struct {
-	hub   *Hub
+	// hub takes the guest's frames.
+	hub *Hub
+	// guest identifies the guest.
 	guest string
 }
 
 // Feed binds the stream to the guest.
 func (g guestFeed) Feed(strm SRPCControllerFeed_FeedStream) error {
 	return g.hub.ServeFeed(g.guest, strm)
+}
+
+// feedClient returns guest's client of a server that feeds hub.
+func feedClient(t *testing.T, hub *Hub, guest string) SRPCControllerFeedClient {
+	t.Helper()
+	mux := srpc.NewMux()
+	if err := SRPCRegisterControllerFeed(mux, guestFeed{hub: hub, guest: guest}); err != nil {
+		t.Fatal(err)
+	}
+	return NewSRPCControllerFeedClient(srpc.NewClient(srpc.NewServerPipe(srpc.NewServer(mux))))
 }
 
 // TestFeedCarriesAGuestsDevices runs FeedHost against a server's ServeFeed
@@ -257,15 +288,12 @@ func TestFeedCarriesAGuestsDevices(t *testing.T) {
 	})
 	defer hub.Forward("guest", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 40002})()
 	hub.Joined(2, "127.0.0.1:40002", 0)
-	mux := srpc.NewMux()
-	if err := SRPCRegisterControllerFeed(mux, guestFeed{hub: hub, guest: "guest"}); err != nil {
-		t.Fatal(err)
-	}
-	client := NewSRPCControllerFeedClient(srpc.NewClient(srpc.NewServerPipe(srpc.NewServer(mux))))
+	client := feedClient(t, hub, "guest")
 
 	// The guest's client feeds while unwatched, and nothing arrives.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+
 	// Wait for the feed's reader to close its devices before the next test,
 	// which shares SDL's event queue.
 	fed := make(chan struct{})

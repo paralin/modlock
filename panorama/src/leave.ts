@@ -8,7 +8,7 @@
 // which restores the variables and then disconnects them. When no answer
 // comes, the stock disconnect runs after LEAVE_FALLBACK_SECONDS.
 
-import { clearVisibility } from './visibility.js'
+import { clearVisibility } from './stock/visibility.js'
 
 /** LEAVE_COMMAND is the console command that asks the server to release us. */
 export const LEAVE_COMMAND = 'modlockleave'

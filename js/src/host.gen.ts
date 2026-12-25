@@ -76,6 +76,14 @@ function known<V, T>(values: readonly V[] | undefined, decode: (v: V) => T | und
   return out
 }
 
+/** noEntity is what the host reads for a handle that names no entity. */
+const noEntity = 0xffffffff
+
+/** fieldRead returns value, read as type, or undefined for a handle that names no entity. */
+function fieldRead(type: FieldType, value: FieldValue | undefined): FieldValue | undefined {
+  return type === 'handle' && value === noEntity ? undefined : value
+}
+
 /** reply encodes a successful Reply holding response. */
 function reply(response?: Uint8Array): Uint8Array {
   return wasmPb.Reply.toBinary({ response })
@@ -5800,13 +5808,15 @@ export function hideCues(rules?: readonly CueRule[]): boolean {
  * citadel_gamerules entity reads. The parts of an entity's model that its
  * body component holds read through the entity too: CGameSceneNode, and for
  * a model entity CSkeletonInstance and CModelState, such as the uint64
- * m_MeshGroupMask of CModelState that chooses which mesh groups draw.
+ * m_MeshGroupMask of CModelState that chooses which mesh groups draw. The
+ * libraries answer no value for a handle that names no entity, which the
+ * host sends as 4294967295.
  */
 export function readField(entity: number, className: string, field: string, type: FieldType): FieldValue | undefined {
   const reply = callRead('ReadField', fieldsPb.ReadFieldRequest.toBinary({ entity, className, field, type: fieldTypeValues[type] }))
   if (reply === undefined) return undefined
   const response = fieldsPb.FieldResponse.fromBinary(reply)
-  return fromFieldValue(response.value)
+  return fieldRead(type, fromFieldValue(response.value))
 }
 
 /**
@@ -5815,13 +5825,13 @@ export function readField(entity: number, className: string, field: string, type
  * pawn holding modifier_citadel_orbit_camera. The answer holds no value
  * while the entity lacks the modifier. The host cannot check the modifier's
  * class, so a wrong class reads the wrong bytes, though never past readable
- * memory.
+ * memory. A handle that names no entity answers no value, as in ReadField.
  */
 export function readModifierField(entity: number, modifier: string, className: string, field: string, type: FieldType): FieldValue | undefined {
   const reply = callRead('ReadModifierField', fieldsPb.ReadModifierFieldRequest.toBinary({ entity, modifier, className, field, type: fieldTypeValues[type] }))
   if (reply === undefined) return undefined
   const response = fieldsPb.FieldResponse.fromBinary(reply)
-  return fromFieldValue(response.value)
+  return fieldRead(type, fromFieldValue(response.value))
 }
 
 /**
@@ -5842,7 +5852,8 @@ export function writeField(entity: number, className: string, field: string, typ
 /**
  * readFieldList reads a field that holds a list, such as the m_vecBannedHeroes
  * of CCitadelGameRules. The type is the type of one element: a number, a
- * handle, a boolean or a vector. A list of structures cannot be read.
+ * handle, a boolean or a vector. A list of structures cannot be read. A
+ * handle that names no entity keeps its place in the list as 4294967295.
  */
 export function readFieldList(entity: number, className: string, field: string, type: FieldType): FieldValue[] {
   const reply = callRead('ReadFieldList', fieldsPb.ReadFieldRequest.toBinary({ entity, className, field, type: fieldTypeValues[type] }))

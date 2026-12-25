@@ -168,6 +168,31 @@ func startDial(ctx context.Context, dial func(context.Context) (*gamelink.Client
 	}
 }
 
+// takeLink returns the link done opened once report has said so, and closes a
+// link that report fails to announce.
+func takeLink(done dialed, report func(*JoinEvent) error) (*gamelink.Client, error) {
+	if done.err != nil {
+		return nil, done.err
+	}
+	if err := report(&JoinEvent{Body: &JoinEvent_Step{Step: JoinStep_JOIN_STEP_LINKED}}); err != nil {
+		done.client.Close()
+		return nil, err
+	}
+	return done.client, nil
+}
+
+// joinExpired names why a join whose deadline passed ended. A sign-out the
+// admission has not acted on yet is still the cause, rather than the step it
+// left behind.
+func joinExpired(admission *Admission, host *presence, lobby bool) *JoinFailure {
+	if err := admission.Usable(); err != nil {
+		return &JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_SIGNED_OUT, Message: err.Error()}
+	}
+	state, _, lastErr := admission.Snapshot()
+	present, _ := host.get()
+	return joinTimeout(joinStep(state, present), admission.origin, lastErr, lobby)
+}
+
 // awaitLink dials the host with dial and reports each step until the link
 // opens, then reports JOIN_STEP_LINKED and returns the link. It ends the join
 // with a JoinFailure, reported and returned as the error, as soon as the
@@ -223,24 +248,11 @@ func awaitLink(
 		}
 		select {
 		case done := <-ended:
-			if done.err != nil {
-				return nil, done.err
-			}
-			if err := report(&JoinEvent{Body: &JoinEvent_Step{Step: JoinStep_JOIN_STEP_LINKED}}); err != nil {
-				done.client.Close()
-				return nil, err
-			}
-			linked = true
-			return done.client, nil
+			client, err := takeLink(done, report)
+			linked = err == nil
+			return client, err
 		case <-timer.C:
-			// A sign-out the admission has not acted on yet is still the
-			// cause, rather than the step it left behind.
-			if err := admission.Usable(); err != nil {
-				return fail(&JoinFailure{Cause: JoinFailureCause_JOIN_FAILURE_CAUSE_SIGNED_OUT, Message: err.Error()})
-			}
-			state, _, lastErr := admission.Snapshot()
-			present, _ := host.get()
-			return fail(joinTimeout(joinStep(state, present), admission.origin, lastErr, lobby))
+			return fail(joinExpired(admission, host, lobby))
 		case <-changed:
 		case <-moved:
 		case <-ctx.Done():

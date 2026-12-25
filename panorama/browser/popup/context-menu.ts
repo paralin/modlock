@@ -98,8 +98,10 @@ function onPage(menu: DomPanel): boolean {
   return menu.IsValid() && menu.element.isConnected
 }
 
-// dismiss closes a menu that is still on record, once: it stops watching the
-// menu and deletes the menu with its layer.
+/**
+ * dismiss closes a menu that is still on record, once: it stops watching the
+ * menu and deletes the menu with its layer.
+ */
 function dismiss(menu: DomPanel): void {
   // Take the menu off the record first, so a removal the deletes below cause
   // finds nothing left to dismiss.
@@ -111,9 +113,11 @@ function dismiss(menu: DomPanel): void {
   menu.DeleteAsync(0)
 }
 
-// menuManager is the ContextMenuManager the menu is reparented under. One
-// the page already has wins; otherwise the preview adds one over the stage,
-// so the menu scales with the screen instead of sitting on the raw page.
+/**
+ * menuManager is the ContextMenuManager the menu is reparented under. One
+ * the page already has wins; otherwise the preview adds one over the stage,
+ * so the menu scales with the screen instead of sitting on the raw page.
+ */
 function menuManager(): DomPanel {
   // Use the page's manager, or add one over the stage.
   const found = DomPanel.of(
@@ -126,8 +130,10 @@ function menuManager(): DomPanel {
   return manager
 }
 
-// placeBeside moves the menu to placeMenu's spot, in the stage's units,
-// which the page may scale.
+/**
+ * placeBeside moves the menu to placeMenu's spot, in the stage's units,
+ * which the page may scale.
+ */
 function placeBeside(menu: DomPanel, anchor: DomPanel): void {
   const spot = placeMenu(
     anchor.style.contextMenuPosition,
@@ -139,14 +145,16 @@ function placeBeside(menu: DomPanel, anchor: DomPanel): void {
   menu.style.y = `${Math.round(spot.y)}px`
 }
 
-// stageElement is the preview's scaled screen, when this page has one.
+/** stageElement is the preview's scaled screen, when this page has one. */
 function stageElement(): HTMLElement | null {
   const found = document.getElementById('stage')
   return found instanceof HTMLElement ? found : null
 }
 
-// box is a panel's measured box in the stage's units. A page with no laid
-// out stage keeps the box as measured.
+/**
+ * box is a panel's measured box in the stage's units. A page with no laid
+ * out stage keeps the box as measured.
+ */
 function box(panel: DomPanel): Box {
   // Measure the panel and the stage, and the scale the page draws it at.
   const rect = panel.element.getBoundingClientRect()
@@ -165,7 +173,7 @@ function box(panel: DomPanel): Box {
   }
 }
 
-// screenSize is the stage's size, or the window's on a page without one.
+/** screenSize is the stage's size, or the window's on a page without one. */
 function screenSize(): Size {
   const stage = stageElement()
   if (stage?.offsetWidth && stage.offsetHeight) {

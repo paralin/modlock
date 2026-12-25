@@ -8,12 +8,12 @@
 // keep are in ../StockGuard.tla.
 
 import type { AbilityRow, HudPart } from '../../src/wasm/ui/ui.pb.js'
-import { type AbilityHost, AbilityHud } from './ability-hud.js'
+import { type AbilityHost, AbilityHud } from './stock/ability-hud.js'
 import { HudParts, WALK_SECONDS } from './stock/hud-parts.js'
 import type { GuardPanel } from './stock/panel.js'
 import { finders } from './stock/parts.js'
 
-export { BAR_GATE, BAR_MARK, SAME_CLICK_SECONDS } from './ability-hud.js'
+export { BAR_GATE, BAR_MARK, SAME_CLICK_SECONDS } from './stock/ability-hud.js'
 export { HIDDEN_MARK, hidePanel, restorePanel } from './stock/hide.js'
 export { ALL_MARK, HudParts, WALK_SECONDS } from './stock/hud-parts.js'
 export type { GuardPanel } from './stock/panel.js'
@@ -27,7 +27,7 @@ export interface GuardHost extends AbilityHost {
 }
 
 /** TICK_SECONDS is the tick while anything is hidden. */
-export const TICK_SECONDS = 0.1
+const TICK_SECONDS = 0.1
 
 /**
  * LEASE_SECONDS is how long the last title keeps the guard allowed: the relay

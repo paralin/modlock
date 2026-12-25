@@ -160,7 +160,7 @@ func (c *Control) Run(ctx context.Context, handle func(*control.HostEvent)) erro
 
 		// UI lifetimes belong to the screen owner, not the mod that filled
 		// the native request. Peer snapshots enter through another path.
-		if change := event.GetUi().GetChange(); change != nil {
+		if change := event.GetUi().GetChange(); change.GetGeneration() != 0 {
 			change.Generation = 0
 		}
 		handle(event)

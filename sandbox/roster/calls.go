@@ -90,10 +90,13 @@ func (r *Roster) listPawns(*wasm.Empty) (hostcall.Message, error) {
 // with the slot. Players lists it at once; the mods hear it join in the next
 // report, as a host call never nests an event.
 func (c caller) addBot(options *players.BotOptions) (hostcall.Message, error) {
+	// Refuse a hero the sandbox cannot give.
 	hero, err := resolveHero(options.GetHeroName(), options.GetHeroId())
 	if err != nil {
 		return nil, err
 	}
+
+	// Seat the bot.
 	slot, ok := c.add(&seat{
 		conn:     &players.Connection{Name: options.GetName(), Bot: true, Ready: true},
 		addedBy:  c.slug,
@@ -168,6 +171,7 @@ func checkTeam(team int32) error {
 
 // changeTeam moves a player, and their pawn when they have one, to a team.
 func (r *Roster) changeTeam(request *players.ChangeTeamRequest) (hostcall.Message, error) {
+	// Find the player and check the team.
 	occupied, err := r.seat(request.GetPlayer())
 	if err != nil {
 		return nil, err
@@ -175,6 +179,8 @@ func (r *Roster) changeTeam(request *players.ChangeTeamRequest) (hostcall.Messag
 	if err := checkTeam(request.GetTeam()); err != nil {
 		return nil, err
 	}
+
+	// Change the seat's team, and its pawn's while it has one.
 	occupied.team = request.GetTeam()
 	if occupied.pawn != nil {
 		occupied.pawn.Team = occupied.team
@@ -220,10 +226,13 @@ func (r *Roster) respawn(request *players.PlayerRequest) (hostcall.Message, erro
 // teleport places a living pawn at once and turns its aim and camera. Like the
 // game's teleport, it keeps the pawn's velocity unless the request sets one.
 func (r *Roster) teleport(request *movement.TeleportRequest) (hostcall.Message, error) {
+	// Find the living pawn.
 	occupied, err := r.living(request.GetPlayer())
 	if err != nil {
 		return nil, err
 	}
+
+	// Place it, moving as it was unless the request says otherwise.
 	velocity := request.GetVelocity()
 	if velocity == nil {
 		velocity = occupied.pawn.GetVelocity()
@@ -261,6 +270,7 @@ func (r *Roster) living(slot int32) (*seat, error) {
 // place stands the seat's pawn at position, aimed at facing and moving at
 // velocity, and keeps the position for the seat's next pawn.
 func (s *seat) place(position *geometry.Vec3, facing *geometry.EulerAngles, velocity *geometry.Vec3) {
+	// Keep the position, then pose the pawn there.
 	s.position = hostcall.Vec3(position)
 	s.pawn.Position = hostcall.Vec3(position)
 	s.pawn.EyePosition = eyePosition(position)

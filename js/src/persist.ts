@@ -57,7 +57,10 @@ export interface PersistOptions {
    * once. An update that adds needs one.
    */
   key?: string
-  /** record selects the record; leave it unset, as hosts keep one record of each type for now. */
+  /**
+   * record selects the record; leave it unset, as hosts keep one record of each
+   * type for now.
+   */
   record?: string
 }
 

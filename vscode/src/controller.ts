@@ -4,7 +4,7 @@ import type { Event } from '../../cli/cli.pb.js'
 
 import { offerInvite } from './invite.js'
 import { Modlock } from './modlock.js'
-import { PlayerView } from './player-view.js'
+import { PlayerView } from './player-view/view.js'
 import { pickProject } from './project.js'
 import { Report } from './report.js'
 import { type Listener, Run } from './run.js'
