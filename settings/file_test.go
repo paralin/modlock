@@ -6,6 +6,39 @@ import (
 	"testing"
 )
 
+// TestFile keeps values across opens.
+func TestFile(t *testing.T) {
+	// Store two values in turn, in a directory the first one makes.
+	path := filepath.Join(t.TempDir(), "kept", "settings.json")
+	file, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{"corner", "center"} {
+		if err := file.Store("hud", 7, "layout", value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// A new open reads the last value, for that mod, player and key only.
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, ok := reopened.Value("hud", 7, "layout"); value != "center" || !ok {
+		t.Fatalf("got %q, %v; want center", value, ok)
+	}
+	for _, other := range []struct {
+		mod    string
+		player uint64
+		key    string
+	}{{"hud", 8, "layout"}, {"duel", 7, "layout"}, {"hud", 7, "size"}} {
+		if value, ok := reopened.Value(other.mod, other.player, other.key); ok {
+			t.Errorf("%v read %q", other, value)
+		}
+	}
+}
+
 // TestFileInMemory keeps values without a path, and writes none.
 func TestFileInMemory(t *testing.T) {
 	t.Chdir(t.TempDir())
