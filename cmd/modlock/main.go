@@ -86,9 +86,9 @@ func main() {
 			logoutCommand(out),
 			updateCommand(out),
 			editorCommand(out),
-			mcpCommand(),
 			versionCommand(),
 		}, tools(
+			mcpCommand(),
 			studioCommand(out),
 			localesCommand(out),
 			panoramaCommand(out),

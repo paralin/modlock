@@ -515,7 +515,7 @@ func (s *Sandbox) failed(mod string, err error) {
 func (s *Sandbox) setHandoff(key handoffKey, slot int32, text string) error {
 	// Refuse what a server would, and ignore a bot's.
 	if len(text) > rules.HandoffBytes {
-		return errors.Errorf("handoff state of %d bytes passes the limit of %d", len(text), rules.HandoffBytes)
+		return errors.New("handoff state is limited to 64 KiB")
 	}
 	if slot != player.GetPlayer() {
 		return nil

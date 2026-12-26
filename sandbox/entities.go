@@ -591,11 +591,11 @@ func (s *Sandbox) moveEntity(_ *caller, request *entities.MoveEntityRequest) err
 	if err := checkPlacement(request.GetPosition(), request.GetFacing()); err != nil {
 		return err
 	}
-	entity, err := s.entities.live(request.GetEntity())
-	if err != nil {
-		return err
+	if entity := s.entities.entity(request.GetEntity()); entity != nil {
+		entity.move(request.Position, request.Facing)
+	} else if request.GetEntity() >= firstMapEntity {
+		return errors.New("no live entity has that handle")
 	}
-	entity.move(request.Position, request.Facing)
 	return nil
 }
 
