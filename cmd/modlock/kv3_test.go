@@ -34,3 +34,16 @@ func TestKV3PrintsAResource(t *testing.T) {
 	refused(t, "list the blocks with --blocks", "kv3", "--block", "NOPE", layout)
 	refused(t, "truncated", "kv3", "--blocks", "content/panorama/scripts/menu.js")
 }
+
+// TestReadInput takes one name, of a loose file or of one inside the archive
+// --archive names.
+func TestReadInput(t *testing.T) {
+	useProject(t, map[string]string{"game/scripts/a.txt": "not a resource"})
+	printed(t, "vpk", "pack", "game", "a.vpk")
+	refused(t, "name one file", "kv3")
+	refused(t, "name one file", "kv3", "a", "b")
+	refused(t, "missing", "kv3", "missing")
+	refused(t, "missing.vpk", "kv3", "--archive", "missing.vpk", "scripts/a.txt")
+	refused(t, "scripts/b.txt", "kv3", "--archive", "a.vpk", "scripts/b.txt")
+	refused(t, "truncated", "kv3", "--archive", "a.vpk", "scripts/a.txt")
+}

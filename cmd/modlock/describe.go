@@ -20,6 +20,13 @@ import (
 // stackFrames is how many calls of a slow frame's stack a line names.
 const stackFrames = 4
 
+// foreign returns text that may come from a player, a mod or another PC, safe
+// to print. Each further line is indented, so none can pass for a line of the
+// session's own.
+func foreign(text string) string {
+	return strings.ReplaceAll(plaintext.Text(text), "\n", "\n    ")
+}
+
 // describe returns the lines that tell a person about event, or none for one
 // that only a program needs. It follows the players' names. Callers hold mu.
 func (p *printer) describe(event *cli.Event) []line {
@@ -90,15 +97,15 @@ func describeHost(event *control.HostEvent, name string) []line {
 		}
 		return one(report.Good, plaintext.Line(body.Started.GetMod())+" started")
 	case *control.HostEvent_Log:
-		return []line{{lead: "[" + plaintext.Line(body.Log.GetMod()) + "]", tone: dim, text: plaintext.Text(body.Log.GetText())}}
+		return []line{{lead: "[" + plaintext.Line(body.Log.GetMod()) + "]", tone: dim, text: foreign(body.Log.GetText())}}
 	case *control.HostEvent_Message:
-		return []line{{lead: "[" + plaintext.Line(body.Message.GetMod()) + "]", tone: dim, text: plaintext.Text(describeMessage(body.Message))}}
+		return []line{{lead: "[" + plaintext.Line(body.Message.GetMod()) + "]", tone: dim, text: foreign(describeMessage(body.Message))}}
 	case *control.HostEvent_Failed:
 		text := body.Failed.GetError()
 		if mod := body.Failed.GetMod(); mod != "" {
 			text = mod + ": " + text
 		}
-		return []line{{mark: report.Fail, text: text, failure: true}}
+		return []line{{mark: report.Fail, text: foreign(text), failure: true}}
 	case *control.HostEvent_Calls:
 		if refused := describeRefused(body.Calls); refused != "" {
 			return one(report.Warn, refused)
@@ -108,7 +115,7 @@ func describeHost(event *control.HostEvent, name string) []line {
 	case *control.HostEvent_SlowFrame:
 		return describeSlowFrame(body.SlowFrame)
 	case *control.HostEvent_CommandFailed:
-		return one(report.Warn, body.CommandFailed.GetLine()+": "+body.CommandFailed.GetReason())
+		return one(report.Warn, plaintext.Line(body.CommandFailed.GetLine())+": "+body.CommandFailed.GetReason())
 	}
 	return nil
 }
@@ -134,7 +141,7 @@ func describeCalled(result *control.ModCallResult) []line {
 		return []line{{mark: report.Warn, text: result.GetMod() + " has no console; a mod written in Python has one"}}
 	}
 	if failure != "" {
-		return []line{{mark: report.Fail, text: failure}}
+		return []line{{mark: report.Fail, text: foreign(failure)}}
 	}
 
 	// Show each line it printed.

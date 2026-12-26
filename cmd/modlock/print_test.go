@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/paralin/modlock/cli"
@@ -86,5 +87,91 @@ func TestFailureGoesToStandardError(t *testing.T) {
 	}}}}))
 	if printed.Len() != 0 || failed.String() != "  ✗ demo: boom\n" {
 		t.Errorf("printed %q and %q", printed.String(), failed.String())
+	}
+}
+
+// TestMarkFitsItsReader prints a mark's symbol for a person, a plain sentence
+// in brief output unless something is wrong, and a note for a program.
+func TestMarkFitsItsReader(t *testing.T) {
+	for _, test := range []struct {
+		out  *printer
+		mark report.Mark
+		want string
+	}{
+		{&printer{}, report.Good, "  ✓ the mod started"},
+		{&printer{brief: true}, report.Good, "The mod started"},
+		{&printer{brief: true}, report.Warn, "! the mod started"},
+		{&printer{brief: true}, report.Fail, "✗ the mod started"},
+		{&printer{json: true}, report.Warn, "{\"note\":\"the mod started\"}"},
+	} {
+		var printed bytes.Buffer
+		test.out.stdout = &printed
+		test.out.Print(report.Note(test.mark, "the mod started"))
+		if printed.String() != test.want+"\n" {
+			t.Errorf("printed %q, want %q", printed.String(), test.want)
+		}
+	}
+}
+
+// TestReportsForAPersonAndAProgram prints each step of a command as a program's
+// event, and to a person only what they do not read elsewhere.
+func TestReportsForAPersonAndAProgram(t *testing.T) {
+	for name, test := range map[string]struct {
+		one     report.Report
+		person  string
+		program string
+	}{
+		"building": {report.Event(&cli.Event{Body: &cli.Event_Building{Building: &cli.Building{Dir: "arena"}}}), "", "{\"building\":{\"dir\":\"arena\"}}"},
+		"built":    {report.Event(&cli.Event{Body: &cli.Event_Built{Built: &cli.Built{Dir: "arena", Ok: true}}}), "", "{\"built\":{\"dir\":\"arena\",\"ok\":true}}"},
+		"failed": {report.Event(&cli.Event{Body: &cli.Event_Built{Built: &cli.Built{
+			Dir: "arena", Error: "check the mod: one problem",
+			Diagnostics: []*cli.Diagnostic{{File: "main.ts", Line: 3, Message: "no such name"}},
+		}}}), "", "{\"built\":{\"dir\":\"arena\",\"error\":\"check the mod: one problem\",\"diagnostics\":[{\"file\":\"main.ts\",\"line\":3,\"message\":\"no such name\"}]}}"},
+		"published": {report.Event(&cli.Event{Body: &cli.Event_Published{Published: &cli.Published{Provider: "archive", Location: "arena.zip"}}}), "",
+			"{\"published\":{\"provider\":\"archive\",\"location\":\"arena.zip\"}}"},
+		"linked": {report.Event(&cli.Event{Body: &cli.Event_Linked{Linked: &cli.Linked{Slug: "arena", ModName: "Arena"}}}),
+			"linked to Arena (arena)\n", "{\"linked\":{\"slug\":\"arena\",\"modName\":\"Arena\"}}"},
+		"field": {report.Field("host ", "here"), "  host     here\n", "{\"note\":\"host: here\"}"},
+	} {
+		for jsonOut, want := range map[bool]string{false: test.person, true: test.program + "\n"} {
+			var printed bytes.Buffer
+			out := &printer{stdout: &printed, json: jsonOut}
+			out.Print(test.one)
+			if printed.String() != want {
+				t.Errorf("%s printed %q with JSON %v, want %q", name, printed.String(), jsonOut, want)
+			}
+		}
+	}
+}
+
+// TestSessionMarksGoodBuilds heads a session with its command, then marks each
+// build that worked. Brief output has neither.
+func TestSessionMarksGoodBuilds(t *testing.T) {
+	for brief, want := range map[bool]string{
+		false: "\n  modlock v0.1.0  dev arena\n\n  ✓ built arena\n",
+		true:  "",
+	} {
+		var printed bytes.Buffer
+		out := &printer{stdout: &printed, stderr: io.Discard, current: "v0.1.0", brief: brief}
+		out.header("dev", "arena")
+		out.Print(report.Event(&cli.Event{Body: &cli.Event_Built{Built: &cli.Built{Dir: "mods/arena", Ok: true}}}))
+		out.Print(report.Event(&cli.Event{Body: &cli.Event_Built{Built: &cli.Built{Dir: "mods/arena", Error: "broken"}}}))
+		if printed.String() != want {
+			t.Errorf("brief %v printed %q, want %q", brief, printed.String(), want)
+		}
+	}
+}
+
+// TestFrameFitsWhatIsSeen draws a box as wide as its widest line looks, so
+// color codes do not push its side out.
+func TestFrameFitsWhatIsSeen(t *testing.T) {
+	box := frame([]string{paint(true, bold+";"+green, "v1"), "run it"}, func(edge string) string { return edge })
+	got := "  " + strings.ReplaceAll(strings.TrimSuffix(box, "\n"), "\n", "\n  ") + "\n"
+	const want = "  ╭──────────╮\n  │  \x1b[1;32mv1\x1b[0m      │\n  │  run it  │\n  ╰──────────╯\n"
+	if got != want {
+		t.Errorf("drew:\n%s\nwant:\n%s", got, want)
+	}
+	if got := visible(paint(true, red, "✗ é")); got != 3 {
+		t.Errorf("the text fills %d columns, want 3", got)
 	}
 }

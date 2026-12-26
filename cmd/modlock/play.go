@@ -107,28 +107,12 @@ func playCommand(out *printer) *cli.Command {
 		),
 		Action: func(c *cli.Context) error {
 			// Take each path as a project or a built mod.
-			paths := c.Args().Slice()
-			if len(paths) == 0 {
-				paths = []string{"."}
+			mods, opened, err := findMods(c, out, c.Args().Slice())
+			if err != nil {
+				return err
 			}
-			mods := make([]string, 0, len(paths))
-			for _, path := range paths {
-				// Watch a source project, unless asked not to.
-				opened, err := project.Open(path)
-				if err == nil && c.Bool("watch") {
-					if len(paths) > 1 {
-						return errors.New("watching takes one mod project; pass --watch=false to play several mods")
-					}
-					return runProject(c, out, "play", opened)
-				}
-				if len(mods) == 0 {
-					out.header("play", strings.Join(paths, " "))
-				}
-				dir, err := playable(c, out, path, opened)
-				if err != nil {
-					return err
-				}
-				mods = append(mods, dir)
+			if opened != nil {
+				return runProject(c, out, "play", opened)
 			}
 
 			// Run them until the server stops.
@@ -140,6 +124,33 @@ func playCommand(out *printer) *cli.Command {
 			return play.Run(c.Context, options, out.Print)
 		},
 	}
+}
+
+// findMods takes each path as a project to watch or a built mod to play.
+func findMods(c *cli.Context, out *printer, paths []string) ([]string, *project.Project, error) {
+	if len(paths) == 0 {
+		paths = []string{"."}
+	}
+	mods := make([]string, 0, len(paths))
+	for _, path := range paths {
+		// Watch a source project, unless asked not to.
+		opened, err := project.Open(path)
+		if err == nil && c.Bool("watch") {
+			if len(paths) > 1 {
+				return nil, nil, errors.New("watching takes one mod project; pass --watch=false to play several mods")
+			}
+			return nil, opened, nil
+		}
+		if len(mods) == 0 {
+			out.header("play", strings.Join(paths, " "))
+		}
+		dir, err := playable(c, out, path, opened)
+		if err != nil {
+			return nil, nil, err
+		}
+		mods = append(mods, dir)
+	}
+	return mods, nil, nil
 }
 
 // playable returns the directory of the built mod at path, or of the build of

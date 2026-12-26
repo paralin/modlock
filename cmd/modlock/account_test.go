@@ -204,3 +204,178 @@ func TestSigningInAndOut(t *testing.T) {
 		}
 	}
 }
+
+// useDemo creates a fresh Luau demo project in a clean config directory and
+// changes into it.
+func useDemo(t *testing.T) {
+	t.Helper()
+	keepConfig(t)
+	dir := filepath.Join(t.TempDir(), "demo")
+	if _, err := project.New(t.Context(), dir, "Demo", wasm.Manifest_LANGUAGE_LUAU, "dev", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+}
+
+// linkDemo starts a fake playtest service and links a fresh demo project to it.
+func linkDemo(t *testing.T) {
+	// Serve the playtest link endpoints.
+	t.Helper()
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reply := func(msg interface{ MarshalVT() ([]byte, error) }) {
+			data, err := msg.MarshalVT()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			w.Header().Set("Content-Type", "application/x-protobuf")
+			_, _ = w.Write(data)
+		}
+		switch r.URL.Path {
+		case "/api/link/redeem":
+			reply(&publish.LinkKey{Key: "secret-key", Slug: "demo", ModName: "Demo"})
+		case "/api/link/problems":
+			reply(&publish.DiagnosticsResponse{Problems: []*publish.Problem{{Id: "p1", Message: "boom", Version: "0.1.1-play.1", Count: 1}}})
+		case "/api/link/problems/p1":
+			reply(&publish.Problem{Id: "p1", Message: "boom", LastError: "boom at main.luau:1", LastLog: []string{"before boom"}})
+		case "/api/link/events":
+			data, err := (&publish.PlaytestEvent{Position: "a.1", LobbyId: "lobby-1", Body: &publish.PlaytestEvent_Chat{
+				Chat: &publish.PlaytestChat{SteamId: 76561198000000001, Name: "Ada", Text: "higher jumps\x1b[2J"},
+			}}).MarshalVT()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			w.Header().Set("Content-Type", "application/x-protobuf")
+			_, _ = w.Write(append(binary.LittleEndian.AppendUint32(nil, uint32(len(data))), data...))
+			_ = http.NewResponseController(w).Flush()
+			<-r.Context().Done()
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(service.Close)
+	useDemo(t)
+	printed(t, "link", "--origin", service.URL, "code")
+}
+
+// TestPlaytestProblems reads a linked mod's problems without a sign-in, then
+// one in full.
+func TestPlaytestProblems(t *testing.T) {
+	linkDemo(t)
+	if text := printed(t, "problems"); !strings.Contains(text, "problem: boom\nid: p1\n") {
+		t.Errorf("problems printed %q", text)
+	}
+	if text := printed(t, "problem", "p1"); !strings.Contains(text, "  before boom\n") {
+		t.Errorf("problem printed %q", text)
+	}
+	if text := printed(t, "--json", "problem", "p1"); !strings.Contains(text, "\"id\": \"p1\"") {
+		t.Errorf("problem printed %q for a program", text)
+	}
+	refused(t, "pass the problem's id", "problem")
+}
+
+// TestPlaytestWatch waits for an event as a person, prints it again, and waits
+// as a program.
+func TestPlaytestWatch(t *testing.T) {
+	linkDemo(t)
+	if text := printed(t, "watch", "--again"); text != "no saved events to print again\n" {
+		t.Fatalf("watch --again printed %q before any event", text)
+	}
+	for _, args := range [][]string{{"watch"}, {"watch", "--again"}} {
+		if text := printed(t, args...); text != "00:00:00Z [lobby-1] chat from 76561198000000001 (Ada): higher jumps[2J\n" {
+			t.Fatalf("modlock %v printed %q", args, text)
+		}
+	}
+	if text := printed(t, "--json", "watch"); !strings.HasPrefix(text, "{\"playtest\":{") || strings.Count(text, "\n") != 1 {
+		t.Fatalf("watch printed %q", text)
+	}
+	refused(t, "choose --again or --follow", "watch", "--again", "--follow")
+}
+
+// TestChooseLink takes the mod named, the one whose project is here, or the
+// only one linked, and asks when that leaves several.
+func TestChooseLink(t *testing.T) {
+	// Nothing is linked yet, inside a project or out of one.
+	useDemo(t)
+	refused(t, "demo is not linked; run modlock link CODE", "watch")
+	refused(t, "pass the code from the mod's page", "link")
+	t.Chdir(t.TempDir())
+	refused(t, "no mod is linked; run modlock link CODE", "watch")
+
+	// Save links to two mods.
+	links, err := playtestLinks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	choose := func(slug, want string) {
+		t.Helper()
+		if _, link, err := chooseLink(slug); err != nil || link.GetSlug() != want {
+			t.Errorf("%q chose %v, %v, want %s", slug, link, err, want)
+		}
+	}
+	for i, slug := range []string{"arena", "drills"} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			data, err := (&publish.LinkKey{Key: "secret-key", Slug: slug, ModName: slug}).MarshalVT()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			w.Header().Set("Content-Type", "application/x-protobuf")
+			_, _ = w.Write(data)
+		}))
+		if _, err := links.Redeem(t.Context(), server.URL, "code"); err != nil {
+			t.Fatal(err)
+		}
+		server.Close()
+		if i == 0 {
+			choose("", "arena")
+		}
+	}
+
+	// Choose between them.
+	choose("drills", "drills")
+	refused(t, "several mods are linked; choose one with --mod: arena, drills", "watch")
+	if err := os.WriteFile("mod.json", []byte("{\"slug\":\"arena\"}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	choose("", "arena")
+}
+
+// TestSay needs something to say, and joins its words into one line.
+func TestSay(t *testing.T) {
+	// Keep what is said in the lobby.
+	said := &publish.PlaytestSay{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reply := func(msg interface{ MarshalVT() ([]byte, error) }) {
+			data, err := msg.MarshalVT()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			w.Header().Set("Content-Type", "application/x-protobuf")
+			_, _ = w.Write(data)
+		}
+		if r.URL.Path == "/api/link/redeem" {
+			reply(&publish.LinkKey{Key: "secret-key", Slug: "demo", ModName: "Demo"})
+			return
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil || said.UnmarshalVT(body) != nil {
+			t.Errorf("read what was said: %v", err)
+		}
+		reply(&publish.PlaytestSaid{})
+	}))
+	defer server.Close()
+	useDemo(t)
+	printed(t, "link", "--origin", server.URL, "code")
+
+	// Say a line of several words.
+	refused(t, "pass the text to say", "say", " ")
+	if text := printed(t, "say", "--lobby", "lobby-1", "higher", "jumps"); text != "said it in the lobby\n" {
+		t.Errorf("say printed %q", text)
+	}
+	if said.GetLobbyId() != "lobby-1" || said.GetText() != "higher jumps" {
+		t.Errorf("the lobby got %v", said)
+	}
+}
