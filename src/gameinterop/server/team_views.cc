@@ -226,6 +226,8 @@ bool WriteFieldsThunk(void* self, const void* handle, void* out, const void* ent
   alignas(void*) std::array<uint8_t, kEntitySize> changed;
   std::memcpy(changed.data(), entity, changed.size());
   if (!view.data.empty()) {
+    // The writer copies whole words, which can reach past the last field.
+    view.data.resize(view.data.size() + sizeof(uint64_t));
     WriteAt(changed.data(), SerializedFields::kDataOffset, view.data.data());
   }
   ChosenFields listed = *chosen;
@@ -241,7 +243,9 @@ bool WriteFieldsThunk(void* self, const void* handle, void* out, const void* ent
 
 void WriteEnterThunk(void* server, void* info) {
   const bool outer = std::exchange(g_entering, true);
-  g_write_enter->call<void>(server, info);
+  // Every snapshot thread comes through here, and call would hold one lock for
+  // the whole write. The hook outlives the snapshots, so none is needed.
+  g_write_enter->unsafe_call<void>(server, info);
   g_entering = outer;
 }
 
