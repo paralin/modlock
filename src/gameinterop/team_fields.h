@@ -124,7 +124,9 @@ using RivalQuestion = std::function<bool(uint32_t index)>;
 // the baseline. The baseline holds one team for every client, so ViewTeams
 // writes the team of any entity that enters. It also writes all of an entry's
 // covered fields when the entry changes the entity it stands for, since the
-// client may hold other values than the engine thinks.
+// client may hold other values than the engine thinks, and those of every entry
+// of a list that enters. It never writes a list the engine chose no field of,
+// because the engine keeps a team's list from the clients of the other team.
 //
 // While a client enters nothing, the cost is a search and a walk of the entries
 // chosen names, however long the list is.
