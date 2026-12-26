@@ -16,8 +16,8 @@ struct HeroChoice {
   uint32_t id = 0;
 };
 
-// These calls mirror NativeHero and NativeCallbacks' connected-player paths.
-// Selection is separate from hero lookup and from client-less ghost creation.
+// PlayerSelectionCalls holds the server functions that give a connected player
+// a hero pawn or an observer pawn. HeroDefinitions looks the hero up.
 struct MODLOCK_API PlayerSelectionCalls {
   void* (*create_pawn)(void* controller, int team) = nullptr;
   void (*select_hero)(void* pawn, void* definition) = nullptr;

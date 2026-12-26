@@ -59,8 +59,8 @@ class MODLOCK_API WorldTextGameFactory final : public WorldTextEntityFactory {
   static std::expected<std::unique_ptr<WorldTextGameFactory>, std::string> TryCreate(
       const modlock::gameinterop::ModuleImage& server);
 
-  // ForCalls builds the factory over caller-supplied raw calls; TryCreate is
-  // the production path, tests bind recording fakes here.
+  // WorldTextGameFactory builds the factory over calls the caller supplies.
+  // The host uses TryCreate; tests pass fakes that record each call.
   WorldTextGameFactory(WorldTextGameCalls calls);
 
   ~WorldTextGameFactory() override;

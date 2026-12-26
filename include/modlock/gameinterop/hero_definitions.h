@@ -12,7 +12,8 @@ namespace modlock::gameinterop {
 
 struct MODLOCK_API HeroDefinitionCalls {
   void* (*manager_getter)() = nullptr;
-  // NativeHero.cpp reads the output id, not the returned pointer.
+  // hero_name_to_id writes the hero ID to out_id. Read that rather than the
+  // returned pointer, which may point to nothing readable.
   int* (*hero_name_to_id)(void* manager, int* out_id, const char* name) = nullptr;
   void* (*get_hero_by_id)(void* manager, unsigned hero_id) = nullptr;
 };
