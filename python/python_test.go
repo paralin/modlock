@@ -18,9 +18,14 @@ func TestLibrary(t *testing.T) {
 	}
 
 	// Run every test module, leaving no bytecode in the embedded tree.
-	output, err := exec.CommandContext(t.Context(), python, "-B", "-m", "unittest", "discover", "-s", "test", "-p", "*_test.py").CombinedOutput()
-	if err != nil {
-		t.Fatalf("%v\n%s", err, output)
+	for _, args := range [][]string{
+		{"-B", "-m", "unittest", "discover", "-s", "test", "-p", "*_test.py"},
+		{"-B", "-m", "unittest", "test_fields"},
+	} {
+		output, err := exec.CommandContext(t.Context(), python, args...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v\n%s", err, output)
+		}
 	}
 }
 
