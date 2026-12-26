@@ -37,6 +37,12 @@ void Game::Frame() {
   }
 }
 
+void Game::WorldStarting() {
+  for (auto* module : modules_) {
+    module->WorldStarting();
+  }
+}
+
 void Game::WorldReady() {
   // Each lookup is kept once found; one that fails here is reported by the
   // call that needs it.
