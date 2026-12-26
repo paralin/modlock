@@ -7542,7 +7542,10 @@ def remove_entities(class_name: str) -> int | None:
 
 def clear_map() -> bool:
     """clear_map removes the map's own units and objectives, such as troopers,
-    guardians and walkers, so a mode can use the map as an arena.
+    guardians and walkers. The bases keep their own guardians, sentries and
+    Patrons, which still shoot heroes. To use the map as an arena, remove
+    those too, by their classes: npc_barrack_boss, npc_base_defense_sentry
+    and npc_boss_tier3.
     """
     return _call("ClearMap", "Empty", {}) is not None
 
