@@ -417,9 +417,10 @@ Combine the buttons for each action into a mask to pass to the [input watcher](/
 
   `jump`, `crouch`, `dash`
 
-- **Interact**
+- **On no key**
 
-  `use`
+  `use`, the engine's `+use` button. The interact key, E by default, sends the
+  server no button.
 
 - **Abilities**
 
@@ -447,9 +448,10 @@ Combine the buttons for each action into a mask to pass to the [input watcher](/
 
   `jump`, `crouch`, `dash`
 
-- **Interact**
+- **On no key**
 
-  `use`
+  `use`, the engine's `+use` button. The interact key, E by default, sends the
+  server no button.
 
 - **Abilities**
 
@@ -477,9 +479,10 @@ Combine the buttons for each action into a mask to pass to the [input watcher](/
 
   `JUMP`, `CROUCH`, `DASH`
 
-- **Interact**
+- **On no key**
 
-  `USE`
+  `USE`, the engine's `+use` button. The interact key, E by default, sends the
+  server no button.
 
 - **Abilities**
 
@@ -507,9 +510,10 @@ The `mod` package exports `uint64` masks.
 
   `ButtonJump`, `ButtonCrouch`, `ButtonDash`
 
-- **Interact**
+- **On no key**
 
-  `ButtonUse`
+  `ButtonUse`, the engine's `+use` button. The interact key, E by default, sends
+  the server no button.
 
 - **Abilities**
 
@@ -544,8 +548,6 @@ const movement =
   | Buttons.crouch
   | Buttons.dash
 
-const interact = Buttons.use
-
 const abilities =
   Buttons.ability1
   | Buttons.ability2
@@ -577,8 +579,6 @@ local movement =
   modlock.Buttons.jump
   + modlock.Buttons.crouch
   + modlock.Buttons.dash
-
-local interact = modlock.Buttons.use
 
 local abilities =
   modlock.Buttons.ability1
@@ -614,8 +614,6 @@ movement = (
     | modlock.Buttons.DASH
 )
 
-interact = modlock.Buttons.USE
-
 abilities = (
     modlock.Buttons.ABILITY1
     | modlock.Buttons.ABILITY2
@@ -648,8 +646,6 @@ combat := mod.ButtonAttack |
 movement := mod.ButtonJump |
     mod.ButtonCrouch |
     mod.ButtonDash
-
-interact := mod.ButtonUse
 
 abilities := mod.ButtonAbility1 |
     mod.ButtonAbility2 |

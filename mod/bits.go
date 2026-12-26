@@ -12,7 +12,8 @@ const (
 	ButtonCrouch uint64 = 1 << 2
 	// ButtonDash is the dash key, Shift by default (IN_INNATE_1).
 	ButtonDash uint64 = 1 << 44
-	// ButtonUse is the interact key.
+	// ButtonUse is the engine's +use button, which no action in the key
+	// settings sends. The client answers the interact key, E by default, itself.
 	ButtonUse uint64 = 1 << 5
 	// ButtonAltFire is the zoom and alternate fire button, right mouse by
 	// default.

@@ -36,7 +36,7 @@ func NewMode() *Mode {
 
 // Started watches the keys a racer may choose to reset with.
 func (m *Mode) Started([]string) {
-	if err := mod.WatchInput(mod.ButtonReload | mod.ButtonUse); err != nil {
+	if err := mod.WatchInput(mod.ButtonReload | mod.ButtonItem4); err != nil {
 		mod.Log("race: cannot watch the reset keys: ", err)
 	}
 }
@@ -431,8 +431,8 @@ func (m *Mode) Input(p mod.Player, pressed, _ uint64) {
 func resetButton(p mod.Player) uint64 {
 	setting, _ := p.Setting("reset")
 	switch setting {
-	case "use":
-		return mod.ButtonUse
+	case "item4":
+		return mod.ButtonItem4
 	case "off":
 		return 0
 	}
@@ -460,8 +460,8 @@ func (m *Mode) SettingChanged(p mod.Player, key, value string) {
 		return
 	}
 	switch value {
-	case "use":
-		_ = p.Chat("Use now returns you to your last checkpoint.")
+	case "item4":
+		_ = p.Chat("Item 4 now returns you to your last checkpoint.")
 	case "off":
 		_ = p.Chat("Returning to your last checkpoint is off.")
 	default:
