@@ -76,6 +76,9 @@ func (p *Project) writeSources(runtime wasm.Manifest_Runtime, sources []string, 
 	}
 
 	// Replace the zip, then the manifest that names it.
+	if err := os.MkdirAll(p.Output(), 0o755); err != nil {
+		return errors.Wrap(err, "write the sources")
+	}
 	if err := replaceFile(filepath.Join(p.Output(), SourcesEntry), archive.Bytes()); err != nil {
 		return errors.Wrap(err, "write the sources")
 	}
