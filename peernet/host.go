@@ -45,13 +45,7 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 
 	// Follow the server's players, interfaces and chat until the caller
 	// stops.
-	events := make(chan *HostEvent, 16)
-	queue := func(event *HostEvent) {
-		select {
-		case events <- event:
-		case <-ctx.Done():
-		}
-	}
+	events, queue := queueEvents(ctx)
 	hub := controllers.NewHub(func(frames *pb.ControllerFrames) {
 		queue(&HostEvent{Body: &HostEvent_Controllers{Controllers: frames}})
 	})
@@ -78,7 +72,7 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 
 	// Answer guests, sending each change in order, and feed the host's own
 	// player from this PC's controllers.
-	events <- &HostEvent{Body: &HostEvent_JoinCode{JoinCode: code.String()}}
+	queue(&HostEvent{Body: &HostEvent_JoinCode{JoinCode: code.String()}})
 	h, err := s.newHosting(ctx, int(port), guests, queue)
 	if err != nil {
 		return err
@@ -105,12 +99,32 @@ func (s *Service) Host(strm SRPCPeerNet_HostStream) error {
 	}
 
 	// Send events until the call ends.
+	return sendEvents(ctx, events, strm.Send)
+}
+
+// eventQueue is how many host events wait before senders block.
+const eventQueue = 16
+
+// queueEvents returns a channel of host events and a sender that stops
+// waiting once ctx ends.
+func queueEvents(ctx context.Context) (<-chan *HostEvent, func(*HostEvent)) {
+	events := make(chan *HostEvent, eventQueue)
+	return events, func(event *HostEvent) {
+		select {
+		case events <- event:
+		case <-ctx.Done():
+		}
+	}
+}
+
+// sendEvents forwards queued events to send until ctx ends or send fails.
+func sendEvents(ctx context.Context, events <-chan *HostEvent, send func(*HostEvent) error) error {
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case event := <-events:
-			if err := strm.Send(event); err != nil {
+			if err := send(event); err != nil {
 				return err
 			}
 		}

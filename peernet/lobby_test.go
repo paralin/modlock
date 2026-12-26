@@ -202,3 +202,131 @@ func TestSendKeepsTheSocketWhenTheSessionEnds(t *testing.T) {
 		t.Fatal("the store received", id)
 	}
 }
+
+// TestOffer adopts configurations and only asks for a restart when a new one
+// differs from the running one.
+func TestOffer(t *testing.T) {
+	// Adopt the first configuration.
+	first, second := &control.ServiceReply{Id: "apply-1"}, &control.ServiceReply{Id: "apply-2"}
+	setups := &lobbyApplication{}
+	offer := func(next *control.ServiceReply, want bool) {
+		t.Helper()
+		if got := setups.offer(next); got != want {
+			t.Errorf("offering %v restarts the mod: %v, want %v", next, got, want)
+		}
+	}
+	offer(nil, false)
+	offer(first, true)
+	offer(first.CloneVT(), false)
+	setups.adopt(&control.ServiceResult{Id: "apply-1"})
+
+	// A failed one leaves the first running, and may be offered again after it.
+	offer(second, true)
+	setups.adopt(&control.ServiceResult{Id: "apply-2", Error: "no such map"})
+	offer(first, false)
+	offer(second, true)
+
+	// An adopted one takes the first one's place.
+	setups.adopt(&control.ServiceResult{Id: "apply-2"})
+	offer(first, true)
+	offer(nil, false)
+}
+
+// TestReplayNothing writes nothing before the first result.
+func TestReplayNothing(t *testing.T) {
+	if err := (&lobbyApplication{}).replay(t.Context(), nil); err != nil {
+		t.Error(err)
+	}
+}
+
+// newTestLobby returns a service and hostedLobby at origin with signIn, and
+// the lobby states it reports.
+func newTestLobby(t *testing.T, origin string, signIn fixedSignIn) (*Service, *hostedLobby, *[]*LobbyState) {
+	// Generate a throwaway key and collect reported lobby states.
+	t.Helper()
+	key, _, err := crypto.GenerateEd25519Key(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := NewService(origin, "", signIn)
+	service.key, service.relay, service.admission = key, NewRelay("local"), NewAdmission(origin, key, signIn)
+
+	// Collect reported lobby states for assertions.
+	reports := &[]*LobbyState{}
+	send := func(event *HostEvent) { *reports = append(*reports, event.GetLobby()) }
+	lobby := &hostedLobby{
+		req:     &LobbyRequest{ModName: "Arena"},
+		secret:  7,
+		rebuilt: make(chan struct{}, 1),
+		results: make(chan *control.ServiceResult, 16),
+		events:  send,
+	}
+	return service, lobby, reports
+}
+
+// TestLobbyRefused reports a refusal once without reconnecting and drops any
+// relay the refused message carried.
+func TestLobbyRefused(t *testing.T) {
+	// Refuse every lobby.
+	asked := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Accept the lobby open request and answer with a refusal and a relay.
+		asked++
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.CloseNow()
+		if _, _, err := conn.Read(r.Context()); err != nil {
+			t.Error(err)
+		}
+		refused := &publish.DevLobbyState{State: &publish.DevLobbyState_Refused{Refused: &publish.Error{Message: "no such mod"}}, Relay: &publish.Relay{}}
+		data, err := refused.MarshalVT()
+		if err == nil {
+			err = conn.Write(r.Context(), websocket.MessageBinary, data)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	}))
+	defer server.Close()
+
+	// Hold a lobby until it gives up.
+	service, lobby, reports := newTestLobby(t, server.URL, fixedSignIn{Token: "good"})
+	service.holdLobby(t.Context(), lobby)
+	if len(*reports) != 1 || (*reports)[0].GetRefused() != "no such mod" || asked != 1 {
+		t.Errorf("asked %d times and reported %v", asked, *reports)
+	}
+	if service.relay.current.Load() != nil {
+		t.Error("the closed lobby left its relay")
+	}
+}
+
+// TestLobbyNeedsASignIn reports a missing sign-in and a refused one, and waits
+// for another without asking again.
+func TestLobbyNeedsASignIn(t *testing.T) {
+	// Refuse every sign-in.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+	for _, token := range []string{"", "stale"} {
+		// End the wait at the first report.
+		service, lobby, reports := newTestLobby(t, server.URL, fixedSignIn{Token: token})
+		ctx, cancel := context.WithCancel(t.Context())
+		record := lobby.events
+		lobby.events = func(event *HostEvent) {
+			record(event)
+			cancel()
+		}
+		service.holdLobby(ctx, lobby)
+		cancel()
+		if len(*reports) != 1 {
+			t.Fatalf("with sign-in %q reported %v", token, *reports)
+		}
+		if state := (*reports)[0]; state.GetSignedOut() != (token == "") || strings.Contains(state.GetRefused(), "modlock login") != (token != "") {
+			t.Errorf("with sign-in %q reported %v", token, state)
+		}
+	}
+}

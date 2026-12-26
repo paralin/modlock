@@ -9,9 +9,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/aperturerobotics/go-websocket"
+	"github.com/pkg/errors"
 	"github.com/paralin/modlock/publish"
 	"github.com/s4wave/spacewave/net/crypto"
 )
@@ -196,4 +198,61 @@ func TestAdmissionUseRetriesAtOnce(t *testing.T) {
 			t.Fatalf("still %v (%s) after the call; it waited out the backoff", state, failure)
 		}
 	}
+}
+
+// unwatchedSignIn is a sign-in on a file system that reports no changes.
+type unwatchedSignIn struct{ fixedSignIn }
+
+// Watch fails.
+func (unwatchedSignIn) Watch(context.Context, func()) error {
+	return errors.New("no change events")
+}
+
+// TestAdmissionRereadsUnwatched reads a sign-in it cannot watch every few
+// seconds, until its context ends.
+func TestAdmissionRereadsUnwatched(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// Expect three periodic wakes, then none after cancellation.
+		ctx, cancel := context.WithCancel(t.Context())
+		admission := NewAdmission("https://service.test", nil, unwatchedSignIn{})
+		go admission.watch(ctx)
+		start := time.Now()
+		for i := range 3 {
+			select {
+			case <-admission.wake:
+				if time.Since(start) != time.Duration(i+1)*rereadEvery {
+					t.Errorf("reread %d came after %v", i, time.Since(start))
+				}
+			case <-ctx.Done():
+				t.Fatalf("reread %d ended early", i)
+			}
+		}
+		cancel()
+		synctest.Wait()
+		select {
+		case <-admission.wake:
+			t.Error("a wake followed the end")
+		default:
+		}
+	})
+}
+
+// TestAdmissionAwaitSignIn returns once the saved sign-in is another, and
+// reports when the wait ended first.
+func TestAdmissionAwaitSignIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// Return right away when the sign-in already differs from the old token.
+		admission := NewAdmission("https://service.test", nil, fixedSignIn{Token: "good"})
+		if !admission.AwaitSignIn(t.Context(), "old") {
+			t.Error("the new sign-in was not seen")
+		}
+
+		// A change of state alone keeps the wait.
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		go admission.set(AdmissionState_ADMISSION_STATE_REFUSED, SignIn{Token: "good"}, "")
+		if admission.AwaitSignIn(ctx, "good") {
+			t.Error("the same sign-in ended the wait")
+		}
+	})
 }

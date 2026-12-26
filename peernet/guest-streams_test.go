@@ -184,3 +184,43 @@ func TestProgressStreamEndsAStalledWrite(t *testing.T) {
 		t.Fatal("the stalled stream stayed open")
 	}
 }
+
+// TestStreamsLimit enforces maxGuestStreams per guest and frees slots as
+// streams close.
+func TestStreamsLimit(t *testing.T) {
+	// Fill one guest's streams.
+	var streams guestStreams
+	var ends []func()
+	for range maxGuestStreams {
+		end, ok := streams.take("loud")
+		if !ok {
+			t.Fatalf("refused stream %d", len(ends)+1)
+		}
+		ends = append(ends, end)
+	}
+	if end, ok := streams.take("loud"); ok || end != nil {
+		t.Error("took a stream past the limit")
+	}
+
+	// Another guest is served, and an ended stream makes room for one.
+	other, ok := streams.take("quiet")
+	if !ok {
+		t.Fatal("one guest's streams count against another")
+	}
+	ends[0]()
+	if ends[0], ok = streams.take("loud"); !ok {
+		t.Error("an ended stream still counts")
+	}
+	if _, ok := streams.take("loud"); ok {
+		t.Error("one ended stream made room for two")
+	}
+
+	// Nothing is kept once all end.
+	other()
+	for _, end := range ends {
+		end()
+	}
+	if len(streams.open) != 0 {
+		t.Errorf("still counts %v", streams.open)
+	}
+}
