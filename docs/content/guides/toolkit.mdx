@@ -149,17 +149,21 @@ mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
 
 </Samples>
 
-| While free-for-all is on |                                                                                                                            |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| Friendly fire            | Is on for every hero.                                                                                                      |
-| Abilities, projectiles   | Treat teammates as enemies. A hero and its own summons stay on the same side.                                              |
-| Melee                    | Hurts teammates.                                                                                                           |
-| Teams                    | Players are still on teams 2 and 3, and each player's game draws teammates as allies. Requests to change team are ignored. |
-| New players              | Join the smaller team, without a team screen or a hero picker.                                                             |
-| `setFreeForAll(false)`   | Restores the stock teams, but players keep the team they are on.                                                           |
+| While free-for-all is on |                                                                                                                   |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Friendly fire            | Is on for every hero.                                                                                             |
+| Abilities, projectiles   | Treat teammates as enemies. A hero and its own summons stay on the same side.                                     |
+| Melee                    | Hurts teammates.                                                                                                  |
+| Teams                    | Players are still on teams 2 and 3. Requests to change team are ignored.                                          |
+| What players see         | Each player sees every other hero as an enemy: no outline, name or health bar through walls, and no minimap icon. |
+| New players              | Join the smaller team, without a team screen or a hero picker.                                                    |
+| `setFreeForAll(false)`   | Restores the stock teams, but players keep the team they are on.                                                  |
 
 `"freeForAll": true` in [`mod.json`](/reference/manifest) starts the mod in
 free-for-all.
+
+The host tells each player's game that rivals are on the other team. A modifier
+state that shows a hero to its enemies therefore shows it to its rivals too.
 
 `setTeamSeating(true)` also seats new players on the smaller team,
 without a team screen or hero picker, but it leaves friendly fire and team

@@ -400,6 +400,32 @@ void GameServices::DisableRelations() {
   }
 }
 
+void GameServices::ShowRivals(bool enabled) {
+  if (enabled && !views_tried_) {
+    views_tried_ = true;
+    auto engine = gameinterop::MappedModuleImage::ForModule(L"engine2.dll");
+    auto views =
+        engine
+            ? gameinterop::TeamViews::Install(*engine)
+            : std::expected<gameinterop::TeamViews, std::string>(std::unexpected(engine.error()));
+    if (views) {
+      views_ = std::move(*views);
+    } else {
+      std::cerr << "[modlock] free-for-all views: " << views.error()
+                << "; players see rivals on their team as teammates\n";
+    }
+  }
+  if (views_) {
+    views_->SetEnabled(enabled);
+  }
+}
+
+void GameServices::RivalsFrame() {
+  if (views_) {
+    views_->Frame();
+  }
+}
+
 std::expected<render::WorldTextGameFactory*, std::string> GameServices::Text() {
   // Build the text factory once from the server module.
   if (auto cached = Cache(text_, &render::WorldTextGameFactory::TryCreate); !cached) {

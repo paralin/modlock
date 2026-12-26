@@ -7112,7 +7112,7 @@ end
 -- smaller team without a team screen (so the mod must assign a hero via
 -- SelectHero when Pawn.hero is 0), changeteam is ignored, friendly fire is
 -- enabled, and teammates are treated as enemies by abilities, projectiles,
--- and targeting (though clients still draw teammates as allies). Disabling
+-- and targeting, and each client shows them as enemies. Disabling
 -- it restores normal team relations while keeping current teams.
 function modlock.setFreeForAll(enabled: boolean): boolean
 	return call("SetFreeForAll", "SetFreeForAllRequest", { enabled = enabled }) ~= nil

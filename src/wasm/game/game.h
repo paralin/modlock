@@ -40,6 +40,7 @@
 #include "modlock/gameinterop/pawn_observer.h"
 #include "modlock/gameinterop/projectile_impact_hook.h"
 #include "modlock/gameinterop/purchase_hook.h"
+#include "modlock/gameinterop/team_views.h"
 #include "modlock/gameinterop/transmit_hook.h"
 #include "modlock/gameinterop/view_origin_hook.h"
 #include "modlock/gameinterop/voice_hook.h"
@@ -224,6 +225,12 @@ class GameServices {
   // and reports a failure, which leaves bullets stock.
   void GuardOwnShots();
   std::expected<gameinterop::FreeForAllRelations*, std::string> Relations();
+  // ShowRivals turns on or off what shows each player the rivals on their team
+  // as enemies. It installs the views the first time they are turned on. When
+  // that fails it says so once, and every player sees the real teams.
+  void ShowRivals(bool enabled);
+  // RivalsFrame sends each client what a change of teams made due.
+  void RivalsFrame();
   // DisableRelations restores the stock team relations, if Relations
   // installed them.
   void DisableRelations();
@@ -420,6 +427,9 @@ class GameServices {
   bool own_shots_tried_ = false;
   // relations_ makes teammates enemies while a mod runs a free-for-all.
   std::optional<gameinterop::FreeForAllRelations> relations_;
+  // views_ sends rivals on one team as enemies while a mod runs a free-for-all.
+  std::optional<gameinterop::TeamViews> views_;
+  bool views_tried_ = false;
   std::unique_ptr<render::WorldTextGameFactory> text_;
   std::unique_ptr<render::WorldEffectGameFactory> effects_;
   std::optional<gameinterop::NativeDamage> damage_;
