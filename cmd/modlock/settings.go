@@ -352,7 +352,7 @@ func explainInstall(err error, exe string) error {
 func checkForUpdate(ctx context.Context, out *printer, command string) {
 	// Skip the check where it is off, would repeat the command, or runs in
 	// the background.
-	if command == "update" || command == "upgrade" || command == "config" || command == "daemon" {
+	if command == "update" || command == "upgrade" || command == "config" || command == "daemon" || command == "mcp" {
 		return
 	}
 	if os.Getenv("MODLOCK_NO_UPDATE_CHECK") != "" || os.Getenv("CI") != "" {

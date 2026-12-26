@@ -37,12 +37,32 @@ func main() {
 	// Report as text, or as events once the flags ask for them.
 	out := newPrinter(Version)
 	dist.Clean()
-	app := &cli.App{
+	app := newApp(out)
+
+	// Tell a person who opened modlock from Explorer how to use it, since
+	// its window would close before they read anything.
+	if len(os.Args) == 1 && ownConsole() {
+		explain()
+		return
+	}
+
+	// Run the command.
+	ctx, args := cutStartArgs(ctx, app.Commands, flagsFirst(app.Commands, os.Args))
+	if err := app.RunContext(ctx, args); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// newApp builds the modlock CLI application using out for output.
+func newApp(out *printer) *cli.App {
+	return &cli.App{
 		Name:  "modlock",
 		Usage: "create, build and run Deadlock mods",
 		Description: "Start a mod with `modlock new`, then run it with `modlock dev`.\n" +
 			"`modlock help COMMAND` describes one command.",
 		Version: Version,
+		Writer:  out.stdout,
 		Flags: []cli.Flag{
 			&cli.BoolFlag{
 				Name:  "json",
@@ -67,53 +87,44 @@ func main() {
 			}
 			os.Exit(2)
 		},
-		Commands: append([]*cli.Command{
-			newCommand(out),
-			devCommand(out),
-			buildCommand(out),
-			playCommand(out),
-			joinCommand(out),
-			publishCommand(out),
-			linkCommand(out),
-			watchCommand(out),
-			sayCommand(out),
-			problemCommand(out),
-			problemsCommand(out),
-			perfCommand(out),
-			lobbiesCommand(out),
-			logsCommand(out),
-			loginCommand(out),
-			logoutCommand(out),
-			updateCommand(out),
-			editorCommand(out),
-			versionCommand(),
-		}, tools(
-			mcpCommand(),
-			studioCommand(out),
-			localesCommand(out),
-			panoramaCommand(out),
-			vpkCommand(out),
-			kv3Command(),
-			textureCommand(out),
-			lfsCommand(out),
-			configCommand(out),
-			daemonCommand(out),
-		)...),
+		Commands: commands(out),
 	}
+}
 
-	// Tell a person who opened modlock from Explorer how to use it, since
-	// its window would close before they read anything.
-	if len(os.Args) == 1 && ownConsole() {
-		explain()
-		return
-	}
-
-	// Run the command.
-	ctx, args := cutStartArgs(ctx, app.Commands, flagsFirst(app.Commands, os.Args))
-	if err := app.RunContext(ctx, args); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+// commands returns every command in the order help prints them.
+func commands(out *printer) []*cli.Command {
+	return append([]*cli.Command{
+		newCommand(out),
+		devCommand(out),
+		buildCommand(out),
+		playCommand(out),
+		joinCommand(out),
+		publishCommand(out),
+		linkCommand(out),
+		watchCommand(out),
+		sayCommand(out),
+		problemCommand(out),
+		problemsCommand(out),
+		perfCommand(out),
+		lobbiesCommand(out),
+		logsCommand(out),
+		loginCommand(out),
+		logoutCommand(out),
+		updateCommand(out),
+		editorCommand(out),
+		versionCommand(),
+	}, tools(
+		mcpCommand(),
+		studioCommand(out),
+		localesCommand(out),
+		panoramaCommand(out),
+		vpkCommand(out),
+		kv3Command(),
+		textureCommand(out),
+		lfsCommand(out),
+		configCommand(out),
+		daemonCommand(out),
+	)...)
 }
 
 // tools files commands under the help's tools heading, below the commands a

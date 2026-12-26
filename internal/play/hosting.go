@@ -51,6 +51,9 @@ func newSharing(ctx context.Context, options *Options, send report.Func) *sharin
 
 // observe follows one event of the game.
 func (s *sharing) observe(event *control.HostEvent) {
+	if s == nil {
+		return
+	}
 	s.hub.Follow(event)
 	if s.feed != nil {
 		s.feed.observe(event)
