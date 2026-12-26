@@ -111,6 +111,9 @@ class Instance {
   // limits.slow_event.
   [[nodiscard]] bool Slow() const { return budget_.spent >= limits_.slow_event; }
 
+  // ProcessorTime returns the processor time the last delivered event took.
+  [[nodiscard]] std::chrono::nanoseconds ProcessorTime() const { return budget_.spent; }
+
   // Report describes where the last delivered event's processor time went,
   // such as "Frame took 12 ms, 9 ms of it in host calls, the slowest SetHero
   // at 8 ms".

@@ -9,6 +9,11 @@ namespace modlock::wasm {
 // thread before it skips frames: half of a 64-tick frame.
 inline constexpr auto kFrameAllowance = std::chrono::milliseconds(8);
 
+// kClockStep is the coarsest step in which a thread's processor clock moves:
+// Windows adds to it once a scheduler tick, about every 16 ms. A shorter frame
+// can read as no processor time at all.
+inline constexpr auto kClockStep = std::chrono::milliseconds(16);
+
 // FramePacer decides which of a mod's frames run, so that the mod's frame
 // handler holds at most half of the engine thread over time and no player
 // times out behind it.
@@ -20,8 +25,11 @@ inline constexpr auto kFrameAllowance = std::chrono::milliseconds(8);
 // past half of the engine thread: a mod whose frames take a little over half
 // of the frame interval skips one frame in many, one that takes the whole
 // interval skips every other frame, and one long frame skips frames for as
-// long as it ran past twice the allowance. The debt never goes below zero,
-// so a quiet stretch does not bank time for a later burst.
+// long as it ran past twice the allowance. A long wait costs the mod little,
+// since the engine thread does not run the mod while it waits, for example
+// for memory paged out to disk or for a processor another program holds. The
+// debt never goes below zero, so a quiet stretch does not bank time for a
+// later burst.
 class FramePacer {
  public:
   using Clock = std::chrono::steady_clock;
@@ -37,8 +45,12 @@ class FramePacer {
     return owed_ < kFrameAllowance;
   }
 
-  // Ran charges the time that a frame Due let run took.
-  void Ran(Clock::duration spent) { owed_ += spent; }
+  // Ran charges a frame that Due let run and that took spent, of which the mod
+  // used processor on the processor clock. It charges no more than a clock step
+  // over processor, so a longer wait is not the mod's to repay.
+  void Ran(Clock::duration spent, std::chrono::nanoseconds processor) {
+    owed_ += std::min(spent, std::chrono::ceil<Clock::duration>(processor) + kClockStep);
+  }
 
  private:
   Clock::duration owed_{};
