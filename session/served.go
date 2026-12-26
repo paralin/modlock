@@ -104,6 +104,9 @@ func (s *Served) screen() (*ui.Screen, <-chan struct{}) {
 // reports a failure to remove it. A second call waits for the first and does
 // nothing.
 func (s *Served) Stop() {
+	if s == nil {
+		return
+	}
 	s.stop.Do(s.end)
 }
 
