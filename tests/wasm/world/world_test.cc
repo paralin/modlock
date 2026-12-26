@@ -81,6 +81,29 @@ TEST_F(WorldTest, OnlyTheModsOwnEntitiesAreHiddenOrRemoved) {
   EXPECT_TRUE(Now().Live(object.object()));
 }
 
+TEST_F(WorldTest, AHiddenEntityStaysHiddenWhileItRetires) {
+  // Hide a unit from Bob, then remove it.
+  const auto unit = Unit();
+  EXPECT_EQ(Ask("SetEntityHidden", Hidden(unit, kBob, true)), "");
+  EXPECT_EQ(Receivers({unit}), Strings{"A"});
+  EXPECT_EQ(Ask("RemoveEntity", Named(unit)), "");
+
+  // While the engine keeps the handle at its index marked for deletion, it is
+  // not live, yet its index stays withheld from Bob alone.
+  auto* identity = Now().Identity(EntityIndexOf(unit));
+  Game::Write(identity + modlock::gameinterop::kIdentityEHandleOffset, unit);
+  Game::Write(identity + modlock::gameinterop::kIdentityFlagsOffset,
+              modlock::gameinterop::kEfDeleteFlags);
+  EXPECT_FALSE(Now().Live(unit));
+  EXPECT_EQ(Receivers({unit}), Strings{"A"});
+
+  // Once the engine frees the slot and a frame prunes it, the index reaches
+  // everyone.
+  Game::Remove(Now().Find(unit).memory.data());
+  world_->Frame();
+  EXPECT_EQ(Receivers({unit}), Strings{"AB"});
+}
+
 TEST_F(WorldTest, ALimitEndsWithItsEntityAndPlayer) {
   // A unit the game removes takes its limit with it, so whatever takes its
   // index next reaches everyone.
