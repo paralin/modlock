@@ -27,6 +27,10 @@ inline constexpr int32_t kDisconnectShutdown = 1;
 // player who leaves on their own gives.
 inline constexpr int32_t kDisconnectByUser = 2;
 
+// kDisconnectTimedOut is NETWORK_DISCONNECT_TIMEDOUT, the reason a client
+// whose packets stopped gets.
+inline constexpr int32_t kDisconnectTimedOut = 29;
+
 // EngineServer is a resolved live IVEngineServer2 instance. It issues console
 // commands through the engine's own parser - identical to typing them at the
 // server console - so automated setup rides exactly the path an operator would.

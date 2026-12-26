@@ -61,9 +61,14 @@ class ConnectionDispatch final : public gameinterop::ConnectionEventSink {
     seat_ended.Dispatch(slot, xuid, reason);
   }
 
+  void OnConnectFailed(int32_t slot, uint64_t xuid, int32_t reason) override {
+    connect_failed.Dispatch(slot, xuid, reason);
+  }
+
   Callbacks<void(int32_t, uint64_t, bool, const char*)> connected;
   Callbacks<void(int32_t, uint64_t, int32_t)> disconnecting;
   Callbacks<void(int32_t, uint64_t, int32_t)> seat_ended;
+  Callbacks<void(int32_t, uint64_t, int32_t)> connect_failed;
 };
 
 }  // namespace
@@ -282,7 +287,7 @@ std::expected<int, std::string> EngineHost::RunWithoutGame(const std::string& ma
   impl_->before_world.Dispatch(map);
   impl_->world_map = map;
   impl_->after_world.Dispatch(map);
-  gameinterop::ConnectionTracker::ApplyConnected(kStandInSlot, nullptr);
+  gameinterop::ConnectionTracker::ApplyConnected(kStandInSlot, kStandInSteamId, nullptr);
   gameinterop::ConnectionTracker::DispatchPutInServer(kStandInSlot, kStandInSteamId,
                                                       gameinterop::ClientType::kPlayer,
                                                       kStandInName, {}, impl_->connections);
@@ -516,6 +521,10 @@ std::expected<Subscription, std::string> EngineHost::OnConnection(
   subscription.Add(
       impl_->connections->seat_ended.Add([sink](int32_t slot, uint64_t xuid, int32_t reason) {
         sink->OnSeatEnded(slot, xuid, reason);
+      }));
+  subscription.Add(
+      impl_->connections->connect_failed.Add([sink](int32_t slot, uint64_t xuid, int32_t reason) {
+        sink->OnConnectFailed(slot, xuid, reason);
       }));
   return subscription;
 }
