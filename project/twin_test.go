@@ -47,12 +47,12 @@ func TestCheckBundle(t *testing.T) {
 	check := func(t *testing.T, mod, release string) (string, string) {
 		t.Helper()
 		write(t, p.scriptEntry(), mod)
-		written, _, err := p.bundleMainDev(library, io.Discard)
+		written, _, err := p.bundle(ctx, library, p.scriptEntry(), io.Discard, Dev)
 		if err != nil {
 			t.Fatal(err)
 		}
 		write(t, p.scriptEntry(), release)
-		bundled, _, err := p.bundleRelease(ctx, library, p.scriptEntry(), io.Discard)
+		bundled, _, err := p.bundle(ctx, library, p.scriptEntry(), io.Discard, Release)
 		if err != nil {
 			t.Fatal(err)
 		}

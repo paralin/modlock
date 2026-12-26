@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/paralin/modlock/internal/runtimes"
+	"github.com/paralin/modlock/internal/toolchain"
 	"github.com/paralin/modlock/sandbox"
 	"github.com/pkg/errors"
 )
@@ -115,7 +115,7 @@ func (p *Project) playTwin(ctx context.Context, reference []byte, candidate sand
 // quickJS returns the QuickJS runtime's module: one built with zig, or the
 // host's own where that cannot be built.
 func (p *Project) quickJS(ctx context.Context) ([]byte, error) {
-	path, err := runtimes.QuickJS(ctx)
+	path, err := toolchain.QuickJS(ctx)
 	if err != nil && p.Interpreters != nil {
 		var dir string
 		if dir, err = p.Interpreters(ctx); err == nil {

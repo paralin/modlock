@@ -12,6 +12,7 @@ import type {
   Screen,
 } from './diff.js'
 import type { Child, UiElement } from './element.js'
+import { engine, entryOf } from './equal.js'
 import {
   handlersOf,
   holdsNodes,
@@ -97,6 +98,15 @@ export class Layout {
     return this.part
   }
 
+  /**
+   * holds reports whether the previous part is all that root, laid out at
+   * place, would draw: the part's own root was the same element.
+   */
+  holds(root: UiElement, place: string): boolean {
+    const placed = this.previous?.placed.get(place)
+    return placed !== undefined && this.same(root, placed.element)
+  }
+
   /** nodes returns the nodes recorded in this layout's part. */
   nodes(): Node[] {
     return [...this.part.nodes.values()].map(({ node }) => node)
@@ -104,15 +114,7 @@ export class Layout {
 
   /** add records a node. */
   add(node: Node): void {
-    // Steam id is Node's only bigint. Convert it once instead of calling a
-    // replacer for every property of every node and its nested styles. The
-    // value is unknown to JSON.stringify, since scriptc stringifies unknown
-    // but not Node's full record type.
-    const value: unknown =
-      node.steamId === undefined
-        ? node
-        : { ...node, steamId: String(node.steamId) }
-    const entry = { node, encoded: JSON.stringify(value) }
+    const entry = entryOf(node)
     this.part.nodes.set(node.id!, entry)
     this.part.delta!.added.push(node.id!)
     this.nodesLog.push(entry)
@@ -201,7 +203,10 @@ export class Layout {
     // Compare any other pair by value, once.
     const known = this.compared.get(next)
     if (known?.last === last) return known.same
-    const same = sameValue(this, next.props, last.props)
+    const same =
+      engine.equal !== undefined
+        ? engine.equal(next.props, last.props, 'speaking')
+        : sameValue(this, next.props, last.props)
     this.compared.set(next, { last, same })
     return same
   }
@@ -334,7 +339,12 @@ function sameValue(layout: Layout, a: unknown, b: unknown): boolean {
   if (names.length !== Object.keys(right).length) return false
   for (let i = 0; i < names.length; i++) {
     const name = names[i]!
-    if (!sameValue(layout, left[name], right[name])) return false
+    if (
+      !Object.hasOwn(right, name) ||
+      !sameValue(layout, left[name], right[name])
+    ) {
+      return false
+    }
   }
   return true
 }

@@ -15,6 +15,7 @@
 // see-through glow with a darker shade.
 
 import {
+  after,
   createEntity,
   createParticle,
   createText,
@@ -101,12 +102,29 @@ const beamMaterial = 'materials/physics/wireframe_basic.vmat'
 /** raceGateResources are what a gate draws with, for a mod's precache. */
 export const raceGateResources = [anchorParticle, beamMaterial]
 
-/** nextPoint numbers the beams' named points, keeping each name unique. */
+// The engine keeps every entity name it has seen until the map ends, and sends
+// all of them to each player who joins. The server stops when they don't fit,
+// so a new gate takes the names of removed gates before it makes new ones.
+
+/** nextPoint numbers the names made, keeping each one unique. */
 let nextPoint = 0
+
+/** freeNames holds the names of removed points, for new points to take. */
+const freeNames: string[] = []
+
+/**
+ * nameRestSeconds is how long a name waits after its point is removed. The
+ * engine deletes the point after the call, and until then a new beam that
+ * looks up the name could find the old point.
+ */
+const nameRestSeconds = 1
 
 /** RaceGate is a gate standing in the world, which remove takes down. */
 export class RaceGate {
-  private constructor(private readonly parts: Entity[]) {}
+  private constructor(
+    private readonly parts: Entity[],
+    private readonly names: string[],
+  ) {}
 
   /**
    * stand stands a gate across yaw at foot. A part the world refuses is left
@@ -127,8 +145,18 @@ export class RaceGate {
     // Draw the window's outer line and inner rail, then the band round them.
     const made: Entity[] = []
     const rail = ((color & ~0xff) | railAlpha) >>> 0
-    outline(plane, halfWidth, height, 0, color, frameWidth, made)
-    outline(plane, halfWidth, height, railInset, rail, frameWidth / 2, made)
+    const names = [
+      ...outline(plane, halfWidth, height, 0, color, frameWidth, made),
+      ...outline(
+        plane,
+        halfWidth,
+        height,
+        railInset,
+        rail,
+        frameWidth / 2,
+        made,
+      ),
+    ]
     band(plane, halfWidth, height, color, options.faded ?? tronFaded, made)
 
     // Show the gate to its one viewer, when it has one.
@@ -136,7 +164,7 @@ export class RaceGate {
       const viewers = [options.viewer]
       made.forEach((part) => part.showOnlyTo(viewers))
     }
-    return new RaceGate(made)
+    return new RaceGate(made, names)
   }
 
   /**
@@ -146,6 +174,12 @@ export class RaceGate {
   remove(): void {
     this.parts.reverse().forEach((part) => part.remove())
     this.parts.length = 0
+
+    // Let later gates use the names, once: a second call has none to give.
+    const names = this.names.splice(0)
+    if (names.length > 0) {
+      after(nameRestSeconds, () => freeNames.push(...names))
+    }
   }
 }
 
@@ -271,7 +305,7 @@ function strip(
 
 /**
  * outline strings beams round the window's four corners, inset from its
- * outer line, into made.
+ * outer line, into made. It returns the names of the points it made.
  */
 function outline(
   plane: Plane,
@@ -281,7 +315,7 @@ function outline(
   color: number,
   width: number,
   made: Entity[],
-): void {
+): string[] {
   // Name one point at each corner, shared by the two beams that meet there.
   const corners = [
     at(plane, -(halfWidth - inset), inset),
@@ -289,8 +323,10 @@ function outline(
     at(plane, halfWidth - inset, height - inset),
     at(plane, -(halfWidth - inset), height - inset),
   ]
-  const names = corners.map((corner) => anchor(corner, made))
-  if (names.some((name) => name === undefined)) return
+  const names = corners
+    .map((corner) => anchor(corner, made))
+    .filter((name) => name !== undefined)
+  if (names.length < corners.length) return names
 
   // Join each corner to the next, the last back to the first.
   corners.forEach((corner, index) => {
@@ -314,6 +350,7 @@ function outline(
     })
     if (beam) made.push(beam)
   })
+  return names
 }
 
 /**
@@ -326,8 +363,9 @@ function anchor(position: Vector, made: Entity[]): string | undefined {
   if (!carrier) return undefined
   made.push(carrier)
 
-  // Name the point uniquely past a reload, and set it on the particle.
-  const name = `racegate_${carrier.entity}_${nextPoint++}`
+  // Name the point, and set it on the particle. A new name has the carrier's
+  // handle in it, so it stays unique past a reload.
+  const name = freeNames.pop() ?? `racegate_${carrier.entity}_${nextPoint++}`
   const point = createEntity({
     designerName: 'info_particle_system',
     subclass: '',
@@ -335,7 +373,10 @@ function anchor(position: Vector, made: Entity[]): string | undefined {
     position,
     keyValues: [{ key: 'targetname', value: { text: name } }],
   })
-  if (!point) return undefined
+  if (!point) {
+    freeNames.push(name)
+    return undefined
+  }
   made.push(point)
   fireInput(point.entity, 'SetParent', { text: '!activator' }, carrier.entity)
   return name

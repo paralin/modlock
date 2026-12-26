@@ -1,6 +1,7 @@
 import type { Node, Row } from '../../../src/wasm/ui/ui.pb.js'
 import type { ListState, ListWindow, NodeEntry } from './diff.js'
 import type { ListRow } from './element.js'
+import { entryOf } from './equal.js'
 
 /** Rows is a sorted, indexed copy of a list's rows. */
 export interface Rows {
@@ -106,6 +107,5 @@ export function fillList(list: ListState, window: ListWindow): NodeEntry {
         selected !== undefined && at.has(selected) ? selected : undefined,
     },
   }
-  const value: unknown = node
-  return { node, encoded: JSON.stringify(value) }
+  return entryOf(node)
 }

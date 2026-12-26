@@ -1,6 +1,7 @@
 import type { Change, Node } from '../../../src/wasm/ui/ui.pb.js'
 import type { DocumentFailure, Player, Wheel } from '../host.gen.js'
 import type { ChangeHandler, LayoutPressHandler, UiElement } from './element.js'
+import { sameEntry } from './equal.js'
 import type { Rows } from './list.js'
 
 /** Layer is one independently laid out slice of a player's screen. */
@@ -15,10 +16,10 @@ export const layers: readonly Layer[] = [
   'routes',
 ]
 
-/** NodeEntry is one node and its JSON encoding, to find what changed. */
+/** NodeEntry is one node and, without native comparison, its JSON encoding. */
 export interface NodeEntry {
   readonly node: Node
-  readonly encoded: string
+  readonly encoded?: string
 }
 
 /**
@@ -77,7 +78,7 @@ export interface ListState {
   readonly rows: Rows
   readonly node: Node
   readonly window?: ListWindow
-  readonly filled?: { readonly node: Node; readonly encoded: string }
+  readonly filled?: NodeEntry
 }
 
 /**
@@ -141,7 +142,7 @@ export interface Part {
 /** Screen is what one player's interface holds: the root and its layers. */
 export interface Screen {
   readonly parts: Map<Layer, Part>
-  root: { node: Node; encoded: string }
+  root: NodeEntry
   /** next numbers the next new node in any layer, so an id is never reused. */
   next: number
 }
@@ -160,7 +161,7 @@ export function diff(
   // changed nodes and removes the ones it no longer holds.
   const set: Node[] = []
   const removed: string[] = []
-  if (previous?.root.encoded !== next.root.encoded) set.push(next.root.node)
+  if (!sameEntry(previous?.root, next.root)) set.push(next.root.node)
   for (const layer of layers) {
     const before = previous?.parts.get(layer)
     const after = next.parts.get(layer)
@@ -171,8 +172,10 @@ export function diff(
       diffDelta(before, after, delta, set, removed)
       continue
     }
-    for (const { node, encoded } of after?.nodes.values() ?? []) {
-      if (before?.nodes.get(node.id!)?.encoded !== encoded) set.push(node)
+    for (const entry of after?.nodes.values() ?? []) {
+      if (!sameEntry(before?.nodes.get(entry.node.id!), entry)) {
+        set.push(entry.node)
+      }
     }
     for (const id of before?.nodes.keys() ?? []) {
       if (!after?.nodes.has(id)) removed.push(id)
@@ -202,7 +205,7 @@ function diffDelta(
     const was = before.nodes.get(id)
     if (was) shared++
     const now = after.nodes.get(id)!
-    if (was?.encoded !== now.encoded) set.push(now.node)
+    if (!sameEntry(was, now)) set.push(now.node)
   }
 
   // A kept list may hold another window of rows.
@@ -211,7 +214,7 @@ function diffDelta(
     for (const id of after.lists.keys()) {
       if (added.has(id)) continue
       const now = after.nodes.get(id)!
-      if (before.nodes.get(id)?.encoded !== now.encoded) set.push(now.node)
+      if (!sameEntry(before.nodes.get(id), now)) set.push(now.node)
     }
   }
 

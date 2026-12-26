@@ -7,8 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/paralin/modlock/sandbox/hostcall"
-	"github.com/paralin/modlock/src/wasm"
+		"github.com/paralin/modlock/src/wasm"
 	"github.com/tetratelabs/wazero"
 )
 
@@ -17,7 +16,7 @@ import (
 // each draws random numbers and reads the clock, and a build whose frame log
 // differs diverges at the first such frame with both lines named.
 func TestTwin(t *testing.T) {
-	ctx := compileOnAllCPUs()
+	ctx := t.Context()
 
 	// Build the mod as written, with its start commands reversed, and with
 	// another dagger.
@@ -75,7 +74,7 @@ func TestTwin(t *testing.T) {
 // TestCompareCalls names the first place two builds' calls part, and compares
 // a run of server commands as a set.
 func TestCompareCalls(t *testing.T) {
-	encode := func(method string, request hostcall.Message) *wasm.Call {
+	encode := func(method string, request message) *wasm.Call {
 		data, _ := request.MarshalVT()
 		return &wasm.Call{Method: method, Request: data}
 	}

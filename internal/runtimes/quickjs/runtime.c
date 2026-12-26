@@ -53,6 +53,7 @@ static const char prelude[] =
     "    get encoding() { return 'utf-8'; }\n"
     "    decode(bytes) {\n"
     "      if (bytes === undefined) return '';\n"
+    "      if (bytes instanceof Uint8Array) return host.decodeUtf8(bytes);\n"
     "      if (ArrayBuffer.isView(bytes)) {\n"
     "        bytes = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);\n"
     "      } else {\n"
@@ -143,12 +144,111 @@ static JSValue js_math_random(JSContext* ctx, JSValueConst this_val, int argc,
   return JS_NewFloat64(ctx, (double)(r >> 11) * 0x1.0p-53);
 }
 
+// kEqualDepth bounds how deep js_equal looks. Data nested deeper is reported
+// as different, so a cycle ends and the native stack stays small.
+enum { kEqualDepth = 256 };
+
+// object_prototype is Object.prototype, which marks an object as plain data.
+static JSValue object_prototype;
+
+// is_plain reports whether value is an object literal.
+static int is_plain(JSContext* ctx, JSValueConst value) {
+  JSValue prototype = JS_GetPrototype(ctx, value);
+  int plain = JS_IsStrictEqual(ctx, prototype, object_prototype);
+  JS_FreeValue(ctx, prototype);
+  return plain;
+}
+
+static int equal_values(JSContext* ctx, JSValueConst a, JSValueConst b, JSAtom never, int depth);
+
+// equal_arrays compares two arrays entry by entry, as equal_values answers.
+static int equal_arrays(JSContext* ctx, JSValueConst a, JSValueConst b, JSAtom never, int depth) {
+  int64_t size;
+  int64_t other;
+  if (JS_GetLength(ctx, a, &size) || JS_GetLength(ctx, b, &other)) return -1;
+  int equal = size == other;
+  for (int64_t i = 0; equal == 1 && i < size; ++i) {
+    JSValue left = JS_GetPropertyUint32(ctx, a, (uint32_t)i);
+    JSValue right = JS_GetPropertyUint32(ctx, b, (uint32_t)i);
+    equal = JS_IsException(left) || JS_IsException(right)
+                ? -1
+                : equal_values(ctx, left, right, never, depth);
+    JS_FreeValue(ctx, left);
+    JS_FreeValue(ctx, right);
+  }
+  return equal;
+}
+
+// equal_entries compares two object literals by their own enumerable
+// properties, as equal_values answers.
+static int equal_entries(JSContext* ctx, JSValueConst a, JSValueConst b, JSAtom never, int depth) {
+  // Objects with different property counts differ.
+  enum { kNames = JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY };
+  JSPropertyEnum* names;
+  uint32_t count;
+  if (JS_GetOwnPropertyNames(ctx, &names, &count, a, kNames)) return -1;
+  JSPropertyEnum* others;
+  uint32_t other_count;
+  if (JS_GetOwnPropertyNames(ctx, &others, &other_count, b, kNames)) {
+    JS_FreePropertyEnum(ctx, names, count);
+    return -1;
+  }
+  JS_FreePropertyEnum(ctx, others, other_count);
+
+  // With equal counts, they match when b has each of a's properties. Reading
+  // one b lacks gives undefined, so an undefined value needs a second look.
+  int equal = count == other_count;
+  for (uint32_t i = 0; equal == 1 && i < count; ++i) {
+    JSAtom name = names[i].atom;
+    JSValue left = JS_GetProperty(ctx, a, name);
+    JSValue right = JS_GetProperty(ctx, b, name);
+    if (JS_IsException(left) || JS_IsException(right)) {
+      equal = -1;
+    } else if (JS_IsUndefined(left) && JS_IsUndefined(right)) {
+      equal = JS_HasProperty(ctx, b, name);
+    } else if (name == never) {
+      equal = 0;
+    } else {
+      equal = equal_values(ctx, left, right, never, depth);
+    }
+    JS_FreeValue(ctx, left);
+    JS_FreeValue(ctx, right);
+  }
+  JS_FreePropertyEnum(ctx, names, count);
+  return equal;
+}
+
+// equal_values returns 1 when a and b are equal, 0 when they are not and -1
+// when reading them threw.
+static int equal_values(JSContext* ctx, JSValueConst a, JSValueConst b, JSAtom never, int depth) {
+  if (JS_IsSameValueZero(ctx, a, b)) return 1;
+  if (!JS_IsObject(a) || !JS_IsObject(b) || depth == kEqualDepth) return 0;
+  if (JS_IsArray(a)) return JS_IsArray(b) ? equal_arrays(ctx, a, b, never, depth + 1) : 0;
+  if (!is_plain(ctx, a) || !is_plain(ctx, b)) return 0;
+  return equal_entries(ctx, a, b, never, depth + 1);
+}
+
+// js_equal is __modlock.equal(a: unknown, b: unknown, never: string): boolean.
+// It compares arrays and object literals by their entries, and everything else
+// with ===, so a function or a class instance equals only itself. NaN equals
+// NaN. An object literal that sets the property named never equals only itself.
+// The library compares a mod's interface with the last one it drew this way on
+// each draw, which costs several times as much in JavaScript.
+static JSValue js_equal(JSContext* ctx, JSValueConst self, int argc, JSValueConst* argv) {
+  JSAtom never = JS_ValueToAtom(ctx, argv[2]);
+  if (never == JS_ATOM_NULL) return JS_EXCEPTION;
+  int equal = equal_values(ctx, argv[0], argv[1], never, 0);
+  JS_FreeAtom(ctx, never);
+  return equal < 0 ? JS_EXCEPTION : JS_NewBool(ctx, equal);
+}
+
 // host_functions are __modlock's native members.
 static const JSCFunctionListEntry host_functions[] = {
     JS_CFUNC_DEF("hostCall", 1, js_host_call),
     JS_CFUNC_DEF("log", 1, js_log),
     JS_CFUNC_DEF("encodeUtf8", 1, js_encode_utf8),
     JS_CFUNC_DEF("decodeUtf8", 1, js_decode_utf8),
+    JS_CFUNC_DEF("equal", 3, js_equal),
 };
 
 // A stack sample is the top kSampleLines lines of QuickJS's backtrace, kept
@@ -256,6 +356,7 @@ static int start(const uint8_t* event, size_t size) {
   JS_SetPropertyFunctionList(context, host, host_functions,
                              sizeof(host_functions) / sizeof(host_functions[0]));
   JS_SetPropertyStr(context, global, "__modlock", host);
+  object_prototype = JS_GetPrototype(context, host);
   JSValue math = JS_GetPropertyStr(context, global, "Math");
   JS_SetPropertyStr(context, math, "random", JS_NewCFunction(context, js_math_random, "random", 0));
   JS_FreeValue(context, math);

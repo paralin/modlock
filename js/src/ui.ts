@@ -148,7 +148,9 @@ import type {
 } from './ui/element.js'
 import { gameActions, hudParts, wireTimelineStep } from './ui/encode.gen.js'
 import { jsx } from './ui/jsx.js'
+import { entryOf } from './ui/equal.js'
 import { defaultWindow, fillList, maxWindow } from './ui/list.js'
+import { isElement } from './ui/value.js'
 import { Layout, place } from './ui/tree.js'
 import type { HudPart, Style } from './ui/types.gen.js'
 import { useDenseUiRecords as setDenseUiRecords } from './ui/value.js'
@@ -903,10 +905,13 @@ function compose(
   }
   for (const layer of changed) {
     const layout = new Layout(previous?.parts.get(layer), screen)
-    const part =
-      layer === 'routes'
-        ? layout.finishRoutes(current.routes)
-        : layout.finishLayer(place(layout, content(layer, current), '/'))
+    if (layer === 'routes') {
+      screen.parts.set(layer, layout.finishRoutes(current.routes))
+      continue
+    }
+    const root = content(layer, current)
+    if (isElement(root) && layout.holds(root, '/')) continue
+    const part = layout.finishLayer(place(layout, root, '/'))
     fillLists(player.slot, part)
     screen.parts.set(layer, part)
   }
@@ -939,10 +944,8 @@ function compose(
     abilityDisplay: displayRows(player, current.display),
   }
 
-  // unknown to JSON.stringify, as Part.add explains: scriptc stringifies
-  // unknown but not Node's full record type. The root carries no Steam id.
-  const value: unknown = root
-  screen.root = { node: root, encoded: JSON.stringify(value) }
+  // Attach the rendered root entry before returning the screen snapshot.
+  screen.root = entryOf(root)
   return screen
 }
 

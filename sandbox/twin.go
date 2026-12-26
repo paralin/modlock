@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/paralin/modlock/sandbox/hostcall"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/paralin/modlock/src/wasm/players"
 	"github.com/tetratelabs/wazero"
@@ -133,7 +132,7 @@ func (t *Twin) Advance(d time.Duration) {
 // into response, which is nil for a method that answers nothing. It returns a
 // *Divergence when the builds' calls, answers or failures differ, and
 // otherwise the reference's own error.
-func (t *Twin) Deliver(ctx context.Context, method string, request, response hostcall.Message) error {
+func (t *Twin) Deliver(ctx context.Context, method string, request, response message) error {
 	return t.deliver(ctx, method, request, request, response)
 }
 
@@ -144,7 +143,7 @@ func (t *Twin) start(ctx context.Context, wants *wasm.StartResult) error {
 }
 
 // deliver is Deliver with a request for each build.
-func (t *Twin) deliver(ctx context.Context, method string, refRequest, candRequest, response hostcall.Message) error {
+func (t *Twin) deliver(ctx context.Context, method string, refRequest, candRequest, response message) error {
 	// Run the event on the reference, then on the candidate. The first event
 	// also compares the calls each build made while it loaded.
 	if t.events > 0 {
