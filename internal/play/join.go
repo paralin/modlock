@@ -37,7 +37,10 @@ type guest struct {
 	// send receives every report.
 	send report.Func
 	// steam is the player's Steam, or nil when noSteam says why it is missing.
-	steam   *session.Steam
+	steam   interface {
+		Deadlock() (string, error)
+		LaunchDeadlock(context.Context, ...string) error
+	}
 	noSteam error
 	// mirror follows the player's screen on the host.
 	mirror *session.Mirror
@@ -57,8 +60,13 @@ func Join(ctx context.Context, options JoinOptions, send report.Func) error {
 		return err
 	}
 	g := &guest{JoinOptions: options, send: send, mirror: session.NewMirror(), content: fstest.MapFS{}}
-	if g.steam, g.noSteam = session.FindSteam(); g.noSteam == nil && options.Interface.Port != 0 {
-		request.SteamId = g.steam.Account()
+	if found, err := session.FindSteam(); err != nil {
+		g.noSteam = err
+	} else {
+		g.steam = found
+		if options.Interface.Port != 0 {
+			request.SteamId = found.Account()
+		}
 	}
 
 	// Ask the daemon to join.
