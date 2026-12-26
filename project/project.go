@@ -6,6 +6,7 @@ package project
 
 import (
 	"bytes"
+	"context"
 	stdjson "encoding/json"
 	"os"
 	"path/filepath"
@@ -34,6 +35,10 @@ type Project struct {
 	// each stock image a style sheet names. Nil builds without the game's
 	// files, and such a sheet then records no size for a stock image.
 	Stock func(name string) ([]byte, error)
+	// Interpreters returns the directory that holds the host's interpreters,
+	// such as quickjs.wasm, for the checks that run a release build. Nil runs
+	// them only where the QuickJS runtime can be built.
+	Interpreters func(ctx context.Context) (string, error)
 }
 
 // Open reads the project in dir.

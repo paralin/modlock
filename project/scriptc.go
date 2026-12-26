@@ -51,6 +51,9 @@ type scriptcConfig struct {
 		// NoUncheckedIndexedAccess is off: the one program spans the
 		// protobuf runtime, written without it.
 		NoUncheckedIndexedAccess bool `json:"noUncheckedIndexedAccess"`
+		// NoUnusedLocals is off: a trimmed entity module keeps imports that
+		// only the declarations left out of it used.
+		NoUnusedLocals bool `json:"noUnusedLocals"`
 		// Paths map the library and the protobuf runtime to their source.
 		Paths map[string][]string `json:"paths"`
 	} `json:"compilerOptions"`
@@ -76,11 +79,15 @@ func (p *Project) writeScriptcConfig(dir, library string, own map[string][]strin
 	paths := map[string][]string{}
 	maps.Copy(paths, own)
 	source := filepath.Join(library, js.Scriptc, "js", "src")
+	entities := filepath.Join(source, entitiesFile)
+	if trimmed := filepath.Join(dir, entitiesFile); isFile(trimmed) {
+		entities = trimmed
+	}
 	protobuf := filepath.Join(library, js.Scriptc, js.ScriptcProtobuf)
 	for name, target := range map[string]string{
 		"modlock":                   filepath.Join(source, "index.ts"),
 		"modlock/jsx-runtime":       filepath.Join(source, "index.ts"),
-		"modlock/entities":          filepath.Join(source, "entities.ts"),
+		"modlock/entities":          entities,
 		"modlock/console":           filepath.Join(source, "console.ts"),
 		"modlock/kit":               filepath.Join(source, "kit", "index.ts"),
 		"modlock/scriptc":           filepath.Join(source, "scriptc.ts"),
@@ -133,11 +140,11 @@ func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, outp
 
 	// Mirror the program's sources, and write the entry beside the mirrored
 	// project.
-	files, err := p.programFiles(ctx, tsgo)
+	files, packages, err := p.programFiles(ctx, tsgo)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "list the mod's sources")
 	}
-	project, sources, err := p.mirrorSources(files, mirror)
+	project, sources, err := p.mirrorSources(files, packages, library, mirror, output)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "mirror the mod's sources")
 	}
@@ -265,32 +272,84 @@ func (p *Project) askTsgo(ctx context.Context, tsgo, option string) ([]byte, err
 	return ask.Output()
 }
 
-// programFiles returns the program's own sources: the files tsgo lists, less
-// those in node_modules and tsgo's own.
-func (p *Project) programFiles(ctx context.Context, tsgo string) ([]string, error) {
-	// List the program and keep the mod's own part.
+// programFiles returns the program's own sources and those of the packages it
+// imports in node_modules, leaving out tsgo's own and modlock's library.
+func (p *Project) programFiles(ctx context.Context, tsgo string) (files, packages []string, err error) {
 	listed, err := p.askTsgo(ctx, tsgo, "--listFilesOnly")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var files []string
+	tsgoDir := filepath.Dir(tsgo)
 	for line := range strings.Lines(string(listed)) {
 		if line = strings.TrimSpace(line); line == "" {
 			continue
 		}
 		file := filepath.Clean(filepath.FromSlash(line))
-		if !inDir(file, filepath.Dir(tsgo)) && !slices.Contains(strings.Split(file, string(filepath.Separator)), "node_modules") {
+		if inDir(file, tsgoDir) {
+			continue
+		}
+		names := strings.Split(file, string(filepath.Separator))
+		at := slices.Index(names, "node_modules")
+		switch {
+		case at < 0:
 			files = append(files, file)
+		case at+1 < len(names) && names[at+1] != "modlock":
+			packages = append(packages, file)
 		}
 	}
-	return files, nil
+	return files, packages, nil
+}
+
+// entitiesFile is the name of the library's entity module and its trimmed copy.
+const entitiesFile = "entities.ts"
+
+// trimEntities writes the library's entity module to target with only what
+// files use of it.
+func trimEntities(files []string, library, target string, output io.Writer) error {
+	var uses scriptc.EntityUses
+	var untraced string
+	for _, file := range files {
+		if filepath.Ext(file) == ".json" {
+			continue
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			return err
+		}
+		if err := uses.Add(data, strings.HasSuffix(file, ".tsx")); err != nil {
+			return errors.Wrapf(err, "prepare %s for scriptc", file)
+		}
+		if untraced == "" && uses.Untraced() {
+			untraced = file
+		}
+	}
+	if !uses.Any() {
+		return nil
+	}
+	if untraced != "" {
+		_, _ = fmt.Fprintf(output, "%s uses modlock/entities without naming each class or designer name, so the build compiles every entity class it could mean, which takes far longer\n", untraced)
+	}
+	entitiesPath := filepath.Join(library, js.Scriptc, "js", "src", entitiesFile)
+	module, err := os.ReadFile(entitiesPath)
+	if err != nil {
+		return errors.Wrap(err, "read the library's entity classes")
+	}
+	if module, err = scriptc.TrimEntities(module, &uses); err != nil {
+		return errors.Wrap(err, "trim the library's entity classes")
+	}
+	return writeFile(target, module)
+}
+
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 // mirrorSources copies the program's files into mirror at their paths below
 // the directory that holds them all and the project, lowering each TSX file
 // into a TypeScript file. It returns the project's directory in the mirror
 // and a replacer that names mirrored files by their sources.
-func (p *Project) mirrorSources(files []string, mirror string) (string, *strings.Replacer, error) {
+func (p *Project) mirrorSources(files, packages []string, library, mirror string, output io.Writer) (string, *strings.Replacer, error) {
 	// Find the directory that holds them and the project.
 	project, err := filepath.Abs(p.Dir)
 	if err != nil {
@@ -324,11 +383,19 @@ func (p *Project) mirrorSources(files []string, mirror string) (string, *strings
 			names = append(names, filepath.Join(mirror, rel), file)
 		}
 	}
-	names = append(names, mirror, root)
-
-	// Locate the project in the mirror.
+	// Locate the project in the mirror and trim entities if used.
 	rel, err := filepath.Rel(root, project)
-	return filepath.Join(mirror, rel), strings.NewReplacer(names...), err
+	if err != nil {
+		return "", nil, err
+	}
+	mirrored := filepath.Join(mirror, rel)
+	trimmed := filepath.Join(mirrored, scriptcEntryDir, entitiesFile)
+	if err := trimEntities(slices.Concat(files, packages), library, trimmed, output); err != nil {
+		return "", nil, err
+	}
+	entitiesPath := filepath.Join(library, js.Scriptc, "js", "src", entitiesFile)
+	names = append(names, trimmed, entitiesPath, mirror, root)
+	return mirrored, strings.NewReplacer(names...), nil
 }
 
 // mirrorFile copies file, whose path in the program is rel, into mirror,

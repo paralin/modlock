@@ -66,6 +66,17 @@ type lowerer struct {
 	lowered bool
 	// attributed reports whether any JSON import gained its attribute.
 	attributed bool
+	// note is called with each token as it is copied, when set: a word, a byte
+	// of punctuation, a string literal in its quotes, or the first byte of any
+	// other literal or element, whose own code follows.
+	note func(token string)
+}
+
+// noted reports a token to note, if anything listens.
+func (l *lowerer) noted(token string) {
+	if l.note != nil {
+		l.note(token)
+	}
 }
 
 // line returns the line number of pos, for errors.
@@ -119,22 +130,26 @@ func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
 			if err := l.quoted(out); err != nil {
 				return tokens, err
 			}
+			l.noted(string(l.src[start:l.pos]))
 			if !nested && depth == 0 && (previous == "import" || previous == "from") && !typesOnly && l.unattributedJSON(start) {
 				out.WriteString(jsonAttribute)
 				l.attributed = true
 			}
 			operand = true
 		case c == '`':
+			l.noted("`")
 			if err := l.template(out); err != nil {
 				return tokens, err
 			}
 			operand = true
 		case c == '/' && !operand:
+			l.noted("/")
 			if err := l.regexp(out); err != nil {
 				return tokens, err
 			}
 			operand = true
 		case c == '<' && l.jsx && !operand && l.startsElement():
+			l.noted("<")
 			call, err := l.element()
 			if err != nil {
 				return tokens, err
@@ -145,15 +160,18 @@ func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
 			depth++
 			out.WriteByte(c)
 			l.pos++
+			l.noted(string(rune(c)))
 			operand = false
 		case c == '}' || c == ')' || c == ']':
 			depth--
 			out.WriteByte(c)
 			l.pos++
+			l.noted(string(rune(c)))
 			operand = c != '}'
 		case isWordByte(c):
 			word = l.word()
 			out.WriteString(word)
+			l.noted(word)
 			operand = !expressionKeywords[word]
 			switch {
 			case word == "import" || word == "export":
@@ -165,9 +183,11 @@ func (l *lowerer) code(out *strings.Builder, nested bool) (bool, error) {
 			// A non-null assertion leaves its operand an operand.
 			out.WriteByte(c)
 			l.pos++
+			l.noted("!")
 		default:
 			out.WriteByte(c)
 			l.pos++
+			l.noted(string(rune(c)))
 			operand = false
 		}
 		previous = word

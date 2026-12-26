@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing/fstest"
 
 	"github.com/evanw/esbuild/pkg/api"
@@ -123,11 +124,21 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 		return typeErrors(tsgoDiagnostics(p.Dir, printed))
 	}
 
-	// Bundle the script, then compile a release that asks for WebAssembly,
-	// shipping the module only when it behaves as the bundle does.
+	// Bundle the script. A release build checks the minified bundle against
+	// the plain dev bundle, then compiles with scriptc when the mod asks for
+	// WebAssembly, shipping the module only when it behaves as the bundle does.
 	script, sourceMap, err := p.bundle(ctx, library, p.scriptEntry(), output, mode)
 	if err != nil {
 		return err
+	}
+	if mode == Release {
+		written, _, err := p.bundle(ctx, library, p.scriptEntry(), output, Dev)
+		if err != nil {
+			return err
+		}
+		if err := p.checkBundle(ctx, output, written, script); err != nil {
+			return err
+		}
 	}
 	var fallback error
 	if mode == Release && p.Manifest.GetRuntime() == wasm.Manifest_RUNTIME_WASM {
@@ -165,7 +176,7 @@ func (p *Project) bundle(ctx context.Context, library, entry string, output io.W
 	if mode == Release {
 		return p.bundleRolldown(ctx, library, entry, output)
 	}
-	result := api.Build(api.BuildOptions{
+	options := api.BuildOptions{
 		EntryPoints:     []string{entry},
 		AbsWorkingDir:   p.Dir,
 		Outfile:         filepath.Join(p.Output(), ScriptEntry),
@@ -178,10 +189,14 @@ func (p *Project) bundle(ctx context.Context, library, entry string, output io.W
 		Target:          api.ES2023,
 		JSX:             api.JSXAutomatic,
 		JSXImportSource: "modlock",
-		Alias:           map[string]string{"modlock": library},
-		Plugins:         []api.Plugin{p.sheetPlugin()},
+		Plugins:         []api.Plugin{p.sheetPlugin(), p.libraryPlugin(library)},
 		LogLevel:        api.LogLevelSilent,
-	})
+	}
+	config := filepath.Join(p.Dir, "tsconfig.json")
+	if _, err := os.Stat(config); err == nil {
+		options.Tsconfig = config
+	}
+	result := api.Build(options)
 
 	// Print and locate each bundling error.
 	if len(result.Errors) != 0 {
@@ -374,4 +389,47 @@ func installLibrary(library, dir string) error {
 		return fs.SkipDir
 	})
 	return errors.Wrap(err, "install the modlock library")
+}
+
+// libraryPlugin resolves modlock and each path under it as a release does: to
+// the project's own TypeScript source of the library when its tsconfig.json
+// paths lead the QuickJS entry there, and otherwise to the built library.
+func (p *Project) libraryPlugin(library string) api.Plugin {
+	type own struct{}
+	const entry = "modlock/quickjs"
+	return api.Plugin{Name: "modlock-library", Setup: func(build api.PluginBuild) {
+		source := func(name string) (api.ResolveResult, bool) {
+			found := build.Resolve(name, api.ResolveOptions{ResolveDir: p.Dir, Kind: api.ResolveJSImportStatement, PluginData: own{}})
+			return found, len(found.Errors) == 0 && strings.HasSuffix(found.Path, ".ts") && !strings.HasSuffix(found.Path, ".d.ts")
+		}
+		usesSource := sync.OnceValue(func() bool {
+			_, ok := source(entry)
+			return ok
+		})
+
+		build.OnResolve(api.OnResolveOptions{Filter: `^modlock(/|$)`}, func(args api.OnResolveArgs) (api.OnResolveResult, error) {
+			if _, ok := args.PluginData.(own); ok {
+				return api.OnResolveResult{}, nil
+			}
+			var found api.ResolveResult
+			if usesSource() {
+				name := args.Path
+				if name == "modlock" || name == "modlock/jsx-runtime" {
+					name = entry
+				}
+				var ok bool
+				if found, ok = source(name); !ok {
+					return api.OnResolveResult{}, errors.Errorf("tsconfig.json maps modlock to source, but %s does not lead to source", args.Path)
+				}
+			} else {
+				target := filepath.ToSlash(library) + strings.TrimPrefix(args.Path, "modlock")
+				found = build.Resolve(target, api.ResolveOptions{ResolveDir: p.Dir, Importer: args.Importer, Kind: args.Kind})
+			}
+			result := api.OnResolveResult{Path: found.Path, Errors: found.Errors}
+			if !found.SideEffects {
+				result.SideEffects = api.SideEffectsFalse
+			}
+			return result, nil
+		})
+	}}
 }

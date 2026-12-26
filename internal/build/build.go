@@ -25,6 +25,12 @@ func Project(ctx context.Context, opened *project.Project, mode project.Mode, ou
 	if opened.Stock == nil {
 		opened.Stock = StockFiles()
 	}
+	if opened.Interpreters == nil {
+		opened.Interpreters = func(ctx context.Context) (string, error) {
+			executable, err := session.FindHost(ctx, "")
+			return filepath.Dir(executable), err
+		}
+	}
 	err := opened.Build(ctx, output, mode)
 
 	// Describe the result and locate each problem.
