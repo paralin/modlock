@@ -45,7 +45,23 @@ void Seating::StartFreeForAll(bool enabled) {
   }
 }
 
+void Seating::WorldStarting() {
+  if (free_for_all_) {
+    EnableRelations();
+  }
+}
+
+void Seating::WorldReady() {
+  WorldStarting();
+}
+
 void Seating::EnableRelations() {
+  // Ask once, when the modules the hooks need are there.
+  if (relations_ || !services_.WorldStarted()) {
+    return;
+  }
+  relations_ = true;
+
   // The shot hook lets a hero's bullets reach its teammates in free-for-all.
   // Without the relations, only bullets do; the match still runs.
   services_.GuardOwnShots();
@@ -170,6 +186,7 @@ void Seating::ApplyFreeForAll() {
 void Seating::ReleaseFreeForAll() {
   // Release native relations before clearing the per-entity overrides.
   services_.DisableRelations();
+  relations_ = false;
   static constexpr const char* kFriendlyFire = "MODIFIER_STATE_FRIENDLY_FIRE_ENABLED";
   for (const auto handle : ffa_held_) {
     modifiers_.ReleaseState(handle, kFriendlyFire);

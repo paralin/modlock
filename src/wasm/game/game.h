@@ -110,6 +110,10 @@ class GameServices {
   // spawns.
   void WorldStarting();
 
+  // WorldStarted reports whether the engine has started a world. Before that,
+  // the game's other modules, such as its schema system, may not be loaded.
+  bool WorldStarted() const { return console_.Started(); }
+
   // Messages returns the user-message sender.
   std::expected<const gameinterop::NativeUserMessages*, std::string> Messages();
 
@@ -520,6 +524,9 @@ class Game {
   // restores and match clock hold before the world goes. The mod's input
   // blocks stay for the next world.
   void WorldEnding();
+
+  // WorldStarting tells the modules that a world starts, before its map spawns.
+  void WorldStarting();
 
   // WorldReady resolves at map load what a mod's calls would otherwise look
   // up in the server module on first use, every recorded signature included,

@@ -70,6 +70,7 @@ bool WasmPlugin::Start() {
              [this](std::string_view) {
                if (GameOpen()) {
                  host_.game.WorldStarting();
+                 game_.WorldStarting();
                }
              },
              [this](std::string_view map) { OnWorld(map); }),
