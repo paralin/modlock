@@ -39,3 +39,13 @@ message SoundParams {
   optional int32 soundevent_guid = 1;
   optional bytes packed_params = 5;
 }
+
+// SoundStopHash matches native CMsgSosStopSoundEventHash, game event 212.
+message SoundStopHash {
+  // SoundeventHash is the sound event name's MurmurHash2 with the sound name
+  // seed.
+  optional fixed32 soundevent_hash = 1;
+
+  // SourceEntityIndex limits the stop to that entity, or -1 for any source.
+  optional int32 source_entity_index = 2 [default = -1];
+}

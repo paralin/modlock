@@ -90,6 +90,11 @@ class MODLOCK_API NativeUserMessages {
   // playing.
   std::expected<void, std::string> StopSound(uint64_t listeners, uint32_t id) const;
 
+  // StopSoundHash stops every playing instance of the named sound event on
+  // source, or on any source when source is -1.
+  std::expected<void, std::string> StopSoundHash(uint64_t listeners, std::string_view name,
+                                                 int32_t source = -1) const;
+
   // CameraController adds an operation to the addressed player's camera, or
   // clears operations, as the message's action says.
   std::expected<void, std::string> CameraController(int32_t slot,

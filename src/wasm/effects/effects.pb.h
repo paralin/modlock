@@ -134,6 +134,10 @@ class SoundValue;
 struct SoundValueDefaultTypeInternal;
 MODLOCK_API extern SoundValueDefaultTypeInternal _SoundValue_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundValue_class_data_;
+class StopSoundByNameRequest;
+struct StopSoundByNameRequestDefaultTypeInternal;
+MODLOCK_API extern StopSoundByNameRequestDefaultTypeInternal _StopSoundByNameRequest_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StopSoundByNameRequest_class_data_;
 class StopSoundRequest;
 struct StopSoundRequestDefaultTypeInternal;
 MODLOCK_API extern StopSoundRequestDefaultTypeInternal _StopSoundRequest_default_instance_;
@@ -385,6 +389,235 @@ class MODLOCK_API StopSoundRequest final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StopSoundRequest_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API StopSoundByNameRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.StopSoundByNameRequest) */ {
+ public:
+  inline StopSoundByNameRequest() : StopSoundByNameRequest(nullptr) {}
+  ~StopSoundByNameRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(StopSoundByNameRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(StopSoundByNameRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR StopSoundByNameRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline StopSoundByNameRequest(const StopSoundByNameRequest& from) : StopSoundByNameRequest(nullptr, from) {}
+  inline StopSoundByNameRequest(StopSoundByNameRequest&& from) noexcept
+      : StopSoundByNameRequest(nullptr, ::std::move(from)) {}
+  inline StopSoundByNameRequest& operator=(const StopSoundByNameRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline StopSoundByNameRequest& operator=(StopSoundByNameRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const StopSoundByNameRequest& default_instance() {
+    return *reinterpret_cast<const StopSoundByNameRequest*>(
+        &_StopSoundByNameRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 12;
+  friend void swap(StopSoundByNameRequest& a, StopSoundByNameRequest& b) { a.Swap(&b); }
+  inline void Swap(StopSoundByNameRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(StopSoundByNameRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  StopSoundByNameRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<StopSoundByNameRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const StopSoundByNameRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const StopSoundByNameRequest& from) { StopSoundByNameRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(StopSoundByNameRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.StopSoundByNameRequest"; }
+
+  explicit StopSoundByNameRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  StopSoundByNameRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const StopSoundByNameRequest& from);
+  StopSoundByNameRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, StopSoundByNameRequest&& from) noexcept
+      : StopSoundByNameRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kListenersFieldNumber = 3,
+    kSoundFieldNumber = 1,
+    kEntityFieldNumber = 2,
+  };
+  // repeated int32 listeners = 3;
+  int listeners_size() const;
+  private:
+  int _internal_listeners_size() const;
+
+  public:
+  void clear_listeners() ;
+  ::int32_t listeners(int index) const;
+  void set_listeners(int index, ::int32_t value);
+  void add_listeners(::int32_t value);
+  const ::google::protobuf::RepeatedField<::int32_t>& listeners() const;
+  ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL mutable_listeners();
+
+  private:
+  const ::google::protobuf::RepeatedField<::int32_t>& _internal_listeners() const;
+  ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL _internal_mutable_listeners();
+
+  public:
+  // string sound = 1;
+  void clear_sound() ;
+  const ::std::string& sound() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_sound(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_sound();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_sound();
+  void set_allocated_sound(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_sound() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_sound(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_sound();
+
+  public:
+  // optional uint32 entity = 2;
+  bool has_entity() const;
+  void clear_entity() ;
+  ::uint32_t entity() const;
+  void set_entity(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_entity() const;
+  void _internal_set_entity(::uint32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.StopSoundByNameRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 3,
+                                   0, 57,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const StopSoundByNameRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::RepeatedField<::int32_t> listeners_;
+    ::google::protobuf::internal::CachedSize _listeners_cached_byte_size_;
+    ::google::protobuf::internal::ArenaStringPtr sound_;
+    ::uint32_t entity_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull StopSoundByNameRequest_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API SoundResponse final : public ::google::protobuf::Message
@@ -839,7 +1072,7 @@ class MODLOCK_API SilenceVoiceRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const SilenceVoiceRequest*>(
         &_SilenceVoiceRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 15;
+  static constexpr int kIndexInFileMessages = 16;
   friend void swap(SilenceVoiceRequest& a, SilenceVoiceRequest& b) { a.Swap(&b); }
   inline void Swap(SilenceVoiceRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1041,7 +1274,7 @@ class MODLOCK_API SilencePlayerVoiceRequest final : public ::google::protobuf::M
     return *reinterpret_cast<const SilencePlayerVoiceRequest*>(
         &_SilencePlayerVoiceRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 18;
+  static constexpr int kIndexInFileMessages = 19;
   friend void swap(SilencePlayerVoiceRequest& a, SilencePlayerVoiceRequest& b) { a.Swap(&b); }
   inline void Swap(SilencePlayerVoiceRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1255,7 +1488,7 @@ class MODLOCK_API ScreenTiming final : public ::google::protobuf::Message
     return *reinterpret_cast<const ScreenTiming*>(
         &_ScreenTiming_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 13;
+  static constexpr int kIndexInFileMessages = 14;
   friend void swap(ScreenTiming& a, ScreenTiming& b) { a.Swap(&b); }
   inline void Swap(ScreenTiming* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1485,7 +1718,7 @@ class MODLOCK_API CueRule final : public ::google::protobuf::Message
     return *reinterpret_cast<const CueRule*>(
         &_CueRule_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 16;
+  static constexpr int kIndexInFileMessages = 17;
   friend void swap(CueRule& a, CueRule& b) { a.Swap(&b); }
   inline void Swap(CueRule* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1728,7 +1961,7 @@ class MODLOCK_API ClearScreenEffectRequest final : public ::google::protobuf::Me
     return *reinterpret_cast<const ClearScreenEffectRequest*>(
         &_ClearScreenEffectRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 14;
+  static constexpr int kIndexInFileMessages = 15;
   friend void swap(ClearScreenEffectRequest& a, ClearScreenEffectRequest& b) { a.Swap(&b); }
   inline void Swap(ClearScreenEffectRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2830,7 +3063,7 @@ class MODLOCK_API ScreenEffectRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const ScreenEffectRequest*>(
         &_ScreenEffectRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 12;
+  static constexpr int kIndexInFileMessages = 13;
   friend void swap(ScreenEffectRequest& a, ScreenEffectRequest& b) { a.Swap(&b); }
   inline void Swap(ScreenEffectRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3049,7 +3282,7 @@ class MODLOCK_API HideCuesRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const HideCuesRequest*>(
         &_HideCuesRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 17;
+  static constexpr int kIndexInFileMessages = 18;
   friend void swap(HideCuesRequest& a, HideCuesRequest& b) { a.Swap(&b); }
   inline void Swap(HideCuesRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6007,6 +6240,154 @@ inline ::uint32_t StopSoundRequest::_internal_id() const {
 inline void StopSoundRequest::_internal_set_id(::uint32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.id_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// StopSoundByNameRequest
+
+// string sound = 1;
+inline void StopSoundByNameRequest::clear_sound() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.sound_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::std::string& StopSoundByNameRequest::sound() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.StopSoundByNameRequest.sound)
+  return _internal_sound();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void StopSoundByNameRequest::set_sound(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  _impl_.sound_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.effects.StopSoundByNameRequest.sound)
+}
+inline ::std::string* PROTOBUF_NONNULL StopSoundByNameRequest::mutable_sound()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::std::string* _s = _internal_mutable_sound();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.effects.StopSoundByNameRequest.sound)
+  return _s;
+}
+inline const ::std::string& StopSoundByNameRequest::_internal_sound() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.sound_.Get();
+}
+inline void StopSoundByNameRequest::_internal_set_sound(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.sound_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL StopSoundByNameRequest::_internal_mutable_sound() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.sound_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE StopSoundByNameRequest::release_sound() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.effects.StopSoundByNameRequest.sound)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  auto* released = _impl_.sound_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.sound_.Set("", GetArena());
+  }
+  return released;
+}
+inline void StopSoundByNameRequest::set_allocated_sound(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  _impl_.sound_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.sound_.IsDefault()) {
+    _impl_.sound_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.effects.StopSoundByNameRequest.sound)
+}
+
+// optional uint32 entity = 2;
+inline bool StopSoundByNameRequest::has_entity() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000004U);
+  return value;
+}
+inline void StopSoundByNameRequest::clear_entity() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entity_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline ::uint32_t StopSoundByNameRequest::entity() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.StopSoundByNameRequest.entity)
+  return _internal_entity();
+}
+inline void StopSoundByNameRequest::set_entity(::uint32_t value) {
+  _internal_set_entity(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.effects.StopSoundByNameRequest.entity)
+}
+inline ::uint32_t StopSoundByNameRequest::_internal_entity() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entity_;
+}
+inline void StopSoundByNameRequest::_internal_set_entity(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entity_ = value;
+}
+
+// repeated int32 listeners = 3;
+inline int StopSoundByNameRequest::_internal_listeners_size() const {
+  return _internal_listeners().size();
+}
+inline int StopSoundByNameRequest::listeners_size() const {
+  return _internal_listeners_size();
+}
+inline void StopSoundByNameRequest::clear_listeners() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.listeners_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::int32_t StopSoundByNameRequest::listeners(int index) const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.StopSoundByNameRequest.listeners)
+  return _internal_listeners().Get(index);
+}
+inline void StopSoundByNameRequest::set_listeners(int index, ::int32_t value) {
+  _internal_mutable_listeners()->Set(index, value);
+  // @@protoc_insertion_point(field_set:modlock.wasm.effects.StopSoundByNameRequest.listeners)
+}
+inline void StopSoundByNameRequest::add_listeners(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _internal_mutable_listeners()->Add(value);
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.effects.StopSoundByNameRequest.listeners)
+}
+inline const ::google::protobuf::RepeatedField<::int32_t>& StopSoundByNameRequest::listeners() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.effects.StopSoundByNameRequest.listeners)
+  return _internal_listeners();
+}
+inline ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL StopSoundByNameRequest::mutable_listeners()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.effects.StopSoundByNameRequest.listeners)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_listeners();
+}
+inline const ::google::protobuf::RepeatedField<::int32_t>&
+StopSoundByNameRequest::_internal_listeners() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.listeners_;
+}
+inline ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL
+StopSoundByNameRequest::_internal_mutable_listeners() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.listeners_;
 }
 
 // -------------------------------------------------------------------

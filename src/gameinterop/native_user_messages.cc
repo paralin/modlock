@@ -221,6 +221,15 @@ std::expected<void, std::string> NativeUserMessages::StopSound(uint64_t listener
   return Post(listeners, kSoundStopMessageId, message);
 }
 
+std::expected<void, std::string> NativeUserMessages::StopSoundHash(uint64_t listeners,
+                                                                   std::string_view name,
+                                                                   int32_t source) const {
+  engine::SoundStopHash message;
+  message.set_soundevent_hash(MurmurHash2(name, kSoundNameSeed));
+  message.set_source_entity_index(source);
+  return Post(listeners, kSoundStopHashMessageId, message);
+}
+
 std::expected<void, std::string> NativeUserMessages::Send(
     int32_t slot, int32_t id, const google::protobuf::MessageLite& message) const {
   if (!IsPlayerSlot(slot)) {

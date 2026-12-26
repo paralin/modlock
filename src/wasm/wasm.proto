@@ -1089,6 +1089,12 @@ service Host {
     option (sdk.call) = {part: PART_EFFECTS reach: WORLD keeps_pawns: true};
   }
 
+  // StopSoundByName stops every playing instance of a named sound event on the
+  // listed players' clients, including client-started map sounds.
+  rpc StopSoundByName(modlock.wasm.effects.StopSoundByNameRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_EFFECTS reach: WORLD keeps_pawns: true};
+  }
+
   // Kill kills a player's hero, crediting no one.
   rpc Kill(modlock.wasm.players.PlayerRequest) returns (Empty) {
     option (sdk.call) = {part: PART_HEROES reach: PLAYERS};

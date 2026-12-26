@@ -836,6 +836,84 @@ export const StopSoundRequest: MessageType<StopSoundRequest> =
   )
 
 /**
+ * StopSoundByNameRequest stops every playing instance of a named sound event
+ * on the listed players' clients, including client-started map sounds.
+ *
+ * @generated from message modlock.wasm.effects.StopSoundByNameRequest
+ */
+export interface StopSoundByNameRequest {
+  /**
+   * Sound is the game sound event's name, such as Amb.Bed.OBB.Base.HiddenKing.
+   */
+  sound?: string
+  /**
+   * Entity limits the stop to sounds played on that entity; unset stops
+   * instances on any source.
+   */
+  entity?: number
+  /**
+   * Listeners are the player slots that stop the sound; empty means every
+   * player.
+   */
+  listeners?: number[]
+}
+
+export const StopSoundByNameRequest: MessageType<StopSoundByNameRequest> =
+  /* @__PURE__ */ createMessageType<StopSoundByNameRequest>(
+    'modlock.wasm.effects.StopSoundByNameRequest',
+    () => [
+      [1, 'sound', 9],
+      [2, 'entity', 13, 4],
+      [3, 'listeners', 5, 3],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: StopSoundByNameRequest,
+      ): StopSoundByNameRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.sound = r.string()
+              break
+            case 2:
+              m.entity = r.uint32()
+              break
+            case 3:
+              for (const e = r.run(t), a = (m.listeners ??= []); r.pos < e;)
+                a.push(r.int32())
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: StopSoundByNameRequest, w: Writer): void => {
+        {
+          const v = m.sound
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.entity
+          if (v != null) w.uint32(16).uint32(v)
+        }
+        {
+          const a = m.listeners
+          if (a != null && a.length > 0) {
+            const s = w.uint32(26).fork()
+            for (const e of a) w.int32(e)
+            w.join(s)
+          }
+        }
+      },
+    },
+  )
+
+/**
  * ScreenEffectRequest plays a screen effect on one player's view.
  *
  * @generated from message modlock.wasm.effects.ScreenEffectRequest

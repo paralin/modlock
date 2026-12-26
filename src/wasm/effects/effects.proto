@@ -149,6 +149,21 @@ message StopSoundRequest {
   uint32 id = 1;
 }
 
+// StopSoundByNameRequest stops every playing instance of a named sound event
+// on the listed players' clients, including client-started map sounds.
+message StopSoundByNameRequest {
+  // Sound is the game sound event's name, such as Amb.Bed.OBB.Base.HiddenKing.
+  string sound = 1;
+
+  // Entity limits the stop to sounds played on that entity; unset stops
+  // instances on any source.
+  optional uint32 entity = 2;
+
+  // Listeners are the player slots that stop the sound; empty means every
+  // player.
+  repeated int32 listeners = 3;
+}
+
 // ScreenEffect is a stock full-screen view effect.
 enum ScreenEffect {
   // SCREEN_EFFECT_KILLED is the death treatment.

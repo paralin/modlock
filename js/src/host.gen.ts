@@ -6376,6 +6376,14 @@ export function stopSound(id: number): boolean {
 }
 
 /**
+ * stopSoundByName stops every playing instance of a named sound event on the
+ * listed players' clients, including client-started map sounds.
+ */
+export function stopSoundByName(sound: string, entity?: number, listeners?: readonly number[]): boolean {
+  return callKeep('StopSoundByName', effectsPb.StopSoundByNameRequest.toBinary({ sound, entity, listeners: listeners?.map((v) => int32(v)) })) !== undefined
+}
+
+/**
  * watchProjectiles reports the projectiles with these designer names, such
  * as rocket_launcher_rocket_projectile, in Launch and Impact events. A new
  * call replaces the list; an empty list stops watching.

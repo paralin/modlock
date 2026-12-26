@@ -69,6 +69,10 @@ class SoundStop;
 struct SoundStopDefaultTypeInternal;
 MODLOCK_API extern SoundStopDefaultTypeInternal _SoundStop_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundStop_class_data_;
+class SoundStopHash;
+struct SoundStopHashDefaultTypeInternal;
+MODLOCK_API extern SoundStopHashDefaultTypeInternal _SoundStopHash_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundStopHash_class_data_;
 }  // namespace engine
 }  // namespace gameinterop
 }  // namespace modlock
@@ -84,6 +88,210 @@ namespace engine {
 // ===================================================================
 
 
+// -------------------------------------------------------------------
+
+class MODLOCK_API SoundStopHash final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.gameinterop.engine.SoundStopHash) */ {
+ public:
+  inline SoundStopHash() : SoundStopHash(nullptr) {}
+  ~SoundStopHash() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(SoundStopHash* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(SoundStopHash));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR SoundStopHash(::google::protobuf::internal::ConstantInitialized);
+
+  inline SoundStopHash(const SoundStopHash& from) : SoundStopHash(nullptr, from) {}
+  inline SoundStopHash(SoundStopHash&& from) noexcept
+      : SoundStopHash(nullptr, ::std::move(from)) {}
+  inline SoundStopHash& operator=(const SoundStopHash& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline SoundStopHash& operator=(SoundStopHash&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const SoundStopHash& default_instance() {
+    return *reinterpret_cast<const SoundStopHash*>(
+        &_SoundStopHash_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 3;
+  friend void swap(SoundStopHash& a, SoundStopHash& b) { a.Swap(&b); }
+  inline void Swap(SoundStopHash* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(SoundStopHash* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  SoundStopHash* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<SoundStopHash>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const SoundStopHash& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const SoundStopHash& from) { SoundStopHash::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(SoundStopHash* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.gameinterop.engine.SoundStopHash"; }
+
+  explicit SoundStopHash(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  SoundStopHash(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SoundStopHash& from);
+  SoundStopHash(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SoundStopHash&& from) noexcept
+      : SoundStopHash(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kSoundeventHashFieldNumber = 1,
+    kSourceEntityIndexFieldNumber = 2,
+  };
+  // optional fixed32 soundevent_hash = 1;
+  bool has_soundevent_hash() const;
+  void clear_soundevent_hash() ;
+  ::uint32_t soundevent_hash() const;
+  void set_soundevent_hash(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_soundevent_hash() const;
+  void _internal_set_soundevent_hash(::uint32_t value);
+
+  public:
+  // optional int32 source_entity_index = 2 [default = -1];
+  bool has_source_entity_index() const;
+  void clear_source_entity_index() ;
+  ::int32_t source_entity_index() const;
+  void set_source_entity_index(::int32_t value);
+
+  private:
+  ::int32_t _internal_source_entity_index() const;
+  void _internal_set_source_entity_index(::int32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.gameinterop.engine.SoundStopHash)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<1, 2,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const SoundStopHash& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::uint32_t soundevent_hash_;
+    ::int32_t source_entity_index_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fgameinterop_2fengine_2fsound_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundStopHash_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API SoundStop final : public ::google::protobuf::Message
@@ -1109,6 +1317,68 @@ inline void SoundParams::set_allocated_packed_params(::std::string* PROTOBUF_NUL
     _impl_.packed_params_.Set("", GetArena());
   }
   // @@protoc_insertion_point(field_set_allocated:modlock.gameinterop.engine.SoundParams.packed_params)
+}
+
+// -------------------------------------------------------------------
+
+// SoundStopHash
+
+// optional fixed32 soundevent_hash = 1;
+inline bool SoundStopHash::has_soundevent_hash() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  return value;
+}
+inline void SoundStopHash::clear_soundevent_hash() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.soundevent_hash_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::uint32_t SoundStopHash::soundevent_hash() const {
+  // @@protoc_insertion_point(field_get:modlock.gameinterop.engine.SoundStopHash.soundevent_hash)
+  return _internal_soundevent_hash();
+}
+inline void SoundStopHash::set_soundevent_hash(::uint32_t value) {
+  _internal_set_soundevent_hash(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_set:modlock.gameinterop.engine.SoundStopHash.soundevent_hash)
+}
+inline ::uint32_t SoundStopHash::_internal_soundevent_hash() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.soundevent_hash_;
+}
+inline void SoundStopHash::_internal_set_soundevent_hash(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.soundevent_hash_ = value;
+}
+
+// optional int32 source_entity_index = 2 [default = -1];
+inline bool SoundStopHash::has_source_entity_index() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  return value;
+}
+inline void SoundStopHash::clear_source_entity_index() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.source_entity_index_ = -1;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::int32_t SoundStopHash::source_entity_index() const {
+  // @@protoc_insertion_point(field_get:modlock.gameinterop.engine.SoundStopHash.source_entity_index)
+  return _internal_source_entity_index();
+}
+inline void SoundStopHash::set_source_entity_index(::int32_t value) {
+  _internal_set_source_entity_index(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.gameinterop.engine.SoundStopHash.source_entity_index)
+}
+inline ::int32_t SoundStopHash::_internal_source_entity_index() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.source_entity_index_;
+}
+inline void SoundStopHash::_internal_set_source_entity_index(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.source_entity_index_ = value;
 }
 
 #ifdef __GNUC__

@@ -311,4 +311,21 @@ Result<> Effects::StopSound(const effects::StopSoundRequest& request) {
   return (*messages)->StopSound(HumanSlots(), request.id());
 }
 
+Result<> Effects::StopSoundByName(const effects::StopSoundByNameRequest& request) {
+  MODLOCK_TRY(messages, services_.messages());
+  const uint64_t humans = HumanSlots();
+  uint64_t recipients = request.listeners().empty() ? humans : 0;
+  for (const auto slot : request.listeners()) {
+    if (gameinterop::IsPlayerSlot(slot)) {
+      recipients |= humans & uint64_t{1} << slot;
+    }
+  }
+  int32_t source = -1;
+  if (request.has_entity()) {
+    MODLOCK_CHECK(LiveEntity(request.entity()));
+    source = static_cast<int32_t>(gameinterop::EntityIndexOf(request.entity()));
+  }
+  return (*messages)->StopSoundHash(recipients, request.sound(), source);
+}
+
 }  // namespace modlock::wasm

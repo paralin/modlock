@@ -5489,6 +5489,11 @@ schema.AdjustSoundRequest = {
 schema.StopSoundRequest = {
 	{ number = 1, name = "id", kind = "uint32" },
 }
+schema.StopSoundByNameRequest = {
+	{ number = 1, name = "sound", kind = "string" },
+	{ number = 2, name = "entity", kind = "uint32", optional = true },
+	{ number = 3, name = "listeners", kind = "int32", repeated = true },
+}
 schema.ScreenEffectRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "effect", kind = "enum", enum = ScreenEffect },
@@ -7421,6 +7426,12 @@ end
 -- ended is not an error.
 function modlock.stopSound(id: number): boolean
 	return call("StopSound", "StopSoundRequest", { id = id }) ~= nil
+end
+
+-- stopSoundByName stops every playing instance of a named sound event on the
+-- listed players' clients, including client-started map sounds.
+function modlock.stopSoundByName(sound: string, entity: number?, listeners: { number }?): boolean
+	return call("StopSoundByName", "StopSoundByNameRequest", { sound = sound, entity = entity, listeners = listeners }) ~= nil
 end
 
 -- watchProjectiles reports the projectiles with these designer names, such

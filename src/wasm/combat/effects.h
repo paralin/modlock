@@ -50,6 +50,7 @@ class Effects final : public EffectsCalls {
   Result<effects::SoundResponse> EmitSound(const effects::EmitSoundRequest& request) override;
   Result<> AdjustSound(const effects::AdjustSoundRequest& request) override;
   Result<> StopSound(const effects::StopSoundRequest& request) override;
+  Result<> StopSoundByName(const effects::StopSoundByNameRequest& request) override;
 
   // Heal raises a live hero's health, at most to its maximum.
   Result<> Heal(const players::HealRequest& request) override;

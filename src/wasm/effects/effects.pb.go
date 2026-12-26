@@ -529,6 +529,47 @@ func (x *StopSoundRequest) GetId() uint32 {
 	return 0
 }
 
+// StopSoundByNameRequest stops every playing instance of a named sound event
+// on the listed players' clients, including client-started map sounds.
+type StopSoundByNameRequest struct {
+	unknownFields []byte
+	// Sound is the game sound event's name, such as Amb.Bed.OBB.Base.HiddenKing.
+	Sound string `protobuf:"bytes,1,opt,name=sound,proto3" json:"sound,omitempty"`
+	// Entity limits the stop to sounds played on that entity; unset stops
+	// instances on any source.
+	Entity *uint32 `protobuf:"varint,2,opt,name=entity,proto3,oneof" json:"entity,omitempty"`
+	// Listeners are the player slots that stop the sound; empty means every
+	// player.
+	Listeners []int32 `protobuf:"varint,3,rep,packed,name=listeners,proto3" json:"listeners,omitempty"`
+}
+
+func (x *StopSoundByNameRequest) Reset() {
+	*x = StopSoundByNameRequest{}
+}
+
+func (*StopSoundByNameRequest) ProtoMessage() {}
+
+func (x *StopSoundByNameRequest) GetSound() string {
+	if x != nil {
+		return x.Sound
+	}
+	return ""
+}
+
+func (x *StopSoundByNameRequest) GetEntity() uint32 {
+	if x != nil && x.Entity != nil {
+		return *x.Entity
+	}
+	return 0
+}
+
+func (x *StopSoundByNameRequest) GetListeners() []int32 {
+	if x != nil {
+		return x.Listeners
+	}
+	return nil
+}
+
 // ScreenEffectRequest plays a screen effect on one player's view.
 type ScreenEffectRequest struct {
 	unknownFields []byte
@@ -1031,6 +1072,24 @@ func (m *StopSoundRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
+func (m *StopSoundByNameRequest) CloneVT() *StopSoundByNameRequest {
+	if m == nil {
+		return (*StopSoundByNameRequest)(nil)
+	}
+	r := new(StopSoundByNameRequest)
+	r.Sound = m.Sound
+	r.Entity = protobuf_go_lite.ClonePtr(m.Entity)
+	r.Listeners = protobuf_go_lite.CloneSlice(m.Listeners)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *StopSoundByNameRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (m *ScreenEffectRequest) CloneVT() *ScreenEffectRequest {
 	if m == nil {
 		return (*ScreenEffectRequest)(nil)
@@ -1513,6 +1572,32 @@ func (this *StopSoundRequest) EqualVT(that *StopSoundRequest) bool {
 
 func (this *StopSoundRequest) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*StopSoundRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *StopSoundByNameRequest) EqualVT(that *StopSoundByNameRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Sound != that.Sound {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Entity, that.Entity) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Listeners, that.Listeners) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *StopSoundByNameRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*StopSoundByNameRequest)
 	if !ok {
 		return false
 	}
@@ -2501,6 +2586,73 @@ func (x *StopSoundRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the StopSoundRequest from JSON.
 func (x *StopSoundRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the StopSoundByNameRequest message to JSON.
+func (x *StopSoundByNameRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Sound != "" || s.HasField("sound") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("sound")
+		s.WriteString(x.Sound)
+	}
+	if x.Entity != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("entity")
+		s.WriteUint32(*x.Entity)
+	}
+	if len(x.Listeners) > 0 || s.HasField("listeners") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("listeners")
+		s.WriteInt32Array(x.Listeners)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the StopSoundByNameRequest to JSON.
+func (x *StopSoundByNameRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the StopSoundByNameRequest message from JSON.
+func (x *StopSoundByNameRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "sound":
+			s.AddField("sound")
+			x.Sound = s.ReadString()
+		case "entity":
+			s.AddField("entity")
+			if s.ReadNil() {
+				x.Entity = nil
+				return
+			}
+			t := s.ReadUint32()
+			x.Entity = &t
+		case "listeners":
+			s.AddField("listeners")
+			if s.ReadNil() {
+				x.Listeners = nil
+				return
+			}
+			x.Listeners = s.ReadInt32Array()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the StopSoundByNameRequest from JSON.
+func (x *StopSoundByNameRequest) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -3582,6 +3734,53 @@ func (m *StopSoundRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *StopSoundByNameRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *StopSoundByNameRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *StopSoundByNameRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Listeners) > 0 {
+		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Listeners)
+		i--
+		dAtA[i] = 0x1a
+	}
+	if m.Entity != nil {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(*m.Entity))
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Sound) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Sound)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *ScreenEffectRequest) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -4121,6 +4320,19 @@ func (m *StopSoundRequest) SizeVT() (n int) {
 	return n
 }
 
+func (m *StopSoundByNameRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Sound)
+	n += protobuf_go_lite.SizeVarintPtr(1, m.Entity)
+	n += protobuf_go_lite.SizeVarintPacked(1, m.Listeners)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *ScreenEffectRequest) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -4529,6 +4741,35 @@ func (x *StopSoundRequest) MarshalProtoText() string {
 }
 
 func (x *StopSoundRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *StopSoundByNameRequest) MarshalProtoText() string {
+	if x == nil {
+		return "StopSoundByNameRequest {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "StopSoundByNameRequest")
+	if x.Sound != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "sound")
+		protobuf_go_lite.TextWriteString(&sb, x.Sound)
+	}
+	if x.Entity != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "entity")
+		protobuf_go_lite.TextWriteUint(&sb, *x.Entity)
+	}
+	if len(x.Listeners) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "listeners")
+		for i, v := range x.Listeners {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteInt(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *StopSoundByNameRequest) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -5583,6 +5824,99 @@ func (m *StopSoundRequest) UnmarshalVT(dAtA []byte) error {
 			m.Id, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
 			if err != nil {
 				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *StopSoundByNameRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: StopSoundByNameRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: StopSoundByNameRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Sound", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Sound = v
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entity", wireType)
+			}
+			var v uint32
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Entity = &v
+		case 3:
+			if wireType == 0 {
+				var v int32
+				v, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				m.Listeners = append(m.Listeners, v)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedVarintElementCount(dAtA[iNdEx:postIndex])
+				if elementCount != 0 && len(m.Listeners) == 0 {
+					m.Listeners = make([]int32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v int32
+					v, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					m.Listeners = append(m.Listeners, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Listeners", wireType)
 			}
 		default:
 			iNdEx = preIndex
