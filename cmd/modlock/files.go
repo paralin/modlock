@@ -241,7 +241,7 @@ func kv3Command() *cli.Command {
 			if tag := c.String("block"); tag != "" {
 				data, ok := resource.Find(blocks, tag)
 				if !ok {
-					return errors.Errorf("the resource has no %s block; list them with --blocks", tag)
+					return errors.Errorf("the resource has no %s block; list the blocks with --blocks", tag)
 				}
 				return printKV3(data)
 			}
