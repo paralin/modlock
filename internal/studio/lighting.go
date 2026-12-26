@@ -86,7 +86,9 @@ func runtimeLight(class string, values entity) *Light {
 	light.Origin = values.vector("origin")
 	light.Direction = forward(values.vector("angles"))
 	light.Range = float32(values.number("range"))
-	light.Bounds = lightBounds(values)
+	if light.Kind == Light_KIND_AREA {
+		light.Bounds = lightBounds(values)
+	}
 
 	// Only a stationary light has a channel of baked shadows.
 	if index := values.numberOr("bakedshadowindex", -1); mode == directStationary && index >= 0 {
