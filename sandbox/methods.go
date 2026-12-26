@@ -55,16 +55,12 @@ func do[T any, P decoded[T]](act func(s *Sandbox, from *caller, request P) error
 	})
 }
 
-// tell returns the method that decodes its request for show, which cannot
-// fail: a request that does not decode shows nothing.
+// tell returns the method that decodes its request for show.
 func tell[T any, P decoded[T]](show func(s *Sandbox, from *caller, request P)) method {
-	return func(s *Sandbox, from *caller, call *wasm.Call) (message, error) {
-		request := P(new(T))
-		if request.UnmarshalVT(call.GetRequest()) == nil {
-			show(s, from, request)
-		}
+	return on(func(s *Sandbox, from *caller, request P) (message, error) {
+		show(s, from, request)
 		return nil, nil
-	}
+	})
 }
 
 // methods answers each host call the sandbox knows, by the call's method.
@@ -89,10 +85,10 @@ var methods = map[string]method{
 	}),
 
 	// The roster and its stand-in pawns.
-	"Players": func(s *Sandbox, _ *caller, _ *wasm.Call) (message, error) {
+	"Players": on(func(s *Sandbox, _ *caller, _ *wasm.Empty) (message, error) {
 		return &players.PlayersResponse{Players: s.roster.connections()}, nil
-	},
-	"Pawns":         func(s *Sandbox, _ *caller, _ *wasm.Call) (message, error) { return s.allPawns(), nil },
+	}),
+	"Pawns": on(func(s *Sandbox, _ *caller, _ *wasm.Empty) (message, error) { return s.allPawns(), nil }),
 	"Pawn":          on((*Sandbox).pawnOf),
 	"AddBot":        on((*Sandbox).addBot),
 	"RemoveBot":     do((*Sandbox).removeBot),
@@ -183,9 +179,9 @@ var methods = map[string]method{
 	"PlayerHandoff": do(func(s *Sandbox, from *caller, r *wasm.HandoffPlayerRequest) error {
 		return s.setHandoff(handoffKey{mod: from.slug(), player: true}, r.GetPlayer(), r.GetText())
 	}),
-	"HandedOff": func(s *Sandbox, from *caller, _ *wasm.Call) (message, error) {
+	"HandedOff": on(func(s *Sandbox, from *caller, _ *wasm.Empty) (message, error) {
 		return &wasm.HandedOffResponse{Text: s.handoff[handoffKey{mod: from.slug()}]}, nil
-	},
+	}),
 	"PlayerHandedOff": on(func(s *Sandbox, from *caller, r *players.PlayerRequest) (message, error) {
 		if r.GetPlayer() != player.GetPlayer() {
 			return nil, nil
