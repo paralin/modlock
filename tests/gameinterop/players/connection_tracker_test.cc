@@ -21,6 +21,7 @@ using modlock::gameinterop::ClientType;
 using modlock::gameinterop::ConnectionEventSink;
 using modlock::gameinterop::ConnectionTracker;
 using modlock::gameinterop::kDisconnectKicked;
+using modlock::gameinterop::kDisconnectTimedOut;
 
 class RecordingSink final : public ConnectionEventSink {
  public:
@@ -46,6 +47,11 @@ class RecordingSink final : public ConnectionEventSink {
 
   void OnSeatEnded(int32_t slot, uint64_t xuid, int32_t reason) override {
     events_.push_back("ended:" + std::to_string(slot) + ":" + std::to_string(xuid) + ":" +
+                      std::to_string(reason));
+  }
+
+  void OnConnectFailed(int32_t slot, uint64_t xuid, int32_t reason) override {
+    events_.push_back("failed:" + std::to_string(slot) + ":" + std::to_string(xuid) + ":" +
                       std::to_string(reason));
   }
 
@@ -365,6 +371,43 @@ TEST(ConnectionTracker, UnoccupiedDisconnectCannotEraseReconnectFromOriginal) {
   const auto state = ConnectionTracker::StateForSlot(10);
   EXPECT_TRUE(state.occupied);
   EXPECT_EQ(state.xuid, 1010u);
+}
+
+TEST(ConnectionTracker, ClientLostBeforeTheServerReportsAFailedConnect) {
+  // A player whose packets stop while they connect fails once, and never
+  // held the slot.
+  std::vector<std::string> events;
+  auto sink = std::make_shared<RecordingSink>(events);
+  const auto original = [&] {
+    events.emplace_back("original");
+  };
+  ConnectionTracker::ApplyConnected(11, 1111, "127.0.0.1:27006");
+  ConnectionTracker::DispatchDisconnect(11, kDisconnectTimedOut, original, sink);
+  EXPECT_EQ(events, (std::vector<std::string>{"original", "failed:11:1111:29"}));
+  EXPECT_FALSE(ConnectionTracker::StateForSlot(11).occupied);
+  events.clear();
+  ConnectionTracker::DispatchDisconnect(11, kDisconnectTimedOut, original, sink);
+  EXPECT_EQ(events, (std::vector<std::string>{"original"}));
+
+  // A player who reached the server disconnects from it instead.
+  ConnectionTracker::ApplyConnected(11, 1111, "127.0.0.1:27006");
+  ConnectionTracker::DispatchPutInServer(11, 1111, ClientType::kPlayer, "p11", {}, sink);
+  events.clear();
+  ConnectionTracker::DispatchDisconnect(11, kDisconnectTimedOut, original, sink);
+  EXPECT_EQ(events, (std::vector<std::string>{"disconnecting:11:1111:29", "original"}));
+
+  // Returning to that away seat can fail too, and leaves it theirs.
+  events.clear();
+  ConnectionTracker::ApplyConnected(11, 1111, "127.0.0.1:27006");
+  ConnectionTracker::DispatchDisconnect(11, kDisconnectTimedOut, original, sink);
+  EXPECT_EQ(events, (std::vector<std::string>{"original", "failed:11:1111:29"}));
+  EXPECT_TRUE(ConnectionTracker::StateForSlot(11).away);
+
+  // A client that is no player, such as a bot or SourceTV, reports nothing.
+  events.clear();
+  ConnectionTracker::ApplyConnected(12, 0, nullptr);
+  ConnectionTracker::DispatchDisconnect(12, kDisconnectTimedOut, original, sink);
+  EXPECT_EQ(events, (std::vector<std::string>{"original"}));
 }
 
 TEST(ConnectionTracker, UnknownSlotsStayUnoccupied) {

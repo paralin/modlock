@@ -31,6 +31,9 @@ std::array<std::atomic<int64_t>, kMaxSlots> g_away_since{};
 std::array<std::atomic<bool>, kMaxSlots> g_releasing{};
 std::array<std::atomic<bool>, kMaxSlots> g_disconnect_claimed{};
 std::array<std::atomic<uint64_t>, kMaxSlots> g_xuid{};
+// g_connecting[slot] is the player whose client began to connect to slot and
+// has not been put in the server yet, zero for none.
+std::array<std::atomic<uint64_t>, kMaxSlots> g_connecting{};
 // g_generation[slot] counts the seats that started in slot; g_connection[slot]
 // counts its connections, so a dispatch can tell a client that arrived during
 // its callback, a return included, from the one it began with.
@@ -72,7 +75,7 @@ void ConnectedThunk(void* self, int32_t slot, const char* name, uint64_t xuid,
                     const char* network_id, const char* address, bool fake) {
   std::fprintf(stderr, "[modlock] client connecting: slot %d from %s%s\n", slot,
                address != nullptr ? address : "(none)", fake ? " (bot)" : "");
-  ConnectionTracker::ApplyConnected(slot, address);
+  ConnectionTracker::ApplyConnected(slot, fake ? 0 : xuid, address);
   void* original = g_connected_original.load(std::memory_order_acquire);
   if (original != nullptr) {
     reinterpret_cast<ConnectedFn>(original)(self, slot, name, xuid, network_id, address, fake);
@@ -191,6 +194,11 @@ void ConnectionTracker::DispatchPutInServer(int32_t slot, uint64_t xuid, ClientT
     original();
   }
 
+  // Whatever client this is, it is no longer connecting.
+  if (ValidSlot(slot)) {
+    g_connecting[slot].store(0, std::memory_order_release);
+  }
+
   // SourceTV is no player: leave its slot unoccupied, so no mod seats, kicks
   // or lists it. Its disconnect then takes the path for a slot never joined.
   if (type == ClientType::kSourceTV) {
@@ -254,11 +262,17 @@ void ConnectionTracker::DispatchDisconnect(int32_t slot, int32_t reason,
   std::fflush(stderr);
 
   // A slot with no client runs the engine call and keeps its state: an away
-  // seat stays away, and an empty slot stays empty.
+  // seat stays away, and an empty slot stays empty. A player who was still
+  // connecting there never reached the server.
   const SlotState state = StateForSlot(slot);
   if (!state.occupied || !ValidSlot(slot)) {
+    const uint64_t connecting =
+        ValidSlot(slot) ? g_connecting[slot].exchange(0, std::memory_order_acq_rel) : 0;
     if (original) {
       original();
+    }
+    if (sink != nullptr && connecting != 0) {
+      sink->OnConnectFailed(slot, connecting, reason);
     }
     return;
   }
@@ -340,8 +354,9 @@ std::vector<int32_t> ConnectionTracker::ExpiredAway(std::chrono::steady_clock::t
   return expired;
 }
 
-void ConnectionTracker::ApplyConnected(int32_t slot, const char* address) {
+void ConnectionTracker::ApplyConnected(int32_t slot, uint64_t xuid, const char* address) {
   if (ValidSlot(slot)) {
+    g_connecting[slot].store(xuid, std::memory_order_release);
     g_address[slot] = (address != nullptr) ? std::string(address) : std::string();
   }
 }

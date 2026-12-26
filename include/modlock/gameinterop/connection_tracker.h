@@ -68,6 +68,12 @@ class MODLOCK_API ConnectionEventSink {
   // read. reason is the disconnect's, the release's, or zero when another
   // player took the away seat's slot.
   virtual void OnSeatEnded(int32_t /*slot*/, uint64_t /*xuid*/, int32_t /*reason*/) {}
+
+  // OnConnectFailed runs once when a player's client that began to connect
+  // leaves before the engine puts it in the server, so OnConnected never ran
+  // for it. reason is the engine's ENetworkDisconnectionReason, such as
+  // kDisconnectTimedOut for a client whose packets stopped.
+  virtual void OnConnectFailed(int32_t /*slot*/, uint64_t /*xuid*/, int32_t /*reason*/) {}
 };
 
 // ConnectionTracker records the engine's own client lifecycle for player
@@ -123,7 +129,8 @@ class MODLOCK_API ConnectionTracker {
   // DispatchDisconnect applies the live thunk order to a synthetic engine
   // callback: capture occupied state, OnDisconnecting with reason,
   // OnSeatEnded when the seat ends with the connection, original, then
-  // record the slot away or empty.
+  // record the slot away or empty. For a client that was still connecting it
+  // runs original, then OnConnectFailed.
   static void DispatchDisconnect(int32_t slot, int32_t reason, const EngineCallback& original,
                                  std::shared_ptr<ConnectionEventSink> sink);
 
@@ -161,10 +168,10 @@ class MODLOCK_API ConnectionTracker {
   // knows when StateForSlot answers differently for some slot.
   static uint64_t Revision();
 
-  // ApplyConnected records the address of the client connecting to slot,
-  // from one engine OnClientConnected callback, which precedes its
-  // PutInServer.
-  static void ApplyConnected(int32_t slot, const char* address);
+  // ApplyConnected records the client connecting to slot and the address it
+  // connects from, from one engine OnClientConnected callback, which precedes
+  // its PutInServer. xuid is zero for a client that is no player.
+  static void ApplyConnected(int32_t slot, uint64_t xuid, const char* address);
 
   // ApplyPutInServer records one engine ClientPutInServer callback. It is the
   // recording half of PutInServerThunk; tests pin it against recorded
