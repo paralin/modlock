@@ -23,8 +23,8 @@ namespace {
 // bot's command with these, and the field getters at RVA 0x7e90e0 and
 // 0x7e9100 read the axes back.
 constexpr size_t kCommandStride = 0xa8;
-// Build 6950: ProcessUsercmds (server RVA 0x1ce2790) reads the command's number
-// here, and queues only the commands past the last one it ran.
+// Builds 6950 and 6965: ProcessUsercmds (server RVA 0x1ce2790 and 0x1ce8b00) reads the command's
+// number here, and queues only the commands past the last one it ran.
 constexpr size_t kCommandNumber = 0x08;
 // The CCitadelUserCmdPB begins at +0x10; its has-bits word, whose bit 0 marks
 // the base message, is at +0x20, and its base message pointer at +0x48.
@@ -122,11 +122,12 @@ std::optional<std::array<float, 3>> Camera(const std::byte* commands, int count)
 // Observe reports the buttons each command pressed and released, then clears
 // the buttons the observer withholds from it.
 void Observe(int32_t slot, std::byte* commands, int count) {
+  const uint64_t connection = ConnectionTracker::Connection(slot);
   for (int i = 0; i < count; ++i) {
     auto* command = commands + static_cast<size_t>(i) * kCommandStride;
     auto buttons = ReadAt<std::array<uint64_t, 3>>(command, kCommandButtons);
     const auto [pressed, released] =
-        g_edges[slot].Fold(ReadAt<int32_t>(command, kCommandNumber), buttons);
+        g_edges[slot].Fold(connection, ReadAt<int32_t>(command, kCommandNumber), buttons);
     const uint64_t withheld = (*g_observe)(slot, pressed, released);
     if (!withheld) {
       continue;

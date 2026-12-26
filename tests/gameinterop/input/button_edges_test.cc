@@ -36,7 +36,7 @@ std::string Changes(std::initializer_list<Command> commands) {
   ButtonEdges edges;
   std::string changes;
   for (const auto& [number, state] : commands) {
-    const auto [pressed, released] = edges.Fold(number, state);
+    const auto [pressed, released] = edges.Fold(1, number, state);
     if (pressed || released) {
       changes += pressed && released ? 't' : pressed ? 'd' : 'u';
     }
@@ -98,10 +98,22 @@ TEST(ButtonEdges, ReportsNothingForAButtonThatWasDownAtFirst) {
 
 TEST(ButtonEdges, TellsButtonsApart) {
   ButtonEdges edges;
-  edges.Fold(1, {kReload, kReload, 0});
-  const auto change = edges.Fold(2, {kItem, kReload | kItem, 0});
+  edges.Fold(1, 1, {kReload, kReload, 0});
+  const auto change = edges.Fold(1, 2, {kItem, kReload | kItem, 0});
   EXPECT_EQ(change.pressed, kItem);
   EXPECT_EQ(change.released, kReload);
+}
+
+TEST(ButtonEdges, StartsAfreshForTheNextConnectionInTheSlot) {
+  // The first player leaves with the button down at command 100. The next one
+  // counts from less than that, and presses the button in their third command.
+  ButtonEdges edges;
+  edges.Fold(1, 99, kUp);
+  edges.Fold(1, 100, kUpDown);
+  EXPECT_EQ(edges.Fold(2, 1, kUp).released, 0u);
+  EXPECT_EQ(edges.Fold(2, 2, kUp).pressed, 0u);
+  EXPECT_EQ(edges.Fold(2, 3, kUpDown).pressed, kItem);
+  EXPECT_EQ(edges.Fold(2, 4, kDownUp).released, kItem);
 }
 
 }  // namespace

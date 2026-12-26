@@ -152,6 +152,10 @@ class MODLOCK_API ConnectionTracker {
   // seat starts there.
   static uint64_t SeatGeneration(int32_t slot);
 
+  // Connection counts slot's connections. Unlike SeatGeneration, it also
+  // changes when a player returns to their away seat.
+  static uint64_t Connection(int32_t slot);
+
   // Revision changes after each join, finished join, disconnect and seat
   // end, so a reader
   // knows when StateForSlot answers differently for some slot.
