@@ -24,7 +24,8 @@ var blockDecoders = map[Format]blockDecoder{
 }
 
 // Image decodes the top mip's first face or slice, cropped to the visible
-// size. BC4 decodes to gray and BC5 to red and green.
+// size. BC4 decodes to gray and BC5 to red and green. A DXT5 texture the
+// compiler converted to YCoCg decodes to its colors, opaque.
 func (t *Texture) Image() (*image.NRGBA, error) {
 	// A PNG format's one mip is a whole file, whose size the header omits.
 	if t.Format == FormatPNG || t.Format == FormatPNGDXT5 {
@@ -55,6 +56,9 @@ func (t *Texture) Image() (*image.NRGBA, error) {
 			return nil, errors.Errorf("%s textures cannot be decoded to an image", t.Format)
 		}
 		decodeBlocks(img, src, decode, t.Format.BlockBytes())
+		if t.Format == FormatDXT5 && t.convertedToYCoCg() {
+			colorsOfYCoCg(img)
+		}
 	}
 	return img.SubImage(image.Rect(0, 0, t.VisibleWidth, t.VisibleHeight)).(*image.NRGBA), nil
 }

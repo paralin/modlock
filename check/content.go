@@ -72,33 +72,54 @@ const shaderVFXDir = "vfx"
 
 // AssetDirs are the built mod's directories of compiled game resources that
 // its content addon carries beside the Panorama content, each under the
-// addon's name, as models/<addon>/pawn.vmdl_c. A mod names them with {addon}
-// in the path, such as models/{addon}/pawn.vmdl. The maps directory carries
-// only the scene maps, under SceneMaps; the map the mod plays on stays a
-// separate archive at the directory's root.
+// addon's name, as models/<addon>/pawn.vmdl_c, except that materials and
+// shaders use the mod's AssetName. A mod names the rest with {addon} in the
+// path, such as models/{addon}/pawn.vmdl. The maps directory carries only the
+// scene maps, under SceneMaps; the map the mod plays on stays a separate archive
+// at the directory's root.
 var AssetDirs = []string{"models", MaterialsDir, "particles", ShadersDir, MapsDir}
 
+// assetSuffix ends the asset name of a mod whose slug has no hyphen.
+const assetSuffix = "-assets"
+
+// AssetName returns the name that the mod slug's materials directory has and
+// its shaders start with. A compiled material embeds the path of each file it
+// uses, so this name has to stay the same when a change to the content gives
+// the addon a new digest. No stock directory at that depth and no stock shader
+// has a hyphen, so a slug with a hyphen is its own asset name. Any other slug
+// takes assetSuffix: arena's materials go in materials/arena-assets/. A slug
+// that already ends in the suffix takes it again, so that no two mods share a
+// name.
+func AssetName(slug string) string {
+	if !strings.Contains(slug, "-") || strings.HasSuffix(slug, assetSuffix) {
+		return slug + assetSuffix
+	}
+	return slug
+}
+
 // ShaderPrefixed reports whether a compiled shader filename already carries
-// the mod's slug prefix (<slug>_ or <slug>-).
+// the mod slug's AssetName as its prefix, <asset name>_ or <asset name>-.
 func ShaderPrefixed(name, slug string) bool {
-	return slug != "" && (strings.HasPrefix(name, slug+"_") || strings.HasPrefix(name, slug+"-"))
+	prefix := AssetName(slug)
+	return slug != "" && (strings.HasPrefix(name, prefix+"_") || strings.HasPrefix(name, prefix+"-"))
 }
 
 // ContentPath returns the built archive path for a project content source
 // content/<kind>/<rest> belonging to slug and addon. Shaders mount flat under
-// shaders/vfx/ prefixed by slug, materials under materials/<slug>/, scene maps
-// under maps/scene-<slug>/, other asset kinds under <kind>/<addon>/, and
-// Panorama sources under panorama/<kind>/<addon>/.
+// shaders/vfx/ prefixed by the mod's AssetName, materials under
+// materials/<asset name>/, scene maps under maps/scene-<slug>/, other asset
+// kinds under <kind>/<addon>/, and Panorama sources under
+// panorama/<kind>/<addon>/. ContentName accepts each of these paths.
 func ContentPath(kind, slug, addon, rest string) string {
 	switch {
 	case kind == ShadersDir:
 		base := rest
 		if slug != "" && !ShaderPrefixed(base, slug) {
-			base = slug + "_" + base
+			base = AssetName(slug) + "_" + base
 		}
 		return path.Join(ShadersDir, shaderVFXDir, base)
 	case kind == MaterialsDir && slug != "":
-		return path.Join(MaterialsDir, slug, rest)
+		return path.Join(MaterialsDir, AssetName(slug), rest)
 	case kind == MapsDir:
 		return path.Join(MapsDir, SceneMaps(slug), rest)
 	case slices.Contains(AssetDirs, kind):
@@ -278,13 +299,13 @@ func ContentName(name string) (string, error) {
 		depth = 2
 	case parts[0] == ShadersDir:
 		// Source 2 loads custom shaders flat under shaders/vfx/<name>_*.vcs.
-		// No stock shader holds a hyphen, so requiring a hyphenated mod slug
-		// prefix prevents replacing any stock shader.
+		// No stock shader holds a hyphen, so requiring one, as every AssetName
+		// has, prevents replacing any stock shader.
 		if len(parts) == 3 && parts[1] == shaderVFXDir && strings.Contains(parts[2], "-") {
 			return parts[2], nil
 		}
 		if len(parts) < 4 || parts[1] != shaderVFXDir {
-			return "", errors.Errorf("%s is outside a shader addon directory; compiled shaders go in shaders/vfx/<slug>_<name>.vcs", name)
+			return "", errors.Errorf("%s is outside a shader addon directory; a compiled shader is named shaders/vfx/<mod>_<name>.vcs, where <mod> has a hyphen", name)
 		}
 		depth = 2
 	case !slices.Contains(AssetDirs, parts[0]):
@@ -298,9 +319,8 @@ func ContentName(name string) (string, error) {
 
 // Content checks that every file in dist's addon directories lies under the
 // addon's name, panorama/<kind>/<addon>/ or <asset dir>/<addon>/ (or
-// <asset dir>/<slug>/ for compiled model/material/particle dependencies whose
-// internal resource paths use the stable slug), so one mod's content never
-// replaces another's or the game's.
+// <asset dir>/<asset name>/ for compiled resources whose internal paths use the
+// mod's AssetName), so one mod's content never replaces another's or the game's.
 func Content(dist fs.FS, addon string) error {
 	slug, _ := AddonSlug(addon)
 	for _, dir := range AddonDirs() {
@@ -337,11 +357,11 @@ func contentFile(dir, name, addon, slug string) error {
 		return errors.Errorf("%s is outside the mod's scene maps; a scene panel's map goes in %s/%s/<name>.vpk", name, MapsDir, SceneMaps(slug))
 	}
 
-	// A compiled asset may lie under the slug in place of the addon, and a
-	// shader carries the slug in its name.
-	sluggedAsset := dir != ContentDir && slug != "" && got == slug
-	sluggedShader := dir == ShadersDir && ShaderPrefixed(got, slug)
-	if err != nil || (got != addon && !sluggedAsset && !sluggedShader) {
+	// A compiled asset may lie under the mod's asset name in place of the addon,
+	// and a shader starts with that name.
+	named := dir != ContentDir && slug != "" && got == AssetName(slug)
+	prefixed := dir == ShadersDir && ShaderPrefixed(got, slug)
+	if err != nil || (got != addon && !named && !prefixed) {
 		return errors.Errorf("%s is outside the addon's directories; client content goes in %s/<kind>/%s/ or <asset dir>/%s/", name, ContentDir, addon, addon)
 	}
 	return nil
