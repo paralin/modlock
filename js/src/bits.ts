@@ -17,8 +17,8 @@ export const Buttons = {
   /** dash is the dash key, Shift by default (IN_INNATE_1). */
   dash: 1n << 44n,
   /**
-   * use is the engine's +use button, which no action in the key settings sends.
-   * The client answers the interact key, E by default, itself.
+   * use is the engine's +use button, which no action in the key settings
+   * sends. The client answers the interact key, E by default, itself.
    */
   use: 1n << 5n,
   /** altFire is the zoom and alternate fire button, right mouse by default. */
@@ -61,7 +61,9 @@ export const Buttons = {
 
 /** Layers names collision layers for Trace, as bits. */
 export const Layers = {
-  /** solid is the world and solid objects, without clips, the sky or foliage. */
+  /**
+   * solid is the world and solid objects, without clips, the sky or foliage.
+   */
   solid: 1n << 0n,
   /** hitbox is the hit boxes of heroes and units. */
   hitbox: 1n << 1n,
@@ -80,7 +82,8 @@ export const Layers = {
   /**
    * staticLevel is every fixed shape of the map. Besides what solid finds it
    * has foliage and windows, and also the clips and the sky, which stop a
-   * line in empty air. Exclude sky, playerClip and npcClip to leave those out.
+   * line in empty air. Exclude sky, playerClip and npcClip to leave those
+   * out.
    */
   staticLevel: 1n << 30n,
   /** hero is heroes' bodies. */
