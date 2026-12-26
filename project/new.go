@@ -255,29 +255,9 @@ func New(ctx context.Context, dir, name string, language wasm.Manifest_Language,
 
 	// Choose the language's sources. Every project ignores its build and
 	// .modlock, which holds the generated library and the records play keeps.
-	greeting := "Hello from " + name + "!"
-	quoted := strings.NewReplacer("{{slug}}", slug, "{{name}}", strconv.Quote(name), "{{greeting}}", strconv.Quote(greeting))
-	script := strings.NewReplacer("{{name}}", scriptString(name), "{{greeting}}", scriptString(greeting))
-	files := map[string]string{
-		".gitignore":              "/" + BuildDir + "/\n/.modlock/\n",
-		".vscode/extensions.json": editorRecommendations(language),
-	}
-	switch language {
-	case wasm.Manifest_LANGUAGE_GO:
-		files["go.mod"] = "module " + goModule(slug) + "\n\ngo 1.25.0\n"
-		files["main.go"] = quoted.Replace(goMain)
-	case wasm.Manifest_LANGUAGE_TYPESCRIPT, wasm.Manifest_LANGUAGE_JAVASCRIPT:
-		files[scriptMain(language)] = script.Replace(scriptMainSource)
-		files["tsconfig.json"] = scriptConfigFor(language)
-		files[".gitignore"] = "/" + BuildDir + "/\n/node_modules/\n/.modlock/\n"
-	case wasm.Manifest_LANGUAGE_LUAU:
-		files["main.luau"] = quoted.Replace(luauMain)
-		files[".luaurc"] = luauConfig
-	case wasm.Manifest_LANGUAGE_PYTHON:
-		files["main.py"] = quoted.Replace(pythonMain)
-		files["pyrightconfig.json"] = pythonConfig
-	default:
-		return nil, errors.Errorf("modlock cannot create %s mods yet", language)
+	files, err := starterFiles(language, slug, name)
+	if err != nil {
+		return nil, err
 	}
 
 	// Write the manifest and sources.
@@ -327,6 +307,36 @@ func Vacant(dir string) error {
 		return errors.Errorf("%s already has files in it; choose another name", dir)
 	}
 	return nil
+}
+
+// starterFiles returns the starter files for a new mod of language, slug and name.
+func starterFiles(language wasm.Manifest_Language, slug, name string) (map[string]string, error) {
+	// Fill templates for the language and include shared editor and git ignore files.
+	greeting := "Hello from " + name + "!"
+	quoted := strings.NewReplacer("{{slug}}", slug, "{{name}}", strconv.Quote(name), "{{greeting}}", strconv.Quote(greeting))
+	script := strings.NewReplacer("{{name}}", scriptString(name), "{{greeting}}", scriptString(greeting))
+	files := map[string]string{
+		".gitignore":              "/" + BuildDir + "/\n/.modlock/\n",
+		".vscode/extensions.json": editorRecommendations(language),
+	}
+	switch language {
+	case wasm.Manifest_LANGUAGE_GO:
+		files["go.mod"] = "module " + goModule(slug) + "\n\ngo 1.25.0\n"
+		files["main.go"] = quoted.Replace(goMain)
+	case wasm.Manifest_LANGUAGE_TYPESCRIPT, wasm.Manifest_LANGUAGE_JAVASCRIPT:
+		files[scriptMain(language)] = script.Replace(scriptMainSource)
+		files["tsconfig.json"] = scriptConfigFor(language)
+		files[".gitignore"] = "/" + BuildDir + "/\n/node_modules/\n/.modlock/\n"
+	case wasm.Manifest_LANGUAGE_LUAU:
+		files["main.luau"] = quoted.Replace(luauMain)
+		files[".luaurc"] = luauConfig
+	case wasm.Manifest_LANGUAGE_PYTHON:
+		files["main.py"] = quoted.Replace(pythonMain)
+		files["pyrightconfig.json"] = pythonConfig
+	default:
+		return nil, errors.Errorf("modlock cannot create %s mods yet", language)
+	}
+	return files, nil
 }
 
 // goModule returns the module path of a new Go mod named slug. Go keeps

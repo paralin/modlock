@@ -1,6 +1,7 @@
 package project
 
 import (
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -107,5 +108,79 @@ func TestLanguageExtension(t *testing.T) {
 		if got := LanguageExtension(language); got != want {
 			t.Errorf("%s: %q, want %q", language, got, want)
 		}
+	}
+}
+
+// TestFilesModule checks that a Go starter uses mods/<slug> as its module path
+// and names the command after the slug.
+func TestFilesModule(t *testing.T) {
+	files, err := starterFiles(wasm.Manifest_LANGUAGE_GO, "net", "Net")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(files["go.mod"], "module mods/net\n") || !strings.HasPrefix(files["main.go"], "// Command net is") {
+		t.Errorf("go.mod:\n%s\nmain.go:\n%s", files["go.mod"], files["main.go"])
+	}
+}
+
+// TestFilesRefusesLanguage refuses a language with no starter.
+func TestFilesRefusesLanguage(t *testing.T) {
+	if files, err := starterFiles(wasm.Manifest_LANGUAGE_UNKNOWN, "duel", "Duel"); err == nil || files != nil {
+		t.Errorf("got %v, %v; want a refusal", files, err)
+	}
+}
+
+// TestScriptConfig checks that both script languages get valid JSON, and that
+// only a JavaScript mod has its JavaScript checked.
+func TestScriptConfig(t *testing.T) {
+	for language, checked := range map[wasm.Manifest_Language]bool{
+		wasm.Manifest_LANGUAGE_TYPESCRIPT: false,
+		wasm.Manifest_LANGUAGE_JAVASCRIPT: true,
+	} {
+		var config struct {
+			CompilerOptions struct{ AllowJs, CheckJs, Strict bool }
+		}
+		if err := json.Unmarshal([]byte(scriptConfigFor(language)), &config); err != nil {
+			t.Fatalf("%s: %v", language, err)
+		}
+		if options := config.CompilerOptions; options.AllowJs != checked || options.CheckJs != checked || !options.Strict {
+			t.Errorf("%s: %+v, want JavaScript checked: %v", language, options, checked)
+		}
+	}
+}
+
+// TestRefreshPythonConfig checks that a configuration an earlier version wrote
+// is replaced, with either line ending, and that an edited or missing one is
+// left alone.
+func TestRefreshPythonConfig(t *testing.T) {
+	// Replace each earlier default config, and keep edited or current ones.
+	for name, test := range map[string]struct{ before, after string }{
+		"first":        {pythonConfigsBefore[0], pythonConfig},
+		"second":       {pythonConfigsBefore[1], pythonConfig},
+		"windows":      {strings.ReplaceAll(pythonConfigsBefore[0], "\n", "\r\n"), pythonConfig},
+		"current":      {pythonConfig, pythonConfig},
+		"edited":       {pythonConfigsBefore[0] + "\n", pythonConfigsBefore[0] + "\n"},
+		"empty object": {"{}", "{}"},
+	} {
+		dir := t.TempDir()
+		file := filepath.Join(dir, "pyrightconfig.json")
+		if err := os.WriteFile(file, []byte(test.before), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := refreshPythonConfig(dir); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got, err := os.ReadFile(file); err != nil || string(got) != test.after {
+			t.Errorf("%s: got %v\n%s\nwant\n%s", name, err, got, test.after)
+		}
+	}
+
+	// A project without one keeps none.
+	dir := t.TempDir()
+	if err := refreshPythonConfig(dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "pyrightconfig.json")); !os.IsNotExist(err) {
+		t.Errorf("a missing configuration: got %v, want none written", err)
 	}
 }

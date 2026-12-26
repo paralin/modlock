@@ -157,10 +157,28 @@ func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, outp
 		return nil, nil, errors.Wrap(err, "write the scriptc entry")
 	}
 
-	// Compile a WASI reactor in the entry's directory. scriptc's cycle
-	// collector now and then crashes the compiler on a program the next run
-	// compiles, so a run that a signal ends is tried again, up to three runs.
+	// Compile a WASI reactor in the entry's directory and fit it to the mod boundary.
+	built, err := runScriptcBuild(ctx, compiler, runtimePack, dir, sources, output)
+	if err != nil {
+		return nil, nil, err
+	}
+	fitted, err := scriptc.Fit(built)
+	if err != nil {
+		return nil, nil, err
+	}
+	compiled, symbols := finishScriptc(ctx, fitted, output)
+	return compiled, symbols, nil
+}
+
+// scriptcAttempts is how many times a crashing compiler run is tried before giving up.
+const scriptcAttempts = 3
+
+// runScriptcBuild compiles the mirrored entry with scriptc, retrying runs that
+// end in a signal, and returns the built module bytes.
+func runScriptcBuild(ctx context.Context, compiler, runtimePack, dir string, sources *strings.Replacer, output io.Writer) ([]byte, error) {
+	// Retry up to scriptcAttempts when a signal ends the compiler.
 	var diagnostics bytes.Buffer
+	var err error
 	for attempt := 1; ; attempt++ {
 		diagnostics.Reset()
 		build := scriptc.Command(ctx, compiler, "build", "--lib", "--profile", "profile.json", "-o", Entry)
@@ -168,7 +186,7 @@ func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, outp
 		build.Env = append(os.Environ(), "SCRIPTC_TARGET=wasm32-wasi", "SCRIPTC_RUNTIME_PACK="+runtimePack)
 		build.Stderr = &diagnostics
 		err = build.Run()
-		if attempt == 3 || !crashed(ctx, err) {
+		if attempt == scriptcAttempts || !crashed(ctx, err) {
 			break
 		}
 		_, _ = fmt.Fprintf(output, "scriptc crashed (%v); compiling again\n", err)
@@ -180,21 +198,20 @@ func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, outp
 	_, _ = io.WriteString(output, named)
 	if err != nil {
 		if first := firstScriptcError(named); first != "" {
-			return nil, nil, errors.Errorf("scriptc cannot compile the mod: %s", first)
+			return nil, errors.Errorf("scriptc cannot compile the mod: %s", first)
 		}
-		return nil, nil, errors.Wrap(err, "scriptc cannot compile the mod")
+		return nil, errors.Wrap(err, "scriptc cannot compile the mod")
 	}
-
-	// Fit the reactor to the mod boundary.
 	built, err := os.ReadFile(filepath.Join(dir, Entry))
 	if err != nil {
-		return nil, nil, errors.Wrap(err, "read the scriptc build")
+		return nil, errors.Wrap(err, "read the scriptc build")
 	}
-	fitted, err := scriptc.Fit(built)
-	if err != nil {
-		return nil, nil, err
-	}
+	return built, nil
+}
 
+// finishScriptc optimizes fitted with wasm-opt when possible, extracts its
+// debug names into a symbol sidecar, and strips the name section.
+func finishScriptc(ctx context.Context, fitted []byte, output io.Writer) ([]byte, []byte) {
 	// Optimize the module, keeping the fitted one if wasm-opt cannot run.
 	final, err := toolchain.Optimize(ctx, fitted)
 	if err != nil {
@@ -206,13 +223,13 @@ func (p *Project) compileScriptc(ctx context.Context, library, tsgo string, outp
 	// section from the shipped module.
 	names, stripped, err := scriptc.ExtractNames(final)
 	if err != nil {
-		return final, nil, nil
+		return final, nil
 	}
 	var symbols []byte
 	if len(names) > 0 {
 		symbols, _ = json.Marshal(names)
 	}
-	return stripped, symbols, nil
+	return stripped, symbols
 }
 
 // writeScriptcEntry writes the build's entry, its profile and its

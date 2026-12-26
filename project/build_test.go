@@ -10,6 +10,7 @@ import (
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/paralin/modlock/src/wasm/scores"
 	"github.com/paralin/modlock/src/wasm/settings"
+	"github.com/pkg/errors"
 )
 
 // TestBuildRefuses fails a build on each declaration a check refuses and on a
@@ -39,6 +40,15 @@ func TestBuildRefuses(t *testing.T) {
 		if data, err := os.ReadFile(filepath.Join(p.Output(), ScriptEntry)); err != nil || string(data) != "previous" {
 			t.Errorf("%s: the previous build is %q, %v", name, data, err)
 		}
+	}
+}
+
+// TestCheckError reports the failure it wraps and unwraps to it.
+func TestCheckError(t *testing.T) {
+	cause := errors.New("the mod has type errors")
+	err := error(&CheckError{Err: errors.Wrap(cause, "duel")})
+	if err.Error() != "duel: the mod has type errors" || !errors.Is(err, cause) {
+		t.Errorf("got %q, want the failure it wraps", err)
 	}
 }
 

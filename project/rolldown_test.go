@@ -127,6 +127,93 @@ func TestBundleRolldownError(t *testing.T) {
 	}
 }
 
+// TestBundleOneLibrary checks that a release bundle holds one copy of the
+// library, whichever part of it a project maps to source and whichever file
+// imports it first, or fails at the import that would add a second copy. The
+// library keeps the mod's handlers, so with two copies the host would call only
+// the handlers in one of them.
+func TestBundleOneLibrary(t *testing.T) {
+	// Resolve the library and its TypeScript source.
+	if testing.Short() {
+		t.Skip("downloads Node and Rolldown")
+	}
+	ctx := context.Background()
+	library, err := js.Library(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := filepath.Abs("../js/src")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source = filepath.ToSlash(source)
+
+	// Each mod shows an interface and handles chat, and imports a package and a
+	// style sheet that each import modlock before the mod does.
+	const mod = "import 'greeter'\nimport './content/styles/board.css'\nimport { onChat } from 'modlock'\n" +
+		"import { arena } from 'modlock/console'\nonChat(() => console.log(arena, <panel />))\n"
+	for name, c := range map[string]struct {
+		paths   string
+		refused string
+	}{
+		"built library":         {``, ""},
+		"no JSX runtime":        {`"modlock": ["` + source + `/index.ts"], "modlock/*": ["` + source + `/*"]`, ""},
+		"nothing under modlock": {`"modlock": ["` + source + `/index.ts"]`, ""},
+		"one path left out": {
+			`"modlock": ["` + source + `/index.ts"], "modlock/quickjs": ["` + source + `/quickjs.ts"]`,
+			"modlock/console",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// Write the mod, with a built modlock among its packages.
+			dir, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			for file, text := range map[string]string{
+				"main.tsx":                         mod,
+				"content/styles/board.css":         "",
+				"tsconfig.json":                    `{"compilerOptions": {"module": "esnext", "moduleResolution": "bundler", "paths": {` + c.paths + `}}}`,
+				"node_modules/greeter/package.json": `{"name": "greeter", "main": "index.js"}`,
+				"node_modules/greeter/index.js":     "import { onStart } from 'modlock'\nonStart(() => console.log('hello'))\n",
+				"node_modules/modlock/package.json": `{"name": "modlock"}`,
+				"node_modules/modlock/index.js":     "export const onStart = () => {}\n",
+				"node_modules/modlock/console.js":   "export const arena = {}\n",
+			} {
+				path := filepath.Join(dir, filepath.FromSlash(file))
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			// A path that leads out of the source fails the build by name.
+			p := &Project{Dir: dir, Manifest: &wasm.Manifest{}}
+			script, _, err := p.bundleRolldown(ctx, library, "main.tsx", io.Discard)
+			if c.refused != "" {
+				var check *CheckError
+				if !errors.As(err, &check) || len(check.Diagnostics) == 0 || !strings.Contains(check.Diagnostics[0].Message, c.refused) {
+					t.Fatalf("got %v, want a problem that names %s", err, c.refused)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// Each copy of the library calls the host's bridge in one place.
+			if copies := strings.Count(string(script), ".hostCall("); copies != 1 {
+				t.Fatalf("the bundle holds %d copies of the library, want 1", copies)
+			}
+			if !strings.Contains(string(script), "hello") {
+				t.Fatal("the bundle lost the package's handler")
+			}
+		})
+	}
+}
+
 // locateGreeting checks that the dev build's source map leads the bundle's
 // greeting back to its line in main.
 func locateGreeting(t *testing.T, p *Project, main, script string) {
