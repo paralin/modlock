@@ -153,22 +153,37 @@ func (g *GameMaterials) load(name string) (*Material, error) {
 		m.Albedo[c] = min(color[c]*linear(tint[c])*levels[2], 0.9)
 	}
 
-	// Add its glow.
-	glow, tinted := float32(0), vec3{1, 1, 1}
-	if p.numbers["F_SELF_ILLUM"] != 0 {
-		glow, tinted = p.number("g_flSelfIllumScale", 1), p.vector("g_vSelfIllumTint")
-		if mask, ok := g.average(p, "g_tSelfIllumMask"); ok {
-			glow *= mask[0]
-		}
-	} else if scale, ok := p.numbers["g_fLayerSelfIllumScale1"]; ok {
-		if packed, ok := g.average(p, "g_tPacked"); ok {
-			glow, tinted = scale*packed[0], p.vector("g_vLayerSelfIllumTint")
-		}
-	}
+	// Add its glow. Self-illumination tints are already stored in linear space,
+	// and albedoFactor blends between pure tint and tint multiplied by albedo.
+	glow, tinted, albedoFactor := g.glow(p)
 	for c := range color {
-		m.Emission[c] = glow * linear(tinted[c]) * m.Albedo[c]
+		base := tinted[c] * (1 - albedoFactor + albedoFactor*m.Albedo[c])
+		m.Emission[c] = glow * base
 	}
 	return m, nil
+}
+
+// glow returns how strongly a material glows, averaged over its mask, the
+// linear glow tint, and how much the surface albedo multiplies the glow.
+func (g *GameMaterials) glow(p *parameters) (strength float32, tint vec3, albedoFactor float32) {
+	// A layered material keeps its mask with other data.
+	if p.numbers["F_SELF_ILLUM"] == 0 {
+		scale, ok := p.numbers["g_fLayerSelfIllumScale1"]
+		if !ok || scale == 0 {
+			return 0, vec3{}, 1
+		}
+		packed, ok := g.average(p, "g_tPacked")
+		if !ok {
+			return 0, vec3{}, 1
+		}
+		return scale * packed[0], p.vector("g_vLayerSelfIllumTint"), 1
+	}
+
+	strength = p.number("g_flSelfIllumScale", 1)
+	if mask, ok := g.average(p, "g_tSelfIllumMask"); ok {
+		strength *= mask[0]
+	}
+	return strength, p.vector("g_vSelfIllumTint"), p.number("g_flSelfIllumAlbedoFactor", 1)
 }
 
 // average returns the mean linear color of the texture a setting names, by

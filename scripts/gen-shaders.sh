@@ -4,5 +4,9 @@
 set -e
 cd "$(dirname "$0")/../internal/lightbake/shaders"
 for source in *.comp; do
-  glslc --target-env=vulkan1.2 -O "$source" -o "${source%.comp}.spv"
+  name="${source%.comp}"
+  glslc --target-env=vulkan1.2 -O "$source" -o "$name.spv"
+  if [ "$name" != "settle" ]; then
+    glslc --target-env=vulkan1.2 -O -DUSE_BVH "$source" -o "${name}_bvh.spv"
+  fi
 done

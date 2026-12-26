@@ -15,14 +15,22 @@ import (
 var (
 	//go:embed shaders/direct.spv
 	directCode []byte
+	//go:embed shaders/direct_bvh.spv
+	directBVHCode []byte
 	//go:embed shaders/gather.spv
 	gatherCode []byte
+	//go:embed shaders/gather_bvh.spv
+	gatherBVHCode []byte
 	//go:embed shaders/settle.spv
 	settleCode []byte
 	//go:embed shaders/probe.spv
 	probeCode []byte
+	//go:embed shaders/probe_bvh.spv
+	probeBVHCode []byte
 	//go:embed shaders/view.spv
 	viewCode []byte
+	//go:embed shaders/view_bvh.spv
+	viewBVHCode []byte
 )
 
 // job is the shaders' Job.
@@ -32,6 +40,8 @@ type job struct {
 	scene, triangles, texels, atlas, lights, glows, cells, cellLights uint64
 	// direct through probes are the addresses of what they write.
 	direct, indirect, scratch, radiosity, probes uint64
+	// bvhNodes and bvhTriangles hold the BVH2 when tracing without hardware ray queries.
+	bvhNodes, bvhTriangles uint64
 
 	// gridOrigin, gridCell and gridSize place the grid of lights in the world.
 	gridOrigin vec3
@@ -68,9 +78,13 @@ type Baker struct {
 
 // NewBaker sends a scene to the GPU, writing each step's time to log.
 func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error) {
-	// Build the shaders.
+	// Build the shaders for the device's tracing path.
 	b := &Baker{scene: scene, device: device, log: log, shaders: map[string]*vulkan.Shader{}}
-	for name, code := range map[string][]byte{"direct": directCode, "gather": gatherCode, "settle": settleCode, "probe": probeCode, "view": viewCode} {
+	sources := map[string][]byte{"direct": directCode, "gather": gatherCode, "settle": settleCode, "probe": probeCode, "view": viewCode}
+	if !device.RayQuery {
+		sources = map[string][]byte{"direct": directBVHCode, "gather": gatherBVHCode, "settle": settleCode, "probe": probeBVHCode, "view": viewBVHCode}
+	}
+	for name, code := range sources {
 		shader, err := device.Shader(code)
 		if err != nil {
 			return nil, errors.Wrap(err, name)
@@ -84,25 +98,35 @@ func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error
 	lights := scene.lightGrid()
 	b.step("charted", began, "%d samples, %d triangles, %d lights", len(b.texels), len(scene.triangles), len(scene.lights))
 
-	// Build the acceleration structure.
+	// Build the acceleration structure or compute BVH.
 	began = time.Now()
-	positions := make([][3]vec3, len(scene.triangles))
-	for i := range positions {
-		positions[i] = scene.triangles[i].Position
+	j := &b.job
+	if device.RayQuery {
+		positions := make([][3]vec3, len(scene.triangles))
+		for i := range positions {
+			positions[i] = scene.triangles[i].Position
+		}
+		soup, err := vulkan.Send(device, positions)
+		if err != nil {
+			return nil, err
+		}
+		traced, err := device.Scene(soup, len(positions))
+		if err != nil {
+			return nil, err
+		}
+		soup.Free()
+		j.scene = traced.Address
+	} else {
+		nodes, tris := buildBVH(scene.triangles)
+		if err := stderrors.Join(
+			send(device, &j.bvhNodes, nodes),
+			send(device, &j.bvhTriangles, tris),
+		); err != nil {
+			return nil, err
+		}
 	}
-	soup, err := vulkan.Send(device, positions)
-	if err != nil {
-		return nil, err
-	}
-	traced, err := device.Scene(soup, len(positions))
-	if err != nil {
-		return nil, err
-	}
-	soup.Free()
 
 	// Send everything else.
-	j := &b.job
-	j.scene = traced.Address
 	j.gridOrigin, j.gridCell, j.gridSize = lights.origin, lights.cell, lights.size
 	j.lightCount, j.width, j.sky = uint32(len(scene.lights)), uint32(scene.size), scene.sky
 	j.ground, j.bias = scale(scene.sky, 0.2), 0.25
@@ -120,6 +144,7 @@ func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error
 
 	// Make room for the light itself.
 	const sumSize, colorSize = 24, 4
+	var err error
 	var scratch, radiosity *vulkan.Buffer // the shaders alone use these
 	for _, one := range []struct {
 		buffer  **vulkan.Buffer
@@ -135,7 +160,11 @@ func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error
 			return nil, err
 		}
 	}
-	b.step("loaded", began, "%s", device.Name)
+	mode := "ray query"
+	if !device.RayQuery {
+		mode = "compute BVH"
+	}
+	b.step("loaded", began, "%s (%s)", device.Name, mode)
 	return b, b.sendJob()
 }
 

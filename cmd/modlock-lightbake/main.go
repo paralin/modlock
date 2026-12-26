@@ -34,12 +34,14 @@ func run() error {
 	flags := flag.NewFlagSet("modlock-lightbake", flag.ContinueOnError)
 	script := flags.String("script", "", "the lighting script to run")
 	draft := flags.Bool("draft", false, "bake a quick look instead of the final light")
+	bvh := flags.Bool("bvh", false, "trace rays with the compute BVH instead of hardware ray queries")
 	gpu := flags.String("gpu", "", "use the GPU whose name contains this")
 	table := flags.String("materials", "", "a JSON file of each material's color and glow, instead of the game's materials")
 	lights := flags.String("lights", "", "a JSON file of lights to add to the map's own, and of where its reflections are drawn from")
 	poses := flags.String("poses", "", "draw the lit map from this file's cameras instead of writing its light")
 	out := flags.String("out", ".", "the directory to draw to")
 	exposure := flags.Float64("exposure", 1, "the cameras' exposure")
+
 	if err := flags.Parse(append(strings.Fields(os.Getenv(variable)), known(flags, os.Args[1:])...)); err != nil {
 		return err
 	}
@@ -73,7 +75,7 @@ func run() error {
 	}
 
 	// Light it.
-	device, err := vulkan.Open(*gpu)
+	device, err := vulkan.OpenMode(*gpu, *bvh)
 	if err != nil {
 		return err
 	}

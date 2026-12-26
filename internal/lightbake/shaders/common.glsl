@@ -1,6 +1,8 @@
 // What every lighting shader shares: the buffers, reached by address, the
 // random sequence, and the light a ray finds where it lands.
+#ifndef USE_BVH
 #extension GL_EXT_ray_query : require
+#endif
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_scalar_block_layout : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
@@ -52,11 +54,31 @@ struct Glow {
   float area;
 };
 
+// BVHNode is one node of the binary BVH used when hardware ray queries are not
+// available. When count > 0 it is a leaf covering count triangles at first;
+// otherwise first is the left child and first + 1 is the right child.
+struct BVHNode {
+  vec3 bmin;
+  uint first;
+  vec3 bmax;
+  uint count;
+};
+
+// BVHTri is one triangle laid out for Möller-Trumbore intersection.
+struct BVHTri {
+  vec3 v0;
+  vec3 e1;
+  vec3 e2;
+  uint index;
+};
+
 layout(buffer_reference, scalar) readonly buffer Positions { vec3 at[]; };
 layout(buffer_reference, scalar) readonly buffer Triangles { Triangle at[]; };
 layout(buffer_reference, scalar) readonly buffer Texels { Texel at[]; };
 layout(buffer_reference, scalar) readonly buffer Lights { Light at[]; };
 layout(buffer_reference, scalar) readonly buffer Glows { Glow at[]; };
+layout(buffer_reference, scalar) readonly buffer BVHNodes { BVHNode at[]; };
+layout(buffer_reference, scalar) readonly buffer BVHTriangles { BVHTri at[]; };
 layout(buffer_reference, scalar) buffer Words { uint at[]; };
 layout(buffer_reference, scalar) buffer Pairs { uvec2 at[]; };
 layout(buffer_reference, scalar) buffer Floats { float at[]; };
@@ -76,6 +98,8 @@ layout(buffer_reference, scalar) buffer Job {
   Pairs scratch;
   Words radiosity;    // the light each texel sends out, shared exponent RGB
   Floats probes;
+  BVHNodes bvhNodes;
+  BVHTriangles bvhTriangles;
   vec3 gridOrigin;
   float gridCell;
   uvec3 gridSize;
@@ -194,6 +218,157 @@ Surface surface(Job job, Texel texel, vec2 jitter) {
   return s;
 }
 
+// Found is what a gathering ray brings back.
+struct Found {
+  vec3 light;
+  float distance;  // negative when the ray met a surface's back
+};
+
+#ifdef USE_BVH
+// bvhInvDir returns the safe component-wise reciprocal of a ray direction.
+vec3 bvhInvDir(vec3 d) {
+  return 1.0 / mix(d, vec3(1e-12), lessThan(abs(d), vec3(1e-12)));
+}
+
+// bvhHitBox returns the entry distance if the ray meets the box in [tMin, tMax],
+// or 1e30 on a miss.
+float bvhHitBox(vec3 orig, vec3 invDir, float tMin, float tMax, vec3 bmin, vec3 bmax) {
+  vec3 t0 = (bmin - orig) * invDir;
+  vec3 t1 = (bmax - orig) * invDir;
+  vec3 near = min(t0, t1);
+  vec3 far = max(t0, t1);
+  float enter = max(max(near.x, near.y), max(near.z, tMin));
+  float leave = min(min(far.x, far.y), min(far.z, tMax));
+  return enter <= leave ? enter : 1e30;
+}
+
+// bvhHitTri tests one triangle with Möller-Trumbore. det > 0 is a front face.
+bool bvhHitTri(vec3 orig, vec3 dir, float tMin, float tMax, BVHTri t, bool cullBack,
+               out float hitT, out vec2 bary, out bool front) {
+  vec3 pvec = cross(dir, t.e2);
+  float det = dot(t.e1, pvec);
+  if (cullBack) {
+    if (det <= 1e-8) return false;
+  } else {
+    if (abs(det) <= 1e-8) return false;
+  }
+  float invDet = 1.0 / det;
+  vec3 tvec = orig - t.v0;
+  float u = dot(tvec, pvec) * invDet;
+  if (u < 0.0 || u > 1.0) return false;
+  vec3 qvec = cross(tvec, t.e1);
+  float v = dot(dir, qvec) * invDet;
+  if (v < 0.0 || u + v > 1.0) return false;
+  float d = dot(t.e2, qvec) * invDet;
+  if (d < tMin || d > tMax) return false;
+  hitT = d;
+  bary = vec2(u, v);
+  front = det > 0.0;
+  return true;
+}
+
+// blocked reports whether anything stands between a point and reach along a
+// direction.
+bool blocked(Job job, vec3 from, vec3 toward, float reach) {
+  vec3 invDir = bvhInvDir(toward);
+  uint stack[64];
+  int sp = 0;
+  BVHNode root = job.bvhNodes.at[0];
+  if (bvhHitBox(from, invDir, 0.0, reach, root.bmin, root.bmax) >= 1e30) return false;
+  stack[sp++] = 0u;
+  while (sp > 0) {
+    BVHNode node = job.bvhNodes.at[stack[--sp]];
+    if (node.count > 0u) {
+      for (uint k = 0u; k < node.count; k++) {
+        float hitT; vec2 bary; bool front;
+        if (bvhHitTri(from, toward, 0.0, reach, job.bvhTriangles.at[node.first + k], false, hitT, bary, front))
+          return true;
+      }
+    } else {
+      BVHNode left = job.bvhNodes.at[node.first];
+      BVHNode right = job.bvhNodes.at[node.first + 1u];
+      float tl = bvhHitBox(from, invDir, 0.0, reach, left.bmin, left.bmax);
+      float tr = bvhHitBox(from, invDir, 0.0, reach, right.bmin, right.bmax);
+      if (tl < tr) {
+        if (tr < 1e30) stack[sp++] = node.first + 1u;
+        if (tl < 1e30) stack[sp++] = node.first;
+      } else {
+        if (tl < 1e30) stack[sp++] = node.first;
+        if (tr < 1e30) stack[sp++] = node.first + 1u;
+      }
+    }
+  }
+  return false;
+}
+
+// traceClosest finds the nearest hit in [tMin, tMax].
+bool traceClosest(Job job, vec3 from, vec3 toward, float tMin, float tMax, bool cullBack,
+                  out uint prim, out vec2 bary, out float dist, out bool front) {
+  vec3 invDir = bvhInvDir(toward);
+  uint stack[64];
+  int sp = 0;
+  bool hit = false;
+  dist = tMax;
+  prim = 0u;
+  bary = vec2(0.0);
+  front = true;
+  BVHNode root = job.bvhNodes.at[0];
+  if (bvhHitBox(from, invDir, tMin, dist, root.bmin, root.bmax) >= 1e30) return false;
+  stack[sp++] = 0u;
+  while (sp > 0) {
+    BVHNode node = job.bvhNodes.at[stack[--sp]];
+    if (node.count > 0u) {
+      for (uint k = 0u; k < node.count; k++) {
+        BVHTri tri = job.bvhTriangles.at[node.first + k];
+        float hitT; vec2 b; bool f;
+        if (bvhHitTri(from, toward, tMin, dist, tri, cullBack, hitT, b, f)) {
+          hit = true;
+          dist = hitT;
+          prim = tri.index;
+          bary = b;
+          front = f;
+        }
+      }
+    } else {
+      BVHNode left = job.bvhNodes.at[node.first];
+      BVHNode right = job.bvhNodes.at[node.first + 1u];
+      float tl = bvhHitBox(from, invDir, tMin, dist, left.bmin, left.bmax);
+      float tr = bvhHitBox(from, invDir, tMin, dist, right.bmin, right.bmax);
+      if (tl < tr) {
+        if (tr < 1e30) stack[sp++] = node.first + 1u;
+        if (tl < 1e30) stack[sp++] = node.first;
+      } else {
+        if (tl < 1e30) stack[sp++] = node.first;
+        if (tr < 1e30) stack[sp++] = node.first + 1u;
+      }
+    }
+  }
+  return hit;
+}
+
+// find follows a ray to the light its first surface sends back, or the sky.
+Found find(Job job, vec3 from, vec3 toward) {
+  uint index; vec2 b; float d; bool front;
+  if (!traceClosest(job, from, toward, 0.0, 1e6, false, index, b, d, front))
+    return Found(mix(job.ground, job.sky, smoothstep(-0.05, 0.05, toward.z)), 1e6);
+  if (!front) return Found(vec3(0.0), -d);
+
+  // Read the light the surface sends out where the ray met it.
+  Triangle t = job.triangles.at[index];
+  uint texel = t.texel;
+  if (texel == NONE) {
+    uvec2 p = uvec2(t.uv[0] * (1.0 - b.x - b.y) + t.uv[1] * b.x + t.uv[2] * b.y);
+    texel = job.atlas.at[p.y * job.width + p.x];
+  }
+  return Found(texel == NONE ? vec3(0.0) : unpackShared(job.radiosity.at[texel]), d);
+}
+
+// traceView finds the nearest front-facing surface from a camera ray.
+bool traceView(Job job, vec3 from, vec3 toward, out uint prim, out vec2 bary) {
+  float d; bool front;
+  return traceClosest(job, from, toward, 1.0, 1e6, true, prim, bary, d, front);
+}
+#else
 // blocked reports whether anything stands between a point and reach along a
 // direction.
 bool blocked(Job job, vec3 from, vec3 toward, float reach) {
@@ -203,12 +378,6 @@ bool blocked(Job job, vec3 from, vec3 toward, float reach) {
   while (rayQueryProceedEXT(ray)) {}
   return rayQueryGetIntersectionTypeEXT(ray, true) != gl_RayQueryCommittedIntersectionNoneEXT;
 }
-
-// Found is what a gathering ray brings back.
-struct Found {
-  vec3 light;
-  float distance;  // negative when the ray met a surface's back
-};
 
 // find follows a ray to the light its first surface sends back, or the sky.
 Found find(Job job, vec3 from, vec3 toward) {
@@ -232,6 +401,20 @@ Found find(Job job, vec3 from, vec3 toward) {
   }
   return Found(texel == NONE ? vec3(0.0) : unpackShared(job.radiosity.at[texel]), d);
 }
+
+// traceView finds the nearest front-facing surface from a camera ray.
+bool traceView(Job job, vec3 from, vec3 toward, out uint prim, out vec2 bary) {
+  rayQueryEXT ray;
+  rayQueryInitializeEXT(ray, accelerationStructureEXT(job.scene),
+    gl_RayFlagsOpaqueEXT | gl_RayFlagsCullBackFacingTrianglesEXT, 0xff, from, 1.0, toward, 1e6);
+  while (rayQueryProceedEXT(ray)) {}
+  if (rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT)
+    return false;
+  prim = rayQueryGetIntersectionPrimitiveIndexEXT(ray, true);
+  bary = rayQueryGetIntersectionBarycentricsEXT(ray, true);
+  return true;
+}
+#endif
 
 // Shine is the light one point of a light sends to a place, before anything
 // in the way.
