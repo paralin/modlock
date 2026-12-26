@@ -28,7 +28,8 @@ modlock.Buttons = {
 	crouch = 2 ^ 2,
 	-- dash is the dash key, Shift by default (IN_INNATE_1).
 	dash = 2 ^ 44,
-	-- use is the interact key.
+	-- use is the engine's +use button, which no action in the key settings
+	-- sends. The client answers the interact key, E by default, itself.
 	use = 2 ^ 5,
 	-- altFire is the zoom and alternate fire button, right mouse by default.
 	altFire = 2 ^ 11,

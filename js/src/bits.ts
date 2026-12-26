@@ -14,7 +14,10 @@ export const Buttons = {
   crouch: 1n << 2n,
   /** dash is the dash key, Shift by default (IN_INNATE_1). */
   dash: 1n << 44n,
-  /** use is the interact key. */
+  /**
+   * use is the engine's +use button, which no action in the key settings sends.
+   * The client answers the interact key, E by default, itself.
+   */
   use: 1n << 5n,
   /** altFire is the zoom and alternate fire button, right mouse by default. */
   altFire: 1n << 11n,

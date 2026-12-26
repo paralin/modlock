@@ -16,7 +16,7 @@
       "kind": "KIND_CHOICE",
       "choices": [
         { "value": "reload", "label": "Reload" },
-        { "value": "use", "label": "Use" },
+        { "value": "item4", "label": "Item 4" },
         { "value": "off", "label": "Off" }
       ]
     }

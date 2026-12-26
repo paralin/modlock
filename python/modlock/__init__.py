@@ -7773,7 +7773,8 @@ class Buttons(enum.IntFlag):
     CROUCH = 1 << 2
     # DASH is the dash key, Shift by default (IN_INNATE_1).
     DASH = 1 << 44
-    # USE is the interact key.
+    # USE is the engine's +use button, which no action in the key settings
+    # sends. The client answers the interact key, E by default, itself.
     USE = 1 << 5
     # ALT_FIRE is the zoom and alternate fire button, right mouse by default.
     ALT_FIRE = 1 << 11

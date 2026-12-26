@@ -14,7 +14,7 @@ local flare = {}
 -- keys maps each choice of the flare setting to its button.
 local keys: { [string]: number } = {
 	reload = modlock.Buttons.reload,
-	use = modlock.Buttons.use,
+	item4 = modlock.Buttons.item4,
 }
 
 -- reach is how far a flare can land, and lifetime is how many seconds it
