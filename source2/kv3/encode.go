@@ -21,6 +21,11 @@ type Member struct {
 	Value any
 }
 
+// Resource is the path of another compiled resource, such as a material's
+// "materials/a.vmat". Encode marks it as the resource compiler does, and
+// Decode returns it as a string.
+type Resource string
+
 // The generic KeyValues3 format GUID 7412167c-06e9-4698-aff2-e63eb59037e7,
 // in the byte order the header stores it.
 var genericFormat = [16]byte{
@@ -33,9 +38,9 @@ const frameSize = 16384
 
 // Encode writes value as binary KeyValues3 version 5 with LZ4 compression,
 // the form the resource compiler writes. It takes nil, bool, every integer
-// type, float32, float64, string, []any, Object and map[string]any. An
-// integer is written in the narrowest of int32, uint32, int64 and uint64 that
-// holds it.
+// type, float32, float64, string, Resource, []any, Object and map[string]any.
+// An integer is written in the narrowest of int32, uint32, int64 and uint64
+// that holds it.
 func Encode(value any) ([]byte, error) {
 	// Walk the value into the typed lanes.
 	e := &encoder{strings: make(map[string]int32)}
@@ -147,6 +152,10 @@ func (e *encoder) walk(value any, depth int) error {
 	case string:
 		e.types = append(e.types, kindString)
 		e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(e.text(v)))
+	case Resource:
+		// The flag follows the type it marks.
+		e.types = append(e.types, kindString|kindFlagged, flagResource)
+		e.bytes4 = binary.LittleEndian.AppendUint32(e.bytes4, uint32(e.text(string(v))))
 	case int:
 		e.integer(int64(v))
 	case int8:
