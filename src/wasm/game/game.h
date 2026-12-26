@@ -344,13 +344,8 @@ class GameServices {
   // the games block for the player, which the commands then withhold.
   uint64_t Observed(int32_t slot, uint64_t pressed, uint64_t released);
 
-  // Record queues a player's button changes for every game, once: a change
-  // the other path (the input hook or the commands) recorded in the last two
-  // ticks is dropped, since both see the same press.
+  // Record queues a player's button changes for every game.
   void Record(int32_t slot, uint64_t pressed, uint64_t released);
-
-  // Tick is the server's simulation tick, or nothing when it cannot be read.
-  std::optional<int32_t> Tick();
 
   // Withhold keeps from one player every object a mod hid from them and
   // every entity a mod shows only to others.
@@ -444,18 +439,9 @@ class GameServices {
   Sources<PurchaseSource> purchase_sources_;
   std::optional<gameinterop::AbilityInputHook> input_;
   bool input_wanted_ = false;
-  // held_ is each player's held buttons before blocking, for blocked edges.
+  // held_ is each player's held buttons before blocking, from which the input
+  // hook takes the changes when the players' commands cannot be read.
   std::array<uint64_t, gameinterop::kMaxPlayerSlots> held_{};
-
-  // recorded_ is each player's changes recorded since a tick, so the input
-  // hook and the commands record a press once between them (Record).
-  struct Recorded {
-    int32_t tick = 0;
-    uint64_t pressed = 0;
-    uint64_t released = 0;
-  };
-
-  std::array<Recorded, gameinterop::kMaxPlayerSlots> recorded_{};
   std::optional<gameinterop::ProjectileImpactHook> impacts_;
   // voice_ drops the voice lines mods silence, installed the first time one
   // does; voice_concepts_ caches each concept name's value.
