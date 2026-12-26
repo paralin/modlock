@@ -1,5 +1,3 @@
-#include <algorithm>
-#include <cctype>
 #include <cstdint>
 #include <deque>
 #include <expected>
@@ -16,6 +14,7 @@
 #include "wasm/fields/entity_fields.h"
 #include "wasm/game/game.h"
 #include "wasm/game/game_internal.h"
+#include "wasm/lowercase.h"
 #include "wasm/text_values.h"
 #include "wasm/world/world.h"
 
@@ -25,15 +24,6 @@ namespace {
 
 // kNotLive refuses a move of an entity that is gone.
 constexpr char kNotLive[] = "no live entity has that handle";
-
-// EqualsInput reports whether name is input in any case, as Source matches
-// input names.
-bool EqualsInput(std::string_view name, std::string_view input) {
-  return std::ranges::equal(name, input, [](char a, char b) {
-    return std::tolower(static_cast<unsigned char>(a)) ==
-           std::tolower(static_cast<unsigned char>(b));
-  });
-}
 
 // Value converts an entity value to the world's form, or nothing when it has
 // none. The result borrows value's text.
@@ -194,7 +184,7 @@ std::expected<entities::AliveResponse, std::string> World::FireInput(
     activator = request.activator();
   }
 
-  if (EqualsInput(request.input(), kSetScale)) {
+  if (EqualIgnoringCase(request.input(), kSetScale)) {
     RecordScale(request.entity());
   }
   return Alive(

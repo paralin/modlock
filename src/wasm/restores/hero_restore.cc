@@ -5,6 +5,8 @@
 #include <format>
 #include <utility>
 
+#include "gameinterop/finite.h"
+
 namespace modlock::wasm {
 namespace {
 
@@ -50,10 +52,6 @@ bool Aimed(const HeroRestore::Sample& sample, const std::array<float, 3>& angles
   return true;
 }
 
-bool Finite(const std::array<float, 3>& values) {
-  return std::ranges::all_of(values, [](float value) { return std::isfinite(value); });
-}
-
 }  // namespace
 
 std::expected<HeroRestore, std::string> HeroRestore::Create(const Sample& pawn,
@@ -66,7 +64,7 @@ std::expected<HeroRestore, std::string> HeroRestore::Create(const Sample& pawn,
   if (pawn.health <= 0) {
     return std::unexpected("the player has no live hero");
   }
-  if (!Finite(target.position) || !Finite(target.angles)) {
+  if (!gameinterop::AllFinite(target.position) || !gameinterop::AllFinite(target.angles)) {
     return std::unexpected("the target's position and angles must be finite");
   }
   if (!target.fresh && (target.health <= 0 || target.max_health <= 0)) {

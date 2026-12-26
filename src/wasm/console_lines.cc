@@ -6,6 +6,7 @@
 
 #include "modlock/wasm_console_lines.h"
 #include "wasm/entity_rules.h"
+#include "wasm/lowercase.h"
 
 namespace modlock::wasm {
 namespace {
@@ -172,14 +173,6 @@ std::string_view Describe(Family family) {
 constexpr std::string_view kBreaks = "{}()':";
 constexpr std::string_view kSpace = " \t";
 
-// Lower returns text in lower case; console names ignore case.
-std::string Lower(std::string_view text) {
-  std::string lower(text);
-  std::ranges::transform(lower, lower.begin(),
-                         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-  return lower;
-}
-
 // Trim removes surrounding spaces and tabs.
 std::string_view Trim(std::string_view text) {
   const auto first = text.find_first_not_of(kSpace);
@@ -217,7 +210,7 @@ bool BareName(std::string_view name) {
 // string when there is none.
 std::string FirstName(std::string_view arguments) {
   arguments = Trim(arguments);
-  return arguments.empty() ? std::string() : Lower(Command(arguments).name);
+  return arguments.empty() ? std::string() : Lowercase(Command(arguments).name);
 }
 
 // RefuseName returns why a mod may not run or set the command or variable
@@ -252,7 +245,7 @@ std::string RefuseConsoleLine(std::string_view line) {
     }
   }
   for (const auto& command : SplitConsoleLine(line)) {
-    const auto name = Lower(command.name);
+    const auto name = Lowercase(command.name);
     if (name == "tv_record" && !BareName(command.arguments)) {
       return "tv_record takes a bare file name of letters, digits, - and _";
     }

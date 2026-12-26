@@ -10,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+#include "wasm/lowercase.h"
+
 namespace modlock::wasm {
 
 namespace {
@@ -244,9 +246,7 @@ std::string NormalizeLocale(std::string_view raw) {
     return {};
   }
 
-  std::string lower(raw.size(), '\0');
-  std::ranges::transform(raw, lower.begin(),
-                         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  const auto lower = Lowercase(raw);
   for (const auto& [steam, tag] : kSteamLanguageTags) {
     if (lower == steam) {
       return std::string(tag);
@@ -264,13 +264,11 @@ std::string NormalizeLocale(std::string_view raw) {
   if (parts.empty() || parts.size() > 3) {
     return {};
   }
-  std::ranges::transform(parts[0], parts[0].begin(),
-                         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+  parts[0] = Lowercase(parts[0]);
   for (size_t i = 1; i < parts.size(); ++i) {
     auto& sub = parts[i];
     if (sub.size() == 4) {
-      std::ranges::transform(sub, sub.begin(),
-                             [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+      sub = Lowercase(sub);
       sub[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(sub[0])));
     } else if (sub.size() == 2) {
       std::ranges::transform(sub, sub.begin(), [](unsigned char c) {

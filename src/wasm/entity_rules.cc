@@ -4,7 +4,8 @@
 
 #include <algorithm>
 #include <array>
-#include <cctype>
+
+#include "wasm/lowercase.h"
 
 namespace modlock::wasm {
 namespace {
@@ -50,18 +51,13 @@ constexpr auto kInputs = std::to_array<std::string_view>({
     "callglobalscriptfunction",
 });
 
-// Lower returns text in lower case; Source matches these names in any case.
-std::string Lower(std::string_view text) {
-  std::string lower(text);
-  std::ranges::transform(lower, lower.begin(),
-                         [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-  return lower;
-}
-
 }  // namespace
 
+// Source matches classes, keys, fields and inputs in any case, so each rule
+// below compares the lowercase name.
+
 std::string RefuseEntityClass(std::string_view designer_name) {
-  const auto name = Lower(designer_name);
+  const auto name = Lowercase(designer_name);
   if (std::ranges::contains(kClasses, name)) {
     return name +
            " runs console lines or loads entities past a mod's checks, which a mod may not use";
@@ -70,7 +66,7 @@ std::string RefuseEntityClass(std::string_view designer_name) {
 }
 
 std::string RefuseKeyValue(std::string_view key) {
-  const auto name = Lower(key);
+  const auto name = Lowercase(key);
   if (std::ranges::contains(kKeys, name) || name.ends_with(kScriptSuffix)) {
     return "key value " + name + " names a console line or a script, which a mod may not set";
   }
@@ -78,7 +74,7 @@ std::string RefuseKeyValue(std::string_view key) {
 }
 
 std::string RefuseField(std::string_view field) {
-  const auto name = Lower(field);
+  const auto name = Lowercase(field);
   if (std::ranges::contains(kFields, name)) {
     return "field " + std::string(field) +
            " names a console line or a script, which a mod may not write";
@@ -87,7 +83,7 @@ std::string RefuseField(std::string_view field) {
 }
 
 std::string RefuseInput(std::string_view input) {
-  const auto name = Lower(input);
+  const auto name = Lowercase(input);
   if (std::ranges::contains(kInputs, name)) {
     return "input " + name + " rewires an entity or runs a script, which a mod may not send";
   }
