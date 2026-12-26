@@ -16,6 +16,10 @@ The host keeps a running total for each mod. It adds the time spent in the
 mod's frame handler, including calls to the host, and subtracts 1 ms for
 every 2 ms of real time that passes.
 
+If the computer keeps the server waiting during your handler, for example to
+read memory back from disk, the host doesn't add the whole wait. It adds at
+most 16 ms more than the processor time your handler used.
+
 The host lets the current handler finish. As long as the total is at least
 8 ms, the host skips calls to that mod's frame handler. The longer the
 handler takes, the more calls the host skips.

@@ -360,8 +360,9 @@ void WasmPlugin::DeliverFrame() {
 
   // Charge the frame to the frames after it, and report those it cost.
   const auto ended = std::chrono::steady_clock::now();
-  skipped_.Ran(ended - began, instance_.get());
-  pacer_.Ran(ended - began);
+  const auto spent = ended - began;
+  skipped_.Ran(spent, instance_.get());
+  pacer_.Ran(spent, instance_ ? instance_->ProcessorTime() : spent);
   if (const auto report = skipped_.Take(ended)) {
     Log(report->text);
     host_.Notify([&](WasmHostObserver& observer) { observer.SlowFrame(name_, report->slowest); });
