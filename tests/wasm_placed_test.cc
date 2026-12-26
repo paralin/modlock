@@ -184,13 +184,19 @@ TEST_F(PlacedTest, ARemovedThingStaysWithheldUntilItIsGone) {
   EXPECT_TRUE(Sends(0, 302));
   EXPECT_FALSE(Sends(1, 302));
 
-  // Another entity that takes the index reaches everyone, before and after
-  // the prune.
+  // Another entity that takes any retired index reaches everyone, before and
+  // after the prune.
   gone.insert(300);
+  gone.insert(301);
+  gone.insert(302);
   EXPECT_TRUE(Sends(1, 300));
+  EXPECT_TRUE(Sends(2, 301));
+  EXPECT_TRUE(Sends(1, 302));
   Prune();
   gone.clear();
   EXPECT_TRUE(Sends(1, 300));
+  EXPECT_TRUE(Sends(2, 301));
+  EXPECT_TRUE(Sends(1, 302));
 }
 
 TEST_F(PlacedTest, RebuiltTextKeepsItsIdentifierAndLimits) {
