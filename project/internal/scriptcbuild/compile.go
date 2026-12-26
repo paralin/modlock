@@ -66,7 +66,7 @@ func Compile(ctx context.Context, source Source, output io.Writer) (compiled, sy
 
 	// Mirror the program's sources, and write the entry beside the mirrored
 	// project.
-	project, names, err := source.mirrorSources(ctx, mirror)
+	project, names, err := source.mirrorSources(ctx, mirror, output)
 	if err != nil {
 		return nil, nil, err
 	}

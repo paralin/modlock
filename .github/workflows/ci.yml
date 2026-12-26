@@ -90,6 +90,9 @@ jobs:
           save: false
       - name: Build and install the Windows SDK
         run: MODLOCK_BUILD_JOBS=$(nproc) scripts/proton-build.sh
+      # The test compiles the runtime with zig, which this job has.
+      - name: Test the QuickJS runtime
+        run: go test ./internal/runtimes
   sdk:
     runs-on: ubuntu-24.04
     env:

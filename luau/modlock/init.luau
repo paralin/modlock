@@ -675,7 +675,8 @@ export type Ability = {
 	-- it.
 	entity: number,
 	-- upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-	-- its upgrades.
+	-- its upgrades. An item's quality is stored here too; read it from
+	-- enhanced and corrupted, since a game update can move its bits.
 	upgrades: number,
 	-- charges is the charges the ability holds.
 	charges: number,
@@ -694,6 +695,12 @@ export type Ability = {
 	rechargeEnd: number,
 	-- imbues names the abilities an imbuing item strengthens.
 	imbues: { string },
+	-- enhanced is true for an enhanced item, as Street Brawl gives. It is false
+	-- for an ability that is not an item.
+	enhanced: boolean,
+	-- corrupted is true for a corrupted item, as the Broker sells. An item can
+	-- be enhanced and corrupted at once, and a standard item is neither.
+	corrupted: boolean,
 }
 
 -- Ability holds the constructor of an Ability.
@@ -713,6 +720,8 @@ modlock.Ability = {
 		rechargeStart: number?,
 		rechargeEnd: number?,
 		imbues: { string }?,
+		enhanced: boolean?,
+		corrupted: boolean?,
 	}?): Ability
 		local value = wire.decode(schema, "Ability", "")
 		for name, field in (fields or {}) :: { [string]: any } do
@@ -747,6 +756,15 @@ export type AbilityOptions = {
 	-- keeps its end time (adjust with cooldown_end). Persists on this hero's
 	-- ability until the mod stops, the hero changes, or the ability is replaced.
 	cooldown: number?,
+	-- enhanced makes an item enhanced, or takes that away when false. The item
+	-- keeps its other upgrades. The call fails for an ability that is not an
+	-- item, and for an item the game has no enhanced version of.
+	enhanced: boolean?,
+	-- corrupted makes an item corrupted, with the bonuses and the penalty the
+	-- game gives it this match, or takes that away when false. The call fails
+	-- for an ability that is not an item, and for an item the game has no
+	-- corrupted version of, such as most items of the first two tiers.
+	corrupted: boolean?,
 }
 
 -- Modifier is one modifier an entity holds, as the game keeps it.
@@ -3830,7 +3848,8 @@ export type Player = {
 	-- or none without a live hero.
 	abilities: (self: Player) -> { Ability },
 	-- setAbility changes the upgrades, charges or timers of one of the hero's
-	-- abilities. An omitted option stays as it is.
+	-- abilities, or the quality of one of its items. An omitted option stays as
+	-- it is.
 	setAbility: (self: Player, options: AbilityOptions) -> boolean,
 	-- giveItem gives the hero an item, enabled and free. A hero that owns it
 	-- keeps its one copy. With imbue, an imbuing item strengthens the hero's
@@ -3843,6 +3862,13 @@ export type Player = {
 	-- abilities placed by ReplaceAbility, which buydependentitem normally
 	-- rejects—and fails without buying if the ability cannot be imbued.
 	buyItem: (self: Player, item: string, imbue: number?, source: number?) -> boolean,
+	-- keepItemQuality keeps the quality of the player's items when the shop
+	-- builds them into a bigger one: an item bought with an enhanced or a
+	-- corrupted component is enhanced or corrupted too, where the game has that
+	-- version of it. Without this the game sells the bigger item standard. It
+	-- lasts through deaths and hero changes until it is released, the player
+	-- leaves or the mod stops.
+	keepItemQuality: (self: Player, active: boolean?) -> boolean,
 	-- trainAbility trains or upgrades whatever ability the hero holds in a
 	-- slot, 0 to 3, as the player holding the upgrade key and pressing the
 	-- slot's ability key does: an untrained ability trains for an ability
@@ -4251,7 +4277,8 @@ function Player.abilities(self: Player): { Ability }
 end
 
 -- setAbility changes the upgrades, charges or timers of one of the hero's
--- abilities. An omitted option stays as it is.
+-- abilities, or the quality of one of its items. An omitted option stays as
+-- it is.
 function Player.setAbility(self: Player, options: AbilityOptions): boolean
 	return call("SetAbility", "AbilityOptions", with(options, "player", self)) ~= nil
 end
@@ -4271,6 +4298,16 @@ end
 -- rejects—and fails without buying if the ability cannot be imbued.
 function Player.buyItem(self: Player, item: string, imbue: number?, source: number?): boolean
 	return call("BuyItem", "BuyItemRequest", { player = self, item = item, imbue = imbue, source = source }) ~= nil
+end
+
+-- keepItemQuality keeps the quality of the player's items when the shop
+-- builds them into a bigger one: an item bought with an enhanced or a
+-- corrupted component is enhanced or corrupted too, where the game has that
+-- version of it. Without this the game sells the bigger item standard. It
+-- lasts through deaths and hero changes until it is released, the player
+-- leaves or the mod stops.
+function Player.keepItemQuality(self: Player, active: boolean?): boolean
+	return call("KeepItemQuality", "KeepItemQualityRequest", { player = self, active = active }) ~= nil
 end
 
 -- trainAbility trains or upgrades whatever ability the hero holds in a
@@ -5158,6 +5195,8 @@ schema.Ability = {
 	{ number = 10, name = "rechargeStart", kind = "float" },
 	{ number = 11, name = "rechargeEnd", kind = "float" },
 	{ number = 12, name = "imbues", kind = "string", repeated = true },
+	{ number = 13, name = "enhanced", kind = "bool" },
+	{ number = 14, name = "corrupted", kind = "bool" },
 }
 schema.AbilityOptions = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -5168,6 +5207,8 @@ schema.AbilityOptions = {
 	{ number = 6, name = "rechargeEnd", kind = "float", optional = true },
 	{ number = 7, name = "maxCharges", kind = "int32", optional = true },
 	{ number = 8, name = "cooldown", kind = "float", optional = true },
+	{ number = 9, name = "enhanced", kind = "bool", optional = true },
+	{ number = 10, name = "corrupted", kind = "bool", optional = true },
 }
 schema.GiveItemRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -5179,6 +5220,10 @@ schema.BuyItemRequest = {
 	{ number = 2, name = "item", kind = "string" },
 	{ number = 3, name = "imbue", kind = "uint32", optional = true },
 	{ number = 4, name = "source", kind = "uint32", optional = true },
+}
+schema.KeepItemQualityRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "active", kind = "bool", optional = true },
 }
 schema.TrainAbilityRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -7633,19 +7678,25 @@ modlock.Buttons = {
 
 -- Layers names collision layers for trace, as bits.
 modlock.Layers = {
-	-- solid is the world and solid objects.
+	-- solid is the world and solid objects, without clips, the sky or foliage.
 	solid = 1,
 	-- hitbox is the hit boxes of heroes and units.
 	hitbox = 2 ^ 1,
 	-- trigger is invisible volumes that react to touch.
 	trigger = 2 ^ 2,
+	-- sky is the map's sky.
+	sky = 2 ^ 3,
 	-- playerClip is walls that only stop heroes.
 	playerClip = 2 ^ 4,
+	-- npcClip is walls for units that are not players, and invisible walls.
+	npcClip = 2 ^ 5,
 	-- player is player-controlled heroes.
 	player = 2 ^ 18,
 	-- npc is units that are not players.
 	npc = 2 ^ 19,
-	-- staticLevel is the map's built geometry, foliage included.
+	-- staticLevel is every fixed shape of the map. Besides what solid finds it
+	-- has foliage and windows, and also the clips and the sky, which stop a
+	-- line in empty air. Exclude sky, playerClip and npcClip to leave those out.
 	staticLevel = 2 ^ 30,
 	-- hero, trooper and building are those units' bodies.
 	hero = 2 ^ 37,
@@ -8171,7 +8222,9 @@ end
 export type Want = {
 	-- hero seats the member on a hero: its name as players know it or as the
 	-- game does, such as "Calico" or "hero_nano", its id, or "any" for the hero
-	-- they have or else a random one.
+	-- they have or else a random one. "free" leaves the hero to the player and
+	-- the game. Without a hero it is free too, but a human who stands on a team
+	-- without one then gets a random hero.
 	hero: (string | number)?,
 	-- team is the team, 2 or 3, to seat the member on. Without one a member
 	-- keeps their hero's team, or else joins the side with fewer heroes.
@@ -8387,8 +8440,10 @@ end
 -- stranded returns "any" for a human whose hero is free when the game has
 -- left them on a team without one for changeSeconds since they joined, and
 -- otherwise leaves the hero free. Such a pawn never gets a hero on its own,
--- while a player still choosing one has no pawn and a spectator stands on
--- team 1. A bot is left to the game, which seats it.
+-- while a player who just joined and still chooses one has no pawn and a
+-- spectator stands on team 1. A spectator who joins a team has a pawn while
+-- they pick, so a mode that lets them wants "free". A bot is left to the game,
+-- which seats it.
 local function stranded<M>(seat: Seat<M>, now: number): string?
 	local pawn = seat.pawn
 	local heroless = pawn ~= nil and pawn.hero == 0 and (pawn.team == 2 or pawn.team == 3)
@@ -8502,6 +8557,8 @@ local function reconcile<M>(cast: CastState<M>, seat: Seat<M>, now: number)
 	local hero: (string | number)? = want.hero
 	if hero == nil then
 		hero = stranded(seat, now)
+	elseif hero == "free" then
+		hero = nil
 	end
 	if hero ~= nil and not seated(seat, want, hero) then
 		seat.askedAt = now
@@ -8958,8 +9015,8 @@ export type Seating = {
 local wishes: { [number]: { generation: number, want: Want } } = {}
 
 -- unseated is the want of a player the mod did not seat: only the respawn
--- delay.
-local unseated: Want = {}
+-- delay. Their hero is their own, or another Cast's, to pick.
+local unseated: Want = { hero = "free" }
 
 -- seating is the Cast that seats players, once the mod uses seating.
 local seating: Cast<Connection>? = nil
@@ -9034,7 +9091,7 @@ end
 -- game's own respawn time. Without seconds it leaves fallen heroes to the game
 -- again.
 function modlock.setRespawnDelay(seconds: number?)
-	unseated = { respawn = seconds }
+	unseated = { hero = "free", respawn = seconds }
 	for _, held in wishes do
 		held.want = { hero = held.want.hero, team = held.want.team, respawn = seconds }
 	end

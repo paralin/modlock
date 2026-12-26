@@ -80,7 +80,7 @@ hero, team or respawn delay during a match.
 
 Set the respawn delay separately with `setRespawnDelay`. It applies to every
 hero, even if you didn't call `seat`. Players keep their hero and team when
-they respawn.
+they respawn, and a player without a hero stays free to pick one.
 
 <Samples>
 
@@ -246,6 +246,11 @@ mod.OnFrame(func(frame *mod.FrameEvent) { cast.Frame(frame.GetTimeSeconds()) })
 avoid a second game call. If the hero, team or respawn delay still differs
 from the requested value, `Cast` retries the assignment at most once per
 second.
+
+A member whose `want` names no hero keeps the one they have. If they stand on a
+team without a hero once three seconds have passed since they joined, `Cast`
+gives them a random one. A spectator who joins a team is in that state while they choose. To let
+them choose, set `hero` to `free` (`mod.FreeHero` in Go).
 
 `Cast` uses join and leave events to avoid scanning the roster on frames when nobody joins or leaves.
 

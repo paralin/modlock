@@ -177,7 +177,8 @@ export interface Ability {
   entity?: number
   /**
    * Upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-   * its upgrades.
+   * its upgrades. An item's quality is stored here too; read it from
+   * enhanced and corrupted, since a game update can move its bits.
    */
   upgrades?: number
   /**
@@ -213,6 +214,16 @@ export interface Ability {
    * Imbues names the abilities an imbuing item strengthens.
    */
   imbues?: string[]
+  /**
+   * Enhanced is true for an enhanced item, as Street Brawl gives. It is false
+   * for an ability that is not an item.
+   */
+  enhanced?: boolean
+  /**
+   * Corrupted is true for a corrupted item, as the Broker sells. An item can
+   * be enhanced and corrupted at once, and a standard item is neither.
+   */
+  corrupted?: boolean
 }
 
 export const Ability: MessageType<Ability> =
@@ -231,6 +242,8 @@ export const Ability: MessageType<Ability> =
       [10, 'recharge_start', 2],
       [11, 'recharge_end', 2],
       [12, 'imbues', 9, 1],
+      [13, 'enhanced', 8],
+      [14, 'corrupted', 8],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Ability): Ability => {
@@ -273,6 +286,12 @@ export const Ability: MessageType<Ability> =
               break
             case 12:
               ;(m.imbues ??= []).push(r.string())
+              break
+            case 13:
+              m.enhanced = r.bool()
+              break
+            case 14:
+              m.corrupted = r.bool()
               break
             default:
               r.skip(t)
@@ -329,6 +348,14 @@ export const Ability: MessageType<Ability> =
           const a = m.imbues
           if (a != null) for (const e of a) w.uint32(98).string(e)
         }
+        {
+          const v = m.enhanced
+          if (v) w.uint32(104).bool(v)
+        }
+        {
+          const v = m.corrupted
+          if (v) w.uint32(112).bool(v)
+        }
       },
     },
   )
@@ -380,6 +407,19 @@ export interface AbilityOptions {
    * ability until the mod stops, the hero changes, or the ability is replaced.
    */
   cooldown?: number
+  /**
+   * Enhanced makes an item enhanced, or takes that away when false. The item
+   * keeps its other upgrades. The call fails for an ability that is not an
+   * item, and for an item the game has no enhanced version of.
+   */
+  enhanced?: boolean
+  /**
+   * Corrupted makes an item corrupted, with the bonuses and the penalty the
+   * game gives it this match, or takes that away when false. The call fails
+   * for an ability that is not an item, and for an item the game has no
+   * corrupted version of, such as most items of the first two tiers.
+   */
+  corrupted?: boolean
 }
 
 export const AbilityOptions: MessageType<AbilityOptions> =
@@ -394,6 +434,8 @@ export const AbilityOptions: MessageType<AbilityOptions> =
       [6, 'recharge_end', 2, 4],
       [7, 'max_charges', 5, 4],
       [8, 'cooldown', 2, 4],
+      [9, 'enhanced', 8, 4],
+      [10, 'corrupted', 8, 4],
     ],
     {
       decode: (
@@ -428,6 +470,12 @@ export const AbilityOptions: MessageType<AbilityOptions> =
               break
             case 8:
               m.cooldown = r.float()
+              break
+            case 9:
+              m.enhanced = r.bool()
+              break
+            case 10:
+              m.corrupted = r.bool()
               break
             default:
               r.skip(t)
@@ -467,6 +515,14 @@ export const AbilityOptions: MessageType<AbilityOptions> =
         {
           const v = m.cooldown
           if (v != null) w.uint32(69).float(v)
+        }
+        {
+          const v = m.enhanced
+          if (v != null) w.uint32(72).bool(v)
+        }
+        {
+          const v = m.corrupted
+          if (v != null) w.uint32(80).bool(v)
         }
       },
     },
@@ -621,6 +677,65 @@ export const BuyItemRequest: MessageType<BuyItemRequest> =
         {
           const v = m.source
           if (v != null) w.uint32(32).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * KeepItemQualityRequest keeps or stops keeping the quality of a player's items
+ * through the bigger items built from them.
+ *
+ * @generated from message modlock.wasm.abilities.KeepItemQualityRequest
+ */
+export interface KeepItemQualityRequest {
+  /**
+   * Player is the target player slot.
+   */
+  player?: number
+  /**
+   * Active keeps quality when true or omitted; false stops keeping it.
+   */
+  active?: boolean
+}
+
+export const KeepItemQualityRequest: MessageType<KeepItemQualityRequest> =
+  /* @__PURE__ */ createMessageType<KeepItemQualityRequest>(
+    'modlock.wasm.abilities.KeepItemQualityRequest',
+    () => [
+      [1, 'player', 5],
+      [2, 'active', 8, 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: KeepItemQualityRequest,
+      ): KeepItemQualityRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.active = r.bool()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: KeepItemQualityRequest, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.active
+          if (v != null) w.uint32(16).bool(v)
         }
       },
     },

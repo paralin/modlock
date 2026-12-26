@@ -22,8 +22,8 @@ modifiers: HoldModifier GiveModifier ReadModifierField ModifierState Modifiers
     HoldModifierState HoldEntityModifier GiveEntityModifier
 heroes: SelectHero Respawn ChangeTeam ClearItems Freeze RestoreStamina
     SetStamina RefreshAbility Abilities SetAbility GiveItem BuyItem TrainAbility
-    HeroBuild ReplaceAbility AdjustSouls AdjustAbilityPoints StartingSouls
-    ResetHero Kill
+    KeepItemQuality HeroBuild ReplaceAbility AdjustSouls AdjustAbilityPoints
+    StartingSouls ResetHero Kill
 camera: Spectate Watch FreeCamera OpenEntityCamera MoveEntityCamera MoveCamera
     ClearCamera Unwatch
 movement: Teleport Zipline MovePlayer Steer Drive SetVelocity WatchMovement

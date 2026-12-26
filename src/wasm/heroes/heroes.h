@@ -15,6 +15,7 @@
 #include "src/wasm/abilities/abilities.pb.h"
 #include "src/wasm/players/players.pb.h"
 #include "wasm/heroes/hero_picks.h"
+#include "wasm/hook_sources.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/module.h"
 #include "wasm/players/roster.h"
@@ -26,12 +27,14 @@ class GameServices;
 // Heroes answers a mod's calls on its players' heroes: picking, respawning,
 // moving between teams, freezing and killing a hero, its stamina, souls and
 // ability points, and its abilities and items. It owns what the mod changed
-// that outlives one call, the frozen heroes and the cooldown lengths and
-// charge limits, and gives each back when the mod stops.
-class Heroes final : public Module, public HeroesCalls {
+// that outlives one call, the frozen heroes, the cooldown lengths and charge
+// limits, and the players whose items keep their quality, and gives each back
+// when the mod stops.
+class Heroes final : public Module, public HeroesCalls, public PurchaseSource {
  public:
   // services and players outlive the heroes.
-  Heroes(GameServices& services, Roster& players) : services_(services), players_(players) {}
+  Heroes(GameServices& services, Roster& players);
+  ~Heroes() override;
 
   Heroes(const Heroes&) = delete;
   Heroes& operator=(const Heroes&) = delete;
@@ -53,6 +56,8 @@ class Heroes final : public Module, public HeroesCalls {
   std::expected<void, std::string> TrainAbility(
       const abilities::TrainAbilityRequest& request) override;
   std::expected<void, std::string> BuyItem(const abilities::BuyItemRequest& request) override;
+  std::expected<void, std::string> KeepItemQuality(
+      const abilities::KeepItemQualityRequest& request) override;
   std::expected<abilities::HeroBuildResponse, std::string> HeroBuild(
       const abilities::HeroBuildRequest& request) override;
   std::expected<void, std::string> ReplaceAbility(
@@ -74,6 +79,13 @@ class Heroes final : public Module, public HeroesCalls {
   // and the ability's name and slot when a player's hero cast it.
   abilities::AbilityCastEvent Cast(uint32_t caster, uint32_t ability, uint32_t target);
 
+  // Buying notes what a hero whose items keep their quality holds before the
+  // shop sells it an item.
+  void Buying(void* pawn) override;
+
+  // Bought gives the item the quality of the components it was built from.
+  void Bought(void* pawn, void* item) override;
+
   // HoldLevelSouls gives the slot's hero the souls its restored level needs,
   // so the game's progression keeps the level.
   std::expected<void, std::string> HoldLevelSouls(int32_t slot, int32_t level);
@@ -92,6 +104,17 @@ class Heroes final : public Module, public HeroesCalls {
   // LatchTime is the time a hero's stamina latch counts from: the simulation
   // time without the ticks the game spent paused.
   std::expected<float, std::string> LatchTime();
+
+  // SetUpgrades gives the player's ability the upgrade bits in bits.
+  std::expected<void, std::string> SetUpgrades(int32_t slot,
+                                               const gameinterop::PawnObserver::Ability& ability,
+                                               uint32_t bits);
+
+  // WithQuality returns bits with the quality request asks of the item, or why
+  // the item cannot have it.
+  std::expected<uint32_t, std::string> WithQuality(
+      const abilities::AbilityOptions& request, const gameinterop::PawnObserver::Ability& ability,
+      uint32_t bits);
 
   // SetCooldownLength makes seconds the length of the ability's cooldowns,
   // or returns it to the game's own when seconds is negative.
@@ -130,6 +153,10 @@ class Heroes final : public Module, public HeroesCalls {
   HeroPicks picks_;
   // frozen_ is the slots whose heroes the mod froze.
   std::set<int32_t> frozen_;
+  // kept_ is the slots whose items keep their quality when built into others.
+  std::set<int32_t> kept_;
+  // selling_ is what a hero in kept_ held as the purchase under way began.
+  std::optional<std::vector<gameinterop::PawnObserver::Ability>> selling_;
   // cooldown_ holds the cooldown lengths the mod gave abilities, created the
   // first time one is given; it puts the game's own lengths back when the
   // mod stops.

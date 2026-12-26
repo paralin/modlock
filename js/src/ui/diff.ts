@@ -5,6 +5,7 @@ import type {
   LayoutPressHandler,
   UiElement,
 } from './element-types.js'
+import { sameEntry } from './equal.js'
 import type { Rows } from './list.js'
 
 /** Layer is one independently laid out slice of a player's screen. */
@@ -19,15 +20,17 @@ export const layers: readonly Layer[] = [
   'routes',
 ]
 
-/** NodeEntry is one node and its JSON encoding, to find what changed. */
+/**
+ * NodeEntry is one node, with its JSON when sameEntry compares entries by it.
+ */
 export interface NodeEntry {
   readonly node: Node
-  readonly encoded: string
+  readonly encoded?: string
 }
 
 /**
  * Delta is how a layout built a part from base: the ids of the nodes it
- * added, encoded anew, and the count of nodes it kept from base unchanged,
+ * added, made anew, and the count of nodes it kept from base unchanged,
  * which tells diff whether base had nodes the part dropped.
  */
 interface Delta {
@@ -81,7 +84,7 @@ export interface ListState {
   readonly rows: Rows
   readonly node: Node
   readonly window?: ListWindow
-  readonly filled?: { readonly node: Node; readonly encoded: string }
+  readonly filled?: NodeEntry
 }
 
 /**
@@ -112,7 +115,7 @@ export interface Placed {
  * accepted it.
  */
 export interface Part {
-  /** nodes maps each node's id to its encoding, to find what changed. */
+  /** nodes maps each node's id to its entry, to find what changed. */
   readonly nodes: Map<string, NodeEntry>
   /**
    * ids maps each element's place in the tree to its node's id. A place is
@@ -148,7 +151,7 @@ export interface Part {
 /** Screen is what one player's interface holds: the root and its layers. */
 export interface Screen {
   readonly parts: Map<Layer, Part>
-  root: { node: Node; encoded: string }
+  root: NodeEntry
   /** next numbers the next new node in any layer, so an id is never reused. */
   next: number
 }
@@ -167,7 +170,7 @@ export function diff(
   // changed nodes and removes the ones it no longer holds.
   const set: Node[] = []
   const removed: string[] = []
-  if (previous?.root.encoded !== next.root.encoded) set.push(next.root.node)
+  if (!sameEntry(previous?.root, next.root)) set.push(next.root.node)
   for (const layer of layers) {
     const before = previous?.parts.get(layer)
     const after = next.parts.get(layer)
@@ -178,8 +181,9 @@ export function diff(
       diffDelta(before, after, delta, set, removed)
       continue
     }
-    for (const { node, encoded } of after?.nodes.values() ?? []) {
-      if (before?.nodes.get(node.id!)?.encoded !== encoded) set.push(node)
+    for (const entry of after?.nodes.values() ?? []) {
+      const was = before?.nodes.get(entry.node.id!)
+      if (!sameEntry(was, entry)) set.push(entry.node)
     }
     for (const id of before?.nodes.keys() ?? []) {
       if (!after?.nodes.has(id)) removed.push(id)
@@ -209,7 +213,7 @@ function diffDelta(
     const was = before.nodes.get(id)
     if (was) shared++
     const now = after.nodes.get(id)!
-    if (was?.encoded !== now.encoded) set.push(now.node)
+    if (!sameEntry(was, now)) set.push(now.node)
   }
 
   // A kept list may hold another window of rows.
@@ -218,7 +222,7 @@ function diffDelta(
     for (const id of after.lists.keys()) {
       if (added.has(id)) continue
       const now = after.nodes.get(id)!
-      if (before.nodes.get(id)?.encoded !== now.encoded) set.push(now.node)
+      if (!sameEntry(before.nodes.get(id), now)) set.push(now.node)
     }
   }
 

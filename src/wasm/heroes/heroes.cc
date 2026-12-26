@@ -21,12 +21,21 @@ double SteadySeconds() {
 
 }  // namespace
 
+Heroes::Heroes(GameServices& services, Roster& players) : services_(services), players_(players) {
+  services_.PurchaseSources().Add(this);
+}
+
+Heroes::~Heroes() {
+  services_.PurchaseSources().Remove(this);
+}
+
 void Heroes::WorldEnding() {
   frozen_.clear();
 }
 
 void Heroes::Leave(int32_t slot) {
   frozen_.erase(slot);
+  kept_.erase(slot);
   picks_.Forget(slot);
 }
 
@@ -38,6 +47,7 @@ void Heroes::Clear() {
     }
   }
   frozen_.clear();
+  kept_.clear();
 
   // Return every ability's cooldown lengths and most charges to the game's
   // own.

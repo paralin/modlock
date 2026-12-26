@@ -167,4 +167,18 @@ class CueSource {
   ~CueSource() = default;
 };
 
+// PurchaseSource hears each purchase the shop makes for a hero, from inside
+// the game's own call.
+class PurchaseSource {
+ public:
+  // Buying runs before the shop sells pawn an item.
+  virtual void Buying(void* pawn) = 0;
+
+  // Bought runs once it has, with the item, or null when the shop refused.
+  virtual void Bought(void* pawn, void* item) = 0;
+
+ protected:
+  ~PurchaseSource() = default;
+};
+
 }  // namespace modlock::wasm

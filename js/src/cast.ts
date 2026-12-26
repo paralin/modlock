@@ -30,7 +30,9 @@ export interface Want {
   /**
    * hero seats the member on a hero: its name as players know it or as the
    * game does, such as 'Calico' or 'hero_nano', its id, or 'any' for the
-   * hero they have or else a random one.
+   * hero they have or else a random one. 'free' leaves the hero to the player
+   * and the game. Without a hero it is free too, but a human who stands on a
+   * team without one then gets a random hero.
    */
   readonly hero?: string | number
   /**
@@ -231,7 +233,8 @@ export class Cast<M> {
     if (now - seat.askedAt < 1 || changing) return
     const want = this.wantOf(seat)
     const { respawn } = want
-    const hero = want.hero ?? this.stranded(seat, now)
+    const hero =
+      want.hero === 'free' ? undefined : (want.hero ?? this.stranded(seat, now))
     if (hero !== undefined && !this.seated(seat, want, hero)) {
       seat.askedAt = now
       this.seat(seat, want, hero, now)
@@ -250,8 +253,9 @@ export class Cast<M> {
   /**
    * stranded returns 'any' if a human player has been on team 2 or 3 without a
    * hero for at least changeSeconds after joining; otherwise returns undefined.
-   * Players still in hero select have no pawn, spectators are on team 1, and
-   * bots are assigned heroes by the game.
+   * Players still in hero select after joining have no pawn, spectators are on
+   * team 1, and bots are assigned heroes by the game. A spectator who joins a
+   * team has a pawn while they pick, so a mode that lets them wants 'free'.
    */
   private stranded(seat: Seat<M>, now: number): 'any' | undefined {
     const { pawn } = seat

@@ -166,6 +166,40 @@ test("a list draws the window and focus the player's screen asks for", () => {
   left(player)
 })
 
+test('drawing the same screen again keeps the window and sends nothing', () => {
+  // Draw a list below a title, and scroll it.
+  const player = new Player(9)
+  const rows = Array.from({ length: 300 }, (_, i) => ({ key: `r${i}` }))
+  const draw = (title: string) =>
+    show(
+      player,
+      jsx('panel', {
+        children: [
+          jsx('label', { children: title }),
+          jsx('list', { rowHeight: 20, row: jsx('label', {}), rows }),
+        ],
+      }),
+    )
+  draw('Scores')
+  const id = listNode()!.id!
+  windowed({ player, node: id, first: 100, count: 20, focus: '' })
+
+  // The same screen sends nothing, and the list still scrolls after it.
+  const count = sent.length
+  draw('Scores')
+  expect(sent.length).toBe(count)
+  windowed({ player, node: id, first: 120, count: 20, focus: '' })
+  expect(listNode()!.list!.first).toBe(120)
+
+  // A new title sends the label alone, so the list keeps its id and window.
+  draw('Scores')
+  draw('Results')
+  expect(sent.at(-1)!.change!.set!.map((each) => each.text)).toEqual([
+    'Results',
+  ])
+  left(player)
+})
+
 test('a list hears the row a player chose and draws it as selected', () => {
   // A chosen row reaches onChange with its key, and the mod draws it back.
   const player = new Player(9)
