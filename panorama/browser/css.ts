@@ -311,19 +311,20 @@ function offset(
   read: Read<'x' | 'y' | 'ignoreParentFlow'>,
   name: 'x' | 'y' | 'ignoreParentFlow',
 ): void {
-  // panels.css takes a panel that ignores its parent's flow out of it.
+  // panels.css takes a panel that ignores its parent's flow out of it, and
+  // an offset takes the panel out of the flow too. One of zero moves nothing,
+  // but stays written, so the panel can ease away from it.
   const css = element.style
   if (name === 'ignoreParentFlow') {
     element.classList.toggle('ignore-parent-flow', read(name) === 'true')
-    return
+  } else {
+    css[name === 'x' ? 'left' : 'top'] = read(name)
   }
-
-  // An offset takes the panel out of the flow too. One of zero moves nothing,
-  // but stays written, so the panel can ease away from it.
-  css[name === 'x' ? 'left' : 'top'] = read(name)
-  const moved = [read('x'), read('y')].some(
-    (value) => value !== '' && parseFloat(value) !== 0,
-  )
+  const moved =
+    read('ignoreParentFlow') === 'true' ||
+    [read('x'), read('y')].some(
+      (value) => value !== '' && parseFloat(value) !== 0,
+    )
   css.position = moved ? 'absolute' : ''
 }
 
