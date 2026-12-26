@@ -265,7 +265,7 @@ the game can leave their hero in the world and respawn it on a timer.
 
 `Stragglers` handles both cases. It kicks a player who has not finished joining
 within `connectSeconds` of the first sweep that saw them. Like
-[`Strays`](/mechanics/rotation#heroes-left-behind), it also kills heroes left
+[`Strays`](/patterns/rotation#heroes-left-behind), it also kills heroes left
 behind by disconnected players.
 
 Create one `Stragglers` instance and call its `sweep(now)` method each frame.

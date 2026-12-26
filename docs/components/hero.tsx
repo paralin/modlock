@@ -51,7 +51,7 @@ const primary = [
   {
     href: '/patterns',
     title: 'Patterns',
-    body: 'Code examples for chat commands, player lists and button presses.',
+    body: 'Code examples for chat commands, inputs, scoring, races and rotations.',
   },
   {
     href: '/reference/game-types',
@@ -74,14 +74,14 @@ const secondary = [
     body: 'Build a brawl mode from start to finish.',
   },
   {
+    href: '/languages/typescript',
+    title: 'Languages',
+    body: 'TypeScript, Luau, Python and Go libraries.',
+  },
+  {
     href: '/guides/events',
     title: 'Guides',
     body: 'Players, timers, damage and the world.',
-  },
-  {
-    href: '/mechanics/ready-up',
-    title: 'Mechanics',
-    body: 'Countdowns, scoring, races, king of the hill.',
   },
   { href: '/reference/cli', title: 'CLI', body: 'Every modlock command.' },
 ]

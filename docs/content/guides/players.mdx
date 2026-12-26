@@ -426,7 +426,7 @@ A spectator who keeps their hero still counts as an active player, even after le
 
 Use `spectateFrom` from `modlock/kit`.
 
-1. It holds the hero as a [bystander](/mechanics/rotation#the-stands).
+1. It holds the hero as a [bystander](/patterns/rotation#the-stands).
 2. It hides the hero's model, health bar and minimap icon.
 3. It freezes the hero 4,000 units above where it stood, which is over the
    roofs and out of reach on any map.
@@ -468,7 +468,7 @@ function bringBack(player: Player) {
 
 <Only lang="luau python go">
 
-Hold the hero as a [bystander](/mechanics/rotation#the-stands), hide and
+Hold the hero as a [bystander](/patterns/rotation#the-stands), hide and
 freeze it out of play, then switch to the [free camera](#player-api).
 Restore the original position and release the hold when play resumes.
 

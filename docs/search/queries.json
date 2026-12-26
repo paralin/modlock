@@ -195,7 +195,7 @@
   {
     "query": "ready up countdown",
     "kind": "prose",
-    "expect": "/mechanics/ready-up"
+    "expect": "/patterns/ready-up"
   },
   {
     "query": "play together",

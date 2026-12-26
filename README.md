@@ -109,7 +109,7 @@ that language where available.
 | [Start](https://docs.hyperline.gg/start/install)            | Install Modlock and build your first game mode.                   |
 | [Languages](https://docs.hyperline.gg/languages/typescript) | Set up your editor and use each language's library.               |
 | [Guides](https://docs.hyperline.gg/guides/events)           | Handle events, manage players, schedule timers and place objects. |
-| [Mechanics](https://docs.hyperline.gg/mechanics/ready-up)   | Adapt a countdown, a scoring system or a race for your own mode.  |
+| [Patterns](https://docs.hyperline.gg/patterns)              | Adapt recipes for commands, inputs, scoring, races and rotations. |
 | [Reference](https://docs.hyperline.gg/reference/cli)        | Look up commands, manifest fields and publishing options.         |
 | [Internals](https://docs.hyperline.gg/internals/protocol)   | Explore the protocol, build from source or write a native plugin. |
 
