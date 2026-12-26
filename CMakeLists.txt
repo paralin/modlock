@@ -199,6 +199,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/players/hero_definitions.cc
   src/gameinterop/players/hero_initialization.cc
   src/gameinterop/players/player_selection.cc
+  src/gameinterop/players/player_squads.cc
   src/gameinterop/players/respawn_guard.cc
   src/gameinterop/players/vacated_seats.cc
   src/gameinterop/server/client_convar_queries.cc

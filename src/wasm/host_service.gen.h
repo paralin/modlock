@@ -906,6 +906,16 @@ class SeatingCalls {
   // it restores normal team relations while keeping current teams.
   virtual std::expected<void, std::string> SetFreeForAll(const SetFreeForAllRequest& request) = 0;
 
+  // SetSquad makes the player an ally of every other player in the same squad
+  // while free-for-all is on, and a rival of everybody else. Allies see each
+  // other as teammates, cannot hurt each other, and get what a hero gives its
+  // team. Squad 0, where every player starts, is alone. A squad stands on one
+  // team, so a player who joins it moves to that team. The change holds from
+  // this call on. It ends with the mod or when the player's hero goes, and a bot
+  // that takes the hero over takes its squad over too. It may be called before
+  // the player has a hero or free-for-all is on.
+  virtual std::expected<void, std::string> SetSquad(const SetSquadRequest& request) = 0;
+
   // SetTeamSeating toggles automatic team seating for unassigned players
   // (overridden to on while free-for-all is active). When enabled, new players
   // are seated on the smaller team without a team screen or hero picker
@@ -2390,6 +2400,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the SetFreeForAll request is malformed");
          }
          return detail::Answer(calls.seating->SetFreeForAll(request));
+       }},
+      {"SetSquad",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.seating == nullptr) {
+           return detail::Absent(calls.absent, "SetSquad");
+         }
+         SetSquadRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the SetSquad request is malformed");
+         }
+         return detail::Answer(calls.seating->SetSquad(request));
        }},
       {"SetTeamSeating",
        [](const HostCalls& calls, const std::string& bytes) {

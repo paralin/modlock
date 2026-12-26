@@ -1,12 +1,15 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 #include <string_view>
 
+#include "modlock/gameinterop/connection_tracker.h"
 #include "src/wasm/match.pb.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/modifiers/modifier_holds.h"
@@ -36,6 +39,7 @@ class Seating final : public Module, public SeatingCalls {
 
   std::expected<void, std::string> SetFreeForAll(
       const wasm::SetFreeForAllRequest& request) override;
+  std::expected<void, std::string> SetSquad(const wasm::SetSquadRequest& request) override;
   std::expected<void, std::string> SetTeamSeating(
       const wasm::SetTeamSeatingRequest& request) override;
 
@@ -67,8 +71,8 @@ class Seating final : public Module, public SeatingCalls {
   // Leave forgets that the slot's player could not be seated.
   void Leave(int32_t slot) override;
 
-  // Clear turns free-for-all and team seating off and releases what
-  // free-for-all held; the host's assignments stay.
+  // Clear turns free-for-all and team seating off, empties the squads and
+  // releases what free-for-all held; the host's assignments stay.
   void Clear() override;
 
  private:
@@ -83,6 +87,16 @@ class Seating final : public Module, public SeatingCalls {
   // no hero, while team seating or free-for-all is on. A host that cannot
   // seat a player leaves the game's own team screen to them.
   void SeatPlayers();
+  // KeepSquads runs each frame in free-for-all. A slot whose player left keeps
+  // its squad while the hero stands, and loses it once another connection holds
+  // the slot. Whoever holds a hero that had another player takes that player's
+  // squad, as a bot does for a player who left.
+  void KeepSquads();
+  // GatherSquads moves each member of a squad to the squad's team.
+  void GatherSquads();
+  // SquadTeam returns the team a squad stands on, or 0 before any member is on
+  // one.
+  int SquadTeam(uint8_t squad) const;
   // ApplyFreeForAll holds friendly fire on every living hero in free-for-all,
   // and enables the relations in its first frame. A mod can turn free-for-all
   // on as it starts, before the engine has loaded the modules they hook.
@@ -108,6 +122,20 @@ class Seating final : public Module, public SeatingCalls {
   // relations_ is true while the relations are enabled.
   bool relations_ = false;
   std::set<uint32_t> ffa_held_;
+
+  // heroes_ is who last held each hero, and in which squad, and squad_owners_
+  // the connection each slot's squad was set for.
+  struct Holder {
+    int32_t slot = 0;
+    uint32_t generation = 0;
+    uint8_t squad = 0;
+  };
+
+  std::map<uint32_t, Holder> heroes_;
+  std::array<uint32_t, gameinterop::kMaxPlayerSlots> squad_owners_{};
+  // squad_teams_ is the team each squad stands on, from its first member there.
+  std::map<uint8_t, int> squad_teams_;
+  std::set<int32_t> gather_failed_;
   std::set<int32_t> seat_failed_;
   // assignments_ survives Clear: the host owns it, independently of the mod.
   TeamSeating assignments_;

@@ -11,7 +11,8 @@
 // checks that free-for-all hooks for every attack. kPairSites has a row for each
 // place that asks about two heroes, kTraceSites one for each trace that names
 // the teams it visits, and kSearchSites one for each search that would find its
-// own user. When a game update moves one, the log names what the match loses,
+// own user. kQuerySites has a row for each shape of the search most abilities
+// share. When a game update moves one, the log names what the match loses,
 // and its signature and its row are all there is to mend.
 //
 // Only the Windows server has these places.
@@ -40,8 +41,8 @@ enum class Answer {
   // For rivals. The register is a friend's yes, or whom the game is about to
   // ask about: clear it, because nobody is a friend of null.
   kClear,
-  // For an attacker that found itself. The register is null unless the game has
-  // a reason to spare the target: give it one.
+  // For an attacker that found itself or its squad. The register is null unless
+  // the game has a reason to spare the target: give it one.
   kSpare,
 };
 
@@ -209,6 +210,62 @@ inline constexpr PairSite kPairSites[] = {
      &Context::r10,
      Answer::kDiffer,
      "the beam of Lady Geist's drain on a rival flows the wrong way"},
+    // test al, al; jne rel8; mov edx, imm32
+    {{"team.shadow-mark-friend", 0xf, "84 C0 75 ?? BA"},
+     {&Context::rdi, Holds::kAbility},
+     {&Context::rbx},
+     &Context::rax,
+     Answer::kClear,
+     "Drifter's mark flies through a rival"},
+    // test al, al; jne rel32
+    {{"team.shadow-mark-hit", 0x1a, "84 C0 0F 85"},
+     {&Context::rsi, Holds::kAbility},
+     {&Context::r15},
+     &Context::rax,
+     Answer::kClear,
+     "Drifter's mark does nothing to a rival it hits"},
+    // test al, al; jne rel8; mov rdx, rsi
+    {{"team.hunger-friend", 7, "84 C0 75 ?? 48 8B D6"},
+     {&Context::rbp, Holds::kAbility},
+     {&Context::rsi},
+     &Context::rax,
+     Answer::kClear,
+     "Drifter gets no extra damage against a rival who is alone"},
+    // test al, al; jne rel8; mov r9, rbp
+    {{"team.dazzling-orb-friend", 0x14, "84 C0 75 ?? 4C 8B CD"},
+     {&Context::rsi, Holds::kAbility},
+     {&Context::rdi},
+     &Context::rax,
+     Answer::kClear,
+     "Celeste's orb flies through a rival"},
+    // cmp r10b, [rdx+?]
+    {{"team.dazzling-orb-hit", 3, "44 3A 92"},
+     {&Context::rdx},
+     {&Context::r14},
+     &Context::r10,
+     Answer::kDiffer,
+     "Celeste's orb does not hurt a rival"},
+    // cmp [rdx+?], al
+    {{"team.dazzling-orb-burst", 0x10, "38 82"},
+     {&Context::rdx},
+     {&Context::r15},
+     &Context::rax,
+     Answer::kDiffer,
+     "Celeste's orb hits a rival without its burst"},
+    // cmp [rdi+?], al
+    {{"team.dazzling-orb-target", 7, "38 87"},
+     {&Context::rdx},
+     {&Context::rdi},
+     &Context::rax,
+     Answer::kDiffer,
+     "Celeste's orb never bounces to a rival"},
+    // cmp bl, [rax+?]
+    {{"team.leech-target", 0xf, "3A 98"},
+     {&Context::rax},
+     {&Context::rsi},
+     &Context::rbx,
+     Answer::kDiffer,
+     "Nurse Harrow's leeches ignore a rival"},
 };
 
 // TraceSite is where an attack that belongs to a hero sets up a trace. The game
@@ -249,8 +306,8 @@ inline constexpr TraceSite kTraceSites[] = {
 
 // SearchSite is where an ability has just searched an area by itself, without a
 // word about its own user. Lifting the team skip makes such a search find the
-// user, so the row takes that hero out of the results. Whom the game told the
-// search to ignore stays ignored.
+// user and its squad, so the row takes those heroes out of the results. Whom the
+// game told the search to ignore stays ignored.
 //
 // The list is a count, and at +8 the address of the entries. An entry starts
 // with the entity's handle.
@@ -292,6 +349,48 @@ inline constexpr SearchSite kSearchSites[] = {
      4,
      nullptr,
      "Rat King's grenade flies back to Rat King"},
+    // cmp [rsp+0x50], ebp; mov eax, [rsp+0x64]
+    {{"team.hunger-company", 0xa, "39 6C 24 50 8B 44 24 64"},
+     {&Context::rdi, Holds::kAbility},
+     &Context::rsp,
+     0x50,
+     12,
+     nullptr,
+     "Drifter himself keeps a rival near him from being alone"},
+};
+
+// QuerySite is where one of the game's shared area queries is about to return.
+// Each asks on behalf of an ability, and searches one shape for the ability's
+// target types.
+struct QuerySite {
+  CodeSite site;
+  Register ability;
+  // The offset from RSP of the stack argument that points at the list of
+  // results: a count, and at +8 the address of the entries.
+  size_t results;
+  const char* loss;
+};
+
+inline constexpr QuerySite kQuerySites[] = {
+    // lea r11, [rsp+0xd0]; mov rbx, [r11+0x18]
+    {{"team.ability-query-results", 0x1d, "4C 8D 9C 24 D0 00 00 00 49 8B 5B 18"},
+     &Context::rbx,
+     0x108,
+     "a projectile's blast may hit its own caster"},
+    // lea r11, [rsp+0x60]; mov rbx, [r11+0x28]
+    {{"team.ability-cone-query", 0x87, "4C 8D 5C 24 60 49 8B 5B 28"},
+     &Context::rdi,
+     0xb8,
+     "Bullet Dance spends shots on Haze, and other cones hurt their own caster"},
+    {{"team.ability-cylinder-query", 0x95, "4C 8D 5C 24 60 49 8B 5B 28"},
+     &Context::rsi,
+     0xb8,
+     "an ability's cylinder may find its own caster"},
+    // lea r11, [rsp+0x70]; mov rbx, [r11+0x28]
+    {{"team.ability-wedge-query", 0xa2, "4C 8D 5C 24 70 49 8B 5B 28"},
+     &Context::rdi,
+     0xd0,
+     "an ability's wedge may find its own caster"},
 };
 
 }  // namespace modlock::gameinterop::attack_sites

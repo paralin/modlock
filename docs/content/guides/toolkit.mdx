@@ -9,17 +9,18 @@ and setting up a race. The table lists the languages that support each helper.
 In TypeScript, import `Stragglers` and `RaceGate` from `modlock/kit`. Import
 the other helpers from `modlock`.
 
-| Helper                                | Does                                                                                           | Languages  |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------- |
-| [`seat`](#seat-the-players)           | Gives a player a hero on a team, without a team or hero screen.                                | All        |
-| [`setFreeForAll`](#play-free-for-all) | Makes every hero an enemy of every other.                                                      | All        |
-| [`Cast`](#manage-the-roster-with-cast) | Tracks players and maintains their assigned heroes, teams and respawn delays. | All        |
-| [`Stragglers`](#clear-stragglers)     | Kicks players stuck joining and kills heroes left without a player.                            | TypeScript |
-| [`vector`](#vectors-and-hud-text)     | Measures and combines points, and turns heroes to face them.                                   | TypeScript |
-| [`format`](#vectors-and-hud-text)     | Writes numbers as a HUD shows them.                                                            | TypeScript |
-| [`ground`](#find-the-floor)           | Finds the floor under a point. Every language has `trace`, which `ground` is built on.         | TypeScript |
-| [`RaceGate`](#place-a-race-gate)      | Places a glowing gate across a lane.                                                           | TypeScript |
-| [`frameClock`](#time-your-frames)     | Shows which part of your mod takes the time in a slow frame.                                   | TypeScript |
+| Helper                                 | Does                                                                                   | Languages  |
+| -------------------------------------- | -------------------------------------------------------------------------------------- | ---------- |
+| [`seat`](#seat-the-players)            | Gives a player a hero on a team, without a team or hero screen.                        | All        |
+| [`setFreeForAll`](#play-free-for-all)  | Makes every hero an enemy of every other.                                              | All        |
+| [`setSquad`](#play-in-squads)          | Makes players allies in a free-for-all.                                                | All        |
+| [`Cast`](#manage-the-roster-with-cast) | Tracks players and maintains their assigned heroes, teams and respawn delays.          | All        |
+| [`Stragglers`](#clear-stragglers)      | Kicks players stuck joining and kills heroes left without a player.                    | TypeScript |
+| [`vector`](#vectors-and-hud-text)      | Measures and combines points, and turns heroes to face them.                           | TypeScript |
+| [`format`](#vectors-and-hud-text)      | Writes numbers as a HUD shows them.                                                    | TypeScript |
+| [`ground`](#find-the-floor)            | Finds the floor under a point. Every language has `trace`, which `ground` is built on. | TypeScript |
+| [`RaceGate`](#place-a-race-gate)       | Places a glowing gate across a lane.                                                   | TypeScript |
+| [`frameClock`](#time-your-frames)      | Shows which part of your mod takes the time in a slow frame.                           | TypeScript |
 
 ## Seat the players
 
@@ -57,10 +58,10 @@ mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
 
 </Samples>
 
-| Option | Takes                                                                                                                   |
-| ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Option | Takes                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `hero` | A [hero name](/guides/players#heroes), an id, or `any` (the player's own hero, else a random one). `any` is the default. |
-| `team` | 2 or 3. Without one, the player keeps their hero's team or joins the side with fewer heroes.                            |
+| `team` | 2 or 3. Without one, the player keeps their hero's team or joins the side with fewer heroes.                             |
 
 The hero spawns on a later frame, so the library retries the assignment until
 it takes effect.
@@ -169,6 +170,68 @@ state that shows a hero to its enemies therefore shows it to its rivals too.
 without a team screen or hero picker, but it leaves friendly fire and team
 changes at the game's normal settings.
 
+## Play in squads
+
+`setSquad` makes a player an ally of everyone else in the same squad while
+free-for-all is on. Choose any number from 1 to 255 for a squad. Squad 0, where
+every player starts, is alone.
+
+<Samples>
+
+```ts
+import { onPlayerJoin } from 'modlock'
+
+onPlayerJoin(({ connection: { player } }) => {
+  player.seat()
+  player.setSquad(1 + Math.floor(player.slot / 3))
+})
+```
+
+```luau
+modlock.onPlayerJoin(function(joined)
+	local player = joined.connection.player
+	player:seat()
+	player:setSquad(1 + player.slot // 3)
+end)
+```
+
+```python
+@modlock.on_player_join
+def joined(event: modlock.PlayerJoinedEvent) -> None:
+    player = event.connection.player
+    player.seat()
+    player.set_squad(1 + player.slot // 3)
+```
+
+```go
+mod.OnPlayerJoin(func(joined *mod.PlayerJoinedEvent) {
+	player := mod.PlayerOf(joined.GetConnection().GetPlayer())
+	player.Seat(mod.Seating{})
+	player.SetSquad(1 + player.Slot()/3)
+})
+```
+
+</Samples>
+
+| In a squad        |                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Guns and melee    | Bullets fly through allies, and melee does not hurt them.                                                            |
+| Abilities, auras  | Treat allies and their summons as the game treats teammates: harm leaves them out, and heals and shields reach them. |
+| Everyone else     | Is still a rival, also in an area where an ally stands.                                                              |
+| What players see  | Allies show through walls and on the minimap, as teammates do.                                                       |
+| Team              | A squad stands on one team. A player who joins a squad on the other team moves there.                                |
+| Souls and assists | A kill pays the player who made it, as in any free-for-all. Allies get no share and no assist.                       |
+
+A hit from a mod follows the same rule: `damage` with an ally as the attacker
+does nothing.
+
+A change of squad counts at once, also for a projectile already in the air. When
+a player leaves, their hero stays in the squad, and so does a bot that takes the
+hero over. The next player in that slot starts alone.
+
+The [`squads`](https://github.com/paralin/modlock/tree/master/examples/squads)
+example fills squads of three as players join.
+
 ## Manage the roster with Cast
 
 Use `Cast` to keep track of each player's hero, team and respawn delay. In this
@@ -237,7 +300,7 @@ mod.OnFrame(func(frame *mod.FrameEvent) { cast.Frame(frame.GetTimeSeconds()) })
 
 | Option  | Does                                                                                                                                                                                              |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `join`  | Creates a member for each new connection. Reconnecting triggers a leave followed by a join, so the new member starts with fresh state.                                                  |
+| `join`  | Creates a member for each new connection. Reconnecting triggers a leave followed by a join, so the new member starts with fresh state.                                                            |
 | `leave` | Runs when the member's player leaves.                                                                                                                                                             |
 | `bots`  | Makes bots members or kicks them. Without `bots`, bots are left out.                                                                                                                              |
 | `want`  | A hero, team and respawn delay for everyone, or a function that takes the member and is called each frame. Without a team, a member keeps their hero's team or joins the side with fewer members. |
@@ -259,7 +322,7 @@ them choose, set `hero` to `free` (`mod.FreeHero` in Go).
 | `size`              | `size`      | `Size`    | How many members there are.               |
 | `members`           | `members()` | `Members` | Every member.                             |
 | `get(player)`       | `get`       | `Get`     | The member for a player, if they are one. |
-| `pawn(player)`      | `pawn`      | `Pawn`    | The member's cached hero.   |
+| `pawn(player)`      | `pawn`      | `Pawn`    | The member's cached hero.                 |
 
 ## Clear stragglers
 

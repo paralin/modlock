@@ -166,6 +166,15 @@ signatures {
   shape: "bullet+0x18 is the entity it ignores and +0xa0 the layers it skips; shot+0x4 is the shooter"
 }
 
+# Where a step of a bullet's flight is about to be traced. R8 is the trace's
+# filter, finished, and RSI the bullet.
+signatures {
+  id: "bullet.trace-filter"
+  modules: GAME_MODULE_SERVER
+  pattern: "4C 8D 45 B0 48 8B BD 60 02 00 00 48 8D 55 10 48 8D 4D 80 F3 44 0F 11 45 28"
+  shape: "bullet+0x10 is the attacker's handle; filter+0x0 is its vtable, whose slot 1 is bool ShouldHitEntity(CBaseEntity*), asked only when the byte at +0x40 is set"
+}
+
 signatures {
   id: "combat.broadcast"
   modules: GAME_MODULE_SERVER
@@ -722,6 +731,31 @@ signatures {
   shape: "tail of void QueryTargets(CBaseEntity* ability, int team, const Vector* origin, float radius, CBaseEntity* ignored, out, flags, max)"
 }
 
+# The same query for the other shapes, from the calls that read the ability's
+# flags and target types (slot 0xa58) to the end. At the lea the pattern ends
+# with, RDI is the ability, or RSI for the cylinder, and the list of results is
+# at [RSP+0xb8], or [RSP+0xd0] for the wedge, 12 bytes an entry.
+signatures {
+  id: "team.ability-cone-query"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 07 48 8B CF FF 90 60 0A 00 00 48 8B 17 48 8B CF 8B D8 FF 92 58 0A 00 00 8B 8C 24 C8 00 00 00 4C 8B C6 F3 0F 10 84 24 A8 00 00 00 48 8B D5 F3 0F 10 9C 24 A0 00 00 00 89 4C 24 58 48 B9 00 00 00 00 04 00 00 00 48 89 4C 24 50 8B 8C 24 C0 00 00 00 89 4C 24 48 41 8B CE 89 5C 24 40 89 44 24 38 48 8B 84 24 B8 00 00 00 48 89 44 24 30 48 8B 84 24 B0 00 00 00 48 89 44 24 28 F3 0F 11 44 24 20 E8 ?? ?? ?? ?? 4C 8D 5C 24 60 49 8B 5B 28"
+  shape: "tail of void QueryTargetsInCone(CBaseEntity* ability, int team, const Vector* origin, const Vector* direction, float range, float degrees, CBaseEntity* ignored, out, flags, max)"
+}
+
+signatures {
+  id: "team.ability-cylinder-query"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 06 48 8B CE FF 90 60 0A 00 00 48 8B 16 48 8B CE 8B F8 FF 92 58 0A 00 00 48 8B CE 8B D8 E8 ?? ?? ?? ?? 8B 94 24 C8 00 00 00 4C 8B C5 F3 0F 10 84 24 A8 00 00 00 F3 0F 10 9C 24 A0 00 00 00 0F B6 88 48 03 00 00 48 B8 00 00 00 00 04 00 00 00 89 54 24 58 8B 94 24 C0 00 00 00 48 89 44 24 50 48 8B 84 24 B8 00 00 00 89 54 24 48 49 8B D6 89 7C 24 40 89 5C 24 38 48 89 44 24 30 48 8B 84 24 B0 00 00 00 48 89 44 24 28 F3 0F 11 44 24 20 E8 ?? ?? ?? ?? 4C 8D 5C 24 60 49 8B 5B 28"
+  shape: "tail of void QueryTargetsInCylinder(CBaseEntity* ability, const Vector*, const Vector*, ..., CBaseEntity* ignored, out, flags, max)"
+}
+
+signatures {
+  id: "team.ability-wedge-query"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 07 48 8B CF FF 90 60 0A 00 00 48 8B 17 48 8B CF 8B D8 FF 92 58 0A 00 00 8B 8C 24 E8 00 00 00 4C 8B C6 F3 0F 10 84 24 C0 00 00 00 48 8B D5 F3 0F 10 8C 24 B8 00 00 00 F3 0F 10 9C 24 B0 00 00 00 89 4C 24 68 48 B9 00 00 00 00 04 00 00 00 48 89 4C 24 60 8B 8C 24 D8 00 00 00 89 4C 24 58 0F B6 8C 24 E0 00 00 00 89 5C 24 50 88 4C 24 48 41 8B CE 89 44 24 40 48 8B 84 24 D0 00 00 00 48 89 44 24 38 48 8B 84 24 C8 00 00 00 48 89 44 24 30 F3 0F 11 44 24 28 F3 0F 11 4C 24 20 E8 ?? ?? ?? ?? 4C 8D 5C 24 70 49 8B 5B 28"
+  shape: "tail of void QueryTargetsInWedge(CBaseEntity* ability, int team, const Vector* origin, const Vector* direction, float range, float degrees, float, CBaseEntity* ignored, out, flags, bool, max)"
+}
+
 # An aura's search for targets, from the store of its arguments to the query.
 # At +0xb3 RBX is the aura, RAX its carrier and EDI the target types, and R9 is
 # the entity to ignore, zeroed by the xor at +0xb0. The call at +0x47 returns
@@ -977,6 +1011,70 @@ signatures {
   shape: "where CCitadel_Modifier_LifeDrain starts its beam; at +0x1a RAX is the target, R10B its team and RDI the modifier; the next comparison with R10B picks the direction"
 }
 
+# Two places in Drifter's mark that ask whether what it touched is his friend: the
+# projectile, which flies through a friend, and the ability, which marks no friend.
+signatures {
+  id: "team.shadow-mark-friend"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 03 48 8B D7 48 8B CB FF 90 ?? ?? ?? ?? 84 C0 75 ?? BA 15 00 00 00"
+  shape: "at +0xf AL is the friend's yes, RBX the entity the projectile touched and RDI the ability; a yes lets the projectile through"
+}
+
+signatures {
+  id: "team.shadow-mark-hit"
+  modules: GAME_MODULE_SERVER
+  pattern: "49 8B 07 48 8B CE 48 8B 98 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B D0 49 8B CF FF D3 84 C0 0F 85 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 8E"
+  shape: "where the ability hears of its hit; at +0x1a AL is the friend's yes, R15 whom it hit and RSI the ability; a yes ends the ability there"
+}
+
+# Where Drifter's Hunger decides whether his damage to a hero goes up. It gives
+# nothing against a friend.
+signatures {
+  id: "team.hunger-friend"
+  modules: GAME_MODULE_SERVER
+  pattern: "FF D3 48 8B 5C 24 30 84 C0 75 ?? 48 8B D6 48 8B CD E8 ?? ?? ?? ?? 84 C0 74"
+  shape: "at +0x7 AL is the friend's yes, RSI the target of the damage and RBP the ability; a yes gives no bonus"
+}
+
+# Four places in Celeste's Dazzling Orb: where the orb asks whether what it touched
+# is her friend, where it hurts whom it hit, where it draws the hit, and where it
+# chooses whom to bounce to.
+signatures {
+  id: "team.dazzling-orb-friend"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B 98 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B D0 48 8B CF FF D3 84 C0 75 ?? 4C 8B CD"
+  shape: "at +0x14 AL is the friend's yes, RDI the entity the projectile touched and RSI the ability; a yes lets the projectile through"
+}
+
+signatures {
+  id: "team.dazzling-orb-hit"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 8B D3 44 3A 92 ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 41 B0 08"
+  shape: "at +0x3 cmp r10b, [RDX+m_iTeamNum], where R10B is the team of target R14 and RDX the caster; a match takes no damage"
+}
+
+signatures {
+  id: "team.dazzling-orb-burst"
+  modules: GAME_MODULE_SERVER
+  pattern: "41 0F B6 87 ?? ?? ?? ?? 48 89 9C 24 ?? ?? ?? ?? 38 82 ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 49 8B 4E 10"
+  shape: "at +0x10 cmp [RDX+m_iTeamNum], al, where AL is the team of target R15 and RDX the caster; a match draws no hit"
+}
+
+signatures {
+  id: "team.dazzling-orb-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 82 ?? ?? ?? ?? 38 87 ?? ?? ?? ?? 75 ?? BA 2E 01 00 00"
+  shape: "at +0x7 cmp [candidate RDI+m_iTeamNum], al, the team of caster RDX; a match drops the candidate"
+}
+
+# Whom Nurse Harrow's leeches may hunt, leap at and bite.
+signatures {
+  id: "team.leech-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "0F B6 9E ?? ?? ?? ?? 48 8B CF E8 ?? ?? ?? ?? 3A 98 ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 48 8B 06 48 8B CE FF 90"
+  shape: "at +0xf cmp bl, [RAX+m_iTeamNum], where BL is the team of target RSI and RAX the caster; a match turns the target down"
+}
+
 # Three areas that an item or an ability searches by itself. Each search names
 # enemy types and no user. The list it fills is a count, and at +8 the entries.
 signatures {
@@ -998,6 +1096,15 @@ signatures {
   modules: GAME_MODULE_SERVER
   pattern: "4C 8B CB C7 44 24 38 07 00 00 00 0F 28 D6 0F B6 88 ?? ?? ?? ?? 48 8D 45 90 44 89 64 24 30 C7 44 24 28 00 3F 01 00 48 89 44 24 20 E8 ?? ?? ?? ?? F2 0F 10 83"
   shape: "inside the steering of CScrapGrenadeProjectile; the search ignores the grenade RBX; at +0x30 it has filled the list at [RBP-0x70] with handles"
+}
+
+# Where Drifter's Hunger has looked for company around a hero. A hero with nobody
+# of its own side near it is alone.
+signatures {
+  id: "team.hunger-company"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 44 24 20 E8 ?? ?? ?? ?? 39 6C 24 50 8B 44 24 64 48 8B 54 24 58 0F 94 C3"
+  shape: "at +0xa its search has filled the list at [RSP+0x50], 12 bytes an entry, with the enemy heroes around RSI except RSI; RDI is the ability, and an empty list means alone"
 }
 
 signatures {

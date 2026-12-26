@@ -2,12 +2,15 @@
 
 #include <array>
 #include <iostream>
+#include <map>
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "modlock/gameinterop/player_squads.h"
 #include "modlock/gameinterop/player_teams.h"
 #include "wasm/game/game.h"
 
@@ -18,6 +21,10 @@ Seating::Seating(GameServices& services, Roster& players, ModifierHolds& modifie
 
 void Seating::Frame() {
   SeatPlayers();
+  if (free_for_all_) {
+    KeepSquads();
+    GatherSquads();
+  }
   ApplyFreeForAll();
   services_.RivalsFrame();
 }
@@ -26,6 +33,7 @@ void Seating::WorldEnding() {
   // Drop the per-world player state and reapply host seats on the next map.
   assignments_.WorldEnding();
   ffa_held_.clear();
+  heroes_.clear();
 }
 
 void Seating::Leave(int32_t slot) {
@@ -36,6 +44,12 @@ void Seating::Clear() {
   free_for_all_ = false;
   team_seating_ = false;
   ReleaseFreeForAll();
+  for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
+    gameinterop::SetSquad(slot, 0);
+  }
+  heroes_.clear();
+  squad_teams_.clear();
+  gather_failed_.clear();
 }
 
 void Seating::StartFreeForAll(bool enabled) {
@@ -65,6 +79,110 @@ std::expected<void, std::string> Seating::SetFreeForAll(const wasm::SetFreeForAl
     ReleaseFreeForAll();
   }
   return {};
+}
+
+std::expected<void, std::string> Seating::SetSquad(const wasm::SetSquadRequest& request) {
+  constexpr int32_t kMostSquads = 255;
+  const auto slot = request.player();
+  const auto state = gameinterop::ConnectionTracker::StateForSlot(slot);
+  if (!state.occupied) {
+    return std::unexpected("no player holds this slot");
+  }
+  if (request.squad() < 0 || request.squad() > kMostSquads) {
+    return std::unexpected("a squad is a number from 0 to 255");
+  }
+
+  // The rules read the new squad from here on. The squad's team must follow in
+  // the same tick, or the game would still see an enemy, and so must what each
+  // client is sent.
+  gameinterop::SetSquad(slot, static_cast<uint8_t>(request.squad()));
+  squad_owners_[slot] = state.generation;
+  gather_failed_.erase(slot);
+  if (free_for_all_) {
+    GatherSquads();
+    services_.RivalsFrame();
+  }
+  return {};
+}
+
+void Seating::KeepSquads() {
+  if (!gameinterop::HasSquads()) {
+    heroes_.clear();
+    return;
+  }
+
+  // A hero that passed to another connection brings its squad along.
+  std::map<uint32_t, Holder> held;
+  for (const auto& hero : players_.Heroes()) {
+    const auto generation = gameinterop::ConnectionTracker::StateForSlot(hero.slot).generation;
+    const auto last = heroes_.find(hero.handle);
+    const bool passed = last != heroes_.end() &&
+                        (last->second.slot != hero.slot || last->second.generation != generation);
+    const bool named =
+        gameinterop::SquadOf(hero.slot) != 0 && squad_owners_[hero.slot] == generation;
+    if (passed && !named) {
+      gameinterop::SetSquad(hero.slot, last->second.squad);
+      squad_owners_[hero.slot] = generation;
+    }
+    held[hero.handle] = {hero.slot, generation, gameinterop::SquadOf(hero.slot)};
+  }
+  heroes_ = std::move(held);
+
+  // A new player in a slot starts alone.
+  for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
+    const auto state = gameinterop::ConnectionTracker::StateForSlot(slot);
+    if (state.occupied && squad_owners_[slot] != state.generation) {
+      gameinterop::SetSquad(slot, 0);
+    }
+  }
+}
+
+int Seating::SquadTeam(uint8_t squad) const {
+  const auto found = squad_teams_.find(squad);
+  return found != squad_teams_.end() ? found->second : 0;
+}
+
+void Seating::GatherSquads() {
+  if (!gameinterop::HasSquads()) {
+    squad_teams_.clear();
+    return;
+  }
+
+  // A squad keeps its team while any member stands there. Otherwise the first
+  // member on a playing team decides.
+  std::map<uint8_t, int> stands;
+  std::vector<std::pair<int32_t, int>> members;
+  for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
+    const auto squad = gameinterop::SquadOf(slot);
+    const auto team = squad != 0 ? players_.Observer().ControllerTeam(slot) : std::nullopt;
+    if (!team || !gameinterop::IsPlayingTeam(*team)) {
+      continue;
+    }
+    members.emplace_back(slot, *team);
+    const auto [found, first] = stands.try_emplace(squad, *team);
+    if (!first && *team == SquadTeam(squad)) {
+      found->second = *team;
+    }
+  }
+  squad_teams_ = std::move(stands);
+
+  for (const auto& [slot, team] : members) {
+    const int wanted = SquadTeam(gameinterop::SquadOf(slot));
+    if (team == wanted) {
+      continue;
+    }
+    const auto generation = gameinterop::ConnectionTracker::StateForSlot(slot).generation;
+    const auto change = services_.ChangeTeam();
+    const auto moved = change ? players_.Observer().MovePlayer(slot, generation, wanted, *change)
+                              : std::expected<void, std::string>(std::unexpected(change.error()));
+    // A player still choosing a hero is moved in a later frame.
+    if (!moved && gather_failed_.insert(slot).second) {
+      std::cerr << "[modlock] squads: player " << slot
+                << " is not on the squad's team yet: " << moved.error() << '\n';
+    } else if (moved) {
+      gather_failed_.erase(slot);
+    }
+  }
 }
 
 std::expected<void, std::string> Seating::SetTeamSeating(
@@ -126,11 +244,17 @@ void Seating::SeatPlayers() {
     }
     for (const auto slot : unseated) {
       const auto state = gameinterop::ConnectionTracker::StateForSlot(slot);
-      const int team = sides[3] < sides[2] ? 3 : 2;
+      // A squad stands together, wherever its first member was seated.
+      const auto squad = free_for_all_ ? gameinterop::SquadOf(slot) : uint8_t{0};
+      const int stands = SquadTeam(squad);
+      const int team = stands != 0 ? stands : sides[3] < sides[2] ? 3 : 2;
       auto seated =
           players_.Observer().SeatForChoice(slot, state.xuid, state.generation, team, **selection);
       if (seated && *seated) {
         ++sides[team];
+        if (squad != 0) {
+          squad_teams_.try_emplace(squad, team);
+        }
         seat_failed_.erase(slot);
       } else if (!seated && seat_failed_.insert(slot).second) {
         std::cerr << "team seating: " << seated.error() << '\n';

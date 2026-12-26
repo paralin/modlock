@@ -4211,6 +4211,18 @@ class Player:
         """
         return _call("SilencePlayerVoice", "SilencePlayerVoiceRequest", {"player": self, "concepts": concepts}) is not None
 
+    def set_squad(self, squad: int) -> bool:
+        """set_squad makes the player an ally of every other player in the same squad
+        while free-for-all is on, and a rival of everybody else. Allies see each
+        other as teammates, cannot hurt each other, and get what a hero gives its
+        team. Squad 0, where every player starts, is alone. A squad stands on one
+        team, so a player who joins it moves to that team. The change holds from
+        this call on. It ends with the mod or when the player's hero goes, and a bot
+        that takes the hero over takes its squad over too. It may be called before
+        the player has a hero or free-for-all is on.
+        """
+        return _call("SetSquad", "SetSquadRequest", {"player": self, "squad": squad}) is not None
+
     def remove_bot(self) -> bool:
         """remove_bot removes a bot the mod added."""
         return _call("RemoveBot", "PlayerRequest", {"player": self}) is not None
@@ -5307,6 +5319,13 @@ _SCHEMA: wire.Schema = {
         None,
         [
             wire.Field(1, "enabled", "bool"),
+        ],
+    ),
+    "SetSquadRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "squad", "int32"),
         ],
     ),
     "SetTeamSeatingRequest": (

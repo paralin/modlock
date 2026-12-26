@@ -55,6 +55,64 @@ export const SetFreeForAllRequest: MessageType<SetFreeForAllRequest> =
   )
 
 /**
+ * SetSquadRequest puts one player in a squad of the free-for-all.
+ *
+ * @generated from message modlock.wasm.SetSquadRequest
+ */
+export interface SetSquadRequest {
+  /**
+   * Player is the target player slot.
+   */
+  player?: number
+  /**
+   * Squad is a number from 1 to 255 that the mod chooses, or 0 for no squad.
+   */
+  squad?: number
+}
+
+export const SetSquadRequest: MessageType<SetSquadRequest> =
+  /* @__PURE__ */ createMessageType<SetSquadRequest>(
+    'modlock.wasm.SetSquadRequest',
+    () => [
+      [1, 'player', 5],
+      [2, 'squad', 5],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: SetSquadRequest,
+      ): SetSquadRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.squad = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: SetSquadRequest, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.squad
+          if (v) w.uint32(16).int32(v)
+        }
+      },
+    },
+  )
+
+/**
  * SetTeamSeatingRequest turns team seating on or off.
  *
  * @generated from message modlock.wasm.SetTeamSeatingRequest

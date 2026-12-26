@@ -3971,6 +3971,15 @@ export type Player = {
 	-- silenceVoice keeps the player's hero from speaking the named voice
 	-- concepts until called again, on top of those silenced for everyone.
 	silenceVoice: (self: Player, concepts: { string }?) -> boolean,
+	-- setSquad makes the player an ally of every other player in the same squad
+	-- while free-for-all is on, and a rival of everybody else. Allies see each
+	-- other as teammates, cannot hurt each other, and get what a hero gives its
+	-- team. Squad 0, where every player starts, is alone. A squad stands on one
+	-- team, so a player who joins it moves to that team. The change holds from
+	-- this call on. It ends with the mod or when the player's hero goes, and a bot
+	-- that takes the hero over takes its squad over too. It may be called before
+	-- the player has a hero or free-for-all is on.
+	setSquad: (self: Player, squad: number) -> boolean,
 	-- removeBot removes a bot the mod added.
 	removeBot: (self: Player) -> boolean,
 	-- blockInput withholds buttons from the player's hero until called
@@ -4471,6 +4480,18 @@ end
 -- concepts until called again, on top of those silenced for everyone.
 function Player.silenceVoice(self: Player, concepts: { string }?): boolean
 	return call("SilencePlayerVoice", "SilencePlayerVoiceRequest", { player = self, concepts = concepts }) ~= nil
+end
+
+-- setSquad makes the player an ally of every other player in the same squad
+-- while free-for-all is on, and a rival of everybody else. Allies see each
+-- other as teammates, cannot hurt each other, and get what a hero gives its
+-- team. Squad 0, where every player starts, is alone. A squad stands on one
+-- team, so a player who joins it moves to that team. The change holds from
+-- this call on. It ends with the mod or when the player's hero goes, and a bot
+-- that takes the hero over takes its squad over too. It may be called before
+-- the player has a hero or free-for-all is on.
+function Player.setSquad(self: Player, squad: number): boolean
+	return call("SetSquad", "SetSquadRequest", { player = self, squad = squad }) ~= nil
 end
 
 -- removeBot removes a bot the mod added.
@@ -5707,6 +5728,10 @@ schema.HandedOffResponse = {
 }
 schema.SetFreeForAllRequest = {
 	{ number = 1, name = "enabled", kind = "bool" },
+}
+schema.SetSquadRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "squad", kind = "int32" },
 }
 schema.SetTeamSeatingRequest = {
 	{ number = 1, name = "enabled", kind = "bool" },

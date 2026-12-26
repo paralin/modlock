@@ -19,9 +19,11 @@
 
 #include "gameinterop/live_memory.h"
 #include "gameinterop/team_fields.h"
+#include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/full_updates.h"
 #include "modlock/gameinterop/mapped_module_image.h"
+#include "modlock/gameinterop/player_squads.h"
 #include "modlock/gameinterop/player_teams.h"
 #include "modlock/gameinterop/transmit_hook.h"
 #include "modlock/gameinterop/virtual_slots.h"
@@ -46,9 +48,8 @@ constexpr uint8_t OwnerOf(int32_t slot) {
 
 std::array<std::atomic<uint8_t>, TransmitSet::kEntityCount> g_owners;
 
-// The team and side of each player slot.
+// The team of each player slot.
 std::array<std::atomic<uint8_t>, kMaxPlayerSlots> g_teams;
-std::array<std::atomic<uint8_t>, kMaxPlayerSlots> g_sides;
 std::atomic<bool> g_enabled{false};
 
 std::atomic<void*> g_write_fields{nullptr};
@@ -63,11 +64,7 @@ bool IsRival(int32_t viewer, uint8_t owner) {
     return false;
   }
   const int32_t slot = owner - 1;
-  if (slot == viewer) {
-    return false;
-  }
-  const auto side = g_sides[viewer].load(std::memory_order_relaxed);
-  return side == 0 || side != g_sides[slot].load(std::memory_order_relaxed);
+  return slot != viewer && !SameSquad(viewer, slot);
 }
 
 uint8_t OwnerAt(uint32_t index) {
@@ -264,6 +261,8 @@ struct TeamViews::Impl {
   std::unordered_map<uint32_t, uint8_t> pawns;
   // The classes seen without an owner, and whether each is a team entity's.
   std::unordered_map<const void*, bool> team_classes;
+  // The squads the clients were last sent.
+  std::array<uint8_t, kMaxPlayerSlots> squads{};
   // The clients that are due a full update.
   uint64_t due = 0;
 
@@ -482,20 +481,23 @@ void TeamViews::SetEnabled(bool enabled) {
 #endif
 }
 
-void TeamViews::SetSides(const Sides& sides) {
-#if defined(_WIN32)
-  for (size_t slot = 0; slot < sides.size(); ++slot) {
-    if (g_sides[slot].exchange(sides[slot]) != sides[slot]) {
-      impl_->due = ~uint64_t{0};
-    }
-  }
-#else
-  (void)sides;
-#endif
-}
-
 void TeamViews::Frame() {
 #if defined(_WIN32)
+  // A player who changed squads looks different to the members of both.
+  for (int32_t slot = 0; slot < kMaxPlayerSlots; ++slot) {
+    const auto squad = SquadOf(slot);
+    const auto before = std::exchange(impl_->squads[slot], squad);
+    if (before == squad) {
+      continue;
+    }
+    impl_->due |= uint64_t{1} << slot;
+    for (int32_t other = 0; other < kMaxPlayerSlots; ++other) {
+      const auto its = SquadOf(other);
+      if (its != 0 && (its == squad || its == before)) {
+        impl_->due |= uint64_t{1} << other;
+      }
+    }
+  }
   if (const auto due = std::exchange(impl_->due, 0)) {
     impl_->updates->Request(due);
   }
