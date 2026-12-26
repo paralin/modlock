@@ -350,3 +350,83 @@ func TestForwarderSendsTheSignIn(t *testing.T) {
 		t.Errorf("the service answered %q, %v", reply, err)
 	}
 }
+
+// TestWriteFixturesForwards forwards every service a mod names to the origin
+// given, fixture or not.
+func TestWriteFixturesForwards(t *testing.T) {
+	// Write the host's file.
+	dir, built := makeProject(t, "drills", `"services":[{"name":"example.drills.v1"},`+
+		`{"name":"example.ghosts.v1","optional":true},{"name":"example.scores.v1"}]`)
+	write(t, filepath.Join(dir, "services", "example.drills.v1.json"), `{"read": true}`)
+	s, lines, err := open(t, "http://127.0.0.1:9", built)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := s.write(filepath.Join(t.TempDir(), "forwarded.pb"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	fixtures := &control.Fixtures{}
+	if err != nil || fixtures.UnmarshalVT(data) != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+
+	// It holds forwards alone, and the person reads each.
+	printed := strings.Join(lines, "\n")
+	var got []string
+	for _, each := range fixtures.GetForwards() {
+		got = append(got, each.GetMod()+" "+each.GetService()+" "+each.GetTarget())
+		if !strings.Contains(printed, "drills: service "+each.GetService()+": forwarded to http://127.0.0.1:9") {
+			t.Errorf("output lacks the forward of %s:\n%s", each.GetService(), printed)
+		}
+	}
+	if len(fixtures.GetFixtures()) != 0 || !slices.Equal(got, []string{
+		"drills example.drills.v1 http://127.0.0.1:9",
+		"drills example.ghosts.v1 http://127.0.0.1:9",
+		"drills example.scores.v1 http://127.0.0.1:9",
+	}) {
+		t.Errorf("forwarded %q with %d fixtures", got, len(fixtures.GetFixtures()))
+	}
+}
+
+// TestLocalPersistForwardsTheRest keeps persist on this computer when a session
+// forwards its other services.
+func TestLocalPersistForwardsTheRest(t *testing.T) {
+	// Answer the forwarded service call.
+	var passed []string
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		call := &publish.ServiceCall{}
+		if call.UnmarshalVT(body) == nil {
+			passed = append(passed, call.GetService())
+		}
+		data, _ := (&publish.ServiceAnswer{Payload: []byte("ok")}).MarshalVT()
+		_, _ = w.Write(data)
+	}))
+	defer service.Close()
+	sessionPath := filepath.Join(t.TempDir(), "session.json")
+	saved, _ := (&publish.Session{Origin: service.URL, Token: "given", ExpiresAt: time.Now().Add(time.Hour).UnixMilli()}).MarshalJSON()
+	write(t, sessionPath, string(saved))
+
+	// Persist stays local while another service forwards to the origin.
+	_, built := makeProject(t, "prophunt", records)
+	mods, err := readMods([]string{built})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := newServices(mods, service.URL, sessionPath, func(report.Report) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var targets []string
+	for _, forward := range s.fixtures.GetForwards() {
+		targets = append(targets, forward.GetService()+" "+forward.GetTarget())
+	}
+	if want := "persist this computer, example.drills.v1 " + service.URL; strings.Join(targets, ", ") != want {
+		t.Fatalf("forwards %v, want %s", targets, want)
+	}
+	if _, err := s.answer(t.Context(), &control.ServiceCall{Mod: "prophunt", Service: "example.drills.v1"}); err != nil || len(passed) != 1 {
+		t.Fatalf("forwarded %v %v", passed, err)
+	}
+}

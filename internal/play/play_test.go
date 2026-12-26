@@ -3,10 +3,12 @@ package play
 import (
 	"bufio"
 	"context"
+	"errors"
 	"io"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/paralin/modlock/peernet"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
+	"github.com/paralin/modlock/src/wasm"
 )
 
 // notes collects an operation's reports as a program's lines.
@@ -284,5 +287,250 @@ func TestJoinSteps(t *testing.T) {
 			t.Errorf("%v shows %q, which another step shows too", peernet.JoinStep(value), line)
 		}
 		seen[line] = true
+	}
+}
+
+// blockingGame is a stand-in game that runs until stopped or failed.
+type blockingGame struct {
+	reloads, calls, inputs, stops, waits atomic.Int32
+	stopped                              chan struct{}
+	failed                               chan error
+}
+
+func newBlockingGame() *blockingGame {
+	return &blockingGame{stopped: make(chan struct{}), failed: make(chan error, 1)}
+}
+
+func (g *blockingGame) Reload(context.Context, string) error { g.reloads.Add(1); return nil }
+func (g *blockingGame) Call(context.Context, *control.ModCall) error {
+	g.calls.Add(1)
+	return nil
+}
+func (g *blockingGame) Deliver(context.Context, *cli.Input) error { g.inputs.Add(1); return nil }
+func (g *blockingGame) Share(context.Context, *sharing)           {}
+func (g *blockingGame) Wait() error {
+	g.waits.Add(1)
+	select {
+	case <-g.stopped:
+		return nil
+	case err := <-g.failed:
+		return err
+	}
+}
+func (g *blockingGame) Stop() {
+	if g.stops.Add(1) == 1 {
+		close(g.stopped)
+	}
+}
+
+// TestDevelopmentStartsThenReloads starts one server at the first build and
+// reloads the mod in it at the next, and passes on the preview's input only
+// once it runs.
+func TestDevelopmentStartsThenReloads(t *testing.T) {
+	running := newBlockingGame()
+	r := &run{
+		Options: Options{
+			Project: &project.Project{Dir: t.TempDir(), Manifest: &wasm.Manifest{Slug: "arena"}},
+			Watch:   true,
+			Input:   strings.NewReader(""),
+		},
+		send:    func(report.Report) {},
+		ended:   make(chan error, 1),
+		closed:  make(chan struct{}),
+		startFn: func(context.Context, []string) (game, error) { return running, nil },
+	}
+	if err := r.deliver(t.Context(), &cli.Input{}); err == nil || running.inputs.Load() != 0 {
+		t.Errorf("input before the start gave %v", err)
+	}
+	var loaded [32]byte
+	if err := r.apply(t.Context(), built{sum: [32]byte{1}}, &loaded); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.apply(t.Context(), built{sum: [32]byte{2}}, &loaded); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.deliver(t.Context(), &cli.Input{}); err != nil || running.inputs.Load() != 1 || running.reloads.Load() != 1 {
+		t.Errorf("input gave %v; %d inputs and %d reloads", err, running.inputs.Load(), running.reloads.Load())
+	}
+	r.stop()
+}
+
+// TestDevelopmentRestartsAFailedMod leaves a running mod alone when a save
+// builds the same one, and starts it again when it had failed.
+func TestDevelopmentRestartsAFailedMod(t *testing.T) {
+	running := newBlockingGame()
+	r := &run{
+		Options: Options{
+			Project: &project.Project{Dir: t.TempDir(), Manifest: &wasm.Manifest{Slug: "arena"}},
+			Watch:   true,
+			Input:   strings.NewReader(""),
+		},
+		send:    func(report.Report) {},
+		ended:   make(chan error, 1),
+		closed:  make(chan struct{}),
+		startFn: func(context.Context, []string) (game, error) { return running, nil },
+	}
+	sum := [32]byte{1}
+	var loaded [32]byte
+	if err := r.apply(t.Context(), built{sum: sum}, &loaded); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.apply(t.Context(), built{sum: sum}, &loaded); err != nil {
+		t.Fatal(err)
+	}
+	if got := running.reloads.Load(); got != 0 {
+		t.Fatalf("a running mod reloaded %d times", got)
+	}
+
+	// Once it failed, the next save starts it, and the one after leaves it alone.
+	r.modFailed.Store(true)
+	if err := r.apply(t.Context(), built{sum: sum}, &loaded); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.apply(t.Context(), built{sum: sum}, &loaded); err != nil {
+		t.Fatal(err)
+	}
+	if got := running.reloads.Load(); got != 1 {
+		t.Fatalf("a failed mod reloaded %d times, want 1", got)
+	}
+	r.stop()
+}
+
+// TestDevelopmentReportsWhyNothingRuns ends on a build that fails without
+// watching, and on a server that does not start.
+func TestDevelopmentReportsWhyNothingRuns(t *testing.T) {
+	broken := errors.New("broken")
+	r := &run{
+		Options: Options{Project: &project.Project{Dir: t.TempDir(), Manifest: &wasm.Manifest{Slug: "arena"}}},
+		send:    func(report.Report) {},
+		ended:   make(chan error, 1),
+		closed:  make(chan struct{}),
+		buildFn: func(context.Context) built { return built{err: broken} },
+	}
+	if err := r.loop(t.Context()); !errors.Is(err, broken) || !strings.Contains(err.Error(), "the build failed") {
+		t.Errorf("a failed build gave %v", err)
+	}
+	r = &run{
+		Options: Options{Project: &project.Project{Dir: t.TempDir(), Manifest: &wasm.Manifest{Slug: "arena"}}},
+		send:    func(report.Report) {},
+		ended:   make(chan error, 1),
+		closed:  make(chan struct{}),
+		buildFn: func(context.Context) built { return built{} },
+		startFn: func(context.Context, []string) (game, error) { return nil, broken },
+	}
+	if err := r.loop(t.Context()); !errors.Is(err, broken) {
+		t.Errorf("a failed start gave %v", err)
+	}
+}
+
+// TestInterruptTakesDownAStartUnderWay interrupts the command while its server
+// starts. The command waits for the start and takes the server down, so the
+// mods do not stay mounted.
+func TestInterruptTakesDownAStartUnderWay(t *testing.T) {
+	// Interrupt during the start.
+	running := newBlockingGame()
+	ctx, interrupt := context.WithCancel(t.Context())
+	proceed := make(chan struct{})
+	r := &run{
+		Options: Options{
+			Project: &project.Project{Dir: t.TempDir(), Manifest: &wasm.Manifest{Slug: "arena"}},
+			Input:   strings.NewReader(""),
+		},
+		send:    func(report.Report) {},
+		ended:   make(chan error, 1),
+		closed:  make(chan struct{}),
+		buildFn: func(context.Context) built { return built{} },
+		startFn: func(context.Context, []string) (game, error) {
+			interrupt()
+			<-proceed
+			return running, nil
+		},
+	}
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		if err := r.loop(ctx); err != nil {
+			t.Errorf("an interrupted start gave %v", err)
+		}
+	}()
+
+	// The command ends only once the start did.
+	select {
+	case <-ended:
+		t.Error("the command ended during the start")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(proceed)
+	<-ended
+	if running.stops.Load() != 1 || running.waits.Load() != 1 {
+		t.Errorf("%d stops and %d waits, want one of each", running.stops.Load(), running.waits.Load())
+	}
+}
+
+// TestInterruptLeavesABuildBehind interrupts the command during a build. The
+// command ends at once, and the build starts no server when it finishes.
+func TestInterruptLeavesABuildBehind(t *testing.T) {
+	ctx, interrupt := context.WithCancel(t.Context())
+	proceed, builtDone := make(chan struct{}), make(chan struct{})
+	r := &run{
+		Options: Options{Project: &project.Project{Dir: t.TempDir(), Manifest: &wasm.Manifest{Slug: "arena"}}},
+		send:    func(report.Report) {},
+		ended:   make(chan error, 1),
+		closed:  make(chan struct{}),
+		buildFn: func(context.Context) built {
+			defer close(builtDone)
+			interrupt()
+			<-proceed
+			return built{}
+		},
+		startFn: func(context.Context, []string) (game, error) {
+			t.Error("a server started after the command ended")
+			return nil, errors.New("too late")
+		},
+	}
+	if err := r.loop(ctx); err != nil {
+		t.Errorf("an interrupted build gave %v", err)
+	}
+	close(proceed)
+	<-builtDone
+}
+
+// TestRunEndsWithItsInput passes a program's lines to the mods, then stops the
+// server when its input closes, since a program cannot always interrupt it.
+func TestRunEndsWithItsInput(t *testing.T) {
+	running := newBlockingGame()
+	lines := `{"command":"/hello"}` + "\n" + `{"console":{"mod":"arena","code":"1 + 1"}}` + "\n"
+	r := &run{
+		Options: Options{Input: strings.NewReader(lines), Program: true},
+		send:    func(report.Report) {},
+		ended:   make(chan error, 1),
+		closed:  make(chan struct{}),
+		startFn: func(context.Context, []string) (game, error) { return running, nil },
+	}
+	if err := r.loop(t.Context()); err != nil {
+		t.Errorf("a session whose input closed gave %v", err)
+	}
+	if running.inputs.Load() != 1 || running.calls.Load() != 1 {
+		t.Errorf("%d inputs and %d console lines, want one of each", running.inputs.Load(), running.calls.Load())
+	}
+}
+
+// TestRunReportsAServerThatEnds returns why a server ended by itself.
+func TestRunReportsAServerThatEnds(t *testing.T) {
+	broken := errors.New("broken")
+	running := newBlockingGame()
+	running.failed <- broken
+	reader, writer := io.Pipe()
+	t.Cleanup(func() { _ = writer.Close() })
+	r := &run{
+		Options: Options{Input: reader, Program: true},
+		send:    func(report.Report) {},
+		ended:   make(chan error, 1),
+		closed:  make(chan struct{}),
+		startFn: func(context.Context, []string) (game, error) { return running, nil },
+	}
+	err := r.loop(t.Context())
+	if !errors.Is(err, broken) || !strings.Contains(err.Error(), "the server stopped") {
+		t.Errorf("a server that ended gave %v", err)
 	}
 }

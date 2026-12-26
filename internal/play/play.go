@@ -106,6 +106,9 @@ type run struct {
 	closed chan struct{}
 	// background holds the goroutines that end with the run's context.
 	background sync.WaitGroup
+	// buildFn and startFn override build and startGame in tests when non-nil.
+	buildFn func(context.Context) built
+	startFn func(context.Context, []string) (game, error)
 }
 
 // Run runs the mods until the game ends, ctx ends or a program closes the
@@ -201,6 +204,9 @@ func (r *run) loop(ctx context.Context) error {
 
 // build builds the project.
 func (r *run) build(ctx context.Context) built {
+	if r.buildFn != nil {
+		return r.buildFn(ctx)
+	}
 	var result built
 	if result.err = build.Project(ctx, r.Project, r.Mode, r.Output, r.report); result.err == nil {
 		result.sum, result.unknown = r.Project.Fingerprint()
@@ -258,7 +264,11 @@ func (r *run) watch(ctx context.Context, saves chan<- struct{}) {
 // the game.
 func (r *run) start(ctx context.Context, mods []string) error {
 	// Start it.
-	started, err := r.startGame(ctx, mods)
+	startGame := r.startGame
+	if r.startFn != nil {
+		startGame = r.startFn
+	}
+	started, err := startGame(ctx, mods)
 	if err != nil {
 		return err
 	}
