@@ -2,10 +2,11 @@ package publish
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
-	"io"
 	"strings"
 	"testing"
 )
@@ -129,5 +130,102 @@ func TestRedeemRefuses(t *testing.T) {
 	}
 	if link, err := links.Open("demo"); link != nil || err != nil {
 		t.Errorf("opened %v, %v; want none", link, err)
+	}
+}
+
+// TestConnect tells an ended link and a refusal from a service that may come
+// back, and sends the key and position only to the link's own service.
+func TestConnect(t *testing.T) {
+	// Answer each status in turn, with an explanation for one of them.
+	for status, test := range map[int]struct{ explain, lost, fail string }{
+		http.StatusBadGateway:         {"", "502 Bad Gateway", ""},
+		http.StatusTooManyRequests:    {"", "429 Too Many Requests", ""},
+		http.StatusRequestTimeout:     {"", "408 Request Timeout", ""},
+		http.StatusUnauthorized:       {"", "", ErrLinkEnded.Error()},
+		http.StatusForbidden:          {"this mod is paused", "", "this mod is paused"},
+		http.StatusNotFound:           {"", "", "answered 404 Not Found"},
+		http.StatusPermanentRedirect:  {"", "", "answered 308 Permanent Redirect"},
+		http.StatusOK:                 {"", "EOF", ""},
+		http.StatusServiceUnavailable: {"", "503 Service Unavailable", ""},
+	} {
+		service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// The key and the position arrive, and only at this service.
+			if r.URL.Path != linkEventsPath || r.Header.Get("Authorization") != "Bearer "+linkKey || r.URL.Query().Get("after") != "p&1" {
+				t.Errorf("asked %s with %v", r.URL, r.Header)
+			}
+			w.Header().Set("Location", "/elsewhere")
+			data, _ := (&Error{Message: test.explain}).MarshalVT()
+			w.WriteHeader(status)
+			if status != http.StatusOK {
+				_, _ = w.Write(data)
+			}
+		}))
+		w := NewPlaytestWatch(&Links{Dir: t.TempDir()}, &Link{Origin: service.URL, Key: linkKey, Slug: "demo"}, nil, nil)
+		position := "p&1"
+		_, lost, err := w.stream(t.Context(), &position, make(chan *PlaytestEvent, 1))
+		if !says(lost, test.lost) || !says(err, test.fail) {
+			t.Errorf("%d: lost %v, failed with %v; want %q and %q", status, lost, err, test.lost, test.fail)
+		}
+		service.Close()
+
+		// A service that is gone may come back.
+		position = ""
+		if _, lost, err := w.stream(t.Context(), &position, make(chan *PlaytestEvent, 1)); !says(lost, service.URL) || err != nil {
+			t.Errorf("a stopped service: lost %v, failed with %v", lost, err)
+		}
+	}
+}
+
+// framed encodes a length-prefixed event frame as the playtest stream does.
+func framed(length int, data []byte) []byte {
+	// Prefix data with its little-endian byte length.
+	frame := make([]byte, 4+len(data))
+	binary.LittleEndian.PutUint32(frame, uint32(length))
+	copy(frame[4:], data)
+	return frame
+}
+
+// TestReadEvent reads length-prefixed events and keepalives, and tells a
+// dropped stream from a malformed or oversized event.
+func TestReadEvent(t *testing.T) {
+	// Encode one chat event to frame in valid and truncated streams.
+	data, err := chat("a", "hello").MarshalVT()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		stream     []byte
+		text       string
+		healthy    bool
+		lost, fail string
+	}{
+		"event":        {framed(len(data), data), "hello", true, "EOF", ""},
+		"keepalive":    {framed(0, nil), "", true, "EOF", ""},
+		"ended":        {nil, "", false, "EOF", ""},
+		"cut length":   {[]byte{1, 0}, "", false, "unexpected EOF", ""},
+		"cut event":    {framed(len(data), data[:3]), "", false, "unexpected EOF", ""},
+		"no event":     {framed(2, []byte{0xff, 0xff}), "", true, "", "decode an event"},
+		"too large":    {framed(maxResponseBytes+1, nil), "", false, "", "larger than 1 MiB"},
+		"largest size": {framed(maxResponseBytes, nil), "", false, "EOF", ""},
+	} {
+		service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write(test.stream)
+		}))
+		w := NewPlaytestWatch(&Links{Dir: t.TempDir()}, &Link{Origin: service.URL, Key: linkKey, Slug: "demo"}, nil, nil)
+		events := make(chan *PlaytestEvent, 4)
+		position := ""
+		healthy, lost, err := w.stream(t.Context(), &position, events)
+		service.Close()
+		var event *PlaytestEvent
+		select {
+		case event = <-events:
+		default:
+		}
+		if healthy != test.healthy || event.GetChat().GetText() != test.text || (event != nil) != (test.text != "") {
+			t.Errorf("%s: healthy %v, read %v; want %v and %q", name, healthy, event, test.healthy, test.text)
+		}
+		if !says(lost, test.lost) || !says(err, test.fail) {
+			t.Errorf("%s: lost %v and failed with %v; want %q and %q", name, lost, err, test.lost, test.fail)
+		}
 	}
 }

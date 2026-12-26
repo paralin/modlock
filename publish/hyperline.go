@@ -346,19 +346,7 @@ func (h *Hyperline) signIn(ctx context.Context) (*Session, error) {
 
 	// Take the first callback that carries this attempt's state.
 	codes := make(chan string, 1)
-	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		values := r.URL.Query()
-		if r.URL.Path != "/callback" || subtle.ConstantTimeCompare([]byte(values.Get("state")), []byte(state)) != 1 || values.Get("code") == "" {
-			http.Error(w, "This sign-in link is not for this modlock. Start publishing again.", http.StatusBadRequest)
-			return
-		}
-		select {
-		case codes <- values.Get("code"):
-			_, _ = io.WriteString(w, "Signed in. Return to modlock; you can close this tab.\n")
-		default:
-			http.Error(w, "This sign-in link was already used.", http.StatusConflict)
-		}
-	})}
+	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: takeCode(state, codes)}
 	go func() { _ = server.Serve(listener) }()
 	defer server.Close()
 
@@ -411,6 +399,24 @@ func CheckOrigin(origin string) error {
 		return errors.Errorf("%s must use https", origin)
 	}
 	return nil
+}
+
+// takeCode handles the loopback sign-in callback, accepting the first
+// request that carries state and a code and refusing any later one.
+func takeCode(state string, codes chan<- string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		values := r.URL.Query()
+		if r.URL.Path != "/callback" || subtle.ConstantTimeCompare([]byte(values.Get("state")), []byte(state)) != 1 || values.Get("code") == "" {
+			http.Error(w, "This sign-in link is not for this modlock. Start publishing again.", http.StatusBadRequest)
+			return
+		}
+		select {
+		case codes <- values.Get("code"):
+			_, _ = io.WriteString(w, "Signed in. Return to modlock; you can close this tab.\n")
+		default:
+			http.Error(w, "This sign-in link was already used.", http.StatusConflict)
+		}
+	}
 }
 
 // randomToken returns 256 random bits, URL-safe.

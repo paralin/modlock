@@ -183,6 +183,30 @@ func TestSignInFails(t *testing.T) {
 	}
 }
 
+// TestTakeCode refuses a second use of a sign-in link.
+func TestTakeCode(t *testing.T) {
+	// Accept the first valid callback and refuse wrong paths and later uses.
+	codes := make(chan string, 1)
+	handler := takeCode("state", codes)
+	for _, test := range []struct {
+		target string
+		status int
+	}{
+		{"/other?state=state&code=a", http.StatusBadRequest},
+		{"/callback?state=state&code=b", http.StatusOK},
+		{"/callback?state=state&code=c", http.StatusConflict},
+	} {
+		response := httptest.NewRecorder()
+		handler(response, httptest.NewRequest(http.MethodGet, test.target, nil))
+		if response.Code != test.status {
+			t.Errorf("%s answered %d, want %d", test.target, response.Code, test.status)
+		}
+	}
+	if code := <-codes; code != "b" {
+		t.Errorf("took the code %q, want the first", code)
+	}
+}
+
 // TestSavedSession reads only a session that still signs in to its origin.
 func TestSavedSession(t *testing.T) {
 	// Save one of each kind.
