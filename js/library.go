@@ -138,6 +138,44 @@ const banner = "/*! Includes protobuf-es-lite under the Apache License 2.0: http
 // message roots it reads only the generated TypeScript messages.
 var sources = append([]string{"js/src", "js/tsconfig.json", "panorama/src", "panorama/browser", "internal/studio/web", "internal/studio/studio.pb.ts"}, messageRoots...)
 
+// reachable gathers the declarations under declared that a mod can import and
+// every declaration they import, refusing an import of what a project will not
+// have, such as a generated message.
+func reachable(declared fs.FS) (map[string][]byte, error) {
+	// Start from the modules a mod can import: the library's own and the kit's.
+	var pending []string
+	for _, pattern := range []string{"*.d.ts", Kit + "/*.d.ts"} {
+		names, err := fs.Glob(declared, pattern)
+		if err != nil {
+			return nil, err
+		}
+		pending = append(pending, names...)
+	}
+
+	// Gather them and every declaration they import.
+	files := map[string][]byte{}
+	for len(pending) != 0 {
+		name := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		if files[name] != nil {
+			continue
+		}
+		data, err := fs.ReadFile(declared, name)
+		if err != nil {
+			return nil, err
+		}
+		files[name] = data
+		for _, match := range declaredImport.FindAllSubmatch(data, -1) {
+			imported := path.Join(path.Dir(name), string(match[1]))
+			if !fs.ValidPath(imported) {
+				return nil, errors.Errorf("declare the library: %s imports %s, which the installed library lacks; declare its public types in the module", name, match[1])
+			}
+			pending = append(pending, imported+".d.ts")
+		}
+	}
+	return files, nil
+}
+
 // declaredImport matches a declaration's import of a module by its path,
 // capturing the path without its .js extension.
 var declaredImport = regexp.MustCompile(`(?:from|import\()\s*['"](\.\.?/[^'"]*?)(?:\.js)?['"]`)
@@ -470,37 +508,13 @@ func declare(ctx context.Context, scratch string) (map[string][]byte, error) {
 		return nil, errors.Errorf("declare the library: %s", output)
 	}
 
-	// Start from the modules a mod can import: the library's own and the kit's.
-	declared := os.DirFS(filepath.Join(types, "js", "src"))
-	var pending []string
-	for _, pattern := range []string{"*.d.ts", Kit + "/*.d.ts"} {
-		names, err := fs.Glob(declared, pattern)
-		if err != nil {
-			return nil, err
-		}
-		pending = append(pending, names...)
+	// Gather the library's and kit's declarations and everything they import.
+	files, err := reachable(os.DirFS(filepath.Join(types, "js", "src")))
+	if err != nil {
+		return nil, err
 	}
-
-	// Gather them and every declaration they import, refusing an import of
-	// what a project will not have, such as a generated message.
-	files := map[string][]byte{"jsx-runtime.js": []byte(jsxRuntime), "jsx-runtime.d.ts": []byte(jsxTypes)}
-	for len(pending) != 0 {
-		name := pending[len(pending)-1]
-		pending = pending[:len(pending)-1]
-		if files[name] != nil {
-			continue
-		}
-		if files[name], err = fs.ReadFile(declared, name); err != nil {
-			return nil, err
-		}
-		for _, match := range declaredImport.FindAllSubmatch(files[name], -1) {
-			imported := path.Join(path.Dir(name), string(match[1]))
-			if !fs.ValidPath(imported) {
-				return nil, errors.Errorf("declare the library: %s imports %s, which the installed library lacks; declare its public types in the module", name, match[1])
-			}
-			pending = append(pending, imported+".d.ts")
-		}
-	}
+	files["jsx-runtime.js"] = []byte(jsxRuntime)
+	files["jsx-runtime.d.ts"] = []byte(jsxTypes)
 
 	// Reference the globals, which the compiler does not emit, from the index.
 	if files["globals.d.ts"], err = os.ReadFile(filepath.Join(scratch, "js", "src", "globals.d.ts")); err != nil {
