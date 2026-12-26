@@ -794,7 +794,8 @@ export interface Ability {
   readonly entity: number
   /**
    * upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-   * its upgrades.
+   * its upgrades. An item's quality is stored here too; read it from
+   * enhanced and corrupted, since a game update can move its bits.
    */
   readonly upgrades: number
   /** charges is the charges the ability holds. */
@@ -816,6 +817,16 @@ export interface Ability {
   readonly rechargeEnd: number
   /** imbues names the abilities an imbuing item strengthens. */
   readonly imbues: string[]
+  /**
+   * enhanced is true for an enhanced item, as Street Brawl gives. It is false
+   * for an ability that is not an item.
+   */
+  readonly enhanced: boolean
+  /**
+   * corrupted is true for a corrupted item, as the Broker sells. An item can
+   * be enhanced and corrupted at once, and a standard item is neither.
+   */
+  readonly corrupted: boolean
 }
 
 /** fromAbility decodes an Ability. */
@@ -833,6 +844,8 @@ function fromAbility(message: abilitiesPb.Ability): Ability {
     rechargeStart: message.rechargeStart ?? 0,
     rechargeEnd: message.rechargeEnd ?? 0,
     imbues: message.imbues ?? [],
+    enhanced: message.enhanced ?? false,
+    corrupted: message.corrupted ?? false,
   }
 }
 
@@ -878,6 +891,19 @@ export interface AbilityOptions {
    * ability until the mod stops, the hero changes, or the ability is replaced.
    */
   cooldown?: number
+  /**
+   * enhanced makes an item enhanced, or takes that away when false. The item
+   * keeps its other upgrades. The call fails for an ability that is not an
+   * item, and for an item the game has no enhanced version of.
+   */
+  enhanced?: boolean
+  /**
+   * corrupted makes an item corrupted, with the bonuses and the penalty the
+   * game gives it this match, or takes that away when false. The call fails
+   * for an ability that is not an item, and for an item the game has no
+   * corrupted version of, such as most items of the first two tiers.
+   */
+  corrupted?: boolean
 }
 
 /** toAbilityOptions encodes an AbilityOptions. */
@@ -890,6 +916,8 @@ function toAbilityOptions(value: AbilityOptions): abilitiesPb.AbilityOptions {
     rechargeEnd: value.rechargeEnd,
     maxCharges: value.maxCharges === undefined ? undefined : int32(value.maxCharges),
     cooldown: value.cooldown,
+    enhanced: value.enhanced,
+    corrupted: value.corrupted,
   }
 }
 
@@ -1723,6 +1751,45 @@ export const ParryEvent = {
 }
 
 /**
+ * SoundValue is the value of a sound's public field. The field's sound stack
+ * declares which kind it takes; a player's game skips a value of another kind.
+ */
+export type SoundValue = boolean | number | string | Vector
+
+/** toSoundValue encodes a SoundValue. */
+function toSoundValue(value: SoundValue): effectsPb.SoundValue {
+  return { value: typeof value === 'boolean' ? { case: 'flag' as const, value: (value as boolean) } : typeof value === 'number' ? { case: 'number' as const, value: (value as number) } : typeof value === 'string' ? { case: 'name' as const, value: (value as string) } : typeof value === 'object' ? { case: 'position' as const, value: (value as Vector) } : undefined }
+}
+
+/** SoundField sets one public field of a sound. */
+export interface SoundField {
+  /**
+   * name is the field's name without "public.", such as vsnd_selection_index.
+   */
+  name: string
+  /** value is the field's new value. */
+  value: SoundValue
+}
+
+/** toSoundField encodes a SoundField. */
+function toSoundField(value: SoundField): effectsPb.SoundField {
+  return {
+    name: value.name,
+    value: toSoundValue(value.value),
+  }
+}
+
+/** SoundEntity sets a public field that holds an entity. */
+export interface SoundEntity {
+  /**
+   * name is the field's name without "public.", such as owner_entity_index.
+   */
+  name: string
+  /** entity is the entity's handle. */
+  entity: number
+}
+
+/**
  * SoundOptions shape one sound; the zero value plays it to every player as
  * the game made it.
  */
@@ -1736,6 +1803,13 @@ export interface SoundOptions {
    * player.
    */
   listeners?: readonly number[]
+  /**
+   * fields set public fields of the sound's stack, the script that plays it.
+   * The game ignores a field the stack does not read.
+   */
+  fields?: readonly SoundField[]
+  /** entities set the public fields that hold an entity. */
+  entities?: readonly SoundEntity[]
 }
 
 /** toSoundOptions encodes a SoundOptions. */
@@ -1744,6 +1818,8 @@ function toSoundOptions(value: SoundOptions): effectsPb.SoundOptions {
     volume: value.volume,
     pitch: value.pitch,
     listeners: value.listeners?.map((v) => int32(v)),
+    fields: value.fields?.map((v) => toSoundField(v)),
+    entities: value.entities?.slice(),
   }
 }
 
@@ -5182,7 +5258,8 @@ export class Player {
 
   /**
    * setAbility changes the upgrades, charges or timers of one of the hero's
-   * abilities. An omitted option stays as it is.
+   * abilities, or the quality of one of its items. An omitted option stays as
+   * it is.
    */
   setAbility(options: AbilityOptions): boolean {
     return call('SetAbility', abilitiesPb.AbilityOptions.toBinary({ player: this.slot, ...toAbilityOptions(options) })) !== undefined
@@ -5207,6 +5284,18 @@ export class Player {
    */
   buyItem(item: string, imbue?: number, source?: number): boolean {
     return call('BuyItem', abilitiesPb.BuyItemRequest.toBinary({ player: this.slot, item, imbue, source })) !== undefined
+  }
+
+  /**
+   * keepItemQuality keeps the quality of the player's items when the shop
+   * builds them into a bigger one: an item bought with an enhanced or a
+   * corrupted component is enhanced or corrupted too, where the game has that
+   * version of it. Without this the game sells the bigger item standard. It
+   * lasts through deaths and hero changes until it is released, the player
+   * leaves or the mod stops.
+   */
+  keepItemQuality(active?: boolean): boolean {
+    return call('KeepItemQuality', abilitiesPb.KeepItemQualityRequest.toBinary({ player: this.slot, active })) !== undefined
   }
 
   /**
@@ -5340,7 +5429,13 @@ export class Player {
 
   /**
    * resetHero rebuilds the player's hero as it first spawned, without items,
-   * ability upgrades, levels or ability points, holding souls.
+   * ability upgrades, levels or ability points, holding souls. The game does
+   * not count its starting gold, citadel_player_starting_gold, toward a level.
+   * When souls is at least the starting gold, the hero gets the level of a
+   * stock hero with that net worth. When it is less, souls count in full, and
+   * the hero's net worth reads souls plus the starting gold. The game pays a
+   * new hero its starting gold after the hero's first frame, on top of a reset
+   * made in that frame, so reset a new hero only once it holds the gold.
    */
   resetHero(souls: number): boolean {
     return call('ResetHero', playersPb.ResetHeroRequest.toBinary({ player: this.slot, souls: int32(souls) })) !== undefined
@@ -6265,11 +6360,11 @@ export function emitSound(entity: number, sound: string, options?: SoundOptions)
 }
 
 /**
- * adjustSound changes the volume or pitch of a sound Sound or EmitSound
- * started, while it plays.
+ * adjustSound changes the volume, pitch or fields of a sound Sound or
+ * EmitSound started, while it plays.
  */
-export function adjustSound(id: number, volume?: number, pitch?: number): boolean {
-  return callKeep('AdjustSound', effectsPb.AdjustSoundRequest.toBinary({ id, volume, pitch })) !== undefined
+export function adjustSound(id: number, volume?: number, pitch?: number, fields?: readonly SoundField[]): boolean {
+  return callKeep('AdjustSound', effectsPb.AdjustSoundRequest.toBinary({ id, volume, pitch, fields: fields?.map((v) => toSoundField(v)) })) !== undefined
 }
 
 /**

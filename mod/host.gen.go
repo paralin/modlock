@@ -636,6 +636,12 @@ type MeleeEvent = combatpb.MeleeEvent
 // ParryEvent reports a parry that caught a melee swing.
 type ParryEvent = combatpb.ParryEvent
 
+// SoundField sets one public field of a sound.
+type SoundField = effectspb.SoundField
+
+// SoundEntity sets a public field that holds an entity.
+type SoundEntity = effectspb.SoundEntity
+
 // SoundOptions shape one sound; the zero value plays it to every player as
 // the game made it.
 type SoundOptions = effectspb.SoundOptions
@@ -1007,6 +1013,21 @@ func fromTraceResult(message *combatpb.TraceResult) any {
 		return value.Unavailable
 	}
 	return nil
+}
+
+// toSoundValue encodes value as a SoundValue.
+func toSoundValue(value any) (*effectspb.SoundValue, error) {
+	switch value := value.(type) {
+	case bool:
+		return &effectspb.SoundValue{Value: &effectspb.SoundValue_Flag{Flag: value}}, nil
+	case float32:
+		return &effectspb.SoundValue{Value: &effectspb.SoundValue_Number{Number: value}}, nil
+	case string:
+		return &effectspb.SoundValue{Value: &effectspb.SoundValue_Name{Name: value}}, nil
+	case *Vector:
+		return &effectspb.SoundValue{Value: &effectspb.SoundValue_Position{Position: value}}, nil
+	}
+	return nil, fmt.Errorf("a SoundValue is a bool, float32, string or *Vector, not %T", value)
 }
 
 // toFieldValue encodes value as a FieldValue.
@@ -1472,7 +1493,8 @@ func (p Player) Abilities() ([]*Ability, error) {
 }
 
 // SetAbility changes the upgrades, charges or timers of one of the hero's
-// abilities. An omitted option stays as it is.
+// abilities, or the quality of one of its items. An omitted option stays as
+// it is.
 func (p Player) SetAbility(options *AbilityOptions) error {
 	request := options.CloneVT()
 	if request == nil {
@@ -1497,6 +1519,16 @@ func (p Player) GiveItem(item string, imbue *uint32) error {
 // rejects—and fails without buying if the ability cannot be imbued.
 func (p Player) BuyItem(item string, imbue, source *uint32) error {
 	return invoke("BuyItem", &abilitiespb.BuyItemRequest{Player: p.Slot(), Item: item, Imbue: imbue, Source: source}, nil)
+}
+
+// KeepItemQuality keeps the quality of the player's items when the shop
+// builds them into a bigger one: an item bought with an enhanced or a
+// corrupted component is enhanced or corrupted too, where the game has that
+// version of it. Without this the game sells the bigger item standard. It
+// lasts through deaths and hero changes until it is released, the player
+// leaves or the mod stops.
+func (p Player) KeepItemQuality(active *bool) error {
+	return invoke("KeepItemQuality", &abilitiespb.KeepItemQualityRequest{Player: p.Slot(), Active: active}, nil)
 }
 
 // TrainAbility trains or upgrades whatever ability the hero holds in a
@@ -1621,7 +1653,13 @@ func (p Player) StartingSouls(souls int32) error {
 }
 
 // ResetHero rebuilds the player's hero as it first spawned, without items,
-// ability upgrades, levels or ability points, holding souls.
+// ability upgrades, levels or ability points, holding souls. The game does
+// not count its starting gold, citadel_player_starting_gold, toward a level.
+// When souls is at least the starting gold, the hero gets the level of a
+// stock hero with that net worth. When it is less, souls count in full, and
+// the hero's net worth reads souls plus the starting gold. The game pays a
+// new hero its starting gold after the hero's first frame, on top of a reset
+// made in that frame, so reset a new hero only once it holds the gold.
 func (p Player) ResetHero(souls int32) error {
 	return invoke("ResetHero", &playerspb.ResetHeroRequest{Player: p.Slot(), Souls: souls}, nil)
 }
@@ -2271,10 +2309,10 @@ func EmitSound(entity uint32, sound string, options *SoundOptions) (uint32, erro
 	return response.GetId(), nil
 }
 
-// AdjustSound changes the volume or pitch of a sound Sound or EmitSound
-// started, while it plays.
-func AdjustSound(id uint32, volume, pitch *float32) error {
-	return invoke("AdjustSound", &effectspb.AdjustSoundRequest{Id: id, Volume: volume, Pitch: pitch}, nil)
+// AdjustSound changes the volume, pitch or fields of a sound Sound or
+// EmitSound started, while it plays.
+func AdjustSound(id uint32, volume, pitch *float32, fields []*SoundField) error {
+	return invoke("AdjustSound", &effectspb.AdjustSoundRequest{Id: id, Volume: volume, Pitch: pitch, Fields: fields}, nil)
 }
 
 // StopSound stops a sound Sound or EmitSound started. A sound that already

@@ -372,7 +372,8 @@ service Host {
   }
 
   // SetAbility changes the upgrades, charges or timers of one of the hero's
-  // abilities. An omitted option stays as it is.
+  // abilities, or the quality of one of its items. An omitted option stays as
+  // it is.
   rpc SetAbility(modlock.wasm.abilities.AbilityOptions) returns (Empty) {
     option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
   }
@@ -391,6 +392,16 @@ service Host {
   // abilities placed by ReplaceAbility, which buydependentitem normally
   // rejects—and fails without buying if the ability cannot be imbued.
   rpc BuyItem(modlock.wasm.abilities.BuyItemRequest) returns (Empty) {
+    option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
+  }
+
+  // KeepItemQuality keeps the quality of the player's items when the shop
+  // builds them into a bigger one: an item bought with an enhanced or a
+  // corrupted component is enhanced or corrupted too, where the game has that
+  // version of it. Without this the game sells the bigger item standard. It
+  // lasts through deaths and hero changes until it is released, the player
+  // leaves or the mod stops.
+  rpc KeepItemQuality(modlock.wasm.abilities.KeepItemQualityRequest) returns (Empty) {
     option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
   }
 
@@ -512,7 +523,13 @@ service Host {
   }
 
   // ResetHero rebuilds the player's hero as it first spawned, without items,
-  // ability upgrades, levels or ability points, holding souls.
+  // ability upgrades, levels or ability points, holding souls. The game does
+  // not count its starting gold, citadel_player_starting_gold, toward a level.
+  // When souls is at least the starting gold, the hero gets the level of a
+  // stock hero with that net worth. When it is less, souls count in full, and
+  // the hero's net worth reads souls plus the starting gold. The game pays a
+  // new hero its starting gold after the hero's first frame, on top of a reset
+  // made in that frame, so reset a new hero only once it holds the gold.
   rpc ResetHero(modlock.wasm.players.ResetHeroRequest) returns (Empty) {
     option (sdk.call) = {part: PART_HEROES reach: PLAYERS};
   }
@@ -1060,8 +1077,8 @@ service Host {
     option (sdk.call) = {part: PART_EFFECTS reach: WORLD keeps_pawns: true};
   }
 
-  // AdjustSound changes the volume or pitch of a sound Sound or EmitSound
-  // started, while it plays.
+  // AdjustSound changes the volume, pitch or fields of a sound Sound or
+  // EmitSound started, while it plays.
   rpc AdjustSound(modlock.wasm.effects.AdjustSoundRequest) returns (Empty) {
     option (sdk.call) = {part: PART_EFFECTS reach: WORLD keeps_pawns: true};
   }

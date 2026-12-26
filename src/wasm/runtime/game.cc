@@ -18,7 +18,7 @@ Game::Game(GameHost& host, EngineHost* engine, GameOwner& owner, std::string mod
       movement(host.services, host.steps, host.input, roster, world, modifiers),
       stepping(
           host.services, host.steps, roster, [&owner](int32_t slot) { return owner.Serves(slot); },
-          std::move(mod)),
+          mod),
       input(host.services, host.input, host.controllers),
       projectiles(host.services, host.impacts, roster,
                   [&owner](const combat::ImpactEvent& event) { owner.Impacted(event); }),
@@ -27,7 +27,7 @@ Game::Game(GameHost& host, EngineHost* engine, GameOwner& owner, std::string mod
               [&owner](int32_t slot) { return owner.Serves(slot); }),
       voice(host.voice, roster),
       cues(host.cues, engine),
-      effects(host.services, host.console, engine, roster),
+      effects(host.services, host.console, engine, roster, std::move(mod)),
       services_(host.services) {}
 
 HostCalls Game::Calls(PluginCalls& plugin) {
@@ -50,6 +50,12 @@ HostCalls Game::Calls(PluginCalls& plugin) {
       .cues = &cues,
       .effects = &effects,
   };
+}
+
+void Game::WorldStarting() {
+  for (auto* module : modules_) {
+    module->WorldStarting();
+  }
 }
 
 void Game::WorldReady() {

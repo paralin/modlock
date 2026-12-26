@@ -396,6 +396,10 @@ uint64_t ConnectionTracker::SeatGeneration(int32_t slot) {
   return ValidSlot(slot) ? g_generation[slot].load(std::memory_order_acquire) : 0;
 }
 
+uint64_t ConnectionTracker::Connection(int32_t slot) {
+  return ValidSlot(slot) ? g_connection[slot].load(std::memory_order_acquire) : 0;
+}
+
 uint64_t ConnectionTracker::Revision() {
   return g_revision.load(std::memory_order_acquire);
 }

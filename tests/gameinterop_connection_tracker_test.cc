@@ -281,6 +281,7 @@ TEST(ConnectionTracker, ReturnKeepsTheSeatAndANewPlayerStartsOne) {
   auto sink = std::make_shared<RecordingSink>(events);
   ConnectionTracker::DispatchPutInServer(9, 99, ClientType::kPlayer, "p9", {}, sink);
   const auto first = ConnectionTracker::StateForSlot(9);
+  const auto connection = ConnectionTracker::Connection(9);
   ConnectionTracker::DispatchDisconnect(9, 2, {}, sink);
   const auto away = ConnectionTracker::StateForSlot(9);
   EXPECT_FALSE(away.occupied);
@@ -288,12 +289,14 @@ TEST(ConnectionTracker, ReturnKeepsTheSeatAndANewPlayerStartsOne) {
   EXPECT_EQ(away.xuid, 99u);
   EXPECT_EQ(away.generation, first.generation);
 
-  // Their return is the same seat: no end, the same generation.
+  // Their return is the same seat on a new connection: no end, the same
+  // generation.
   ConnectionTracker::DispatchPutInServer(9, 99, ClientType::kPlayer, "p9", {}, sink);
   const auto back = ConnectionTracker::StateForSlot(9);
   EXPECT_TRUE(back.occupied);
   EXPECT_FALSE(back.away);
   EXPECT_EQ(back.generation, first.generation);
+  EXPECT_NE(ConnectionTracker::Connection(9), connection);
 
   // Another player taking the away slot ends the owner's seat first.
   ConnectionTracker::DispatchDisconnect(9, 2, {}, sink);

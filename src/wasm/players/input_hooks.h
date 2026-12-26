@@ -62,21 +62,16 @@ class InputHooks : public Sources<InputChanges> {
   // the mods block for the player, which the commands then withhold.
   uint64_t Observed(int32_t slot, uint64_t pressed, uint64_t released);
 
-  // Record queues a player's button changes for every mod, once: a change the
-  // other hook recorded in the last two ticks is dropped, since both see the
-  // same press.
+  // Record queues a player's button changes for every mod.
   void Record(int32_t slot, uint64_t pressed, uint64_t released);
-
-  // Tick is the server's simulation tick, or nothing when it cannot be read.
-  std::optional<int32_t> Tick();
 
   GameServices& services_;
   MovementSteps& steps_;
   bool wanted_ = false;
   bool world_ready_ = false;
-  // held_ is each player's held buttons before blocking, for blocked edges.
+  // held_ is each player's held buttons before blocking, for fallback when
+  // CommandHook is unavailable.
   std::array<uint64_t, gameinterop::kMaxPlayerSlots> held_{};
-  std::array<Recorded, gameinterop::kMaxPlayerSlots> recorded_{};
   std::optional<gameinterop::AbilityInputHook> input_;
   std::optional<Result<gameinterop::CommandHook>> commands_;
 };

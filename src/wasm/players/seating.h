@@ -54,6 +54,12 @@ class Seating final : public Module, public SeatingCalls {
   // screen to their assigned side, and leaves every other choice alone.
   bool RouteTeam(int32_t slot, int32_t& team) const;
 
+  // WorldStarting makes teammates enemies when free-for-all was turned on
+  // before the first world, and WorldReady does so for a mod that loaded while
+  // that world started.
+  void WorldStarting() override;
+  void WorldReady() override;
+
   // Frame seats the players waiting for a team and holds friendly fire in
   // free-for-all.
   void Frame() override;
@@ -101,6 +107,8 @@ class Seating final : public Module, public SeatingCalls {
   bool team_seating_ = false;
   std::set<uint32_t> ffa_held_;
   std::set<int32_t> seat_failed_;
+  // relations_ is true once free-for-all has asked for the native relations.
+  bool relations_ = false;
   // assignments_ survives Clear: the host owns it, independently of the mod.
   TeamSeating assignments_;
 };

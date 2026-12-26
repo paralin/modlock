@@ -70,6 +70,7 @@ func (r *Registry) RegisterService(service string, handler Service) {
 
 // OnSpawn calls handler when the adapter reports a living hero entering play.
 func (r *Registry) OnSpawn(handler func(Player, *Pawn)) {
+	r.warnLate("OnSpawn", func(a *StartResult) bool { return slices.Contains(a.GetModifierEvents(), respawnedEvent) })
 	r.spawns = append(r.spawns, handler)
 }
 
@@ -92,6 +93,7 @@ func (r *Registry) Start(event *StartEvent) (*StartResult, error) {
 	// Ask for what the handlers, those a start handler adds included, need.
 	result := r.wanted()
 	result.ModifierEvents = r.modifierEvents()
+	r.asked = result
 	return result, nil
 }
 

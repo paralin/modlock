@@ -14,7 +14,8 @@ const (
 	ButtonCrouch uint64 = 1 << 2
 	// ButtonDash is the dash key, Shift by default (IN_INNATE_1).
 	ButtonDash uint64 = 1 << 44
-	// ButtonUse is the interact key.
+	// ButtonUse is the engine's +use button, which no action in the key
+	// settings sends. The client answers the interact key, E by default, itself.
 	ButtonUse uint64 = 1 << 5
 	// ButtonAltFire is the zoom and alternate fire button, right mouse by
 	// default.
@@ -55,19 +56,28 @@ const (
 
 // Layers names collision layers for Trace, as bits.
 const (
-	// LayerSolid is the world and solid objects.
+	// LayerSolid is the world and solid objects, without clips, the sky or
+	// foliage.
 	LayerSolid uint64 = 1 << 0
 	// LayerHitbox is the hit boxes of heroes and units.
 	LayerHitbox uint64 = 1 << 1
 	// LayerTrigger is invisible volumes that react to touch.
 	LayerTrigger uint64 = 1 << 2
+	// LayerSky is the map's sky.
+	LayerSky uint64 = 1 << 3
 	// LayerPlayerClip is walls that only stop heroes.
 	LayerPlayerClip uint64 = 1 << 4
+	// LayerNpcClip is walls for units that are not players, and invisible
+	// walls.
+	LayerNpcClip uint64 = 1 << 5
 	// LayerPlayer is player-controlled heroes.
 	LayerPlayer uint64 = 1 << 18
 	// LayerNpc is units that are not players.
 	LayerNpc uint64 = 1 << 19
-	// LayerStaticLevel is the map's built geometry, foliage included.
+	// LayerStaticLevel is every fixed shape of the map. Besides what LayerSolid
+	// finds it has foliage and windows, and also the clips and the sky, which
+	// stop a line in empty air. Exclude LayerSky, LayerPlayerClip and
+	// LayerNpcClip to leave those out.
 	LayerStaticLevel uint64 = 1 << 30
 	// LayerHero is heroes' bodies.
 	LayerHero uint64 = 1 << 37

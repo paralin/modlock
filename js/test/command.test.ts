@@ -23,6 +23,7 @@ import {
   command,
   onChat,
   onFrame,
+  onParry,
   onPlayerJoin,
   onPlayerLeave,
   ProbeRun,
@@ -114,6 +115,15 @@ test('a command is claimed at once and runs with the next frame', () => {
   expect(
     StartResult.fromBinary(started.response ?? new Uint8Array()).joins,
   ).toBe(true)
+
+  // The host sends no parries to a mod that did not ask as it started, so a
+  // later handler is logged. The mod did ask for chat.
+  lines.length = 0
+  onParry(() => {})
+  onChat(() => {})
+  expect(lines).toEqual([
+    'onParry was called after the mod started and has no effect: call it as the mod loads or in onStart',
+  ])
   seen.length = 0
   const connection = { player: 4, name: 'bot', bot: true, ready: true }
   deliver('PlayerJoined', PlayerJoinedEvent.toBinary({ connection }))

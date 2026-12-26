@@ -124,6 +124,12 @@ Bots join as soon as you add them.
 
 ## Event handlers
 
+Register event handlers as the mod loads or in `onStart`. When those handlers
+finish, Modlock asks the mod once which events it handles, and the server sends
+it no others. If you register the first handler for an event later, such as from
+a timer, Modlock never calls it and logs the function's name. Handlers for
+frames, commands and interface input work whenever you register them.
+
 <Only lang="go">
 
 Event fields identify players by slot. A slot of `-1` means the target was a non-player unit.
@@ -525,8 +531,7 @@ before every heal, including every tick of health regeneration. Even one
 hero regenerating health can fill the log with messages. Remove the log
 statement once you've finished debugging.
 
-Register `onModifierEvent` handlers at startup, when the server collects
-subscriptions. You can use any `EModifierEvent` name, with or without the
+You can use any `EModifierEvent` name, with or without the
 `MODIFIER_EVENT_` prefix. The event's `name` field preserves the spelling you
 used. If the game doesn't recognize the name, the host logs one warning and
 never calls the handler.

@@ -1185,7 +1185,8 @@ class Ability:
     # it.
     entity: int = 0
     # upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-    # its upgrades.
+    # its upgrades. An item's quality is stored here too; read it from
+    # enhanced and corrupted, since a game update can move its bits.
     upgrades: int = 0
     # charges is the charges the ability holds.
     charges: int = 0
@@ -1204,6 +1205,12 @@ class Ability:
     recharge_end: float = 0.0
     # imbues names the abilities an imbuing item strengthens.
     imbues: list[str] = dataclasses.field(default_factory=lambda: list[str]())
+    # enhanced is true for an enhanced item, as Street Brawl gives. It is false
+    # for an ability that is not an item.
+    enhanced: bool = False
+    # corrupted is true for a corrupted item, as the Broker sells. An item can
+    # be enhanced and corrupted at once, and a standard item is neither.
+    corrupted: bool = False
 
     @classmethod
     def of(cls, **fields: Any) -> Self:
@@ -1240,6 +1247,15 @@ class AbilityOptions:
     # keeps its end time (adjust with cooldown_end). Persists on this hero's
     # ability until the mod stops, the hero changes, or the ability is replaced.
     cooldown: float | None = None
+    # enhanced makes an item enhanced, or takes that away when false. The item
+    # keeps its other upgrades. The call fails for an ability that is not an
+    # item, and for an item the game has no enhanced version of.
+    enhanced: bool | None = None
+    # corrupted makes an item corrupted, with the bonuses and the penalty the
+    # game gives it this match, or takes that away when false. The call fails
+    # for an ability that is not an item, and for an item the game has no
+    # corrupted version of, such as most items of the first two tiers.
+    corrupted: bool | None = None
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -1759,6 +1775,31 @@ class ParryEvent:
         return dataclasses.replace(wire.decode(_SCHEMA, "ParryEvent", b""), **fields)
 
 
+# SoundValue is the value of a sound's public field. The field's sound stack
+# declares which kind it takes; a player's game skips a value of another kind.
+type SoundValue = bool | float | str | Vector
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class SoundField:
+    """SoundField sets one public field of a sound."""
+
+    # name is the field's name without "public.", such as vsnd_selection_index.
+    name: str = ""
+    # value is the field's new value.
+    value: SoundValue | None = None
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class SoundEntity:
+    """SoundEntity sets a public field that holds an entity."""
+
+    # name is the field's name without "public.", such as owner_entity_index.
+    name: str = ""
+    # entity is the entity's handle.
+    entity: int = 0
+
+
 @dataclasses.dataclass(slots=True, kw_only=True)
 class SoundOptions:
     """SoundOptions shape one sound; the zero value plays it to every player as
@@ -1772,6 +1813,11 @@ class SoundOptions:
     # listeners are the player slots that hear the sound; empty means every
     # player.
     listeners: list[int] = dataclasses.field(default_factory=lambda: list[int]())
+    # fields set public fields of the sound's stack, the script that plays it.
+    # The game ignores a field the stack does not read.
+    fields: list[SoundField] = dataclasses.field(default_factory=lambda: list[SoundField]())
+    # entities set the public fields that hold an entity.
+    entities: list[SoundEntity] = dataclasses.field(default_factory=lambda: list[SoundEntity]())
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -4003,7 +4049,8 @@ class Player:
 
     def set_ability(self, options: AbilityOptions) -> bool:
         """set_ability changes the upgrades, charges or timers of one of the hero's
-        abilities. An omitted option stays as it is.
+        abilities, or the quality of one of its items. An omitted option stays as
+        it is.
         """
         return _call("SetAbility", "AbilityOptions", _with(options, "player", self)) is not None
 
@@ -4023,6 +4070,16 @@ class Player:
         rejects—and fails without buying if the ability cannot be imbued.
         """
         return _call("BuyItem", "BuyItemRequest", {"player": self, "item": item, "imbue": imbue, "source": source}) is not None
+
+    def keep_item_quality(self, active: bool | None = None) -> bool:
+        """keep_item_quality keeps the quality of the player's items when the shop
+        builds them into a bigger one: an item bought with an enhanced or a
+        corrupted component is enhanced or corrupted too, where the game has that
+        version of it. Without this the game sells the bigger item standard. It
+        lasts through deaths and hero changes until it is released, the player
+        leaves or the mod stops.
+        """
+        return _call("KeepItemQuality", "KeepItemQualityRequest", {"player": self, "active": active}) is not None
 
     def train_ability(self, slot: int) -> bool:
         """train_ability trains or upgrades whatever ability the hero holds in a
@@ -4132,7 +4189,13 @@ class Player:
 
     def reset_hero(self, souls: int) -> bool:
         """reset_hero rebuilds the player's hero as it first spawned, without items,
-        ability upgrades, levels or ability points, holding souls.
+        ability upgrades, levels or ability points, holding souls. The game does
+        not count its starting gold, citadel_player_starting_gold, toward a level.
+        When souls is at least the starting gold, the hero gets the level of a
+        stock hero with that net worth. When it is less, souls count in full, and
+        the hero's net worth reads souls plus the starting gold. The game pays a
+        new hero its starting gold after the hero's first frame, on top of a reset
+        made in that frame, so reset a new hero only once it holds the gold.
         """
         return _call("ResetHero", "ResetHeroRequest", {"player": self, "souls": souls}) is not None
 
@@ -4449,6 +4512,8 @@ _SCHEMA: wire.Schema = {
             wire.Field(10, "recharge_start", "float"),
             wire.Field(11, "recharge_end", "float"),
             wire.Field(12, "imbues", "string", repeated=True),
+            wire.Field(13, "enhanced", "bool"),
+            wire.Field(14, "corrupted", "bool"),
         ],
     ),
     "AbilityOptions": (
@@ -4462,6 +4527,8 @@ _SCHEMA: wire.Schema = {
             wire.Field(6, "recharge_end", "float", optional=True),
             wire.Field(7, "max_charges", "int32", optional=True),
             wire.Field(8, "cooldown", "float", optional=True),
+            wire.Field(9, "enhanced", "bool", optional=True),
+            wire.Field(10, "corrupted", "bool", optional=True),
         ],
     ),
     "GiveItemRequest": (
@@ -4479,6 +4546,13 @@ _SCHEMA: wire.Schema = {
             wire.Field(2, "item", "string"),
             wire.Field(3, "imbue", "uint32", optional=True),
             wire.Field(4, "source", "uint32", optional=True),
+        ],
+    ),
+    "KeepItemQualityRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "active", "bool", optional=True),
         ],
     ),
     "TrainAbilityRequest": (
@@ -4819,12 +4893,37 @@ _SCHEMA: wire.Schema = {
             wire.Field(3, "text", "string"),
         ],
     ),
+    "SoundValue": (
+        None,
+        [
+            wire.Field(1, "flag", "bool", oneof="value"),
+            wire.Field(2, "number", "float", oneof="value"),
+            wire.Field(3, "name", "string", oneof="value"),
+            wire.Field(4, "position", "message", oneof="value", message="Vec3"),
+        ],
+    ),
+    "SoundField": (
+        SoundField,
+        [
+            wire.Field(1, "name", "string"),
+            wire.Field(2, "value", "message", message="SoundValue", union="value"),
+        ],
+    ),
+    "SoundEntity": (
+        SoundEntity,
+        [
+            wire.Field(1, "name", "string"),
+            wire.Field(2, "entity", "uint32"),
+        ],
+    ),
     "SoundOptions": (
         SoundOptions,
         [
             wire.Field(1, "volume", "float", optional=True),
             wire.Field(2, "pitch", "float", optional=True),
             wire.Field(3, "listeners", "int32", repeated=True),
+            wire.Field(4, "fields", "message", repeated=True, message="SoundField"),
+            wire.Field(5, "entities", "message", repeated=True, message="SoundEntity"),
         ],
     ),
     "SoundRequest": (
@@ -4855,6 +4954,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(1, "id", "uint32"),
             wire.Field(2, "volume", "float", optional=True),
             wire.Field(3, "pitch", "float", optional=True),
+            wire.Field(4, "fields", "message", repeated=True, message="SoundField"),
         ],
     ),
     "StopSoundRequest": (
@@ -7527,11 +7627,11 @@ def emit_sound(entity: int, sound: str, options: SoundOptions | None = None) -> 
     return response["id"]
 
 
-def adjust_sound(id: int, volume: float | None = None, pitch: float | None = None) -> bool:
-    """adjust_sound changes the volume or pitch of a sound Sound or EmitSound
-    started, while it plays.
+def adjust_sound(id: int, volume: float | None = None, pitch: float | None = None, fields: list[SoundField] | None = None) -> bool:
+    """adjust_sound changes the volume, pitch or fields of a sound Sound or
+    EmitSound started, while it plays.
     """
-    return _call("AdjustSound", "AdjustSoundRequest", {"id": id, "volume": volume, "pitch": pitch}) is not None
+    return _call("AdjustSound", "AdjustSoundRequest", {"id": id, "volume": volume, "pitch": pitch, "fields": fields}) is not None
 
 
 def stop_sound(id: int) -> bool:
@@ -7640,7 +7740,8 @@ class Buttons(enum.IntFlag):
     CROUCH = 1 << 2
     # DASH is the dash key, Shift by default (IN_INNATE_1).
     DASH = 1 << 44
-    # USE is the interact key.
+    # USE is the engine's +use button, which no action in the key settings
+    # sends. The client answers the interact key, E by default, itself.
     USE = 1 << 5
     # ALT_FIRE is the zoom and alternate fire button, right mouse by default.
     ALT_FIRE = 1 << 11
@@ -7681,19 +7782,26 @@ class Buttons(enum.IntFlag):
 class Layers(enum.IntFlag):
     """Layers names collision layers for Trace, as bits."""
 
-    # SOLID is the world and solid objects.
+    # SOLID is the world and solid objects, without clips, the sky or foliage.
     SOLID = 1 << 0
     # HITBOX is the hit boxes of heroes and units.
     HITBOX = 1 << 1
     # TRIGGER is invisible volumes that react to touch.
     TRIGGER = 1 << 2
+    # SKY is the map's sky.
+    SKY = 1 << 3
     # PLAYER_CLIP is walls that only stop heroes.
     PLAYER_CLIP = 1 << 4
+    # NPC_CLIP is walls for units that are not players, and invisible walls.
+    NPC_CLIP = 1 << 5
     # PLAYER is player-controlled heroes.
     PLAYER = 1 << 18
     # NPC is units that are not players.
     NPC = 1 << 19
-    # STATIC_LEVEL is the map's built geometry, foliage included.
+    # STATIC_LEVEL is every fixed shape of the map. Besides what solid finds it
+    # has foliage and windows, and also the clips and the sky, which stop a
+    # line in empty air. Exclude sky, playerClip and npcClip to leave those
+    # out.
     STATIC_LEVEL = 1 << 30
     # HERO is heroes' bodies.
     HERO = 1 << 37
@@ -7701,6 +7809,14 @@ class Layers(enum.IntFlag):
     TROOPER = 1 << 38
     # BUILDING is buildings' bodies.
     BUILDING = 1 << 40
+
+
+_asked: StartResult | None = None
+
+
+def _warn_late(name: str, wanted: bool) -> None:
+    if _asked is not None and not wanted:
+        log(f"{name} was called after the mod started and has no effect: call it at module level or in on_start")
 
 
 # _start_handlers are the on_start handlers.
@@ -7766,6 +7882,7 @@ def on_chat[F: Callable[[ChatEvent], object]](handler: F) -> F:
         @modlock.on_chat
         def chat(line: modlock.ChatEvent) -> None: ...
     """
+    _warn_late("on_chat", bool(_asked and _asked.chat))
     _chat_handlers.append(handler)
     return handler
 
@@ -7795,6 +7912,7 @@ def on_ping[F: Callable[[PingEvent], PingResult | None]](handler: F) -> F:
         @modlock.on_ping
         def ping(ping: modlock.PingEvent) -> modlock.PingResult | None: ...
     """
+    _warn_late("on_ping", bool(_asked and _asked.pings))
     _ping_handlers.append(handler)
     return handler
 
@@ -7859,6 +7977,7 @@ def on_damage[F: Callable[[DamageEvent], DamageResult | None]](handler: F) -> F:
         @modlock.on_damage
         def damage(hit: modlock.DamageEvent) -> modlock.DamageResult | None: ...
     """
+    _warn_late("on_damage", bool(_asked and _asked.damage))
     _damage_handlers.append(handler)
     return handler
 
@@ -7899,6 +8018,7 @@ def on_damaged[F: Callable[[DamagedEvent], object]](handler: F) -> F:
         @modlock.on_damaged
         def damaged(hit: modlock.DamagedEvent) -> None: ...
     """
+    _warn_late("on_damaged", bool(_asked and _asked.damaged))
     _damaged_handlers.append(handler)
     return handler
 
@@ -7924,6 +8044,7 @@ def on_kill[F: Callable[[KillEvent], object]](handler: F) -> F:
         @modlock.on_kill
         def kill(kill: modlock.KillEvent) -> None: ...
     """
+    _warn_late("on_kill", bool(_asked and _asked.kills))
     _kill_handlers.append(handler)
     return handler
 
@@ -7949,6 +8070,7 @@ def on_ability_cast[F: Callable[[AbilityCastEvent], object]](handler: F) -> F:
         @modlock.on_ability_cast
         def ability_cast(cast: modlock.AbilityCastEvent) -> None: ...
     """
+    _warn_late("on_ability_cast", bool(_asked and _asked.casts))
     _ability_cast_handlers.append(handler)
     return handler
 
@@ -7977,6 +8099,7 @@ def on_modifier_event[F: Callable[[ModifierFiredEvent], object]](name: str) -> C
     """
 
     def register(handler: F) -> F:
+        _warn_late("on_modifier_event", _asked is not None and name in (_asked.modifier_events or ()))
         _modifier_event_handlers.setdefault(name, []).append(handler)
         return handler
 
@@ -8007,6 +8130,7 @@ def on_heal[F: Callable[[HealEvent], object]](handler: F) -> F:
         @modlock.on_heal
         def heal(heal: modlock.HealEvent) -> None: ...
     """
+    _warn_late("on_heal", bool(_asked and _asked.heals))
     _heal_handlers.append(handler)
     return handler
 
@@ -8031,6 +8155,7 @@ def on_level_change[F: Callable[[LevelEvent], object]](handler: F) -> F:
         @modlock.on_level_change
         def level_change(change: modlock.LevelEvent) -> None: ...
     """
+    _warn_late("on_level_change", bool(_asked and _asked.levels))
     _level_change_handlers.append(handler)
     return handler
 
@@ -8055,6 +8180,7 @@ def on_melee[F: Callable[[MeleeEvent], object]](handler: F) -> F:
         @modlock.on_melee
         def melee(swing: modlock.MeleeEvent) -> None: ...
     """
+    _warn_late("on_melee", bool(_asked and _asked.melees))
     _melee_handlers.append(handler)
     return handler
 
@@ -8079,6 +8205,7 @@ def on_parry[F: Callable[[ParryEvent], object]](handler: F) -> F:
         @modlock.on_parry
         def parry(parry: modlock.ParryEvent) -> None: ...
     """
+    _warn_late("on_parry", bool(_asked and _asked.parries))
     _parry_handlers.append(handler)
     return handler
 
@@ -8277,6 +8404,7 @@ def on_player_join[F: Callable[[PlayerJoinedEvent], object]](handler: F) -> F:
         @modlock.on_player_join
         def player_join(joined: modlock.PlayerJoinedEvent) -> None: ...
     """
+    _warn_late("on_player_join", bool(_asked and _asked.joins))
     _player_join_handlers.append(handler)
     return handler
 
@@ -8304,6 +8432,7 @@ def on_player_away[F: Callable[[PlayerAwayEvent], object]](handler: F) -> F:
         @modlock.on_player_away
         def player_away(away: modlock.PlayerAwayEvent) -> None: ...
     """
+    _warn_late("on_player_away", bool(_asked and _asked.joins))
     _player_away_handlers.append(handler)
     return handler
 
@@ -8329,6 +8458,7 @@ def on_player_return[F: Callable[[PlayerReturnedEvent], object]](handler: F) -> 
         @modlock.on_player_return
         def player_return(returned: modlock.PlayerReturnedEvent) -> None: ...
     """
+    _warn_late("on_player_return", bool(_asked and _asked.joins))
     _player_return_handlers.append(handler)
     return handler
 
@@ -8361,6 +8491,7 @@ def on_player_leave[F: Callable[[PlayerLeftEvent], object]](handler: F) -> F:
         @modlock.on_player_leave
         def player_leave(left: modlock.PlayerLeftEvent) -> None: ...
     """
+    _warn_late("on_player_leave", bool(_asked and _asked.joins))
     _player_leave_handlers.append(handler)
     return handler
 
@@ -8758,7 +8889,11 @@ class Cast[M]:
         if now - seat.asked_at < 1 or changing:
             return
         want = self._want if isinstance(self._want, Want) else self._want(seat.member)
-        hero = want.hero if want.hero is not None else self._stranded(seat, now)
+        hero = (
+            None
+            if want.hero == "free"
+            else (want.hero if want.hero is not None else self._stranded(seat, now))
+        )
         if hero is not None and not self._seated(seat, want, hero):
             seat.asked_at = now
             self._seat(seat, want, hero)
@@ -8847,8 +8982,8 @@ class Cast[M]:
 _seated: dict[int, tuple[int, Want]] = {}
 
 # _unseated is the want of a player the mod did not seat: only the respawn
-# delay.
-_unseated: Want | None = None
+# delay, with the hero left free.
+_unseated: Want | None = Want(hero="free")
 
 # _seating is the Cast that seats players, once the mod uses seating.
 _seating: Cast[Connection] | None = None
@@ -8886,7 +9021,7 @@ def set_respawn_delay(seconds: float | None) -> None:
     place of the game's own respawn time. None leaves fallen heroes to the
     game again."""
     global _unseated
-    _unseated = None if seconds is None else Want(respawn=seconds)
+    _unseated = Want(hero="free") if seconds is None else Want(hero="free", respawn=seconds)
     for slot, (generation, want) in _seated.items():
         _seated[slot] = (generation, dataclasses.replace(want, respawn=seconds))
     _start_seating()
@@ -9371,6 +9506,7 @@ def on_spawn[F: Callable[[Player, Pawn], object]](handler: F) -> F:
         @modlock.on_spawn
         def spawn(player: modlock.Player, pawn: modlock.Pawn) -> None: ...
     """
+    _warn_late("on_spawn", _asked is not None and _RESPAWNED in (_asked.modifier_events or ()))
     _spawns.append(handler)
     return handler
 
@@ -9391,11 +9527,13 @@ def _respawned(player: Player) -> None:
 
 def _start(event: StartEvent) -> StartResult:
     # Watch the game's own event when the mod hears spawns.
+    global _asked
     _tell_start(event)
-    asked = _wanted()
+    result = _wanted()
     if _spawns and _RESPAWNED not in _modifier_event_handlers:
-        asked.modifier_events.append(_RESPAWNED)
-    return asked
+        result.modifier_events.append(_RESPAWNED)
+    _asked = result
+    return result
 
 
 # UiValue is an input's new value as the host checked it.

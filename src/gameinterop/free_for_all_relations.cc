@@ -448,6 +448,34 @@ constexpr PairSite kPairSites[] = {
      &Context::rax,
      Answer::kDiffer,
      "Paradox's wall does not affect a rival"},
+    // mov rcx, r13; call rel32
+    {{"team.life-drain-target", 0x16, "49 8B CD E8"},
+     {&Context::r13, Holds::kAbility},
+     {&Context::rcx},
+     &Context::r12,
+     Answer::kDiffer,
+     "Lady Geist cannot drain a rival"},
+    // call rel32; mov rcx, r14; movzx r12d, [rax+?]
+    {{"team.life-drain-tick", 0x15, "E8 ?? ?? ?? ?? 49 8B CE 44 0F B6 A0"},
+     {&Context::r14, Holds::kModifier},
+     {&Context::rax},
+     &Context::r15,
+     Answer::kDiffer,
+     "Lady Geist's drain gives a rival her health"},
+    // cmp edx, -1; je rel8
+    {{"team.life-drain-heal", 0x17, "83 FA FF 74"},
+     {&Context::rdi, Holds::kModifier},
+     {&Context::rax},
+     &Context::r10,
+     Answer::kDiffer,
+     "Lady Geist gets no health from draining a rival"},
+    // cmp edx, -1; je rel8
+    {{"team.life-drain-beam", 0x1a, "83 FA FF 74"},
+     {&Context::rdi, Holds::kModifier},
+     {&Context::rax},
+     &Context::r10,
+     Answer::kDiffer,
+     "the beam of Lady Geist's drain on a rival flows the wrong way"},
 };
 
 // TraceSite is where an attack that belongs to a hero sets up a trace. The game

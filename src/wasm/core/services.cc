@@ -154,4 +154,58 @@ void GameServices::GuardOwnShots() {
   own_shots_.emplace(std::move(*installed));
 }
 
+Result<const gameinterop::ItemQualities*> GameServices::Qualities() {
+  if (!qualities_) {
+    MODLOCK_TRY(schema, gameinterop::ResolveSchemaSystem());
+    qualities_.emplace(gameinterop::ItemQualities::Resolve(*schema));
+    if (!*qualities_) {
+      Report("item quality is unavailable", qualities_->error());
+    }
+  }
+  if (!*qualities_) {
+    return std::unexpected("item quality is unavailable: " + qualities_->error());
+  }
+  return &**qualities_;
+}
+
+Result<> GameServices::Purchases() {
+  if (purchases_) {
+    return {};
+  }
+  MODLOCK_TRY(buy, shop());
+  auto hook = gameinterop::PurchaseHook::Install(
+      **buy, [this](void* pawn, const gameinterop::PurchaseHook::Purchase& purchase) {
+        for (auto* source : purchase_sources_) {
+          source->Buying(pawn);
+        }
+        void* item = purchase();
+        for (auto* source : purchase_sources_) {
+          source->Bought(pawn, item);
+        }
+        return item;
+      });
+  if (!hook) {
+    return std::unexpected(hook.error());
+  }
+  purchases_ = std::move(*hook);
+  return {};
+}
+
+void GameServices::AddPurchaseSource(PurchaseSource* source) {
+  if (std::ranges::find(purchase_sources_, source) == purchase_sources_.end()) {
+    purchase_sources_.push_back(source);
+  }
+}
+
+void GameServices::RemovePurchaseSource(PurchaseSource* source) {
+  std::erase(purchase_sources_, source);
+}
+
+void GameServices::Report(std::string_view context, std::string_view error) {
+  std::string line = std::string(context) + ": " + std::string(error);
+  if (reported_.insert(line).second) {
+    std::cerr << line << '\n';
+  }
+}
+
 }  // namespace modlock::wasm

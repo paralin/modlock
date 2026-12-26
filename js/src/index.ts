@@ -25,8 +25,11 @@ import {
 } from './host.gen.js'
 import { onFrame } from './events.gen.js'
 import {
+  askedFor,
+  keepAsked,
   type LibraryHandlers,
   modHandlers,
+  warnLate,
   tellChat,
   tellFrame,
   tellModifierEvent,
@@ -340,6 +343,7 @@ export function command(
  * event, before the frame handlers run.
  */
 export function onSpawn(handler: (player: Player, pawn: Pawn) => void): void {
+  warnLate('onSpawn', askedFor()?.modifierEvents?.includes(respawnedEvent))
   spawns.push(handler)
 }
 
@@ -400,8 +404,8 @@ const seated = new Map<number, { generation: number; want: Want }>()
 /** respawnDelay is the seconds a fallen hero waits, or undefined for the game's own time. */
 let respawnDelay: number | undefined
 
-/** unseated is the want of a player the mod did not seat: only the respawn delay. */
-let unseated: Want = {}
+/** unseated is the want of a player the mod did not seat: only the respawn delay, with the hero left free. */
+let unseated: Want = { hero: 'free' }
 
 /** seating is the Cast that seats players, once the mod uses seating. */
 let seating: Cast<Connection> | undefined
@@ -495,10 +499,13 @@ Player.prototype.seat = function (
  */
 export function setRespawnDelay(seconds?: number): void {
   respawnDelay = seconds
-  unseated = seconds === undefined ? {} : { respawn: seconds }
+  unseated =
+    seconds === undefined
+      ? { hero: 'free' }
+      : { hero: 'free', respawn: seconds }
   for (const held of seated.values()) {
     const { respawn: _, ...want } = held.want
-    held.want = { ...want, ...unseated }
+    held.want = seconds === undefined ? want : { ...want, respawn: seconds }
   }
   startSeating()
 }
@@ -575,7 +582,7 @@ const library: LibraryHandlers = {
     // so it takes them too.
     tellStart(event)
     const asked = wanted()
-    return {
+    return keepAsked({
       ...asked,
       chat: asked.chat || chatShown(),
       joins: true,
@@ -585,7 +592,7 @@ const library: LibraryHandlers = {
           ...(spawns.length !== 0 ? [respawnedEvent] : []),
         ]),
       ],
-    }
+    })
   },
 
   frame(event) {

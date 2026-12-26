@@ -55,18 +55,16 @@ uint64_t InputHooks::Blocked(int32_t slot) const {
 }
 
 uint64_t InputHooks::Filter(AbilityInputHook::Input& input) {
-  // A press is a button held now that changed for this input; a release is
-  // one that changed and is up. Blocking clears a button from the stored
-  // state, so the engine reads every later command's button as changed; a
-  // blocked button's edges come from the player's last real held mask.
+  // Without the players' commands, take the changes from the hero's input.
   const uint64_t blocked = Blocked(input.slot);
   const uint64_t held = input.buttons[0];
   const uint64_t last = std::exchange(held_[static_cast<size_t>(input.slot)], held);
-  const uint64_t changed = (input.buttons[1] & ~blocked) | ((held ^ last) & blocked);
+  if (!commands_ || !*commands_) {
+    Record(input.slot, held & ~last, ~held & last);
+  }
 
-  // Queue the changes and add each mod's pending press, then apply the
-  // remaps to the input the presses made.
-  Record(input.slot, held & changed, ~held & changed);
+  // Add each mod's pending press, then apply the remaps to the input the
+  // presses made.
   for (auto* changes : *this) {
     changes->ApplyPress(input);
   }
@@ -85,9 +83,7 @@ uint64_t InputHooks::Observed(int32_t slot, uint64_t pressed, uint64_t released)
   if (!input_) {
     return 0;
   }
-  if (pressed || released) {
-    Record(slot, pressed, released);
-  }
+  Record(slot, pressed, released);
 
   // The input hook withholds a hero's buttons, but a spectating player has no
   // hero for it to run on, so their commands withhold the spectator buttons.
@@ -95,32 +91,12 @@ uint64_t InputHooks::Observed(int32_t slot, uint64_t pressed, uint64_t released)
 }
 
 void InputHooks::Record(int32_t slot, uint64_t pressed, uint64_t released) {
-  // Drop what the other hook recorded lately; without a tick, record all.
-  auto& recorded = recorded_[static_cast<size_t>(slot)];
-  if (const auto now = Tick()) {
-    if (*now - recorded.tick > 2) {
-      recorded = {.tick = *now};
-    }
-    pressed &= ~recorded.pressed;
-    released &= ~recorded.released;
-    recorded.pressed |= pressed;
-    recorded.released |= released;
-  }
   if (!pressed && !released) {
     return;
   }
   for (auto* changes : *this) {
     changes->Record(slot, pressed, released);
   }
-}
-
-std::optional<int32_t> InputHooks::Tick() {
-  auto server = services_.server();
-  if (!server) {
-    return std::nullopt;
-  }
-  auto clock = (*server)->ReadClock();
-  return clock ? std::optional(clock->tick) : std::nullopt;
 }
 
 Result<> InputHooks::Commands() {

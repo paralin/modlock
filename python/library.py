@@ -296,7 +296,11 @@ class Cast[M]:
         if now - seat.asked_at < 1 or changing:
             return
         want = self._want if isinstance(self._want, Want) else self._want(seat.member)
-        hero = want.hero if want.hero is not None else self._stranded(seat, now)
+        hero = (
+            None
+            if want.hero == "free"
+            else (want.hero if want.hero is not None else self._stranded(seat, now))
+        )
         if hero is not None and not self._seated(seat, want, hero):
             seat.asked_at = now
             self._seat(seat, want, hero)
@@ -385,8 +389,8 @@ class Cast[M]:
 _seated: dict[int, tuple[int, Want]] = {}
 
 # _unseated is the want of a player the mod did not seat: only the respawn
-# delay.
-_unseated: Want | None = None
+# delay, with the hero left free.
+_unseated: Want | None = Want(hero="free")
 
 # _seating is the Cast that seats players, once the mod uses seating.
 _seating: Cast[Connection] | None = None
@@ -459,7 +463,7 @@ def set_respawn_delay(seconds: float | None) -> None:
     place of the game's own respawn time. None leaves fallen heroes to the
     game again."""
     global _unseated
-    _unseated = None if seconds is None else Want(respawn=seconds)
+    _unseated = Want(hero="free") if seconds is None else Want(hero="free", respawn=seconds)
     for slot, (generation, want) in _seated.items():
         _seated[slot] = (generation, dataclasses.replace(want, respawn=seconds))
     _start_seating()
@@ -944,6 +948,7 @@ def on_spawn[F: Callable[[Player, Pawn], object]](handler: F) -> F:
         @modlock.on_spawn
         def spawn(player: modlock.Player, pawn: modlock.Pawn) -> None: ...
     """
+    _warn_late("on_spawn", _asked is not None and _RESPAWNED in (_asked.modifier_events or ()))
     _spawns.append(handler)
     return handler
 
@@ -964,11 +969,13 @@ def _respawned(player: Player) -> None:
 
 def _start(event: StartEvent) -> StartResult:
     # Watch the game's own event when the mod hears spawns.
+    global _asked
     _tell_start(event)
-    asked = _wanted()
+    result = _wanted()
     if _spawns and _RESPAWNED not in _modifier_event_handlers:
-        asked.modifier_events.append(_RESPAWNED)
-    return asked
+        result.modifier_events.append(_RESPAWNED)
+    _asked = result
+    return result
 
 
 # UiValue is an input's new value as the host checked it.

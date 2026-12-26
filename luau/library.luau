@@ -783,7 +783,9 @@ local function reconcile<M>(cast: CastState<M>, seat: Seat<M>, now: number)
 	local want = wantOf(cast, seat)
 	local respawn = want.respawn
 	local hero: (string | number)? = want.hero
-	if hero == nil then
+	if hero == "free" then
+		hero = nil
+	elseif hero == nil then
 		hero = stranded(seat, now)
 	end
 	if hero ~= nil and not seated(seat, want, hero) then
@@ -1158,8 +1160,8 @@ export type Seating = {
 local wishes: { [number]: { generation: number, want: Want } } = {}
 
 -- unseated is the want of a player the mod did not seat: only the respawn
--- delay.
-local unseated: Want = {}
+-- delay, with the hero left free.
+local unseated: Want = { hero = "free" }
 
 -- seating is the Cast that seats players, once the mod uses seating.
 local seating: Cast<Connection>? = nil
@@ -1234,7 +1236,7 @@ end
 -- game's own respawn time. Without seconds it leaves fallen heroes to the game
 -- again.
 function modlock.setRespawnDelay(seconds: number?)
-	unseated = { respawn = seconds }
+	unseated = { hero = "free", respawn = seconds }
 	for _, held in wishes do
 		held.want = { hero = held.want.hero, team = held.want.team, respawn = seconds }
 	end
@@ -1260,6 +1262,16 @@ local spawnedAt: { [number]: number } = {}
 -- does not promise. The library hears it from the game's PLAYER_RESPAWNED
 -- event, before the frame handlers run.
 function modlock.onSpawn(handler: (player: Player, pawn: Pawn) -> ())
+	if asked ~= nil then
+		local found = false
+		for _, entry in asked.modifierEvents or {} do
+			if entry == respawnedEvent then
+				found = true
+				break
+			end
+		end
+		warnLate("onSpawn", found)
+	end
 	table.insert(spawns, handler)
 end
 
@@ -1287,13 +1299,14 @@ local library: LibraryHandlers = {
 	start = function(event)
 		-- Watch the game's own event when the mod hears spawns.
 		tell.start(event)
-		local asked = wanted()
+		local result = wanted()
 		if #spawns ~= 0 and subscribed.modifierEvent[respawnedEvent] == nil then
-			local watched = asked.modifierEvents or {}
+			local watched = result.modifierEvents or {}
 			table.insert(watched, respawnedEvent)
-			asked.modifierEvents = watched
+			result.modifierEvents = watched
 		end
-		return asked
+		asked = result
+		return result
 	end,
 
 	frame = function(event)

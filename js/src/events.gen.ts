@@ -25,6 +25,8 @@ import type {
   PlayerReturnedEvent,
 } from './host.gen.js'
 import {
+  askedFor,
+  warnLate,
   startHandlers,
   frameHandlers,
   chatHandlers,
@@ -79,6 +81,7 @@ export function onFrame(
 export function onChat(
   handler: (line: ChatEvent) => void,
 ): void {
+  warnLate('onChat', askedFor()?.chat)
   chatHandlers.push(handler)
 }
 
@@ -94,6 +97,7 @@ export function onChat(
 export function onPing(
   handler: (ping: PingEvent) => PingResult | void,
 ): void {
+  warnLate('onPing', askedFor()?.pings)
   pingHandlers.push(handler)
 }
 
@@ -115,6 +119,7 @@ export function onWorld(
 export function onDamage(
   handler: (hit: DamageEvent) => DamageResult | void,
 ): void {
+  warnLate('onDamage', askedFor()?.damage)
   damageHandlers.push(handler)
 }
 
@@ -122,6 +127,7 @@ export function onDamage(
 export function onDamaged(
   handler: (hit: DamagedEvent) => void,
 ): void {
+  warnLate('onDamaged', askedFor()?.damaged)
   damagedHandlers.push(handler)
 }
 
@@ -133,6 +139,7 @@ export function onDamaged(
 export function onKill(
   handler: (kill: KillEvent) => void,
 ): void {
+  warnLate('onKill', askedFor()?.kills)
   killHandlers.push(handler)
 }
 
@@ -144,6 +151,7 @@ export function onKill(
 export function onAbilityCast(
   handler: (cast: AbilityCastEvent) => void,
 ): void {
+  warnLate('onAbilityCast', askedFor()?.casts)
   abilityCastHandlers.push(handler)
 }
 
@@ -157,6 +165,7 @@ export function onModifierEvent(
   name: string,
   handler: (event: ModifierFiredEvent) => void,
 ): void {
+  warnLate('onModifierEvent', askedFor()?.modifierEvents?.includes(name))
   const handlers = modifierEventHandlers.get(name) ?? []
   handlers.push(handler)
   modifierEventHandlers.set(name, handlers)
@@ -173,6 +182,7 @@ export function onModifierEvent(
 export function onHeal(
   handler: (heal: HealEvent) => void,
 ): void {
+  warnLate('onHeal', askedFor()?.heals)
   healHandlers.push(handler)
 }
 
@@ -182,6 +192,7 @@ export function onHeal(
 export function onLevelChange(
   handler: (change: LevelEvent) => void,
 ): void {
+  warnLate('onLevelChange', askedFor()?.levels)
   levelChangeHandlers.push(handler)
 }
 
@@ -192,6 +203,7 @@ export function onLevelChange(
 export function onMelee(
   handler: (swing: MeleeEvent) => void,
 ): void {
+  warnLate('onMelee', askedFor()?.melees)
   meleeHandlers.push(handler)
 }
 
@@ -202,6 +214,7 @@ export function onMelee(
 export function onParry(
   handler: (parry: ParryEvent) => void,
 ): void {
+  warnLate('onParry', askedFor()?.parries)
   parryHandlers.push(handler)
 }
 
@@ -288,6 +301,7 @@ export function onSettingChanged(
 export function onPlayerJoin(
   handler: (joined: PlayerJoinedEvent) => void,
 ): void {
+  warnLate('onPlayerJoin', askedFor()?.joins)
   playerJoinHandlers.push(handler)
 }
 
@@ -301,6 +315,7 @@ export function onPlayerJoin(
 export function onPlayerAway(
   handler: (away: PlayerAwayEvent) => void,
 ): void {
+  warnLate('onPlayerAway', askedFor()?.joins)
   playerAwayHandlers.push(handler)
 }
 
@@ -312,6 +327,7 @@ export function onPlayerAway(
 export function onPlayerReturn(
   handler: (returned: PlayerReturnedEvent) => void,
 ): void {
+  warnLate('onPlayerReturn', askedFor()?.joins)
   playerReturnHandlers.push(handler)
 }
 
@@ -330,6 +346,7 @@ export function onPlayerReturn(
 export function onPlayerLeave(
   handler: (left: PlayerLeftEvent) => void,
 ): void {
+  warnLate('onPlayerLeave', askedFor()?.joins)
   playerLeaveHandlers.push(handler)
 }
 

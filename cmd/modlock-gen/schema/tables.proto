@@ -30,7 +30,8 @@ enum Buttons {
   // BUTTONS_DASH is the dash key, Shift by default (IN_INNATE_1).
   BUTTONS_DASH = 4 [(sdk.token) = {bit: 44}];
 
-  // BUTTONS_USE is the interact key.
+  // BUTTONS_USE is the engine's +use button, which no action in the key
+  // settings sends. The client answers the interact key, E by default, itself.
   BUTTONS_USE = 5 [(sdk.token) = {bit: 5}];
 
   // BUTTONS_ALT_FIRE is the zoom and alternate fire button, right mouse by
@@ -92,7 +93,8 @@ enum Layers {
   // LAYERS_UNKNOWN is no entry.
   LAYERS_UNKNOWN = 0;
 
-  // LAYERS_SOLID is the world and solid objects.
+  // LAYERS_SOLID is the world and solid objects, without clips, the sky or
+  // foliage.
   LAYERS_SOLID = 1 [(sdk.token) = {bit: 0}];
 
   // LAYERS_HITBOX is the hit boxes of heroes and units.
@@ -101,8 +103,15 @@ enum Layers {
   // LAYERS_TRIGGER is invisible volumes that react to touch.
   LAYERS_TRIGGER = 3 [(sdk.token) = {bit: 2}];
 
+  // LAYERS_SKY is the map's sky.
+  LAYERS_SKY = 11 [(sdk.token) = {bit: 3}];
+
   // LAYERS_PLAYER_CLIP is walls that only stop heroes.
   LAYERS_PLAYER_CLIP = 4 [(sdk.token) = {bit: 4}];
+
+  // LAYERS_NPC_CLIP is walls for units that are not players, and invisible
+  // walls.
+  LAYERS_NPC_CLIP = 12 [(sdk.token) = {bit: 5}];
 
   // LAYERS_PLAYER is player-controlled heroes.
   LAYERS_PLAYER = 5 [(sdk.token) = {bit: 18}];
@@ -110,7 +119,10 @@ enum Layers {
   // LAYERS_NPC is units that are not players.
   LAYERS_NPC = 6 [(sdk.token) = {bit: 19}];
 
-  // LAYERS_STATIC_LEVEL is the map's built geometry, foliage included.
+  // LAYERS_STATIC_LEVEL is every fixed shape of the map. Besides what solid
+  // finds it has foliage and windows, and also the clips and the sky, which
+  // stop a line in empty air. Exclude sky, playerClip and npcClip to leave
+  // those out.
   LAYERS_STATIC_LEVEL = 7 [(sdk.token) = {bit: 30}];
 
   // LAYERS_HERO is heroes' bodies.

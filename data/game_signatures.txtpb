@@ -22,7 +22,8 @@ signatures {
 signatures {
   id: "ability.create-and-register"
   modules: GAME_MODULE_SERVER
-  pattern: "4C 89 4C 24 20 53 56 57 41 54 41 55 48 83 EC ?? 49 8B D9 41 0F B7 F0 48 8B FA 4C 8B E9 48 85 D2 0F 84"
+  pattern: "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 48 8B F1 49 8B D9 B9 05 00 00 00 41 0F B7 F8 E8 ?? ?? ?? ?? 48 8B 54 24 60 4C 8B CB 48 89 54 24 28 44 0F B7 C7 48 8B D0 C6 44 24 20 01 48 8B CE E8"
+  call_at: 0x3f
   shape: "void* CreateAbility(CCitadelAbilityComponent*, definition, uint16 slot, uint64 upgrade, bool, KeyValues3* extra)"
 }
 
@@ -933,6 +934,38 @@ signatures {
   modules: GAME_MODULE_SERVER
   pattern: "48 89 74 24 20 8B D3 E8 ?? ?? ?? ?? 33 D2 49 8B CF E8 ?? ?? ?? ?? 49 8B CF 0F B6 98 ?? ?? ?? ?? E8 ?? ?? ?? ?? 38 98 ?? ?? ?? ?? 74 ?? 49 8B CF"
   shape: "at +0x20 BL is the team of caster RAX, and the call returns carrier RSI, whose m_iTeamNum the game compares with it; a match takes no damage"
+}
+
+# Four places in Lady Geist's Life Drain, which hurts an enemy to heal her and
+# heals a friend with her own health. Where the cast picks a target, where each
+# tick picks who is hurt, where her damage heals her, and where the beam picks its
+# direction.
+signatures {
+  id: "team.life-drain-target"
+  modules: GAME_MODULE_SERVER
+  pattern: "49 8B 47 08 4C 8B F3 4D 03 F6 4A 8B 0C F0 44 0F B6 A1 ?? ?? ?? ?? 49 8B CD E8 ?? ?? ?? ?? 44 0F B6 A8 ?? ?? ?? ?? 40 84 ED 74 ?? 45 3A E5 75"
+  shape: "at +0x16 RCX is a candidate, R12B its team and R13 the ability; R12B is read only by the two comparisons with the caster's team that follow"
+}
+
+signatures {
+  id: "team.life-drain-tick"
+  modules: GAME_MODULE_SERVER
+  pattern: "49 8B CE E8 ?? ?? ?? ?? 33 D2 49 8B CE 44 0F B6 B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 49 8B CE 44 0F B6 A0 ?? ?? ?? ?? 45 3A FC 75"
+  shape: "inside a tick of CCitadel_Modifier_LifeDrain; at +0x15 RAX is the target, R15B its team and R14 the modifier; R15B is read only by three comparisons with the caster's team R12B"
+}
+
+signatures {
+  id: "team.life-drain-heal"
+  modules: GAME_MODULE_SERVER
+  pattern: "E8 ?? ?? ?? ?? 8B 57 38 4C 8B 0D ?? ?? ?? ?? 44 0F B6 90 ?? ?? ?? ?? 83 FA FF 74 5A 4D 85 C9"
+  shape: "where CCitadel_Modifier_LifeDrain hears of damage its target took from the drain; at +0x17 RAX is the target, R10B its team and RDI the modifier; the next comparison with R10B is with the caster's team, and a match heals nobody"
+}
+
+signatures {
+  id: "team.life-drain-beam"
+  modules: GAME_MODULE_SERVER
+  pattern: "E8 ?? ?? ?? ?? 8B 57 38 45 33 E4 4C 8B 0D ?? ?? ?? ?? 44 0F B6 90 ?? ?? ?? ?? 83 FA FF 74 5A 4D 85 C9"
+  shape: "where CCitadel_Modifier_LifeDrain starts its beam; at +0x1a RAX is the target, R10B its team and RDI the modifier; the next comparison with R10B picks the direction"
 }
 
 # Three areas that an item or an ability searches by itself. Each search names

@@ -80,33 +80,33 @@ struct SoundResponseDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SoundResponseDefaultTypeInternal _SoundResponse_default_instance_;
 
-inline constexpr SoundOptions::Impl_::Impl_(
+inline constexpr SoundEntity::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
-        listeners_{},
-        _listeners_cached_byte_size_{0},
-        volume_{0},
-        pitch_{0} {}
+        name_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        entity_{0u} {}
 
 template <typename>
-PROTOBUF_CONSTEXPR SoundOptions::SoundOptions(::_pbi::ConstantInitialized)
+PROTOBUF_CONSTEXPR SoundEntity::SoundEntity(::_pbi::ConstantInitialized)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(SoundOptions_class_data_.base()),
+    : ::google::protobuf::Message(SoundEntity_class_data_.base()),
 #else   // PROTOBUF_CUSTOM_VTABLE
     : ::google::protobuf::Message(),
 #endif  // PROTOBUF_CUSTOM_VTABLE
       _impl_(::_pbi::ConstantInitialized()) {
 }
-struct SoundOptionsDefaultTypeInternal {
-  PROTOBUF_CONSTEXPR SoundOptionsDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
-  ~SoundOptionsDefaultTypeInternal() {}
+struct SoundEntityDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR SoundEntityDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~SoundEntityDefaultTypeInternal() {}
   union {
-    SoundOptions _instance;
+    SoundEntity _instance;
   };
 };
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
-    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SoundOptionsDefaultTypeInternal _SoundOptions_default_instance_;
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SoundEntityDefaultTypeInternal _SoundEntity_default_instance_;
 
 inline constexpr SilenceVoiceRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -331,61 +331,31 @@ struct AnnounceRequestDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 AnnounceRequestDefaultTypeInternal _AnnounceRequest_default_instance_;
 
-inline constexpr AdjustSoundRequest::Impl_::Impl_(
+inline constexpr SoundValue::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
-      : _cached_size_{0},
-        id_{0u},
-        volume_{0},
-        pitch_{0} {}
+      : value_{},
+        _cached_size_{0},
+        _oneof_case_{} {}
 
 template <typename>
-PROTOBUF_CONSTEXPR AdjustSoundRequest::AdjustSoundRequest(::_pbi::ConstantInitialized)
+PROTOBUF_CONSTEXPR SoundValue::SoundValue(::_pbi::ConstantInitialized)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(AdjustSoundRequest_class_data_.base()),
+    : ::google::protobuf::Message(SoundValue_class_data_.base()),
 #else   // PROTOBUF_CUSTOM_VTABLE
     : ::google::protobuf::Message(),
 #endif  // PROTOBUF_CUSTOM_VTABLE
       _impl_(::_pbi::ConstantInitialized()) {
 }
-struct AdjustSoundRequestDefaultTypeInternal {
-  PROTOBUF_CONSTEXPR AdjustSoundRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
-  ~AdjustSoundRequestDefaultTypeInternal() {}
+struct SoundValueDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR SoundValueDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~SoundValueDefaultTypeInternal() {}
   union {
-    AdjustSoundRequest _instance;
+    SoundValue _instance;
   };
 };
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
-    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 AdjustSoundRequestDefaultTypeInternal _AdjustSoundRequest_default_instance_;
-
-inline constexpr SoundRequest::Impl_::Impl_(
-    ::_pbi::ConstantInitialized) noexcept
-      : _cached_size_{0},
-        sound_(
-            &::google::protobuf::internal::fixed_address_empty_string,
-            ::_pbi::ConstantInitialized()),
-        options_{nullptr},
-        player_{0} {}
-
-template <typename>
-PROTOBUF_CONSTEXPR SoundRequest::SoundRequest(::_pbi::ConstantInitialized)
-#if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(SoundRequest_class_data_.base()),
-#else   // PROTOBUF_CUSTOM_VTABLE
-    : ::google::protobuf::Message(),
-#endif  // PROTOBUF_CUSTOM_VTABLE
-      _impl_(::_pbi::ConstantInitialized()) {
-}
-struct SoundRequestDefaultTypeInternal {
-  PROTOBUF_CONSTEXPR SoundRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
-  ~SoundRequestDefaultTypeInternal() {}
-  union {
-    SoundRequest _instance;
-  };
-};
-
-PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
-    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SoundRequestDefaultTypeInternal _SoundRequest_default_instance_;
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SoundValueDefaultTypeInternal _SoundValue_default_instance_;
 
 inline constexpr ScreenEffectRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -438,6 +408,121 @@ struct HideCuesRequestDefaultTypeInternal {
 
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 HideCuesRequestDefaultTypeInternal _HideCuesRequest_default_instance_;
+
+inline constexpr SoundField::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        name_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        value_{nullptr} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR SoundField::SoundField(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(SoundField_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct SoundFieldDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR SoundFieldDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~SoundFieldDefaultTypeInternal() {}
+  union {
+    SoundField _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SoundFieldDefaultTypeInternal _SoundField_default_instance_;
+
+inline constexpr SoundOptions::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        listeners_{},
+        _listeners_cached_byte_size_{0},
+        fields_{},
+        entities_{},
+        volume_{0},
+        pitch_{0} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR SoundOptions::SoundOptions(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(SoundOptions_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct SoundOptionsDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR SoundOptionsDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~SoundOptionsDefaultTypeInternal() {}
+  union {
+    SoundOptions _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SoundOptionsDefaultTypeInternal _SoundOptions_default_instance_;
+
+inline constexpr AdjustSoundRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        fields_{},
+        id_{0u},
+        volume_{0},
+        pitch_{0} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR AdjustSoundRequest::AdjustSoundRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(AdjustSoundRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct AdjustSoundRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR AdjustSoundRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~AdjustSoundRequestDefaultTypeInternal() {}
+  union {
+    AdjustSoundRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 AdjustSoundRequestDefaultTypeInternal _AdjustSoundRequest_default_instance_;
+
+inline constexpr SoundRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        sound_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        options_{nullptr},
+        player_{0} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR SoundRequest::SoundRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(SoundRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct SoundRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR SoundRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~SoundRequestDefaultTypeInternal() {}
+  union {
+    SoundRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SoundRequestDefaultTypeInternal _SoundRequest_default_instance_;
 
 inline constexpr EmitSoundRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
@@ -500,15 +585,40 @@ const ::uint32_t
         2,
         0,
         1,
+        0x004, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundValue, _impl_._oneof_case_[0]),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundValue, _impl_.value_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundValue, _impl_.value_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundValue, _impl_.value_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundValue, _impl_.value_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundValue, _impl_.value_),
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundField, _impl_._has_bits_),
+        5, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundField, _impl_.name_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundField, _impl_.value_),
+        0,
+        1,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundEntity, _impl_._has_bits_),
+        5, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundEntity, _impl_.name_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundEntity, _impl_.entity_),
+        0,
+        1,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundOptions, _impl_._has_bits_),
-        6, // hasbit index offset
+        8, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundOptions, _impl_.volume_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundOptions, _impl_.pitch_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundOptions, _impl_.listeners_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundOptions, _impl_.fields_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundOptions, _impl_.entities_),
+        3,
+        4,
+        0,
         1,
         2,
-        0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundRequest, _impl_._has_bits_),
         6, // hasbit index offset
@@ -534,13 +644,15 @@ const ::uint32_t
         0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::AdjustSoundRequest, _impl_._has_bits_),
-        6, // hasbit index offset
+        7, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::AdjustSoundRequest, _impl_.id_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::AdjustSoundRequest, _impl_.volume_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::AdjustSoundRequest, _impl_.pitch_),
-        0,
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::AdjustSoundRequest, _impl_.fields_),
         1,
         2,
+        3,
+        0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::StopSoundRequest, _impl_._has_bits_),
         4, // hasbit index offset
@@ -608,24 +720,30 @@ static const ::_pbi::MigrationSchema
         {0, sizeof(::modlock::wasm::effects::ChatRequest)},
         {7, sizeof(::modlock::wasm::effects::CenterTextRequest)},
         {14, sizeof(::modlock::wasm::effects::AnnounceRequest)},
-        {23, sizeof(::modlock::wasm::effects::SoundOptions)},
-        {32, sizeof(::modlock::wasm::effects::SoundRequest)},
-        {41, sizeof(::modlock::wasm::effects::EmitSoundRequest)},
-        {50, sizeof(::modlock::wasm::effects::SoundResponse)},
-        {55, sizeof(::modlock::wasm::effects::AdjustSoundRequest)},
-        {64, sizeof(::modlock::wasm::effects::StopSoundRequest)},
-        {69, sizeof(::modlock::wasm::effects::ScreenEffectRequest)},
-        {78, sizeof(::modlock::wasm::effects::ScreenTiming)},
-        {89, sizeof(::modlock::wasm::effects::ClearScreenEffectRequest)},
-        {96, sizeof(::modlock::wasm::effects::SilenceVoiceRequest)},
-        {101, sizeof(::modlock::wasm::effects::CueRule)},
-        {112, sizeof(::modlock::wasm::effects::HideCuesRequest)},
-        {117, sizeof(::modlock::wasm::effects::SilencePlayerVoiceRequest)},
+        {23, sizeof(::modlock::wasm::effects::SoundValue)},
+        {30, sizeof(::modlock::wasm::effects::SoundField)},
+        {37, sizeof(::modlock::wasm::effects::SoundEntity)},
+        {44, sizeof(::modlock::wasm::effects::SoundOptions)},
+        {57, sizeof(::modlock::wasm::effects::SoundRequest)},
+        {66, sizeof(::modlock::wasm::effects::EmitSoundRequest)},
+        {75, sizeof(::modlock::wasm::effects::SoundResponse)},
+        {80, sizeof(::modlock::wasm::effects::AdjustSoundRequest)},
+        {91, sizeof(::modlock::wasm::effects::StopSoundRequest)},
+        {96, sizeof(::modlock::wasm::effects::ScreenEffectRequest)},
+        {105, sizeof(::modlock::wasm::effects::ScreenTiming)},
+        {116, sizeof(::modlock::wasm::effects::ClearScreenEffectRequest)},
+        {123, sizeof(::modlock::wasm::effects::SilenceVoiceRequest)},
+        {128, sizeof(::modlock::wasm::effects::CueRule)},
+        {139, sizeof(::modlock::wasm::effects::HideCuesRequest)},
+        {144, sizeof(::modlock::wasm::effects::SilencePlayerVoiceRequest)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::effects::_ChatRequest_default_instance_._instance,
     &::modlock::wasm::effects::_CenterTextRequest_default_instance_._instance,
     &::modlock::wasm::effects::_AnnounceRequest_default_instance_._instance,
+    &::modlock::wasm::effects::_SoundValue_default_instance_._instance,
+    &::modlock::wasm::effects::_SoundField_default_instance_._instance,
+    &::modlock::wasm::effects::_SoundEntity_default_instance_._instance,
     &::modlock::wasm::effects::_SoundOptions_default_instance_._instance,
     &::modlock::wasm::effects::_SoundRequest_default_instance_._instance,
     &::modlock::wasm::effects::_EmitSoundRequest_default_instance_._instance,
@@ -644,63 +762,75 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     protodesc_cold) = {
     "\n9github.com/paralin/modlock/src/wasm/ef"
     "fects/effects.proto\022\024modlock.wasm.effect"
-    "s\0321github.com/paralin/modlock/src/wasm/s"
-    "dk/sdk.proto\"+\n\013ChatRequest\022\016\n\006player\030\001 "
-    "\001(\005\022\014\n\004text\030\002 \001(\t\"1\n\021CenterTextRequest\022\016"
-    "\n\006player\030\001 \001(\005\022\014\n\004text\030\002 \001(\t\">\n\017Announce"
-    "Request\022\016\n\006player\030\001 \001(\005\022\r\n\005title\030\002 \001(\t\022\014"
-    "\n\004text\030\003 \001(\t\"_\n\014SoundOptions\022\023\n\006volume\030\001"
-    " \001(\002H\000\210\001\001\022\022\n\005pitch\030\002 \001(\002H\001\210\001\001\022\021\n\tlistene"
-    "rs\030\003 \003(\005B\t\n\007_volumeB\010\n\006_pitch\"s\n\014SoundRe"
-    "quest\022\016\n\006player\030\001 \001(\005\022\r\n\005sound\030\002 \001(\t\0228\n\007"
+    "s\0326github.com/paralin/modlock/src/geomet"
+    "ry/geometry.proto\0321github.com/paralin/mo"
+    "dlock/src/wasm/sdk/sdk.proto\"+\n\013ChatRequ"
+    "est\022\016\n\006player\030\001 \001(\005\022\014\n\004text\030\002 \001(\t\"1\n\021Cen"
+    "terTextRequest\022\016\n\006player\030\001 \001(\005\022\014\n\004text\030\002"
+    " \001(\t\">\n\017AnnounceRequest\022\016\n\006player\030\001 \001(\005\022"
+    "\r\n\005title\030\002 \001(\t\022\014\n\004text\030\003 \001(\t\"s\n\nSoundVal"
+    "ue\022\016\n\004flag\030\001 \001(\010H\000\022\020\n\006number\030\002 \001(\002H\000\022\016\n\004"
+    "name\030\003 \001(\tH\000\022*\n\010position\030\004 \001(\0132\026.modlock"
+    ".geometry.Vec3H\000B\007\n\005value\"K\n\nSoundField\022"
+    "\014\n\004name\030\001 \001(\t\022/\n\005value\030\002 \001(\0132 .modlock.w"
+    "asm.effects.SoundValue\"+\n\013SoundEntity\022\014\n"
+    "\004name\030\001 \001(\t\022\016\n\006entity\030\002 \001(\r\"\306\001\n\014SoundOpt"
+    "ions\022\023\n\006volume\030\001 \001(\002H\000\210\001\001\022\022\n\005pitch\030\002 \001(\002"
+    "H\001\210\001\001\022\021\n\tlisteners\030\003 \003(\005\0220\n\006fields\030\004 \003(\013"
+    "2 .modlock.wasm.effects.SoundField\0223\n\010en"
+    "tities\030\005 \003(\0132!.modlock.wasm.effects.Soun"
+    "dEntityB\t\n\007_volumeB\010\n\006_pitch\"s\n\014SoundReq"
+    "uest\022\016\n\006player\030\001 \001(\005\022\r\n\005sound\030\002 \001(\t\0228\n\007o"
+    "ptions\030\003 \001(\0132\".modlock.wasm.effects.Soun"
+    "dOptionsH\000\210\001\001B\n\n\010_options\"w\n\020EmitSoundRe"
+    "quest\022\016\n\006entity\030\001 \001(\r\022\r\n\005sound\030\002 \001(\t\0228\n\007"
     "options\030\003 \001(\0132\".modlock.wasm.effects.Sou"
-    "ndOptionsH\000\210\001\001B\n\n\010_options\"w\n\020EmitSoundR"
-    "equest\022\016\n\006entity\030\001 \001(\r\022\r\n\005sound\030\002 \001(\t\0228\n"
-    "\007options\030\003 \001(\0132\".modlock.wasm.effects.So"
-    "undOptionsH\000\210\001\001B\n\n\010_options\"\033\n\rSoundResp"
-    "onse\022\n\n\002id\030\001 \001(\r\"^\n\022AdjustSoundRequest\022\n"
+    "ndOptionsH\000\210\001\001B\n\n\010_options\"\033\n\rSoundRespo"
+    "nse\022\n\n\002id\030\001 \001(\r\"\220\001\n\022AdjustSoundRequest\022\n"
     "\n\002id\030\001 \001(\r\022\023\n\006volume\030\002 \001(\002H\000\210\001\001\022\022\n\005pitch"
-    "\030\003 \001(\002H\001\210\001\001B\t\n\007_volumeB\010\n\006_pitch\"\036\n\020Stop"
-    "SoundRequest\022\n\n\002id\030\001 \001(\r\"\235\001\n\023ScreenEffec"
-    "tRequest\022\016\n\006player\030\001 \001(\005\0222\n\006effect\030\002 \001(\016"
-    "2\".modlock.wasm.effects.ScreenEffect\0227\n\006"
-    "timing\030\003 \001(\0132\".modlock.wasm.effects.Scre"
-    "enTimingH\000\210\001\001B\t\n\007_timing\"\216\001\n\014ScreenTimin"
-    "g\022\022\n\005delay\030\001 \001(\002H\000\210\001\001\022\024\n\007fade_in\030\002 \001(\002H\001"
-    "\210\001\001\022\021\n\004hold\030\003 \001(\002H\002\210\001\001\022\025\n\010fade_out\030\004 \001(\002"
-    "H\003\210\001\001B\010\n\006_delayB\n\n\010_fade_inB\007\n\005_holdB\013\n\t"
-    "_fade_out\"^\n\030ClearScreenEffectRequest\022\016\n"
-    "\006player\030\001 \001(\005\0222\n\006effect\030\002 \001(\0162\".modlock."
-    "wasm.effects.ScreenEffect\"\'\n\023SilenceVoic"
-    "eRequest\022\020\n\010concepts\030\001 \003(\t\"\202\001\n\007CueRule\022\022"
-    "\n\005sound\030\001 \001(\tH\000\210\001\001\022\030\n\013particle_id\030\002 \001(\006H"
-    "\001\210\001\001\022\023\n\006source\030\003 \001(\rH\002\210\001\001\022\017\n\007viewers\030\004 \003"
-    "(\005B\010\n\006_soundB\016\n\014_particle_idB\t\n\007_source\""
-    "\?\n\017HideCuesRequest\022,\n\005rules\030\001 \003(\0132\035.modl"
-    "ock.wasm.effects.CueRule\"=\n\031SilencePlaye"
-    "rVoiceRequest\022\016\n\006player\030\001 \001(\005\022\020\n\010concept"
-    "s\030\002 \003(\t*\227\001\n\014ScreenEffect\022\030\n\024SCREEN_EFFEC"
-    "T_KILLED\020\000\022\027\n\023SCREEN_EFFECT_BLACK\020\001\022\031\n\025S"
-    "CREEN_EFFECT_BLINDED\020\002\022\032\n\026SCREEN_EFFECT_"
-    "DARKNESS\020\003\022\035\n\031SCREEN_EFFECT_MATCH_INTRO\020"
-    "\004B5Z3github.com/paralin/modlock/src/wasm"
-    "/effects;effectsb\006proto3"
+    "\030\003 \001(\002H\001\210\001\001\0220\n\006fields\030\004 \003(\0132 .modlock.wa"
+    "sm.effects.SoundFieldB\t\n\007_volumeB\010\n\006_pit"
+    "ch\"\036\n\020StopSoundRequest\022\n\n\002id\030\001 \001(\r\"\235\001\n\023S"
+    "creenEffectRequest\022\016\n\006player\030\001 \001(\005\0222\n\006ef"
+    "fect\030\002 \001(\0162\".modlock.wasm.effects.Screen"
+    "Effect\0227\n\006timing\030\003 \001(\0132\".modlock.wasm.ef"
+    "fects.ScreenTimingH\000\210\001\001B\t\n\007_timing\"\216\001\n\014S"
+    "creenTiming\022\022\n\005delay\030\001 \001(\002H\000\210\001\001\022\024\n\007fade_"
+    "in\030\002 \001(\002H\001\210\001\001\022\021\n\004hold\030\003 \001(\002H\002\210\001\001\022\025\n\010fade"
+    "_out\030\004 \001(\002H\003\210\001\001B\010\n\006_delayB\n\n\010_fade_inB\007\n"
+    "\005_holdB\013\n\t_fade_out\"^\n\030ClearScreenEffect"
+    "Request\022\016\n\006player\030\001 \001(\005\0222\n\006effect\030\002 \001(\0162"
+    "\".modlock.wasm.effects.ScreenEffect\"\'\n\023S"
+    "ilenceVoiceRequest\022\020\n\010concepts\030\001 \003(\t\"\202\001\n"
+    "\007CueRule\022\022\n\005sound\030\001 \001(\tH\000\210\001\001\022\030\n\013particle"
+    "_id\030\002 \001(\006H\001\210\001\001\022\023\n\006source\030\003 \001(\rH\002\210\001\001\022\017\n\007v"
+    "iewers\030\004 \003(\005B\010\n\006_soundB\016\n\014_particle_idB\t"
+    "\n\007_source\"\?\n\017HideCuesRequest\022,\n\005rules\030\001 "
+    "\003(\0132\035.modlock.wasm.effects.CueRule\"=\n\031Si"
+    "lencePlayerVoiceRequest\022\016\n\006player\030\001 \001(\005\022"
+    "\020\n\010concepts\030\002 \003(\t*\227\001\n\014ScreenEffect\022\030\n\024SC"
+    "REEN_EFFECT_KILLED\020\000\022\027\n\023SCREEN_EFFECT_BL"
+    "ACK\020\001\022\031\n\025SCREEN_EFFECT_BLINDED\020\002\022\032\n\026SCRE"
+    "EN_EFFECT_DARKNESS\020\003\022\035\n\031SCREEN_EFFECT_MA"
+    "TCH_INTRO\020\004B5Z3github.com/paralin/modloc"
+    "k/src/wasm/effects;effectsb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
-    descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto_deps[1] = {
+    descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto_deps[2] = {
+        &::descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fgeometry_2fgeometry_2eproto,
         &::descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fsdk_2fsdk_2eproto,
 };
 static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto = {
     false,
     false,
-    1704,
+    2154,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto,
     "github.com/paralin/modlock/src/wasm/effects/effects.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto_once,
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto_deps,
-    1,
-    16,
+    2,
+    19,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto::offsets,
@@ -1688,6 +1818,1046 @@ void AnnounceRequest::InternalSwap(AnnounceRequest* PROTOBUF_RESTRICT PROTOBUF_N
 }
 // ===================================================================
 
+class SoundValue::_Internal {
+ public:
+  static constexpr ::int32_t kOneofCaseOffset =
+      PROTOBUF_FIELD_OFFSET(::modlock::wasm::effects::SoundValue, _impl_._oneof_case_);
+};
+
+void SoundValue::set_allocated_position(::modlock::geometry::Vec3* PROTOBUF_NULLABLE position) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  clear_value();
+  if (position) {
+    ::google::protobuf::Arena* submessage_arena = reinterpret_cast<::google::protobuf::Message*>(position)->GetArena();
+    if (message_arena != submessage_arena) {
+      position = ::google::protobuf::internal::GetOwnedMessage(message_arena, position, submessage_arena);
+    }
+    set_has_position();
+    _impl_.value_.position_ = position;
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.effects.SoundValue.position)
+}
+void SoundValue::clear_position() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value_case() == kPosition) {
+    if (GetArena() == nullptr) {
+      delete _impl_.value_.position_;
+    } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+      ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.value_.position_);
+    }
+    clear_has_value();
+  }
+}
+SoundValue::SoundValue(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SoundValue_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.effects.SoundValue)
+}
+PROTOBUF_NDEBUG_INLINE SoundValue::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::effects::SoundValue& from_msg)
+      : value_{},
+        _cached_size_{0},
+        _oneof_case_{from._oneof_case_[0]} {}
+
+SoundValue::SoundValue(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const SoundValue& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SoundValue_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SoundValue* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  switch (value_case()) {
+    case VALUE_NOT_SET:
+      break;
+      case kFlag:
+        _impl_.value_.flag_ = from._impl_.value_.flag_;
+        break;
+      case kNumber:
+        _impl_.value_.number_ = from._impl_.value_.number_;
+        break;
+      case kName:
+        new (&_impl_.value_.name_) decltype(_impl_.value_.name_){arena, from._impl_.value_.name_};
+        break;
+      case kPosition:
+        _impl_.value_.position_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.value_.position_);
+        break;
+  }
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.effects.SoundValue)
+}
+PROTOBUF_NDEBUG_INLINE SoundValue::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : value_{},
+        _cached_size_{0},
+        _oneof_case_{} {}
+
+inline void SoundValue::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+}
+SoundValue::~SoundValue() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.effects.SoundValue)
+  SharedDtor(*this);
+}
+inline void SoundValue::SharedDtor(MessageLite& self) {
+  SoundValue& this_ = static_cast<SoundValue&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  if (this_.has_value()) {
+    this_.clear_value();
+  }
+  this_._impl_.~Impl_();
+}
+
+void SoundValue::clear_value() {
+// @@protoc_insertion_point(one_of_clear_start:modlock.wasm.effects.SoundValue)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  switch (value_case()) {
+    case kFlag: {
+      // No need to clear
+      break;
+    }
+    case kNumber: {
+      // No need to clear
+      break;
+    }
+    case kName: {
+      _impl_.value_.name_.Destroy();
+      break;
+    }
+    case kPosition: {
+      if (GetArena() == nullptr) {
+        delete _impl_.value_.position_;
+      } else if (::google::protobuf::internal::DebugHardenClearOneofMessageOnArena()) {
+        ::google::protobuf::internal::MaybePoisonAfterClear(_impl_.value_.position_);
+      }
+      break;
+    }
+    case VALUE_NOT_SET: {
+      break;
+    }
+  }
+  _impl_._oneof_case_[0] = VALUE_NOT_SET;
+}
+
+
+inline void* PROTOBUF_NONNULL SoundValue::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) SoundValue(arena);
+}
+constexpr auto SoundValue::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(SoundValue),
+                                            alignof(SoundValue));
+}
+constexpr auto SoundValue::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_SoundValue_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &SoundValue::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<SoundValue>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &SoundValue::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<SoundValue>(), &SoundValue::ByteSizeLong,
+              &SoundValue::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(SoundValue, _impl_._cached_size_),
+          false,
+      },
+      &SoundValue::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull SoundValue_class_data_ =
+        SoundValue::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+SoundValue::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&SoundValue_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(SoundValue_class_data_.tc_table);
+  return SoundValue_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<0, 4, 1, 44, 2>
+SoundValue::_table_ = {
+  {
+    0,  // no _has_bits_
+    0, // no _extensions_
+    4, 0,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967280,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    4,  // num_field_entries
+    1,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
+    SoundValue_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::effects::SoundValue>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    {::_pbi::TcParser::MiniParse, {}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // bool flag = 1;
+    {PROTOBUF_FIELD_OFFSET(SoundValue, _impl_.value_.flag_), _Internal::kOneofCaseOffset + 0, 0, (0 | ::_fl::kFcOneof | ::_fl::kBool)},
+    // float number = 2;
+    {PROTOBUF_FIELD_OFFSET(SoundValue, _impl_.value_.number_), _Internal::kOneofCaseOffset + 0, 0, (0 | ::_fl::kFcOneof | ::_fl::kFloat)},
+    // string name = 3;
+    {PROTOBUF_FIELD_OFFSET(SoundValue, _impl_.value_.name_), _Internal::kOneofCaseOffset + 0, 0, (0 | ::_fl::kFcOneof | ::_fl::kUtf8String | ::_fl::kRepAString)},
+    // .modlock.geometry.Vec3 position = 4;
+    {PROTOBUF_FIELD_OFFSET(SoundValue, _impl_.value_.position_), _Internal::kOneofCaseOffset + 0, 0, (0 | ::_fl::kFcOneof | ::_fl::kMessage | ::_fl::kTvTable)},
+  }},
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::geometry::Vec3>()},
+  }},
+  {{
+    "\37\0\0\4\0\0\0\0"
+    "modlock.wasm.effects.SoundValue"
+    "name"
+  }},
+};
+PROTOBUF_NOINLINE void SoundValue::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.effects.SoundValue)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  clear_value();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL SoundValue::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const SoundValue& this_ = static_cast<const SoundValue&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL SoundValue::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const SoundValue& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.effects.SoundValue)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  switch (this_.value_case()) {
+    case kFlag: {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteBoolToArray(
+          1, this_._internal_flag(), target);
+      break;
+    }
+    case kNumber: {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteFloatToArray(
+          2, this_._internal_number(), target);
+      break;
+    }
+    case kName: {
+      const ::std::string& _s = this_._internal_name();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "modlock.wasm.effects.SoundValue.name");
+      target = stream->WriteStringMaybeAliased(3, _s, target);
+      break;
+    }
+    case kPosition: {
+      target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+          4, *this_._impl_.value_.position_, this_._impl_.value_.position_->GetCachedSize(), target,
+          stream);
+      break;
+    }
+    default:
+      break;
+  }
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.effects.SoundValue)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t SoundValue::ByteSizeLong(const MessageLite& base) {
+  const SoundValue& this_ = static_cast<const SoundValue&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t SoundValue::ByteSizeLong() const {
+  const SoundValue& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.effects.SoundValue)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  switch (this_.value_case()) {
+    // bool flag = 1;
+    case kFlag: {
+      total_size += 2;
+      break;
+    }
+    // float number = 2;
+    case kNumber: {
+      total_size += 5;
+      break;
+    }
+    // string name = 3;
+    case kName: {
+      total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                      this_._internal_name());
+      break;
+    }
+    // .modlock.geometry.Vec3 position = 4;
+    case kPosition: {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.value_.position_);
+      break;
+    }
+    case VALUE_NOT_SET: {
+      break;
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void SoundValue::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<SoundValue*>(&to_msg);
+  auto& from = static_cast<const SoundValue&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  ::google::protobuf::Arena* arena = _this->GetArena();
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.effects.SoundValue)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  if (const uint32_t oneof_from_case =
+          from._impl_._oneof_case_[0]) {
+    const uint32_t oneof_to_case = _this->_impl_._oneof_case_[0];
+    const bool oneof_needs_init = oneof_to_case != oneof_from_case;
+    if (oneof_needs_init) {
+      if (oneof_to_case != 0) {
+        _this->clear_value();
+      }
+      _this->_impl_._oneof_case_[0] = oneof_from_case;
+    }
+
+    switch (oneof_from_case) {
+      case kFlag: {
+        _this->_impl_.value_.flag_ = from._impl_.value_.flag_;
+        break;
+      }
+      case kNumber: {
+        _this->_impl_.value_.number_ = from._impl_.value_.number_;
+        break;
+      }
+      case kName: {
+        if (oneof_needs_init) {
+          _this->_impl_.value_.name_.InitDefault();
+        }
+        _this->_impl_.value_.name_.Set(from._internal_name(), arena);
+        break;
+      }
+      case kPosition: {
+        if (oneof_needs_init) {
+          _this->_impl_.value_.position_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.value_.position_);
+        } else {
+          _this->_impl_.value_.position_->MergeFrom(*from._impl_.value_.position_);
+        }
+        break;
+      }
+      case VALUE_NOT_SET:
+        break;
+    }
+  }
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void SoundValue::CopyFrom(const SoundValue& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.effects.SoundValue)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void SoundValue::InternalSwap(SoundValue* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_.value_, other->_impl_.value_);
+  swap(_impl_._oneof_case_[0], other->_impl_._oneof_case_[0]);
+}
+
+::google::protobuf::Metadata SoundValue::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class SoundField::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<SoundField>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(SoundField, _impl_._has_bits_);
+};
+
+SoundField::SoundField(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SoundField_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.effects.SoundField)
+}
+PROTOBUF_NDEBUG_INLINE SoundField::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::effects::SoundField& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        name_(arena, from.name_) {}
+
+SoundField::SoundField(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const SoundField& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SoundField_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SoundField* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::uint32_t cached_has_bits = _impl_._has_bits_[0];
+  _impl_.value_ = (CheckHasBit(cached_has_bits, 0x00000002U))
+                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.value_)
+                : nullptr;
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.effects.SoundField)
+}
+PROTOBUF_NDEBUG_INLINE SoundField::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        name_(arena) {}
+
+inline void SoundField::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  _impl_.value_ = {};
+}
+SoundField::~SoundField() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.effects.SoundField)
+  SharedDtor(*this);
+}
+inline void SoundField::SharedDtor(MessageLite& self) {
+  SoundField& this_ = static_cast<SoundField&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.name_.Destroy();
+  delete this_._impl_.value_;
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL SoundField::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) SoundField(arena);
+}
+constexpr auto SoundField::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::CopyInit(sizeof(SoundField),
+                                            alignof(SoundField));
+}
+constexpr auto SoundField::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_SoundField_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &SoundField::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<SoundField>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &SoundField::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<SoundField>(), &SoundField::ByteSizeLong,
+              &SoundField::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(SoundField, _impl_._cached_size_),
+          false,
+      },
+      &SoundField::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull SoundField_class_data_ =
+        SoundField::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+SoundField::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&SoundField_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(SoundField_class_data_.tc_table);
+  return SoundField_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<1, 2, 1, 44, 2>
+SoundField::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(SoundField, _impl_._has_bits_),
+    0, // no _extensions_
+    2, 8,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967292,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    2,  // num_field_entries
+    1,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
+    SoundField_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::effects::SoundField>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // .modlock.wasm.effects.SoundValue value = 2;
+    {::_pbi::TcParser::FastMtS1,
+     {18, 1, 0,
+      PROTOBUF_FIELD_OFFSET(SoundField, _impl_.value_)}},
+    // string name = 1;
+    {::_pbi::TcParser::FastUS1,
+     {10, 0, 0,
+      PROTOBUF_FIELD_OFFSET(SoundField, _impl_.name_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // string name = 1;
+    {PROTOBUF_FIELD_OFFSET(SoundField, _impl_.name_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+    // .modlock.wasm.effects.SoundValue value = 2;
+    {PROTOBUF_FIELD_OFFSET(SoundField, _impl_.value_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
+  }},
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::wasm::effects::SoundValue>()},
+  }},
+  {{
+    "\37\4\0\0\0\0\0\0"
+    "modlock.wasm.effects.SoundField"
+    "name"
+  }},
+};
+PROTOBUF_NOINLINE void SoundField::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.effects.SoundField)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      _impl_.name_.ClearNonDefaultToEmpty();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      ABSL_DCHECK(_impl_.value_ != nullptr);
+      _impl_.value_->Clear();
+    }
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL SoundField::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const SoundField& this_ = static_cast<const SoundField&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL SoundField::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const SoundField& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.effects.SoundField)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // string name = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (!this_._internal_name().empty()) {
+      const ::std::string& _s = this_._internal_name();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "modlock.wasm.effects.SoundField.name");
+      target = stream->WriteStringMaybeAliased(1, _s, target);
+    }
+  }
+
+  // .modlock.wasm.effects.SoundValue value = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+        2, *this_._impl_.value_, this_._impl_.value_->GetCachedSize(), target,
+        stream);
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.effects.SoundField)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t SoundField::ByteSizeLong(const MessageLite& base) {
+  const SoundField& this_ = static_cast<const SoundField&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t SoundField::ByteSizeLong() const {
+  const SoundField& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.effects.SoundField)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    // string name = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!this_._internal_name().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_name());
+      }
+    }
+    // .modlock.wasm.effects.SoundValue value = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.value_);
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void SoundField::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<SoundField*>(&to_msg);
+  auto& from = static_cast<const SoundField&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  ::google::protobuf::Arena* arena = _this->GetArena();
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.effects.SoundField)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!from._internal_name().empty()) {
+        _this->_internal_set_name(from._internal_name());
+      } else {
+        if (_this->_impl_.name_.IsDefault()) {
+          _this->_internal_set_name("");
+        }
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      ABSL_DCHECK(from._impl_.value_ != nullptr);
+      if (_this->_impl_.value_ == nullptr) {
+        _this->_impl_.value_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.value_);
+      } else {
+        _this->_impl_.value_->MergeFrom(*from._impl_.value_);
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void SoundField::CopyFrom(const SoundField& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.effects.SoundField)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void SoundField::InternalSwap(SoundField* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.name_, &other->_impl_.name_, arena);
+  swap(_impl_.value_, other->_impl_.value_);
+}
+
+::google::protobuf::Metadata SoundField::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class SoundEntity::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<SoundEntity>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(SoundEntity, _impl_._has_bits_);
+};
+
+SoundEntity::SoundEntity(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SoundEntity_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.effects.SoundEntity)
+}
+PROTOBUF_NDEBUG_INLINE SoundEntity::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::effects::SoundEntity& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        name_(arena, from.name_) {}
+
+SoundEntity::SoundEntity(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const SoundEntity& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SoundEntity_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SoundEntity* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  _impl_.entity_ = from._impl_.entity_;
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.effects.SoundEntity)
+}
+PROTOBUF_NDEBUG_INLINE SoundEntity::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        name_(arena) {}
+
+inline void SoundEntity::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  _impl_.entity_ = {};
+}
+SoundEntity::~SoundEntity() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.effects.SoundEntity)
+  SharedDtor(*this);
+}
+inline void SoundEntity::SharedDtor(MessageLite& self) {
+  SoundEntity& this_ = static_cast<SoundEntity&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.name_.Destroy();
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL SoundEntity::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) SoundEntity(arena);
+}
+constexpr auto SoundEntity::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::CopyInit(sizeof(SoundEntity),
+                                            alignof(SoundEntity));
+}
+constexpr auto SoundEntity::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_SoundEntity_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &SoundEntity::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<SoundEntity>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &SoundEntity::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<SoundEntity>(), &SoundEntity::ByteSizeLong,
+              &SoundEntity::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(SoundEntity, _impl_._cached_size_),
+          false,
+      },
+      &SoundEntity::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull SoundEntity_class_data_ =
+        SoundEntity::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+SoundEntity::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&SoundEntity_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(SoundEntity_class_data_.tc_table);
+  return SoundEntity_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<1, 2, 0, 45, 2>
+SoundEntity::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(SoundEntity, _impl_._has_bits_),
+    0, // no _extensions_
+    2, 8,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967292,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    2,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    SoundEntity_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::effects::SoundEntity>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // uint32 entity = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(SoundEntity, _impl_.entity_), 1>(),
+     {16, 1, 0,
+      PROTOBUF_FIELD_OFFSET(SoundEntity, _impl_.entity_)}},
+    // string name = 1;
+    {::_pbi::TcParser::FastUS1,
+     {10, 0, 0,
+      PROTOBUF_FIELD_OFFSET(SoundEntity, _impl_.name_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // string name = 1;
+    {PROTOBUF_FIELD_OFFSET(SoundEntity, _impl_.name_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+    // uint32 entity = 2;
+    {PROTOBUF_FIELD_OFFSET(SoundEntity, _impl_.entity_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+  }},
+  // no aux_entries
+  {{
+    "\40\4\0\0\0\0\0\0"
+    "modlock.wasm.effects.SoundEntity"
+    "name"
+  }},
+};
+PROTOBUF_NOINLINE void SoundEntity::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.effects.SoundEntity)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    _impl_.name_.ClearNonDefaultToEmpty();
+  }
+  _impl_.entity_ = 0u;
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL SoundEntity::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const SoundEntity& this_ = static_cast<const SoundEntity&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL SoundEntity::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const SoundEntity& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.effects.SoundEntity)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // string name = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (!this_._internal_name().empty()) {
+      const ::std::string& _s = this_._internal_name();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "modlock.wasm.effects.SoundEntity.name");
+      target = stream->WriteStringMaybeAliased(1, _s, target);
+    }
+  }
+
+  // uint32 entity = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (this_._internal_entity() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
+          2, this_._internal_entity(), target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.effects.SoundEntity)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t SoundEntity::ByteSizeLong(const MessageLite& base) {
+  const SoundEntity& this_ = static_cast<const SoundEntity&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t SoundEntity::ByteSizeLong() const {
+  const SoundEntity& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.effects.SoundEntity)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    // string name = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!this_._internal_name().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_name());
+      }
+    }
+    // uint32 entity = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (this_._internal_entity() != 0) {
+        total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
+            this_._internal_entity());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void SoundEntity::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<SoundEntity*>(&to_msg);
+  auto& from = static_cast<const SoundEntity&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.effects.SoundEntity)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!from._internal_name().empty()) {
+        _this->_internal_set_name(from._internal_name());
+      } else {
+        if (_this->_impl_.name_.IsDefault()) {
+          _this->_internal_set_name("");
+        }
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_entity() != 0) {
+        _this->_impl_.entity_ = from._impl_.entity_;
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void SoundEntity::CopyFrom(const SoundEntity& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.effects.SoundEntity)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void SoundEntity::InternalSwap(SoundEntity* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.name_, &other->_impl_.name_, arena);
+  swap(_impl_.entity_, other->_impl_.entity_);
+}
+
+::google::protobuf::Metadata SoundEntity::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
 class SoundOptions::_Internal {
  public:
   using HasBits =
@@ -1712,7 +2882,9 @@ PROTOBUF_NDEBUG_INLINE SoundOptions::Impl_::Impl_(
       : _has_bits_{from._has_bits_},
         _cached_size_{0},
         listeners_{visibility, arena, from.listeners_},
-        _listeners_cached_byte_size_{0} {}
+        _listeners_cached_byte_size_{0},
+        fields_{visibility, arena, from.fields_},
+        entities_{visibility, arena, from.entities_} {}
 
 SoundOptions::SoundOptions(
     ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
@@ -1742,7 +2914,9 @@ PROTOBUF_NDEBUG_INLINE SoundOptions::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
       : _cached_size_{0},
         listeners_{visibility, arena},
-        _listeners_cached_byte_size_{0} {}
+        _listeners_cached_byte_size_{0},
+        fields_{visibility, arena},
+        entities_{visibility, arena} {}
 
 inline void SoundOptions::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
@@ -1776,6 +2950,14 @@ constexpr auto SoundOptions::InternalNewImpl_() {
   constexpr auto arena_bits = ::google::protobuf::internal::EncodePlacementArenaOffsets({
       PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.listeners_) +
           decltype(SoundOptions::_impl_.listeners_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+      PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.fields_) +
+          decltype(SoundOptions::_impl_.fields_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+      PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.entities_) +
+          decltype(SoundOptions::_impl_.entities_)::
               InternalGetArenaOffset(
                   ::google::protobuf::Message::internal_visibility()),
   });
@@ -1822,18 +3004,18 @@ SoundOptions::GetClassData() const {
   return SoundOptions_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<2, 3, 0, 0, 2>
+const ::_pbi::TcParseTable<3, 5, 2, 0, 2>
 SoundOptions::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_._has_bits_),
     0, // no _extensions_
-    3, 24,  // max_field_number, fast_idx_mask
+    5, 56,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967288,  // skipmap
+    4294967264,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    3,  // num_field_entries
-    0,  // num_aux_entries
-    offsetof(decltype(_table_), field_names),  // no aux_entries
+    5,  // num_field_entries
+    2,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
     SoundOptions_class_data_.base(),
     nullptr,  // post_loop_handler
     ::_pbi::TcParser::GenericFallback,  // fallback
@@ -1844,27 +3026,44 @@ SoundOptions::_table_ = {
     {::_pbi::TcParser::MiniParse, {}},
     // optional float volume = 1;
     {::_pbi::TcParser::FastF32S1,
-     {13, 1, 0,
+     {13, 3, 0,
       PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.volume_)}},
     // optional float pitch = 2;
     {::_pbi::TcParser::FastF32S1,
-     {21, 2, 0,
+     {21, 4, 0,
       PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.pitch_)}},
     // repeated int32 listeners = 3;
     {::_pbi::TcParser::FastV32P1,
      {26, 0, 0,
       PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.listeners_)}},
+    // repeated .modlock.wasm.effects.SoundField fields = 4;
+    {::_pbi::TcParser::FastMtR1,
+     {34, 1, 0,
+      PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.fields_)}},
+    // repeated .modlock.wasm.effects.SoundEntity entities = 5;
+    {::_pbi::TcParser::FastMtR1,
+     {42, 2, 1,
+      PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.entities_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
     // optional float volume = 1;
-    {PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.volume_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    {PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.volume_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
     // optional float pitch = 2;
-    {PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.pitch_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    {PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.pitch_), _Internal::kHasBitsOffset + 4, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
     // repeated int32 listeners = 3;
     {PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.listeners_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcRepeated | ::_fl::kPackedInt32)},
+    // repeated .modlock.wasm.effects.SoundField fields = 4;
+    {PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.fields_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcRepeated | ::_fl::kMessage | ::_fl::kTvTable)},
+    // repeated .modlock.wasm.effects.SoundEntity entities = 5;
+    {PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.entities_), _Internal::kHasBitsOffset + 2, 1, (0 | ::_fl::kFcRepeated | ::_fl::kMessage | ::_fl::kTvTable)},
   }},
-  // no aux_entries
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::wasm::effects::SoundField>()},
+      {::_pbi::TcParser::GetTable<::modlock::wasm::effects::SoundEntity>()},
+  }},
   {{
   }},
 };
@@ -1876,10 +3075,18 @@ PROTOBUF_NOINLINE void SoundOptions::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
-    _impl_.listeners_.Clear();
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      _impl_.listeners_.Clear();
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      _impl_.fields_.Clear();
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000004U)) {
+      _impl_.entities_.Clear();
+    }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00000006U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00000018U)) {
     ::memset(&_impl_.volume_, 0, static_cast<::size_t>(
         reinterpret_cast<char*>(&_impl_.pitch_) -
         reinterpret_cast<char*>(&_impl_.volume_)) + sizeof(_impl_.pitch_));
@@ -1908,14 +3115,14 @@ PROTOBUF_NOINLINE void SoundOptions::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // optional float volume = 1;
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
     target = stream->EnsureSpace(target);
     target = ::_pbi::WireFormatLite::WriteFloatToArray(
         1, this_._internal_volume(), target);
   }
 
   // optional float pitch = 2;
-  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000010U)) {
     target = stream->EnsureSpace(target);
     target = ::_pbi::WireFormatLite::WriteFloatToArray(
         2, this_._internal_pitch(), target);
@@ -1929,6 +3136,32 @@ PROTOBUF_NOINLINE void SoundOptions::Clear() {
         target = stream->WriteInt32Packed(
             3, this_._internal_listeners(), byte_size, target);
       }
+    }
+  }
+
+  // repeated .modlock.wasm.effects.SoundField fields = 4;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+    for (unsigned i = 0, n = static_cast<unsigned>(
+                             this_._internal_fields_size());
+         i < n; i++) {
+      const auto& repfield = this_._internal_fields().Get(i);
+      target =
+          ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+              4, repfield, repfield.GetCachedSize(),
+              target, stream);
+    }
+  }
+
+  // repeated .modlock.wasm.effects.SoundEntity entities = 5;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000004U)) {
+    for (unsigned i = 0, n = static_cast<unsigned>(
+                             this_._internal_entities_size());
+         i < n; i++) {
+      const auto& repfield = this_._internal_entities().Get(i);
+      target =
+          ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+              5, repfield, repfield.GetCachedSize(),
+              target, stream);
     }
   }
 
@@ -1957,14 +3190,28 @@ PROTOBUF_NOINLINE void SoundOptions::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  total_size += ::absl::popcount(0x00000006U & cached_has_bits) * 5;
-   {
+  total_size += ::absl::popcount(0x00000018U & cached_has_bits) * 5;
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
     // repeated int32 listeners = 3;
     if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
       total_size +=
           ::_pbi::WireFormatLite::Int32SizeWithPackedTagSize(
               this_._internal_listeners(), 1,
               this_._impl_._listeners_cached_byte_size_);
+    }
+    // repeated .modlock.wasm.effects.SoundField fields = 4;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      total_size += 1UL * this_._internal_fields_size();
+      for (const auto& msg : this_._internal_fields()) {
+        total_size += ::google::protobuf::internal::WireFormatLite::MessageSize(msg);
+      }
+    }
+    // repeated .modlock.wasm.effects.SoundEntity entities = 5;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000004U)) {
+      total_size += 1UL * this_._internal_entities_size();
+      for (const auto& msg : this_._internal_entities()) {
+        total_size += ::google::protobuf::internal::WireFormatLite::MessageSize(msg);
+      }
     }
   }
   return this_.MaybeComputeUnknownFieldsSize(total_size,
@@ -1979,20 +3226,31 @@ void SoundOptions::MergeImpl(::google::protobuf::MessageLite& to_msg,
   if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
     from.CheckHasBitConsistency();
   }
+  ::google::protobuf::Arena* arena = _this->GetArena();
   // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.effects.SoundOptions)
   ABSL_DCHECK_NE(&from, _this);
   ::uint32_t cached_has_bits = 0;
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000001fU)) {
     if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
       _this->_internal_mutable_listeners()->MergeFrom(from._internal_listeners());
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      _this->_internal_mutable_fields()->InternalMergeFromWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), arena,
+          from._internal_fields());
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000004U)) {
+      _this->_internal_mutable_entities()->InternalMergeFromWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), arena,
+          from._internal_entities());
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       _this->_impl_.volume_ = from._impl_.volume_;
     }
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000010U)) {
       _this->_impl_.pitch_ = from._impl_.pitch_;
     }
   }
@@ -2014,6 +3272,8 @@ void SoundOptions::InternalSwap(SoundOptions* PROTOBUF_RESTRICT PROTOBUF_NONNULL
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
   _impl_.listeners_.InternalSwap(&other->_impl_.listeners_);
+  _impl_.fields_.InternalSwap(&other->_impl_.fields_);
+  _impl_.entities_.InternalSwap(&other->_impl_.entities_);
   ::google::protobuf::internal::memswap<
       PROTOBUF_FIELD_OFFSET(SoundOptions, _impl_.pitch_)
       + sizeof(SoundOptions::_impl_.pitch_)
@@ -3012,21 +4272,42 @@ AdjustSoundRequest::AdjustSoundRequest(::google::protobuf::Arena* PROTOBUF_NULLA
   SharedCtor(arena);
   // @@protoc_insertion_point(arena_constructor:modlock.wasm.effects.AdjustSoundRequest)
 }
+PROTOBUF_NDEBUG_INLINE AdjustSoundRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::effects::AdjustSoundRequest& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        fields_{visibility, arena, from.fields_} {}
+
 AdjustSoundRequest::AdjustSoundRequest(
-    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const AdjustSoundRequest& from)
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const AdjustSoundRequest& from)
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-    : ::google::protobuf::Message(arena, AdjustSoundRequest_class_data_.base()),
+    : ::google::protobuf::Message(arena, AdjustSoundRequest_class_data_.base()) {
 #else   // PROTOBUF_CUSTOM_VTABLE
-    : ::google::protobuf::Message(arena),
+    : ::google::protobuf::Message(arena) {
 #endif  // PROTOBUF_CUSTOM_VTABLE
-      _impl_(from._impl_) {
+  AdjustSoundRequest* const _this = this;
+  (void)_this;
   _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
       from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::memcpy(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, id_),
+           reinterpret_cast<const char*>(&from._impl_) +
+               offsetof(Impl_, id_),
+           offsetof(Impl_, pitch_) -
+               offsetof(Impl_, id_) +
+               sizeof(Impl_::pitch_));
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.effects.AdjustSoundRequest)
 }
 PROTOBUF_NDEBUG_INLINE AdjustSoundRequest::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
     [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
-      : _cached_size_{0} {}
+      : _cached_size_{0},
+        fields_{visibility, arena} {}
 
 inline void AdjustSoundRequest::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   new (&_impl_) Impl_(internal_visibility(), arena);
@@ -3057,8 +4338,20 @@ inline void* PROTOBUF_NONNULL AdjustSoundRequest::PlacementNew_(
   return ::new (mem) AdjustSoundRequest(arena);
 }
 constexpr auto AdjustSoundRequest::InternalNewImpl_() {
-  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(AdjustSoundRequest),
-                                            alignof(AdjustSoundRequest));
+  constexpr auto arena_bits = ::google::protobuf::internal::EncodePlacementArenaOffsets({
+      PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.fields_) +
+          decltype(AdjustSoundRequest::_impl_.fields_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+  });
+  if (arena_bits.has_value()) {
+    return ::google::protobuf::internal::MessageCreator::ZeroInit(
+        sizeof(AdjustSoundRequest), alignof(AdjustSoundRequest), *arena_bits);
+  } else {
+    return ::google::protobuf::internal::MessageCreator(&AdjustSoundRequest::PlacementNew_,
+                                 sizeof(AdjustSoundRequest),
+                                 alignof(AdjustSoundRequest));
+  }
 }
 constexpr auto AdjustSoundRequest::InternalGenerateClassData_() {
   return ::google::protobuf::internal::ClassDataFull{
@@ -3094,18 +4387,18 @@ AdjustSoundRequest::GetClassData() const {
   return AdjustSoundRequest_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<2, 3, 0, 0, 2>
+const ::_pbi::TcParseTable<2, 4, 1, 0, 2>
 AdjustSoundRequest::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_._has_bits_),
     0, // no _extensions_
-    3, 24,  // max_field_number, fast_idx_mask
+    4, 24,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967288,  // skipmap
+    4294967280,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    3,  // num_field_entries
-    0,  // num_aux_entries
-    offsetof(decltype(_table_), field_names),  // no aux_entries
+    4,  // num_field_entries
+    1,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
     AdjustSoundRequest_class_data_.base(),
     nullptr,  // post_loop_handler
     ::_pbi::TcParser::GenericFallback,  // fallback
@@ -3113,30 +4406,37 @@ AdjustSoundRequest::_table_ = {
     ::_pbi::TcParser::GetTable<::modlock::wasm::effects::AdjustSoundRequest>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    {::_pbi::TcParser::MiniParse, {}},
+    // repeated .modlock.wasm.effects.SoundField fields = 4;
+    {::_pbi::TcParser::FastMtR1,
+     {34, 0, 0,
+      PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.fields_)}},
     // uint32 id = 1;
-    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AdjustSoundRequest, _impl_.id_), 0>(),
-     {8, 0, 0,
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AdjustSoundRequest, _impl_.id_), 1>(),
+     {8, 1, 0,
       PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.id_)}},
     // optional float volume = 2;
     {::_pbi::TcParser::FastF32S1,
-     {21, 1, 0,
+     {21, 2, 0,
       PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.volume_)}},
     // optional float pitch = 3;
     {::_pbi::TcParser::FastF32S1,
-     {29, 2, 0,
+     {29, 3, 0,
       PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.pitch_)}},
   }}, {{
     65535, 65535
   }}, {{
     // uint32 id = 1;
-    {PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.id_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
+    {PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.id_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUInt32)},
     // optional float volume = 2;
-    {PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.volume_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    {PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.volume_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
     // optional float pitch = 3;
-    {PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.pitch_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    {PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.pitch_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    // repeated .modlock.wasm.effects.SoundField fields = 4;
+    {PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.fields_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcRepeated | ::_fl::kMessage | ::_fl::kTvTable)},
   }},
-  // no aux_entries
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::wasm::effects::SoundField>()},
+  }},
   {{
   }},
 };
@@ -3148,7 +4448,10 @@ PROTOBUF_NOINLINE void AdjustSoundRequest::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+    _impl_.fields_.Clear();
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000eU)) {
     ::memset(&_impl_.id_, 0, static_cast<::size_t>(
         reinterpret_cast<char*>(&_impl_.pitch_) -
         reinterpret_cast<char*>(&_impl_.id_)) + sizeof(_impl_.pitch_));
@@ -3177,7 +4480,7 @@ PROTOBUF_NOINLINE void AdjustSoundRequest::Clear() {
 
   cached_has_bits = this_._impl_._has_bits_[0];
   // uint32 id = 1;
-  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
     if (this_._internal_id() != 0) {
       target = stream->EnsureSpace(target);
       target = ::_pbi::WireFormatLite::WriteUInt32ToArray(
@@ -3186,17 +4489,30 @@ PROTOBUF_NOINLINE void AdjustSoundRequest::Clear() {
   }
 
   // optional float volume = 2;
-  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
     target = stream->EnsureSpace(target);
     target = ::_pbi::WireFormatLite::WriteFloatToArray(
         2, this_._internal_volume(), target);
   }
 
   // optional float pitch = 3;
-  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
     target = stream->EnsureSpace(target);
     target = ::_pbi::WireFormatLite::WriteFloatToArray(
         3, this_._internal_pitch(), target);
+  }
+
+  // repeated .modlock.wasm.effects.SoundField fields = 4;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+    for (unsigned i = 0, n = static_cast<unsigned>(
+                             this_._internal_fields_size());
+         i < n; i++) {
+      const auto& repfield = this_._internal_fields().Get(i);
+      target =
+          ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+              4, repfield, repfield.GetCachedSize(),
+              target, stream);
+    }
   }
 
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
@@ -3224,10 +4540,17 @@ PROTOBUF_NOINLINE void AdjustSoundRequest::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
-  total_size += ::absl::popcount(0x00000006U & cached_has_bits) * 5;
-   {
+  total_size += ::absl::popcount(0x0000000cU & cached_has_bits) * 5;
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    // repeated .modlock.wasm.effects.SoundField fields = 4;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      total_size += 1UL * this_._internal_fields_size();
+      for (const auto& msg : this_._internal_fields()) {
+        total_size += ::google::protobuf::internal::WireFormatLite::MessageSize(msg);
+      }
+    }
     // uint32 id = 1;
-    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (this_._internal_id() != 0) {
         total_size += ::_pbi::WireFormatLite::UInt32SizePlusOne(
             this_._internal_id());
@@ -3246,22 +4569,28 @@ void AdjustSoundRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
   if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
     from.CheckHasBitConsistency();
   }
+  ::google::protobuf::Arena* arena = _this->GetArena();
   // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.effects.AdjustSoundRequest)
   ABSL_DCHECK_NE(&from, _this);
   ::uint32_t cached_has_bits = 0;
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
-    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      _this->_internal_mutable_fields()->InternalMergeFromWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), arena,
+          from._internal_fields());
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
       if (from._internal_id() != 0) {
         _this->_impl_.id_ = from._impl_.id_;
       }
     }
-    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
       _this->_impl_.volume_ = from._impl_.volume_;
     }
-    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
       _this->_impl_.pitch_ = from._impl_.pitch_;
     }
   }
@@ -3282,6 +4611,7 @@ void AdjustSoundRequest::InternalSwap(AdjustSoundRequest* PROTOBUF_RESTRICT PROT
   using ::std::swap;
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  _impl_.fields_.InternalSwap(&other->_impl_.fields_);
   ::google::protobuf::internal::memswap<
       PROTOBUF_FIELD_OFFSET(AdjustSoundRequest, _impl_.pitch_)
       + sizeof(AdjustSoundRequest::_impl_.pitch_)

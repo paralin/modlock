@@ -4,6 +4,8 @@ import type {
 {{range types}}  {{.}},
 {{end}}} from './host.gen.js'
 import {
+  askedFor,
+  warnLate,
 {{range named}}  {{list .}},
 {{end}}} from './handlers.gen.js'
 {{range named}}{{$name := print "on" (camel .Subscription)}}
@@ -11,9 +13,11 @@ import {
 {{if .Key}}  {{lower .Key.Name}}: string,
 {{end}}  handler: {{handler .}},
 ): void {
-{{if .Key}}  const handlers = {{list .}}.get({{lower .Key.Name}}) ?? []
+{{if .Key}}  warnLate('{{$name}}', askedFor()?.{{lower .Subscription}}s?.includes({{lower .Key.Name}}))
+  const handlers = {{list .}}.get({{lower .Key.Name}}) ?? []
   handlers.push(handler)
   {{list .}}.set({{lower .Key.Name}}, handlers)
-{{else}}  {{list .}}.push(handler)
+{{else}}{{if and .Flags (ne .Flags.Name "frames")}}  warnLate('{{$name}}', askedFor()?.{{lower .Flags.Name}})
+{{end}}  {{list .}}.push(handler)
 {{end}}}
 {{end}}

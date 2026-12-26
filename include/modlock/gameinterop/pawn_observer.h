@@ -20,6 +20,14 @@
 
 namespace modlock::gameinterop {
 
+// UpgradeLowWord, UpgradeBits and PackUpgradeInfo split and recombine an
+// ability's packed upgrade_info word (low 16 bits + high 16 upgrade bits).
+constexpr uint32_t UpgradeLowWord(uint32_t upgrade_info) { return upgrade_info & 0xffffu; }
+constexpr uint32_t UpgradeBits(uint32_t upgrade_info) { return upgrade_info >> 16; }
+constexpr uint32_t PackUpgradeInfo(uint32_t low_word, uint32_t bits) {
+  return (low_word & 0xffffu) | (bits << 16);
+}
+
 class NativeDamage;
 
 // AbilityChargeSlots identifies the native charge queries used by HeroRefresh.
@@ -631,7 +639,11 @@ class MODLOCK_API PawnObserver {
                                                           ModifyCurrency modify);
 
   // ResetStartingSouls replaces the current build through native hero reset and
-  // applies the exact starting wallet through native currency progression.
+  // applies the exact starting wallet through native currency progression. A
+  // level counts the wallet and the spent souls less the game's starting gold,
+  // which the reset leaves in the wallet. When souls is less than that, the
+  // starting gold is booked as spent, so that souls count toward the level in
+  // full.
   std::expected<Sample, std::string> ResetStartingSouls(int32_t slot, int32_t souls,
                                                         ModifyCurrency modify, ResetHeroPawn reset);
 

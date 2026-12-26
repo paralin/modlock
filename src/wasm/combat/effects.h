@@ -22,9 +22,15 @@ namespace modlock::wasm {
 // no hooks and is not one of the game's modules.
 class Effects final : public EffectsCalls {
  public:
-  // services, console, engine and players outlive the effects.
-  Effects(GameServices& services, Console& console, EngineHost* engine, Roster& players)
-      : services_(services), console_(console), engine_(engine), players_(players) {}
+  // services, console, engine and players outlive the effects; mod names the
+  // mod that sends commands.
+  Effects(GameServices& services, Console& console, EngineHost* engine, Roster& players,
+          std::string mod)
+      : services_(services),
+        console_(console),
+        engine_(engine),
+        players_(players),
+        mod_(std::move(mod)) {}
 
   // ServerCommand runs one server console line.
   Result<> ServerCommand(const ServerCommandRequest& request) override;
@@ -83,6 +89,7 @@ class Effects final : public EffectsCalls {
   // engine_ outlives the effects; the host owns it.
   EngineHost* engine_;
   Roster& players_;
+  std::string mod_;
   // unavailable_ is the reason the last trace was unavailable, empty once a
   // trace runs again, so each new reason logs once.
   std::string unavailable_;

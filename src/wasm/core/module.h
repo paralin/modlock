@@ -51,6 +51,9 @@ class Module {
   // Frame runs once per server frame while the mod runs.
   virtual void Frame() {}
 
+  // WorldStarting runs when the engine starts a world, before its map spawns.
+  virtual void WorldStarting() {}
+
   // WorldReady runs when a map has loaded.
   virtual void WorldReady() {}
 

@@ -20,6 +20,7 @@
 //   showChatLines()
 
 import { heroes } from './heroes.js'
+import { askedFor, warnLate } from './handlers.gen.js'
 import type { ChatEvent, Player } from './host.gen.js'
 import { connection } from './players.js'
 import { shades, teamTones, tones } from './theme.js'
@@ -90,6 +91,7 @@ let shown: ChatLinesOptions | undefined
  * with onChat, so the server sends the mod its chat.
  */
 export function showChatLines(options: ChatLinesOptions = {}): void {
+  warnLate('showChatLines', askedFor()?.chat)
   shown = options
 }
 

@@ -125,6 +125,8 @@ bool WasmPlugin::Start() {
            [this](std::string_view) {
              if (mod_.GameOpen()) {
                mod_.host.game.console.WorldStarting();
+               mod_.host.game.services.WorldStarting();
+               game_.WorldStarting();
              }
            },
            [this](std::string_view map) { WorldReady(map); }),

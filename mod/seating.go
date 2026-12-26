@@ -67,7 +67,7 @@ func (s *seats) start() {
 			if held := s.held(member); held != nil {
 				return held.want
 			}
-			return Want{Respawn: s.respawn}
+			return Want{Hero: FreeHero, Respawn: s.respawn}
 		},
 		Bots: BotsJoin,
 	})

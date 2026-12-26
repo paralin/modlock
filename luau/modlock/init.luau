@@ -675,7 +675,8 @@ export type Ability = {
 	-- it.
 	entity: number,
 	-- upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-	-- its upgrades.
+	-- its upgrades. An item's quality is stored here too; read it from
+	-- enhanced and corrupted, since a game update can move its bits.
 	upgrades: number,
 	-- charges is the charges the ability holds.
 	charges: number,
@@ -694,6 +695,12 @@ export type Ability = {
 	rechargeEnd: number,
 	-- imbues names the abilities an imbuing item strengthens.
 	imbues: { string },
+	-- enhanced is true for an enhanced item, as Street Brawl gives. It is false
+	-- for an ability that is not an item.
+	enhanced: boolean,
+	-- corrupted is true for a corrupted item, as the Broker sells. An item can
+	-- be enhanced and corrupted at once, and a standard item is neither.
+	corrupted: boolean,
 }
 
 -- Ability holds the constructor of an Ability.
@@ -713,6 +720,8 @@ modlock.Ability = {
 		rechargeStart: number?,
 		rechargeEnd: number?,
 		imbues: { string }?,
+		enhanced: boolean?,
+		corrupted: boolean?,
 	}?): Ability
 		local value = wire.decode(schema, "Ability", "")
 		for name, field in (fields or {}) :: { [string]: any } do
@@ -747,6 +756,15 @@ export type AbilityOptions = {
 	-- keeps its end time (adjust with cooldown_end). Persists on this hero's
 	-- ability until the mod stops, the hero changes, or the ability is replaced.
 	cooldown: number?,
+	-- enhanced makes an item enhanced, or takes that away when false. The item
+	-- keeps its other upgrades. The call fails for an ability that is not an
+	-- item, and for an item the game has no enhanced version of.
+	enhanced: boolean?,
+	-- corrupted makes an item corrupted, with the bonuses and the penalty the
+	-- game gives it this match, or takes that away when false. The call fails
+	-- for an ability that is not an item, and for an item the game has no
+	-- corrupted version of, such as most items of the first two tiers.
+	corrupted: boolean?,
 }
 
 -- Modifier is one modifier an entity holds, as the game keeps it.
@@ -1398,6 +1416,26 @@ modlock.ParryEvent = {
 	end,
 }
 
+-- SoundValue is the value of a sound's public field. The field's sound stack
+-- declares which kind it takes; a player's game skips a value of another kind.
+export type SoundValue = boolean | number | string | Vector
+
+-- SoundField sets one public field of a sound.
+export type SoundField = {
+	-- name is the field's name without "public.", such as vsnd_selection_index.
+	name: string,
+	-- value is the field's new value.
+	value: SoundValue,
+}
+
+-- SoundEntity sets a public field that holds an entity.
+export type SoundEntity = {
+	-- name is the field's name without "public.", such as owner_entity_index.
+	name: string,
+	-- entity is the entity's handle.
+	entity: number,
+}
+
 -- SoundOptions shape one sound; the zero value plays it to every player as
 -- the game made it.
 export type SoundOptions = {
@@ -1408,6 +1446,11 @@ export type SoundOptions = {
 	-- listeners are the player slots that hear the sound; empty means every
 	-- player.
 	listeners: { number }?,
+	-- fields set public fields of the sound's stack, the script that plays it.
+	-- The game ignores a field the stack does not read.
+	fields: { SoundField }?,
+	-- entities set the public fields that hold an entity.
+	entities: { SoundEntity }?,
 }
 
 -- ScreenTiming is a screen effect's timing in seconds.
@@ -3830,7 +3873,8 @@ export type Player = {
 	-- or none without a live hero.
 	abilities: (self: Player) -> { Ability },
 	-- setAbility changes the upgrades, charges or timers of one of the hero's
-	-- abilities. An omitted option stays as it is.
+	-- abilities, or the quality of one of its items. An omitted option stays as
+	-- it is.
 	setAbility: (self: Player, options: AbilityOptions) -> boolean,
 	-- giveItem gives the hero an item, enabled and free. A hero that owns it
 	-- keeps its one copy. With imbue, an imbuing item strengthens the hero's
@@ -3843,6 +3887,13 @@ export type Player = {
 	-- abilities placed by ReplaceAbility, which buydependentitem normally
 	-- rejects—and fails without buying if the ability cannot be imbued.
 	buyItem: (self: Player, item: string, imbue: number?, source: number?) -> boolean,
+	-- keepItemQuality keeps the quality of the player's items when the shop
+	-- builds them into a bigger one: an item bought with an enhanced or a
+	-- corrupted component is enhanced or corrupted too, where the game has that
+	-- version of it. Without this the game sells the bigger item standard. It
+	-- lasts through deaths and hero changes until it is released, the player
+	-- leaves or the mod stops.
+	keepItemQuality: (self: Player, active: boolean?) -> boolean,
 	-- trainAbility trains or upgrades whatever ability the hero holds in a
 	-- slot, 0 to 3, as the player holding the upgrade key and pressing the
 	-- slot's ability key does: an untrained ability trains for an ability
@@ -3915,7 +3966,13 @@ export type Player = {
 	-- startingSouls sets the souls the player's hero spawns with.
 	startingSouls: (self: Player, souls: number) -> boolean,
 	-- resetHero rebuilds the player's hero as it first spawned, without items,
-	-- ability upgrades, levels or ability points, holding souls.
+	-- ability upgrades, levels or ability points, holding souls. The game does
+	-- not count its starting gold, citadel_player_starting_gold, toward a level.
+	-- When souls is at least the starting gold, the hero gets the level of a
+	-- stock hero with that net worth. When it is less, souls count in full, and
+	-- the hero's net worth reads souls plus the starting gold. The game pays a
+	-- new hero its starting gold after the hero's first frame, on top of a reset
+	-- made in that frame, so reset a new hero only once it holds the gold.
 	resetHero: (self: Player, souls: number) -> boolean,
 	-- heal restores health to the player's hero, up to its maximum.
 	heal: (self: Player, amount: number) -> boolean,
@@ -4245,7 +4302,8 @@ function Player.abilities(self: Player): { Ability }
 end
 
 -- setAbility changes the upgrades, charges or timers of one of the hero's
--- abilities. An omitted option stays as it is.
+-- abilities, or the quality of one of its items. An omitted option stays as
+-- it is.
 function Player.setAbility(self: Player, options: AbilityOptions): boolean
 	return call("SetAbility", "AbilityOptions", with(options, "player", self)) ~= nil
 end
@@ -4265,6 +4323,16 @@ end
 -- rejects—and fails without buying if the ability cannot be imbued.
 function Player.buyItem(self: Player, item: string, imbue: number?, source: number?): boolean
 	return call("BuyItem", "BuyItemRequest", { player = self, item = item, imbue = imbue, source = source }) ~= nil
+end
+
+-- keepItemQuality keeps the quality of the player's items when the shop
+-- builds them into a bigger one: an item bought with an enhanced or a
+-- corrupted component is enhanced or corrupted too, where the game has that
+-- version of it. Without this the game sells the bigger item standard. It
+-- lasts through deaths and hero changes until it is released, the player
+-- leaves or the mod stops.
+function Player.keepItemQuality(self: Player, active: boolean?): boolean
+	return call("KeepItemQuality", "KeepItemQualityRequest", { player = self, active = active }) ~= nil
 end
 
 -- trainAbility trains or upgrades whatever ability the hero holds in a
@@ -4375,7 +4443,13 @@ function Player.startingSouls(self: Player, souls: number): boolean
 end
 
 -- resetHero rebuilds the player's hero as it first spawned, without items,
--- ability upgrades, levels or ability points, holding souls.
+-- ability upgrades, levels or ability points, holding souls. The game does
+-- not count its starting gold, citadel_player_starting_gold, toward a level.
+-- When souls is at least the starting gold, the hero gets the level of a
+-- stock hero with that net worth. When it is less, souls count in full, and
+-- the hero's net worth reads souls plus the starting gold. The game pays a
+-- new hero its starting gold after the hero's first frame, on top of a reset
+-- made in that frame, so reset a new hero only once it holds the gold.
 function Player.resetHero(self: Player, souls: number): boolean
 	return call("ResetHero", "ResetHeroRequest", { player = self, souls = souls }) ~= nil
 end
@@ -5121,6 +5195,8 @@ schema.Ability = {
 	{ number = 10, name = "rechargeStart", kind = "float" },
 	{ number = 11, name = "rechargeEnd", kind = "float" },
 	{ number = 12, name = "imbues", kind = "string", repeated = true },
+	{ number = 13, name = "enhanced", kind = "bool" },
+	{ number = 14, name = "corrupted", kind = "bool" },
 }
 schema.AbilityOptions = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -5131,6 +5207,8 @@ schema.AbilityOptions = {
 	{ number = 6, name = "rechargeEnd", kind = "float", optional = true },
 	{ number = 7, name = "maxCharges", kind = "int32", optional = true },
 	{ number = 8, name = "cooldown", kind = "float", optional = true },
+	{ number = 9, name = "enhanced", kind = "bool", optional = true },
+	{ number = 10, name = "corrupted", kind = "bool", optional = true },
 }
 schema.GiveItemRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -5142,6 +5220,10 @@ schema.BuyItemRequest = {
 	{ number = 2, name = "item", kind = "string" },
 	{ number = 3, name = "imbue", kind = "uint32", optional = true },
 	{ number = 4, name = "source", kind = "uint32", optional = true },
+}
+schema.KeepItemQualityRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "active", kind = "bool", optional = true },
 }
 schema.TrainAbilityRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -5364,10 +5446,26 @@ schema.AnnounceRequest = {
 	{ number = 2, name = "title", kind = "string" },
 	{ number = 3, name = "text", kind = "string" },
 }
+schema.SoundValue = {
+	{ number = 1, name = "flag", kind = "bool", oneof = "value" },
+	{ number = 2, name = "number", kind = "float", oneof = "value" },
+	{ number = 3, name = "name", kind = "string", oneof = "value" },
+	{ number = 4, name = "position", kind = "message", oneof = "value", message = "Vec3" },
+}
+schema.SoundField = {
+	{ number = 1, name = "name", kind = "string" },
+	{ number = 2, name = "value", kind = "message", message = "SoundValue", union = "value" },
+}
+schema.SoundEntity = {
+	{ number = 1, name = "name", kind = "string" },
+	{ number = 2, name = "entity", kind = "uint32" },
+}
 schema.SoundOptions = {
 	{ number = 1, name = "volume", kind = "float", optional = true },
 	{ number = 2, name = "pitch", kind = "float", optional = true },
 	{ number = 3, name = "listeners", kind = "int32", repeated = true },
+	{ number = 4, name = "fields", kind = "message", repeated = true, message = "SoundField" },
+	{ number = 5, name = "entities", kind = "message", repeated = true, message = "SoundEntity" },
 }
 schema.SoundRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -5386,6 +5484,7 @@ schema.AdjustSoundRequest = {
 	{ number = 1, name = "id", kind = "uint32" },
 	{ number = 2, name = "volume", kind = "float", optional = true },
 	{ number = 3, name = "pitch", kind = "float", optional = true },
+	{ number = 4, name = "fields", kind = "message", repeated = true, message = "SoundField" },
 }
 schema.StopSoundRequest = {
 	{ number = 1, name = "id", kind = "uint32" },
@@ -7312,10 +7411,10 @@ function modlock.emitSound(entity: number, sound: string, options: SoundOptions?
 	return response.id
 end
 
--- adjustSound changes the volume or pitch of a sound Sound or EmitSound
--- started, while it plays.
-function modlock.adjustSound(id: number, volume: number?, pitch: number?): boolean
-	return call("AdjustSound", "AdjustSoundRequest", { id = id, volume = volume, pitch = pitch }) ~= nil
+-- adjustSound changes the volume, pitch or fields of a sound Sound or
+-- EmitSound started, while it plays.
+function modlock.adjustSound(id: number, volume: number?, pitch: number?, fields: { SoundField }?): boolean
+	return call("AdjustSound", "AdjustSoundRequest", { id = id, volume = volume, pitch = pitch, fields = fields }) ~= nil
 end
 
 -- stopSound stops a sound Sound or EmitSound started. A sound that already
@@ -7569,7 +7668,8 @@ modlock.Buttons = {
 	crouch = 2 ^ 2,
 	-- dash is the dash key, Shift by default (IN_INNATE_1).
 	dash = 2 ^ 44,
-	-- use is the interact key.
+	-- use is the engine's +use button, which no action in the key settings
+	-- sends. The client answers the interact key, E by default, itself.
 	use = 2 ^ 5,
 	-- altFire is the zoom and alternate fire button, right mouse by default.
 	altFire = 2 ^ 11,
@@ -7609,19 +7709,26 @@ modlock.Buttons = {
 
 -- Layers names collision layers for Trace, as bits.
 modlock.Layers = {
-	-- solid is the world and solid objects.
+	-- solid is the world and solid objects, without clips, the sky or foliage.
 	solid = 2 ^ 0,
 	-- hitbox is the hit boxes of heroes and units.
 	hitbox = 2 ^ 1,
 	-- trigger is invisible volumes that react to touch.
 	trigger = 2 ^ 2,
+	-- sky is the map's sky.
+	sky = 2 ^ 3,
 	-- playerClip is walls that only stop heroes.
 	playerClip = 2 ^ 4,
+	-- npcClip is walls for units that are not players, and invisible walls.
+	npcClip = 2 ^ 5,
 	-- player is player-controlled heroes.
 	player = 2 ^ 18,
 	-- npc is units that are not players.
 	npc = 2 ^ 19,
-	-- staticLevel is the map's built geometry, foliage included.
+	-- staticLevel is every fixed shape of the map. Besides what solid finds it
+	-- has foliage and windows, and also the clips and the sky, which stop a
+	-- line in empty air. Exclude sky, playerClip and npcClip to leave those
+	-- out.
 	staticLevel = 2 ^ 30,
 	-- hero is heroes' bodies.
 	hero = 2 ^ 37,
@@ -7682,6 +7789,16 @@ local heroes: { Hero } = {
 }
 modlock.heroes = heroes
 
+-- asked holds the events the mod asked the host for, once it has started.
+local asked: StartResult? = nil
+
+-- warnLate logs that a handler registered with name never runs after start.
+local function warnLate(name: string, wanted: boolean?)
+	if asked ~= nil and not wanted then
+		modlock.log(name .. " was called after the mod started and has no effect: call it at the top level or in onStart")
+	end
+end
+
 -- subscribed holds the handlers of each event in registration order. One table
 -- holds them all, since Luau bounds a module's locals.
 local subscribed = {
@@ -7729,6 +7846,7 @@ end
 -- onChat reports each chat line the server accepted from a player the mod
 -- serves, commands included, before the line's command.
 function modlock.onChat(handler: (line: ChatEvent) -> ())
+	warnLate("onChat", asked ~= nil and asked.chat or false)
 	table.insert(subscribed.chat, handler)
 end
 
@@ -7740,6 +7858,7 @@ end
 -- runs inside the server's ping, so it decides at once and defers other work to
 -- a frame.
 function modlock.onPing(handler: (ping: PingEvent) -> PingResult?)
+	warnLate("onPing", asked ~= nil and asked.pings or false)
 	table.insert(subscribed.ping, handler)
 end
 
@@ -7753,11 +7872,13 @@ end
 -- change its amount. A handler that answers nothing lets the hit through, and
 -- later handlers see the earlier ones' amount.
 function modlock.onDamage(handler: (hit: DamageEvent) -> DamageResult?)
+	warnLate("onDamage", asked ~= nil and asked.damage or false)
 	table.insert(subscribed.damage, handler)
 end
 
 -- onDamaged reports each hit the game applied, before the next frame.
 function modlock.onDamaged(handler: (hit: DamagedEvent) -> ())
+	warnLate("onDamaged", asked ~= nil and asked.damaged or false)
 	table.insert(subscribed.damaged, handler)
 end
 
@@ -7765,6 +7886,7 @@ end
 -- and before the next frame. The kill names both entities and the player of
 -- each: a slot of -1 is a unit's, or a hazard's for the attacker.
 function modlock.onKill(handler: (kill: KillEvent) -> ())
+	warnLate("onKill", asked ~= nil and asked.kills or false)
 	table.insert(subscribed.kill, handler)
 end
 
@@ -7772,6 +7894,7 @@ end
 -- a hero's abilities and the items a player activates, at the moment the cast
 -- takes effect.
 function modlock.onAbilityCast(handler: (cast: AbilityCastEvent) -> ())
+	warnLate("onAbilityCast", asked ~= nil and asked.casts or false)
 	table.insert(subscribed.abilityCast, handler)
 end
 
@@ -7780,6 +7903,16 @@ end
 -- PLAYER_RESPAWNED, before the next frame. Name it before the mod starts. The
 -- host logs a name the running game lacks once, and it never fires.
 function modlock.onModifierEvent(name: string, handler: (event: ModifierFiredEvent) -> ())
+	if asked ~= nil then
+		local found = false
+		for _, entry in asked.modifierEvents or {} do
+			if entry == name then
+				found = true
+				break
+			end
+		end
+		warnLate("onModifierEvent", found)
+	end
 	local handlers = subscribed.modifierEvent[name] or {}
 	table.insert(handlers, handler)
 	subscribed.modifierEvent[name] = handlers
@@ -7792,23 +7925,27 @@ end
 -- the entity healed, the healer and ability when the game names them, and the
 -- player of each: a slot of -1 is a unit's, or no one's.
 function modlock.onHeal(handler: (heal: HealEvent) -> ())
+	warnLate("onHeal", asked ~= nil and asked.heals or false)
 	table.insert(subscribed.heal, handler)
 end
 
 -- onLevelChange reports each hero reaching a new level, before the next frame.
 function modlock.onLevelChange(handler: (change: LevelEvent) -> ())
+	warnLate("onLevelChange", asked ~= nil and asked.levels or false)
 	table.insert(subscribed.levelChange, handler)
 end
 
 -- onMelee reports each melee swing, before the next frame, with whether it was
 -- heavy and the entities it struck, none for a miss.
 function modlock.onMelee(handler: (swing: MeleeEvent) -> ())
+	warnLate("onMelee", asked ~= nil and asked.melees or false)
 	table.insert(subscribed.melee, handler)
 end
 
 -- onParry reports each parry that caught a melee swing, before the next frame,
 -- with the hero that parried and the attacker it caught.
 function modlock.onParry(handler: (parry: ParryEvent) -> ())
+	warnLate("onParry", asked ~= nil and asked.parries or false)
 	table.insert(subscribed.parry, handler)
 end
 
@@ -7863,6 +8000,7 @@ end
 -- who finished joining, a bot once added, and at start each player already in
 -- the game. It follows the PlayersChanged that lists them.
 function modlock.onPlayerJoin(handler: (joined: PlayerJoinedEvent) -> ())
+	warnLate("onPlayerJoin", asked ~= nil and asked.joins or false)
 	table.insert(subscribed.playerJoin, handler)
 end
 
@@ -7872,6 +8010,7 @@ end
 -- stands rather than clear it. It follows the PlayersChanged that lists them
 -- away.
 function modlock.onPlayerAway(handler: (away: PlayerAwayEvent) -> ())
+	warnLate("onPlayerAway", asked ~= nil and asked.joins or false)
 	table.insert(subscribed.playerAway, handler)
 end
 
@@ -7879,6 +8018,7 @@ end
 -- finished joining again, with the same player, generation and hero they left.
 -- It follows the PlayersChanged that lists them ready.
 function modlock.onPlayerReturn(handler: (returned: PlayerReturnedEvent) -> ())
+	warnLate("onPlayerReturn", asked ~= nil and asked.joins or false)
 	table.insert(subscribed.playerReturn, handler)
 end
 
@@ -7893,6 +8033,7 @@ end
 -- that event returns. A player the mod stops serving leaves too, with
 -- disconnected false.
 function modlock.onPlayerLeave(handler: (left: PlayerLeftEvent) -> ())
+	warnLate("onPlayerLeave", asked ~= nil and asked.joins or false)
 	table.insert(subscribed.playerLeave, handler)
 end
 
@@ -9004,7 +9145,9 @@ local function reconcile<M>(cast: CastState<M>, seat: Seat<M>, now: number)
 	local want = wantOf(cast, seat)
 	local respawn = want.respawn
 	local hero: (string | number)? = want.hero
-	if hero == nil then
+	if hero == "free" then
+		hero = nil
+	elseif hero == nil then
 		hero = stranded(seat, now)
 	end
 	if hero ~= nil and not seated(seat, want, hero) then
@@ -9379,8 +9522,8 @@ export type Seating = {
 local wishes: { [number]: { generation: number, want: Want } } = {}
 
 -- unseated is the want of a player the mod did not seat: only the respawn
--- delay.
-local unseated: Want = {}
+-- delay, with the hero left free.
+local unseated: Want = { hero = "free" }
 
 -- seating is the Cast that seats players, once the mod uses seating.
 local seating: Cast<Connection>? = nil
@@ -9455,7 +9598,7 @@ end
 -- game's own respawn time. Without seconds it leaves fallen heroes to the game
 -- again.
 function modlock.setRespawnDelay(seconds: number?)
-	unseated = { respawn = seconds }
+	unseated = { hero = "free", respawn = seconds }
 	for _, held in wishes do
 		held.want = { hero = held.want.hero, team = held.want.team, respawn = seconds }
 	end
@@ -9481,6 +9624,16 @@ local spawnedAt: { [number]: number } = {}
 -- does not promise. The library hears it from the game's PLAYER_RESPAWNED
 -- event, before the frame handlers run.
 function modlock.onSpawn(handler: (player: Player, pawn: Pawn) -> ())
+	if asked ~= nil then
+		local found = false
+		for _, entry in asked.modifierEvents or {} do
+			if entry == respawnedEvent then
+				found = true
+				break
+			end
+		end
+		warnLate("onSpawn", found)
+	end
 	table.insert(spawns, handler)
 end
 
@@ -9508,13 +9661,14 @@ local library: LibraryHandlers = {
 	start = function(event)
 		-- Watch the game's own event when the mod hears spawns.
 		tell.start(event)
-		local asked = wanted()
+		local result = wanted()
 		if #spawns ~= 0 and subscribed.modifierEvent[respawnedEvent] == nil then
-			local watched = asked.modifierEvents or {}
+			local watched = result.modifierEvents or {}
 			table.insert(watched, respawnedEvent)
-			asked.modifierEvents = watched
+			result.modifierEvents = watched
 		end
-		return asked
+		asked = result
+		return result
 	end,
 
 	frame = function(event)

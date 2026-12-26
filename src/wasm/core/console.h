@@ -1,9 +1,11 @@
 #pragma once
 
+#include <functional>
 #include <string>
-#include <vector>
+#include <string_view>
 
 #include "try.h"
+#include "wasm/core/console_queue.h"
 #include "wasm/core/services.h"
 
 namespace modlock::wasm {
@@ -13,12 +15,17 @@ namespace modlock::wasm {
 // WorldStarting reports it.
 class Console {
  public:
-  explicit Console(GameServices& services) : services_(services) {}
+  using Report = ConsoleQueue::Report;
 
-  // Run runs one console command line. A line that sets a variable may set a
-  // development-only or cheat-protected one. A cheat command runs with
-  // sv_cheats off, and players can then no longer run it themselves.
-  Result<> Run(std::string line);
+  explicit Console(GameServices& services);
+
+  // Observe registers a callback notified right before each line runs.
+  void Observe(Report report) { queue_.Listen(std::move(report)); }
+
+  // Run runs one console command line sent by mod.
+  Result<> Run(std::string mod, std::string line) {
+    return queue_.Send(std::move(mod), std::move(line));
+  }
 
   // WorldStarting runs the waiting lines before a world's map spawns.
   void WorldStarting();
@@ -28,9 +35,7 @@ class Console {
 
  private:
   GameServices& services_;
-  // pending_ waits for the engine's first world; started_ marks it.
-  std::vector<std::string> pending_;
-  bool started_ = false;
+  ConsoleQueue queue_;
 };
 
 }  // namespace modlock::wasm

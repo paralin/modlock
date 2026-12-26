@@ -5,9 +5,12 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "modlock/gameinterop/ability_modifier.h"
 #include "modlock/gameinterop/ability_slots.h"
@@ -22,12 +25,14 @@
 #include "modlock/gameinterop/full_updates.h"
 #include "modlock/gameinterop/game_rules.h"
 #include "modlock/gameinterop/hero_definitions.h"
+#include "modlock/gameinterop/item_quality.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/match_clock.h"
 #include "modlock/gameinterop/native_damage.h"
 #include "modlock/gameinterop/native_user_messages.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "modlock/gameinterop/player_selection.h"
+#include "modlock/gameinterop/purchase_hook.h"
 #include "modlock/gameinterop/world_entities.h"
 #include "modlock/render/world_effect_game_factory.h"
 #include "modlock/render/world_text_game_factory.h"
@@ -132,6 +137,11 @@ class GameServices {
 
   ServerModule image;
 
+  // WorldStarting records that the engine has started a world so hooks that
+  // need the schema system can install.
+  void WorldStarting() { world_started_ = true; }
+  bool WorldStarted() const { return world_started_; }
+
   // server runs console lines and reads the clock.
   Lazy<&gameinterop::EngineServer::Resolve> server{image};
   Lazy<&gameinterop::NativeUserMessages::TryCreate> messages{image};
@@ -205,6 +215,36 @@ class GameServices {
   std::map<std::pair<const void*, std::string>, bool> derives_;
   std::optional<ModifierLayout> modifiers_;
   std::map<std::string, int64_t, std::less<>> modifier_states_;
+ public:
+  // PurchaseSource hears a hero's shop purchases before and after the shop
+  // creates the item.
+  struct PurchaseSource {
+    virtual void Buying(void* pawn) = 0;
+    virtual void Bought(void* pawn, void* item) = 0;
+
+   protected:
+    ~PurchaseSource() = default;
+  };
+
+  // Qualities returns the item quality bits and recipe fields from the schema.
+  Result<const gameinterop::ItemQualities*> Qualities();
+
+  // Purchases installs the shop purchase hook once.
+  Result<> Purchases();
+
+  // AddPurchaseSource and RemovePurchaseSource register a PurchaseSource.
+  void AddPurchaseSource(PurchaseSource* source);
+  void RemovePurchaseSource(PurchaseSource* source);
+
+  // Report logs a diagnostic once per message.
+  void Report(std::string_view context, std::string_view error);
+
+ private:
+  bool world_started_ = false;
+  std::optional<Result<gameinterop::ItemQualities>> qualities_;
+  std::optional<gameinterop::PurchaseHook> purchases_;
+  std::vector<PurchaseSource*> purchase_sources_;
+  std::set<std::string> reported_;
 };
 
 }  // namespace modlock::wasm

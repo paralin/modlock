@@ -1,4 +1,4 @@
-#include "wasm/core/console_lines.h"
+#include "modlock/wasm_console_lines.h"
 
 #include <algorithm>
 #include <array>

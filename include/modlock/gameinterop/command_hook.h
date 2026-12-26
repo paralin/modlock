@@ -41,10 +41,11 @@ class MODLOCK_API CommandHook {
   // leave its own.
   using Decide = std::function<std::optional<Command>(int32_t slot)>;
 
-  // Observe receives the buttons one batch of the player in slot's commands
-  // pressed and released, after any drive rewrote them, and returns the
-  // buttons to withhold from the batch before the game reads it. It runs for
-  // every batch; pressed and released are zero when no button changed.
+  // Observe receives the buttons one command of the player in slot pressed and
+  // released, after any drive rewrote it, and returns the buttons to withhold
+  // from the command before the game reads it. It runs for every command, in
+  // order; pressed and released are zero when no button changed and for a
+  // command that arrived before.
   using Observe = std::function<uint64_t(int32_t slot, uint64_t pressed, uint64_t released)>;
 
   static std::expected<CommandHook, std::string> Install(const ModuleImage& server, Decide decide,

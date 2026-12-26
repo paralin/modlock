@@ -3,39 +3,63 @@
 // The handlers a mod registers, in registration order, and the delivery of each
 // event to them.
 
-import type {
-  ModHandlers,
-  StartResult,
-  AbilityCastEvent,
-  ChatEvent,
-  DamageEvent,
-  DamageResult,
-  DamagedEvent,
-  FrameEvent,
-  HealEvent,
-  ImpactEvent,
-  InputEvent,
-  KillEvent,
-  LandedEvent,
-  LaunchEvent,
-  LevelEvent,
-  MeleeEvent,
-  ModifierFiredEvent,
-  NpcsRestoredEvent,
-  ParryEvent,
-  PingEvent,
-  PingResult,
-  Player,
-  PlayerAwayEvent,
-  PlayerJoinedEvent,
-  PlayerLanguageChangedEvent,
-  PlayerLeftEvent,
-  PlayerReturnedEvent,
-  RestoredEvent,
-  SettingChangedEvent,
-  StartEvent,
-  WorldEvent,
+import {
+  log as logLine,
+  type ModHandlers,
+  type StartResult,
+  type AbilityCastEvent,
+  type ChatEvent,
+  type DamageEvent,
+  type DamageResult,
+  type DamagedEvent,
+  type FrameEvent,
+  type HealEvent,
+  type ImpactEvent,
+  type InputEvent,
+  type KillEvent,
+  type LandedEvent,
+  type LaunchEvent,
+  type LevelEvent,
+  type MeleeEvent,
+  type ModifierFiredEvent,
+  type NpcsRestoredEvent,
+  type ParryEvent,
+  type PingEvent,
+  type PingResult,
+  type Player,
+  type PlayerAwayEvent,
+  type PlayerJoinedEvent,
+  type PlayerLanguageChangedEvent,
+  type PlayerLeftEvent,
+  type PlayerReturnedEvent,
+  type RestoredEvent,
+  type SettingChangedEvent,
+  type StartEvent,
+  type WorldEvent,
 } from './host.gen.js'
+
+/** asked holds the events the mod asked the host for, once it has started. */
+let asked: StartResult | undefined
+
+/** askedFor returns the events the mod asked for, or undefined before start. */
+export function askedFor(): StartResult | undefined {
+  return asked
+}
+
+/** keepAsked keeps the events the mod asks for as it starts and returns them. */
+export function keepAsked(result: StartResult): StartResult {
+  asked = result
+  return result
+}
+
+/** warnLate logs that a handler registered with name never runs after start. */
+export function warnLate(name: string, wanted?: boolean): void {
+  if (asked !== undefined && !wanted) {
+    logLine(
+      `${name} was called after the mod started and has no effect: call it as the mod loads or in onStart`,
+    )
+  }
+}
 
 /** startHandlers are the onStart handlers. */
 export const startHandlers: ((args: readonly string[]) => void)[] = []

@@ -47,7 +47,23 @@ void Seating::StartFreeForAll(bool enabled) {
   }
 }
 
+void Seating::WorldStarting() {
+  if (free_for_all_) {
+    EnableRelations();
+  }
+}
+
+void Seating::WorldReady() {
+  WorldStarting();
+}
+
 void Seating::EnableRelations() {
+  // Ask once, when the modules the hooks need are there.
+  if (relations_ || !services_.WorldStarted()) {
+    return;
+  }
+  relations_ = true;
+
   services_.GuardOwnShots();
   // Without the relations only bullets reach teammates; the match still runs.
   if (auto relations = services_.relations()) {
@@ -172,6 +188,7 @@ void Seating::ReleaseFreeForAll() {
   if (auto* relations = services_.relations.Loaded()) {
     relations->SetEnabled(false);
   }
+  relations_ = false;
   static constexpr const char* kFriendlyFire = "MODIFIER_STATE_FRIENDLY_FIRE_ENABLED";
   for (const auto handle : ffa_held_) {
     modifiers_.ReleaseState(handle, kFriendlyFire);

@@ -1,9 +1,12 @@
 #include "modlock/gameinterop/native_user_messages.h"
 
+#include <array>
 #include <atomic>
 #include <bit>
 #include <cstddef>
 #include <span>
+#include <string>
+#include <variant>
 
 #include "message_frame.h"
 #include "modlock/gameinterop/connection_tracker.h"
@@ -32,38 +35,13 @@ constexpr int32_t kHudPrintCenter = 4;
 // to reach ours.
 std::atomic<uint32_t> next_sound_id{uint32_t{1} << 30};
 
-// kSoundFloatField is the packed field type of a float.
-constexpr uint8_t kSoundFloatField = 8;
-
-// PackSoundFields packs the present fields as the sound system reads them:
-// per field, its name hash, its type, its payload size, a zero byte and the
-// payload, all little-endian.
-std::string PackSoundFields(const NativeUserMessages::SoundFields& fields) {
-  std::string packed;
-  const auto add = [&](std::string_view name, std::optional<float> value) {
-    if (!value) {
-      return;
-    }
-    const uint32_t hash = MurmurHash2(name, kSoundFieldSeed);
-    const auto bits = std::bit_cast<uint32_t>(*value);
-    for (int shift = 0; shift < 32; shift += 8) {
-      packed.push_back(static_cast<char>(hash >> shift));
-    }
-    packed.push_back(static_cast<char>(kSoundFloatField));
-    packed.push_back(static_cast<char>(sizeof(bits)));
-    packed.push_back(0);
-    for (int shift = 0; shift < 32; shift += 8) {
-      packed.push_back(static_cast<char>(bits >> shift));
-    }
-  };
-  // The stock stacks multiply both factors into the event's own level and
-  // pitch, and no event sets them, so 1 leaves the sound as authored.
-  // public.volume and public.pitch would replace the authored values, and
-  // public.volume is in decibels.
-  add("public.volume_mult", fields.volume);
-  add("public.pitch_adjust", fields.pitch);
-  return packed;
-}
+// SoundFieldType is the packed type of a sound field.
+enum class SoundFieldType : uint8_t {
+  kBool = 1,
+  kToken = 6,
+  kFloat = 8,
+  kFloat3 = 10,
+};
 
 }  // namespace
 
@@ -178,8 +156,42 @@ std::expected<void, std::string> NativeUserMessages::SetConVars(
   return flush();
 }
 
+std::string NativeUserMessages::PackSoundFields(std::span<const SoundField> fields) {
+  std::string packed;
+  const auto word = [&](uint32_t bits) {
+    for (int shift = 0; shift < 32; shift += 8) {
+      packed.push_back(static_cast<char>(bits >> shift));
+    }
+  };
+  for (const auto& field : fields) {
+    // Hash the name, then write the value as its type's 32-bit words.
+    word(MurmurHash2("public." + field.name, kSoundFieldSeed));
+    const auto add = [&](SoundFieldType type, std::span<const uint32_t> words) {
+      packed.push_back(static_cast<char>(type));
+      packed.push_back(static_cast<char>(words.size_bytes()));
+      packed.push_back(0);
+      for (const uint32_t bits : words) {
+        word(bits);
+      }
+    };
+    if (const auto* flag = std::get_if<bool>(&field.value)) {
+      // The game sends a bool as the float 0 or 1.
+      add(SoundFieldType::kBool, std::array{std::bit_cast<uint32_t>(*flag ? 1.0f : 0.0f)});
+    } else if (const auto* number = std::get_if<float>(&field.value)) {
+      add(SoundFieldType::kFloat, std::array{std::bit_cast<uint32_t>(*number)});
+    } else if (const auto* name = std::get_if<std::string>(&field.value)) {
+      add(SoundFieldType::kToken, std::array{MurmurHash2(*name, kSoundFieldSeed)});
+    } else {
+      add(SoundFieldType::kFloat3,
+          std::bit_cast<std::array<uint32_t, 3>>(std::get<std::array<float, 3>>(field.value)));
+    }
+  }
+  return packed;
+}
+
 std::expected<uint32_t, std::string> NativeUserMessages::StartSound(
-    uint64_t listeners, std::string_view name, int32_t source, const SoundFields& fields) const {
+    uint64_t listeners, std::string_view name, int32_t source,
+    std::span<const SoundField> fields) const {
   // The id also seeds the sound's random choices, as the game's own do.
   const uint32_t id = next_sound_id.fetch_add(1, std::memory_order_relaxed);
   engine::SoundStart message;
@@ -195,7 +207,7 @@ std::expected<uint32_t, std::string> NativeUserMessages::StartSound(
 }
 
 std::expected<void, std::string> NativeUserMessages::SetSoundFields(
-    uint64_t listeners, uint32_t id, const SoundFields& fields) const {
+    uint64_t listeners, uint32_t id, std::span<const SoundField> fields) const {
   engine::SoundParams message;
   message.set_soundevent_guid(static_cast<int32_t>(id));
   message.set_packed_params(PackSoundFields(fields));

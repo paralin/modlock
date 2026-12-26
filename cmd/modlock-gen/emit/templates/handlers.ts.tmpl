@@ -3,11 +3,35 @@
 // The handlers a mod registers, in registration order, and the delivery of each
 // event to them.
 
-import type {
-  ModHandlers,
-  StartResult,
-{{range requests}}  {{.}},
+import {
+  log as logLine,
+  type ModHandlers,
+  type StartResult,
+{{range requests}}  type {{.}},
 {{end}}} from './host.gen.js'
+
+/** asked holds the events the mod asked the host for, once it has started. */
+let asked: StartResult | undefined
+
+/** askedFor returns the events the mod asked for, or undefined before start. */
+export function askedFor(): StartResult | undefined {
+  return asked
+}
+
+/** keepAsked keeps the events the mod asks for as it starts and returns them. */
+export function keepAsked(result: StartResult): StartResult {
+  asked = result
+  return result
+}
+
+/** warnLate logs that a handler registered with name never runs after start. */
+export function warnLate(name: string, wanted?: boolean): void {
+  if (asked !== undefined && !wanted) {
+    logLine(
+      `${name} was called after the mod started and has no effect: call it as the mod loads or in onStart`,
+    )
+  }
+}
 
 {{range named}}/** {{list .}} are the on{{camel .Subscription}} handlers{{if .Key}} by {{lower .Key.Name}}{{end}}. */
 {{if .Key}}export const {{list .}} = new Map<string, ({{handler .}})[]>()

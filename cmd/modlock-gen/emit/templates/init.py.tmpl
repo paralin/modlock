@@ -191,7 +191,15 @@ class {{.Name}}{{if .Parent}}({{.Parent.Name}}){{end}}:
 
 {{end}}{{end}}
 
-{{- define "events"}}{{range named}}{{template "event" .}}{{end}}def _wanted() -> StartResult:
+{{- define "events"}}_asked: StartResult | None = None
+
+
+def _warn_late(name: str, wanted: bool) -> None:
+    if _asked is not None and not wanted:
+        log(f"{name} was called after the mod started and has no effect: call it at module level or in on_start")
+
+
+{{range named}}{{template "event" .}}{{end}}def _wanted() -> StartResult:
     """_wanted returns the events the library and the mod's handlers ask for."""
     return StartResult(
         # Timers run from frames, so the library always takes them.
@@ -216,11 +224,13 @@ def _mod_handlers(library: Mapping[str, Callable[[Any], Any]]) -> dict[str, Call
 def on_{{.Subscription}}[F: {{handler .}}]({{if .Key}}{{.Key.Name}}: str) -> Callable[[F], F]{{else}}handler: F) -> F{{end}}:
 {{docstring "    " (print (inner (.SubscribeDoc (print "on_" .Subscription) spelling)) "\n\n" (example .))}}{{if .Key}}
     def register(handler: F) -> F:
+        _warn_late("on_{{.Subscription}}", _asked is not None and {{.Key.Name}} in (_asked.{{.Subscription}}s or ()))
         {{$list}}.setdefault({{.Key.Name}}, []).append(handler)
         return handler
 
     return register
-{{else}}    {{$list}}.append(handler)
+{{else}}{{if and .Flags (ne .Flags.Name "frames")}}    _warn_late("on_{{.Subscription}}", bool(_asked and _asked.{{.Flags.Name}}))
+{{end}}    {{$list}}.append(handler)
     return handler
 {{end}}
 

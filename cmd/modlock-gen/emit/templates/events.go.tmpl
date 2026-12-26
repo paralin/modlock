@@ -6,9 +6,19 @@ import "slices"
 
 // subscriptions holds the handlers of each event in registration order.
 type subscriptions struct {
+	// asked is Start's answer, or nil before the mod starts.
+	asked *StartResult
 {{range named}}	// {{field .}} holds the On{{camel .Subscription}} handlers.
 	{{field .}} {{if .Key}}map[string]callbacks[*{{.Request.Name}}]{{else if or .Fields (.Answered)}}[]{{handler .}}{{else}}callbacks[*{{.Request.Name}}]{{end}}
 {{end}}}
+
+// warnLate logs that a handler registered with name never runs when the mod
+// already started without asking for its event.
+func (s *subscriptions) warnLate(name string, wanted func(*StartResult) bool) {
+	if s.asked != nil && !wanted(s.asked) {
+		Log(name, " was called after the mod started and has no effect: call it from init or in OnStart")
+	}
+}
 
 {{range named}}{{$name := print "On" (camel .Subscription)}}{{comment "//" (reflow (.SubscribeDoc $name spelling))}}func {{$name}}({{if .Key}}{{.Key.Name}} string, {{end}}handler {{handler .}}) {
 	defaultRegistry.{{$name}}({{if .Key}}{{.Key.Name}}, {{end}}handler)
@@ -16,11 +26,13 @@ type subscriptions struct {
 
 // {{$name}} registers handler as the package function of its name describes.
 func (r *Registry) {{$name}}({{if .Key}}{{.Key.Name}} string, {{end}}handler {{handler .}}) {
-{{if .Key}}	if r.{{field .}} == nil {
+{{if .Key}}	r.warnLate("{{$name}}", func(a *StartResult) bool { return slices.Contains(a.Get{{camel .Subscription}}s(), {{.Key.Name}}) })
+	if r.{{field .}} == nil {
 		r.{{field .}} = map[string]callbacks[*{{.Request.Name}}]{}
 	}
 	r.{{field .}}[{{.Key.Name}}] = append(r.{{field .}}[{{.Key.Name}}], handler)
-{{else}}	r.{{field .}} = append(r.{{field .}}, handler)
+{{else}}{{if and .Flags (ne .Flags.Name "frames")}}	r.warnLate("{{$name}}", (*StartResult).Get{{camel .Flags.Name}})
+{{end}}	r.{{field .}} = append(r.{{field .}}, handler)
 {{end}}}
 
 {{end}}// wanted returns the events the library and the mod's handlers ask for.

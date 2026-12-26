@@ -201,17 +201,38 @@ modlock.heroes = heroes
 
 {{end}}{{end}}
 
-{{- define "events"}}-- subscribed holds the handlers of each event in registration order. One table
+{{- define "events"}}-- asked holds the events the mod asked the host for, once it has started.
+local asked: StartResult? = nil
+
+-- warnLate logs that a handler registered with name never runs after start.
+local function warnLate(name: string, wanted: boolean?)
+	if asked ~= nil and not wanted then
+		modlock.log(name .. " was called after the mod started and has no effect: call it at the top level or in onStart")
+	end
+end
+
+-- subscribed holds the handlers of each event in registration order. One table
 -- holds them all, since Luau bounds a module's locals.
 local subscribed = {
 {{range named}}	{{lower .Subscription}} = {} :: { {{- if .Key}} [string]: { {{handler .}} }{{else}} {{handler .}}{{end}} },
 {{end}}}
 
 {{range named}}{{$name := print "on" (camel .Subscription)}}{{comment "--" (reflow (.SubscribeDoc $name spelling))}}function modlock.{{$name}}({{if .Key}}{{lower .Key.Name}}: string, {{end}}handler: {{handler .}})
-{{if .Key}}	local handlers = subscribed.{{lower .Subscription}}[{{lower .Key.Name}}] or {}
+{{if .Key}}	if asked ~= nil then
+		local found = false
+		for _, entry in asked.{{lower .Subscription}}s or {} do
+			if entry == {{lower .Key.Name}} then
+				found = true
+				break
+			end
+		end
+		warnLate("{{$name}}", found)
+	end
+	local handlers = subscribed.{{lower .Subscription}}[{{lower .Key.Name}}] or {}
 	table.insert(handlers, handler)
 	subscribed.{{lower .Subscription}}[{{lower .Key.Name}}] = handlers
-{{else}}	table.insert(subscribed.{{lower .Subscription}}, handler)
+{{else}}{{if and .Flags (ne .Flags.Name "frames")}}	warnLate("{{$name}}", asked ~= nil and asked.{{lower .Flags.Name}} or false)
+{{end}}	table.insert(subscribed.{{lower .Subscription}}, handler)
 {{end}}end
 
 {{end}}-- tell runs the handlers of each event.

@@ -32,6 +32,7 @@
 #include "google/protobuf/extension_set.h"  // IWYU pragma: export
 #include "google/protobuf/generated_enum_reflection.h"
 #include "google/protobuf/unknown_field_set.h"
+#include "../../geometry/geometry.pb.h"
 #include "../sdk/sdk.pb.h"
 // @@protoc_insertion_point(includes)
 
@@ -109,6 +110,14 @@ class SilenceVoiceRequest;
 struct SilenceVoiceRequestDefaultTypeInternal;
 MODLOCK_API extern SilenceVoiceRequestDefaultTypeInternal _SilenceVoiceRequest_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SilenceVoiceRequest_class_data_;
+class SoundEntity;
+struct SoundEntityDefaultTypeInternal;
+MODLOCK_API extern SoundEntityDefaultTypeInternal _SoundEntity_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundEntity_class_data_;
+class SoundField;
+struct SoundFieldDefaultTypeInternal;
+MODLOCK_API extern SoundFieldDefaultTypeInternal _SoundField_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundField_class_data_;
 class SoundOptions;
 struct SoundOptionsDefaultTypeInternal;
 MODLOCK_API extern SoundOptionsDefaultTypeInternal _SoundOptions_default_instance_;
@@ -121,6 +130,10 @@ class SoundResponse;
 struct SoundResponseDefaultTypeInternal;
 MODLOCK_API extern SoundResponseDefaultTypeInternal _SoundResponse_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundResponse_class_data_;
+class SoundValue;
+struct SoundValueDefaultTypeInternal;
+MODLOCK_API extern SoundValueDefaultTypeInternal _SoundValue_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundValue_class_data_;
 class StopSoundRequest;
 struct StopSoundRequestDefaultTypeInternal;
 MODLOCK_API extern StopSoundRequestDefaultTypeInternal _StopSoundRequest_default_instance_;
@@ -239,7 +252,7 @@ class MODLOCK_API StopSoundRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const StopSoundRequest*>(
         &_StopSoundRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 8;
+  static constexpr int kIndexInFileMessages = 11;
   friend void swap(StopSoundRequest& a, StopSoundRequest& b) { a.Swap(&b); }
   inline void Swap(StopSoundRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -429,7 +442,7 @@ class MODLOCK_API SoundResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const SoundResponse*>(
         &_SoundResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 6;
+  static constexpr int kIndexInFileMessages = 9;
   friend void swap(SoundResponse& a, SoundResponse& b) { a.Swap(&b); }
   inline void Swap(SoundResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -564,30 +577,30 @@ class MODLOCK_API SoundResponse final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundResponse_class_data_;
 // -------------------------------------------------------------------
 
-class MODLOCK_API SoundOptions final : public ::google::protobuf::Message
-/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.SoundOptions) */ {
+class MODLOCK_API SoundEntity final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.SoundEntity) */ {
  public:
-  inline SoundOptions() : SoundOptions(nullptr) {}
-  ~SoundOptions() PROTOBUF_FINAL;
+  inline SoundEntity() : SoundEntity(nullptr) {}
+  ~SoundEntity() PROTOBUF_FINAL;
 
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-  void operator delete(SoundOptions* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+  void operator delete(SoundEntity* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
     SharedDtor(*msg);
-    ::google::protobuf::internal::SizedDelete(msg, sizeof(SoundOptions));
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(SoundEntity));
   }
 #endif
 
   template <typename = void>
-  explicit PROTOBUF_CONSTEXPR SoundOptions(::google::protobuf::internal::ConstantInitialized);
+  explicit PROTOBUF_CONSTEXPR SoundEntity(::google::protobuf::internal::ConstantInitialized);
 
-  inline SoundOptions(const SoundOptions& from) : SoundOptions(nullptr, from) {}
-  inline SoundOptions(SoundOptions&& from) noexcept
-      : SoundOptions(nullptr, ::std::move(from)) {}
-  inline SoundOptions& operator=(const SoundOptions& from) {
+  inline SoundEntity(const SoundEntity& from) : SoundEntity(nullptr, from) {}
+  inline SoundEntity(SoundEntity&& from) noexcept
+      : SoundEntity(nullptr, ::std::move(from)) {}
+  inline SoundEntity& operator=(const SoundEntity& from) {
     CopyFrom(from);
     return *this;
   }
-  inline SoundOptions& operator=(SoundOptions&& from) noexcept {
+  inline SoundEntity& operator=(SoundEntity&& from) noexcept {
     if (this == &from) return *this;
     if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
       InternalSwap(&from);
@@ -615,13 +628,13 @@ class MODLOCK_API SoundOptions final : public ::google::protobuf::Message
   static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
     return default_instance().GetMetadata().reflection;
   }
-  static const SoundOptions& default_instance() {
-    return *reinterpret_cast<const SoundOptions*>(
-        &_SoundOptions_default_instance_);
+  static const SoundEntity& default_instance() {
+    return *reinterpret_cast<const SoundEntity*>(
+        &_SoundEntity_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 3;
-  friend void swap(SoundOptions& a, SoundOptions& b) { a.Swap(&b); }
-  inline void Swap(SoundOptions* PROTOBUF_NONNULL other) {
+  static constexpr int kIndexInFileMessages = 5;
+  friend void swap(SoundEntity& a, SoundEntity& b) { a.Swap(&b); }
+  inline void Swap(SoundEntity* PROTOBUF_NONNULL other) {
     if (other == this) return;
     if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
       InternalSwap(other);
@@ -629,7 +642,7 @@ class MODLOCK_API SoundOptions final : public ::google::protobuf::Message
       ::google::protobuf::internal::GenericSwap(this, other);
     }
   }
-  void UnsafeArenaSwap(SoundOptions* PROTOBUF_NONNULL other) {
+  void UnsafeArenaSwap(SoundEntity* PROTOBUF_NONNULL other) {
     if (other == this) return;
     ABSL_DCHECK(GetArena() == other->GetArena());
     InternalSwap(other);
@@ -637,13 +650,13 @@ class MODLOCK_API SoundOptions final : public ::google::protobuf::Message
 
   // implements Message ----------------------------------------------
 
-  SoundOptions* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
-    return ::google::protobuf::Message::DefaultConstruct<SoundOptions>(arena);
+  SoundEntity* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<SoundEntity>(arena);
   }
   using ::google::protobuf::Message::CopyFrom;
-  void CopyFrom(const SoundOptions& from);
+  void CopyFrom(const SoundEntity& from);
   using ::google::protobuf::Message::MergeFrom;
-  void MergeFrom(const SoundOptions& from) { SoundOptions::MergeImpl(*this, from); }
+  void MergeFrom(const SoundEntity& from) { SoundEntity::MergeImpl(*this, from); }
 
   private:
   static void MergeImpl(::google::protobuf::MessageLite& to_msg,
@@ -679,17 +692,17 @@ class MODLOCK_API SoundOptions final : public ::google::protobuf::Message
   private:
   void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
   static void SharedDtor(MessageLite& self);
-  void InternalSwap(SoundOptions* PROTOBUF_NONNULL other);
+  void InternalSwap(SoundEntity* PROTOBUF_NONNULL other);
  private:
   template <typename T>
   friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
-  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.SoundOptions"; }
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.SoundEntity"; }
 
-  explicit SoundOptions(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  SoundOptions(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SoundOptions& from);
-  SoundOptions(
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SoundOptions&& from) noexcept
-      : SoundOptions(arena) {
+  explicit SoundEntity(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  SoundEntity(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SoundEntity& from);
+  SoundEntity(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SoundEntity&& from) noexcept
+      : SoundEntity(arena) {
     *this = ::std::move(from);
   }
   const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
@@ -706,56 +719,40 @@ class MODLOCK_API SoundOptions final : public ::google::protobuf::Message
 
   // accessors -------------------------------------------------------
   enum : int {
-    kListenersFieldNumber = 3,
-    kVolumeFieldNumber = 1,
-    kPitchFieldNumber = 2,
+    kNameFieldNumber = 1,
+    kEntityFieldNumber = 2,
   };
-  // repeated int32 listeners = 3;
-  int listeners_size() const;
-  private:
-  int _internal_listeners_size() const;
-
-  public:
-  void clear_listeners() ;
-  ::int32_t listeners(int index) const;
-  void set_listeners(int index, ::int32_t value);
-  void add_listeners(::int32_t value);
-  const ::google::protobuf::RepeatedField<::int32_t>& listeners() const;
-  ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL mutable_listeners();
+  // string name = 1;
+  void clear_name() ;
+  const ::std::string& name() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_name(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_name();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_name();
+  void set_allocated_name(::std::string* PROTOBUF_NULLABLE value);
 
   private:
-  const ::google::protobuf::RepeatedField<::int32_t>& _internal_listeners() const;
-  ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL _internal_mutable_listeners();
+  const ::std::string& _internal_name() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_name(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_name();
 
   public:
-  // optional float volume = 1;
-  bool has_volume() const;
-  void clear_volume() ;
-  float volume() const;
-  void set_volume(float value);
+  // uint32 entity = 2;
+  void clear_entity() ;
+  ::uint32_t entity() const;
+  void set_entity(::uint32_t value);
 
   private:
-  float _internal_volume() const;
-  void _internal_set_volume(float value);
+  ::uint32_t _internal_entity() const;
+  void _internal_set_entity(::uint32_t value);
 
   public:
-  // optional float pitch = 2;
-  bool has_pitch() const;
-  void clear_pitch() ;
-  float pitch() const;
-  void set_pitch(float value);
-
-  private:
-  float _internal_pitch() const;
-  void _internal_set_pitch(float value);
-
-  public:
-  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.SoundOptions)
+  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.SoundEntity)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<2, 3,
-                                   0, 0,
+  static const ::google::protobuf::internal::TcParseTable<1, 2,
+                                   0, 45,
                                    2>
       _table_;
 
@@ -773,20 +770,18 @@ class MODLOCK_API SoundOptions final : public ::google::protobuf::Message
     inline explicit Impl_(
         ::google::protobuf::internal::InternalVisibility visibility,
         ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
-        const SoundOptions& from_msg);
+        const SoundEntity& from_msg);
     ::google::protobuf::internal::HasBits<1> _has_bits_;
     ::google::protobuf::internal::CachedSize _cached_size_;
-    ::google::protobuf::RepeatedField<::int32_t> listeners_;
-    ::google::protobuf::internal::CachedSize _listeners_cached_byte_size_;
-    float volume_;
-    float pitch_;
+    ::google::protobuf::internal::ArenaStringPtr name_;
+    ::uint32_t entity_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
   friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto;
 };
 
-MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundOptions_class_data_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundEntity_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API SilenceVoiceRequest final : public ::google::protobuf::Message
@@ -844,7 +839,7 @@ class MODLOCK_API SilenceVoiceRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const SilenceVoiceRequest*>(
         &_SilenceVoiceRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 12;
+  static constexpr int kIndexInFileMessages = 15;
   friend void swap(SilenceVoiceRequest& a, SilenceVoiceRequest& b) { a.Swap(&b); }
   inline void Swap(SilenceVoiceRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1046,7 +1041,7 @@ class MODLOCK_API SilencePlayerVoiceRequest final : public ::google::protobuf::M
     return *reinterpret_cast<const SilencePlayerVoiceRequest*>(
         &_SilencePlayerVoiceRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 15;
+  static constexpr int kIndexInFileMessages = 18;
   friend void swap(SilencePlayerVoiceRequest& a, SilencePlayerVoiceRequest& b) { a.Swap(&b); }
   inline void Swap(SilencePlayerVoiceRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1260,7 +1255,7 @@ class MODLOCK_API ScreenTiming final : public ::google::protobuf::Message
     return *reinterpret_cast<const ScreenTiming*>(
         &_ScreenTiming_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 10;
+  static constexpr int kIndexInFileMessages = 13;
   friend void swap(ScreenTiming& a, ScreenTiming& b) { a.Swap(&b); }
   inline void Swap(ScreenTiming* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1490,7 +1485,7 @@ class MODLOCK_API CueRule final : public ::google::protobuf::Message
     return *reinterpret_cast<const CueRule*>(
         &_CueRule_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 13;
+  static constexpr int kIndexInFileMessages = 16;
   friend void swap(CueRule& a, CueRule& b) { a.Swap(&b); }
   inline void Swap(CueRule* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1733,7 +1728,7 @@ class MODLOCK_API ClearScreenEffectRequest final : public ::google::protobuf::Me
     return *reinterpret_cast<const ClearScreenEffectRequest*>(
         &_ClearScreenEffectRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 11;
+  static constexpr int kIndexInFileMessages = 14;
   friend void swap(ClearScreenEffectRequest& a, ClearScreenEffectRequest& b) { a.Swap(&b); }
   inline void Swap(ClearScreenEffectRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2518,30 +2513,30 @@ class MODLOCK_API AnnounceRequest final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AnnounceRequest_class_data_;
 // -------------------------------------------------------------------
 
-class MODLOCK_API AdjustSoundRequest final : public ::google::protobuf::Message
-/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.AdjustSoundRequest) */ {
+class MODLOCK_API SoundValue final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.SoundValue) */ {
  public:
-  inline AdjustSoundRequest() : AdjustSoundRequest(nullptr) {}
-  ~AdjustSoundRequest() PROTOBUF_FINAL;
+  inline SoundValue() : SoundValue(nullptr) {}
+  ~SoundValue() PROTOBUF_FINAL;
 
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-  void operator delete(AdjustSoundRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+  void operator delete(SoundValue* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
     SharedDtor(*msg);
-    ::google::protobuf::internal::SizedDelete(msg, sizeof(AdjustSoundRequest));
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(SoundValue));
   }
 #endif
 
   template <typename = void>
-  explicit PROTOBUF_CONSTEXPR AdjustSoundRequest(::google::protobuf::internal::ConstantInitialized);
+  explicit PROTOBUF_CONSTEXPR SoundValue(::google::protobuf::internal::ConstantInitialized);
 
-  inline AdjustSoundRequest(const AdjustSoundRequest& from) : AdjustSoundRequest(nullptr, from) {}
-  inline AdjustSoundRequest(AdjustSoundRequest&& from) noexcept
-      : AdjustSoundRequest(nullptr, ::std::move(from)) {}
-  inline AdjustSoundRequest& operator=(const AdjustSoundRequest& from) {
+  inline SoundValue(const SoundValue& from) : SoundValue(nullptr, from) {}
+  inline SoundValue(SoundValue&& from) noexcept
+      : SoundValue(nullptr, ::std::move(from)) {}
+  inline SoundValue& operator=(const SoundValue& from) {
     CopyFrom(from);
     return *this;
   }
-  inline AdjustSoundRequest& operator=(AdjustSoundRequest&& from) noexcept {
+  inline SoundValue& operator=(SoundValue&& from) noexcept {
     if (this == &from) return *this;
     if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
       InternalSwap(&from);
@@ -2569,13 +2564,20 @@ class MODLOCK_API AdjustSoundRequest final : public ::google::protobuf::Message
   static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
     return default_instance().GetMetadata().reflection;
   }
-  static const AdjustSoundRequest& default_instance() {
-    return *reinterpret_cast<const AdjustSoundRequest*>(
-        &_AdjustSoundRequest_default_instance_);
+  static const SoundValue& default_instance() {
+    return *reinterpret_cast<const SoundValue*>(
+        &_SoundValue_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 7;
-  friend void swap(AdjustSoundRequest& a, AdjustSoundRequest& b) { a.Swap(&b); }
-  inline void Swap(AdjustSoundRequest* PROTOBUF_NONNULL other) {
+  enum ValueCase {
+    kFlag = 1,
+    kNumber = 2,
+    kName = 3,
+    kPosition = 4,
+    VALUE_NOT_SET = 0,
+  };
+  static constexpr int kIndexInFileMessages = 3;
+  friend void swap(SoundValue& a, SoundValue& b) { a.Swap(&b); }
+  inline void Swap(SoundValue* PROTOBUF_NONNULL other) {
     if (other == this) return;
     if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
       InternalSwap(other);
@@ -2583,7 +2585,7 @@ class MODLOCK_API AdjustSoundRequest final : public ::google::protobuf::Message
       ::google::protobuf::internal::GenericSwap(this, other);
     }
   }
-  void UnsafeArenaSwap(AdjustSoundRequest* PROTOBUF_NONNULL other) {
+  void UnsafeArenaSwap(SoundValue* PROTOBUF_NONNULL other) {
     if (other == this) return;
     ABSL_DCHECK(GetArena() == other->GetArena());
     InternalSwap(other);
@@ -2591,13 +2593,13 @@ class MODLOCK_API AdjustSoundRequest final : public ::google::protobuf::Message
 
   // implements Message ----------------------------------------------
 
-  AdjustSoundRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
-    return ::google::protobuf::Message::DefaultConstruct<AdjustSoundRequest>(arena);
+  SoundValue* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<SoundValue>(arena);
   }
   using ::google::protobuf::Message::CopyFrom;
-  void CopyFrom(const AdjustSoundRequest& from);
+  void CopyFrom(const SoundValue& from);
   using ::google::protobuf::Message::MergeFrom;
-  void MergeFrom(const AdjustSoundRequest& from) { AdjustSoundRequest::MergeImpl(*this, from); }
+  void MergeFrom(const SoundValue& from) { SoundValue::MergeImpl(*this, from); }
 
   private:
   static void MergeImpl(::google::protobuf::MessageLite& to_msg,
@@ -2633,17 +2635,17 @@ class MODLOCK_API AdjustSoundRequest final : public ::google::protobuf::Message
   private:
   void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
   static void SharedDtor(MessageLite& self);
-  void InternalSwap(AdjustSoundRequest* PROTOBUF_NONNULL other);
+  void InternalSwap(SoundValue* PROTOBUF_NONNULL other);
  private:
   template <typename T>
   friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
-  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.AdjustSoundRequest"; }
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.SoundValue"; }
 
-  explicit AdjustSoundRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  AdjustSoundRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const AdjustSoundRequest& from);
-  AdjustSoundRequest(
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, AdjustSoundRequest&& from) noexcept
-      : AdjustSoundRequest(arena) {
+  explicit SoundValue(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  SoundValue(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SoundValue& from);
+  SoundValue(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SoundValue&& from) noexcept
+      : SoundValue(arena) {
     *this = ::std::move(from);
   }
   const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
@@ -2660,272 +2662,82 @@ class MODLOCK_API AdjustSoundRequest final : public ::google::protobuf::Message
 
   // accessors -------------------------------------------------------
   enum : int {
-    kIdFieldNumber = 1,
-    kVolumeFieldNumber = 2,
-    kPitchFieldNumber = 3,
+    kFlagFieldNumber = 1,
+    kNumberFieldNumber = 2,
+    kNameFieldNumber = 3,
+    kPositionFieldNumber = 4,
   };
-  // uint32 id = 1;
-  void clear_id() ;
-  ::uint32_t id() const;
-  void set_id(::uint32_t value);
+  // bool flag = 1;
+  bool has_flag() const;
+  void clear_flag() ;
+  bool flag() const;
+  void set_flag(bool value);
 
   private:
-  ::uint32_t _internal_id() const;
-  void _internal_set_id(::uint32_t value);
+  bool _internal_flag() const;
+  void _internal_set_flag(bool value);
 
   public:
-  // optional float volume = 2;
-  bool has_volume() const;
-  void clear_volume() ;
-  float volume() const;
-  void set_volume(float value);
+  // float number = 2;
+  bool has_number() const;
+  void clear_number() ;
+  float number() const;
+  void set_number(float value);
 
   private:
-  float _internal_volume() const;
-  void _internal_set_volume(float value);
+  float _internal_number() const;
+  void _internal_set_number(float value);
 
   public:
-  // optional float pitch = 3;
-  bool has_pitch() const;
-  void clear_pitch() ;
-  float pitch() const;
-  void set_pitch(float value);
-
-  private:
-  float _internal_pitch() const;
-  void _internal_set_pitch(float value);
-
-  public:
-  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.AdjustSoundRequest)
- private:
-  class _Internal;
-  friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<2, 3,
-                                   0, 0,
-                                   2>
-      _table_;
-
-  friend class ::google::protobuf::MessageLite;
-  friend class ::google::protobuf::Arena;
-  template <typename T>
-  friend class ::google::protobuf::Arena::InternalHelper;
-  using InternalArenaConstructable_ = void;
-  using DestructorSkippable_ = void;
-  struct Impl_ {
-    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
-    inline explicit Impl_(
-        ::google::protobuf::internal::InternalVisibility visibility,
-        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-    inline explicit Impl_(
-        ::google::protobuf::internal::InternalVisibility visibility,
-        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
-        const AdjustSoundRequest& from_msg);
-    ::google::protobuf::internal::HasBits<1> _has_bits_;
-    ::google::protobuf::internal::CachedSize _cached_size_;
-    ::uint32_t id_;
-    float volume_;
-    float pitch_;
-    PROTOBUF_TSAN_DECLARE_MEMBER
-  };
-  union { Impl_ _impl_; };
-  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto;
-};
-
-MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AdjustSoundRequest_class_data_;
-// -------------------------------------------------------------------
-
-class MODLOCK_API SoundRequest final : public ::google::protobuf::Message
-/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.SoundRequest) */ {
- public:
-  inline SoundRequest() : SoundRequest(nullptr) {}
-  ~SoundRequest() PROTOBUF_FINAL;
-
-#if defined(PROTOBUF_CUSTOM_VTABLE)
-  void operator delete(SoundRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
-    SharedDtor(*msg);
-    ::google::protobuf::internal::SizedDelete(msg, sizeof(SoundRequest));
-  }
-#endif
-
-  template <typename = void>
-  explicit PROTOBUF_CONSTEXPR SoundRequest(::google::protobuf::internal::ConstantInitialized);
-
-  inline SoundRequest(const SoundRequest& from) : SoundRequest(nullptr, from) {}
-  inline SoundRequest(SoundRequest&& from) noexcept
-      : SoundRequest(nullptr, ::std::move(from)) {}
-  inline SoundRequest& operator=(const SoundRequest& from) {
-    CopyFrom(from);
-    return *this;
-  }
-  inline SoundRequest& operator=(SoundRequest&& from) noexcept {
-    if (this == &from) return *this;
-    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
-      InternalSwap(&from);
-    } else {
-      CopyFrom(from);
-    }
-    return *this;
-  }
-
-  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
-      ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
-  }
-  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
-      ABSL_ATTRIBUTE_LIFETIME_BOUND {
-    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
-  }
-
-  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
-    return GetDescriptor();
-  }
-  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
-    return default_instance().GetMetadata().descriptor;
-  }
-  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
-    return default_instance().GetMetadata().reflection;
-  }
-  static const SoundRequest& default_instance() {
-    return *reinterpret_cast<const SoundRequest*>(
-        &_SoundRequest_default_instance_);
-  }
-  static constexpr int kIndexInFileMessages = 4;
-  friend void swap(SoundRequest& a, SoundRequest& b) { a.Swap(&b); }
-  inline void Swap(SoundRequest* PROTOBUF_NONNULL other) {
-    if (other == this) return;
-    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
-      InternalSwap(other);
-    } else {
-      ::google::protobuf::internal::GenericSwap(this, other);
-    }
-  }
-  void UnsafeArenaSwap(SoundRequest* PROTOBUF_NONNULL other) {
-    if (other == this) return;
-    ABSL_DCHECK(GetArena() == other->GetArena());
-    InternalSwap(other);
-  }
-
-  // implements Message ----------------------------------------------
-
-  SoundRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
-    return ::google::protobuf::Message::DefaultConstruct<SoundRequest>(arena);
-  }
-  using ::google::protobuf::Message::CopyFrom;
-  void CopyFrom(const SoundRequest& from);
-  using ::google::protobuf::Message::MergeFrom;
-  void MergeFrom(const SoundRequest& from) { SoundRequest::MergeImpl(*this, from); }
-
-  private:
-  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
-                        const ::google::protobuf::MessageLite& from_msg);
-
-  public:
-  bool IsInitialized() const {
-    return true;
-  }
-  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
-  #if defined(PROTOBUF_CUSTOM_VTABLE)
-  private:
-  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
-  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
-
-  public:
-  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
-  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
-    return _InternalSerialize(*this, target, stream);
-  }
-  #else   // PROTOBUF_CUSTOM_VTABLE
-  ::size_t ByteSizeLong() const final;
-  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
-      ::uint8_t* PROTOBUF_NONNULL target,
-      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
-  #endif  // PROTOBUF_CUSTOM_VTABLE
-  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
-
-  private:
-  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  static void SharedDtor(MessageLite& self);
-  void InternalSwap(SoundRequest* PROTOBUF_NONNULL other);
- private:
-  template <typename T>
-  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
-  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.SoundRequest"; }
-
-  explicit SoundRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  SoundRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SoundRequest& from);
-  SoundRequest(
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SoundRequest&& from) noexcept
-      : SoundRequest(arena) {
-    *this = ::std::move(from);
-  }
-  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
-  static void* PROTOBUF_NONNULL PlacementNew_(
-      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
-      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
-  static constexpr auto InternalNewImpl_();
-
- public:
-  static constexpr auto InternalGenerateClassData_();
-
-  ::google::protobuf::Metadata GetMetadata() const;
-  // nested types ----------------------------------------------------
-
-  // accessors -------------------------------------------------------
-  enum : int {
-    kSoundFieldNumber = 2,
-    kOptionsFieldNumber = 3,
-    kPlayerFieldNumber = 1,
-  };
-  // string sound = 2;
-  void clear_sound() ;
-  const ::std::string& sound() const;
+  // string name = 3;
+  bool has_name() const;
+  void clear_name() ;
+  const ::std::string& name() const;
   template <typename Arg_ = const ::std::string&, typename... Args_>
-  void set_sound(Arg_&& arg, Args_... args);
-  ::std::string* PROTOBUF_NONNULL mutable_sound();
-  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_sound();
-  void set_allocated_sound(::std::string* PROTOBUF_NULLABLE value);
+  void set_name(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_name();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_name();
+  void set_allocated_name(::std::string* PROTOBUF_NULLABLE value);
 
   private:
-  const ::std::string& _internal_sound() const;
-  PROTOBUF_ALWAYS_INLINE void _internal_set_sound(const ::std::string& value);
-  ::std::string* PROTOBUF_NONNULL _internal_mutable_sound();
+  const ::std::string& _internal_name() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_name(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_name();
 
   public:
-  // optional .modlock.wasm.effects.SoundOptions options = 3;
-  bool has_options() const;
-  void clear_options() ;
-  const ::modlock::wasm::effects::SoundOptions& options() const;
-  [[nodiscard]] ::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE release_options();
-  ::modlock::wasm::effects::SoundOptions* PROTOBUF_NONNULL mutable_options();
-  void set_allocated_options(::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE value);
-  void unsafe_arena_set_allocated_options(::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE value);
-  ::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE unsafe_arena_release_options();
+  // .modlock.geometry.Vec3 position = 4;
+  bool has_position() const;
+  private:
+  bool _internal_has_position() const;
+
+  public:
+  void clear_position() ;
+  const ::modlock::geometry::Vec3& position() const;
+  [[nodiscard]] ::modlock::geometry::Vec3* PROTOBUF_NULLABLE release_position();
+  ::modlock::geometry::Vec3* PROTOBUF_NONNULL mutable_position();
+  void set_allocated_position(::modlock::geometry::Vec3* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_position(::modlock::geometry::Vec3* PROTOBUF_NULLABLE value);
+  ::modlock::geometry::Vec3* PROTOBUF_NULLABLE unsafe_arena_release_position();
 
   private:
-  const ::modlock::wasm::effects::SoundOptions& _internal_options() const;
-  ::modlock::wasm::effects::SoundOptions* PROTOBUF_NONNULL _internal_mutable_options();
+  const ::modlock::geometry::Vec3& _internal_position() const;
+  ::modlock::geometry::Vec3* PROTOBUF_NONNULL _internal_mutable_position();
 
   public:
-  // int32 player = 1;
-  void clear_player() ;
-  ::int32_t player() const;
-  void set_player(::int32_t value);
-
-  private:
-  ::int32_t _internal_player() const;
-  void _internal_set_player(::int32_t value);
-
-  public:
-  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.SoundRequest)
+  void clear_value();
+  ValueCase value_case() const;
+  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.SoundValue)
  private:
   class _Internal;
+  void set_has_flag();
+  void set_has_number();
+  void set_has_name();
+  void set_has_position();
+  inline bool has_value() const;
+  inline void clear_has_value();
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<2, 3,
-                                   1, 47,
+  static const ::google::protobuf::internal::TcParseTable<0, 4,
+                                   1, 44,
                                    2>
       _table_;
 
@@ -2943,19 +2755,24 @@ class MODLOCK_API SoundRequest final : public ::google::protobuf::Message
     inline explicit Impl_(
         ::google::protobuf::internal::InternalVisibility visibility,
         ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
-        const SoundRequest& from_msg);
-    ::google::protobuf::internal::HasBits<1> _has_bits_;
+        const SoundValue& from_msg);
+    union ValueUnion {
+      constexpr ValueUnion() : _constinit_{} {}
+      ::google::protobuf::internal::ConstantInitialized _constinit_;
+      bool flag_;
+      float number_;
+      ::google::protobuf::internal::ArenaStringPtr name_;
+      ::modlock::geometry::Vec3* PROTOBUF_NULLABLE position_;
+    } value_;
     ::google::protobuf::internal::CachedSize _cached_size_;
-    ::google::protobuf::internal::ArenaStringPtr sound_;
-    ::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE options_;
-    ::int32_t player_;
+    ::uint32_t _oneof_case_[1];
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
   friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto;
 };
 
-MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundRequest_class_data_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundValue_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API ScreenEffectRequest final : public ::google::protobuf::Message
@@ -3013,7 +2830,7 @@ class MODLOCK_API ScreenEffectRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const ScreenEffectRequest*>(
         &_ScreenEffectRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 9;
+  static constexpr int kIndexInFileMessages = 12;
   friend void swap(ScreenEffectRequest& a, ScreenEffectRequest& b) { a.Swap(&b); }
   inline void Swap(ScreenEffectRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3232,7 +3049,7 @@ class MODLOCK_API HideCuesRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const HideCuesRequest*>(
         &_HideCuesRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 14;
+  static constexpr int kIndexInFileMessages = 17;
   friend void swap(HideCuesRequest& a, HideCuesRequest& b) { a.Swap(&b); }
   inline void Swap(HideCuesRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3374,6 +3191,940 @@ class MODLOCK_API HideCuesRequest final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull HideCuesRequest_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API SoundField final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.SoundField) */ {
+ public:
+  inline SoundField() : SoundField(nullptr) {}
+  ~SoundField() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(SoundField* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(SoundField));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR SoundField(::google::protobuf::internal::ConstantInitialized);
+
+  inline SoundField(const SoundField& from) : SoundField(nullptr, from) {}
+  inline SoundField(SoundField&& from) noexcept
+      : SoundField(nullptr, ::std::move(from)) {}
+  inline SoundField& operator=(const SoundField& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline SoundField& operator=(SoundField&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const SoundField& default_instance() {
+    return *reinterpret_cast<const SoundField*>(
+        &_SoundField_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 4;
+  friend void swap(SoundField& a, SoundField& b) { a.Swap(&b); }
+  inline void Swap(SoundField* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(SoundField* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  SoundField* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<SoundField>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const SoundField& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const SoundField& from) { SoundField::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(SoundField* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.SoundField"; }
+
+  explicit SoundField(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  SoundField(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SoundField& from);
+  SoundField(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SoundField&& from) noexcept
+      : SoundField(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kNameFieldNumber = 1,
+    kValueFieldNumber = 2,
+  };
+  // string name = 1;
+  void clear_name() ;
+  const ::std::string& name() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_name(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_name();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_name();
+  void set_allocated_name(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_name() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_name(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_name();
+
+  public:
+  // .modlock.wasm.effects.SoundValue value = 2;
+  bool has_value() const;
+  void clear_value() ;
+  const ::modlock::wasm::effects::SoundValue& value() const;
+  [[nodiscard]] ::modlock::wasm::effects::SoundValue* PROTOBUF_NULLABLE release_value();
+  ::modlock::wasm::effects::SoundValue* PROTOBUF_NONNULL mutable_value();
+  void set_allocated_value(::modlock::wasm::effects::SoundValue* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_value(::modlock::wasm::effects::SoundValue* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::effects::SoundValue* PROTOBUF_NULLABLE unsafe_arena_release_value();
+
+  private:
+  const ::modlock::wasm::effects::SoundValue& _internal_value() const;
+  ::modlock::wasm::effects::SoundValue* PROTOBUF_NONNULL _internal_mutable_value();
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.SoundField)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<1, 2,
+                                   1, 44,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const SoundField& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr name_;
+    ::modlock::wasm::effects::SoundValue* PROTOBUF_NULLABLE value_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundField_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API SoundOptions final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.SoundOptions) */ {
+ public:
+  inline SoundOptions() : SoundOptions(nullptr) {}
+  ~SoundOptions() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(SoundOptions* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(SoundOptions));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR SoundOptions(::google::protobuf::internal::ConstantInitialized);
+
+  inline SoundOptions(const SoundOptions& from) : SoundOptions(nullptr, from) {}
+  inline SoundOptions(SoundOptions&& from) noexcept
+      : SoundOptions(nullptr, ::std::move(from)) {}
+  inline SoundOptions& operator=(const SoundOptions& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline SoundOptions& operator=(SoundOptions&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const SoundOptions& default_instance() {
+    return *reinterpret_cast<const SoundOptions*>(
+        &_SoundOptions_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 6;
+  friend void swap(SoundOptions& a, SoundOptions& b) { a.Swap(&b); }
+  inline void Swap(SoundOptions* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(SoundOptions* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  SoundOptions* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<SoundOptions>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const SoundOptions& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const SoundOptions& from) { SoundOptions::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(SoundOptions* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.SoundOptions"; }
+
+  explicit SoundOptions(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  SoundOptions(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SoundOptions& from);
+  SoundOptions(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SoundOptions&& from) noexcept
+      : SoundOptions(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kListenersFieldNumber = 3,
+    kFieldsFieldNumber = 4,
+    kEntitiesFieldNumber = 5,
+    kVolumeFieldNumber = 1,
+    kPitchFieldNumber = 2,
+  };
+  // repeated int32 listeners = 3;
+  int listeners_size() const;
+  private:
+  int _internal_listeners_size() const;
+
+  public:
+  void clear_listeners() ;
+  ::int32_t listeners(int index) const;
+  void set_listeners(int index, ::int32_t value);
+  void add_listeners(::int32_t value);
+  const ::google::protobuf::RepeatedField<::int32_t>& listeners() const;
+  ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL mutable_listeners();
+
+  private:
+  const ::google::protobuf::RepeatedField<::int32_t>& _internal_listeners() const;
+  ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL _internal_mutable_listeners();
+
+  public:
+  // repeated .modlock.wasm.effects.SoundField fields = 4;
+  int fields_size() const;
+  private:
+  int _internal_fields_size() const;
+
+  public:
+  void clear_fields() ;
+  ::modlock::wasm::effects::SoundField* PROTOBUF_NONNULL mutable_fields(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>* PROTOBUF_NONNULL mutable_fields();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>& _internal_fields() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>* PROTOBUF_NONNULL _internal_mutable_fields();
+  public:
+  const ::modlock::wasm::effects::SoundField& fields(int index) const;
+  ::modlock::wasm::effects::SoundField* PROTOBUF_NONNULL add_fields();
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>& fields() const;
+  // repeated .modlock.wasm.effects.SoundEntity entities = 5;
+  int entities_size() const;
+  private:
+  int _internal_entities_size() const;
+
+  public:
+  void clear_entities() ;
+  ::modlock::wasm::effects::SoundEntity* PROTOBUF_NONNULL mutable_entities(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundEntity>* PROTOBUF_NONNULL mutable_entities();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundEntity>& _internal_entities() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundEntity>* PROTOBUF_NONNULL _internal_mutable_entities();
+  public:
+  const ::modlock::wasm::effects::SoundEntity& entities(int index) const;
+  ::modlock::wasm::effects::SoundEntity* PROTOBUF_NONNULL add_entities();
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundEntity>& entities() const;
+  // optional float volume = 1;
+  bool has_volume() const;
+  void clear_volume() ;
+  float volume() const;
+  void set_volume(float value);
+
+  private:
+  float _internal_volume() const;
+  void _internal_set_volume(float value);
+
+  public:
+  // optional float pitch = 2;
+  bool has_pitch() const;
+  void clear_pitch() ;
+  float pitch() const;
+  void set_pitch(float value);
+
+  private:
+  float _internal_pitch() const;
+  void _internal_set_pitch(float value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.SoundOptions)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<3, 5,
+                                   2, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const SoundOptions& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::RepeatedField<::int32_t> listeners_;
+    ::google::protobuf::internal::CachedSize _listeners_cached_byte_size_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::effects::SoundField > fields_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::effects::SoundEntity > entities_;
+    float volume_;
+    float pitch_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundOptions_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API AdjustSoundRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.AdjustSoundRequest) */ {
+ public:
+  inline AdjustSoundRequest() : AdjustSoundRequest(nullptr) {}
+  ~AdjustSoundRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(AdjustSoundRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(AdjustSoundRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR AdjustSoundRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline AdjustSoundRequest(const AdjustSoundRequest& from) : AdjustSoundRequest(nullptr, from) {}
+  inline AdjustSoundRequest(AdjustSoundRequest&& from) noexcept
+      : AdjustSoundRequest(nullptr, ::std::move(from)) {}
+  inline AdjustSoundRequest& operator=(const AdjustSoundRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline AdjustSoundRequest& operator=(AdjustSoundRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const AdjustSoundRequest& default_instance() {
+    return *reinterpret_cast<const AdjustSoundRequest*>(
+        &_AdjustSoundRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 10;
+  friend void swap(AdjustSoundRequest& a, AdjustSoundRequest& b) { a.Swap(&b); }
+  inline void Swap(AdjustSoundRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(AdjustSoundRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  AdjustSoundRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<AdjustSoundRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const AdjustSoundRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const AdjustSoundRequest& from) { AdjustSoundRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(AdjustSoundRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.AdjustSoundRequest"; }
+
+  explicit AdjustSoundRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  AdjustSoundRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const AdjustSoundRequest& from);
+  AdjustSoundRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, AdjustSoundRequest&& from) noexcept
+      : AdjustSoundRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kFieldsFieldNumber = 4,
+    kIdFieldNumber = 1,
+    kVolumeFieldNumber = 2,
+    kPitchFieldNumber = 3,
+  };
+  // repeated .modlock.wasm.effects.SoundField fields = 4;
+  int fields_size() const;
+  private:
+  int _internal_fields_size() const;
+
+  public:
+  void clear_fields() ;
+  ::modlock::wasm::effects::SoundField* PROTOBUF_NONNULL mutable_fields(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>* PROTOBUF_NONNULL mutable_fields();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>& _internal_fields() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>* PROTOBUF_NONNULL _internal_mutable_fields();
+  public:
+  const ::modlock::wasm::effects::SoundField& fields(int index) const;
+  ::modlock::wasm::effects::SoundField* PROTOBUF_NONNULL add_fields();
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>& fields() const;
+  // uint32 id = 1;
+  void clear_id() ;
+  ::uint32_t id() const;
+  void set_id(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_id() const;
+  void _internal_set_id(::uint32_t value);
+
+  public:
+  // optional float volume = 2;
+  bool has_volume() const;
+  void clear_volume() ;
+  float volume() const;
+  void set_volume(float value);
+
+  private:
+  float _internal_volume() const;
+  void _internal_set_volume(float value);
+
+  public:
+  // optional float pitch = 3;
+  bool has_pitch() const;
+  void clear_pitch() ;
+  float pitch() const;
+  void set_pitch(float value);
+
+  private:
+  float _internal_pitch() const;
+  void _internal_set_pitch(float value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.AdjustSoundRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 4,
+                                   1, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const AdjustSoundRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::effects::SoundField > fields_;
+    ::uint32_t id_;
+    float volume_;
+    float pitch_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AdjustSoundRequest_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API SoundRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.effects.SoundRequest) */ {
+ public:
+  inline SoundRequest() : SoundRequest(nullptr) {}
+  ~SoundRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(SoundRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(SoundRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR SoundRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline SoundRequest(const SoundRequest& from) : SoundRequest(nullptr, from) {}
+  inline SoundRequest(SoundRequest&& from) noexcept
+      : SoundRequest(nullptr, ::std::move(from)) {}
+  inline SoundRequest& operator=(const SoundRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline SoundRequest& operator=(SoundRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const SoundRequest& default_instance() {
+    return *reinterpret_cast<const SoundRequest*>(
+        &_SoundRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 7;
+  friend void swap(SoundRequest& a, SoundRequest& b) { a.Swap(&b); }
+  inline void Swap(SoundRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(SoundRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  SoundRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<SoundRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const SoundRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const SoundRequest& from) { SoundRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(SoundRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.effects.SoundRequest"; }
+
+  explicit SoundRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  SoundRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SoundRequest& from);
+  SoundRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SoundRequest&& from) noexcept
+      : SoundRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kSoundFieldNumber = 2,
+    kOptionsFieldNumber = 3,
+    kPlayerFieldNumber = 1,
+  };
+  // string sound = 2;
+  void clear_sound() ;
+  const ::std::string& sound() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_sound(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_sound();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_sound();
+  void set_allocated_sound(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_sound() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_sound(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_sound();
+
+  public:
+  // optional .modlock.wasm.effects.SoundOptions options = 3;
+  bool has_options() const;
+  void clear_options() ;
+  const ::modlock::wasm::effects::SoundOptions& options() const;
+  [[nodiscard]] ::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE release_options();
+  ::modlock::wasm::effects::SoundOptions* PROTOBUF_NONNULL mutable_options();
+  void set_allocated_options(::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_options(::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE unsafe_arena_release_options();
+
+  private:
+  const ::modlock::wasm::effects::SoundOptions& _internal_options() const;
+  ::modlock::wasm::effects::SoundOptions* PROTOBUF_NONNULL _internal_mutable_options();
+
+  public:
+  // int32 player = 1;
+  void clear_player() ;
+  ::int32_t player() const;
+  void set_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_player() const;
+  void _internal_set_player(::int32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.effects.SoundRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 3,
+                                   1, 47,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const SoundRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr sound_;
+    ::modlock::wasm::effects::SoundOptions* PROTOBUF_NULLABLE options_;
+    ::int32_t player_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2feffects_2feffects_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SoundRequest_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API EmitSoundRequest final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.effects.EmitSoundRequest) */ {
  public:
@@ -3429,7 +4180,7 @@ class MODLOCK_API EmitSoundRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const EmitSoundRequest*>(
         &_EmitSoundRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 5;
+  static constexpr int kIndexInFileMessages = 8;
   friend void swap(EmitSoundRequest& a, EmitSoundRequest& b) { a.Swap(&b); }
   inline void Swap(EmitSoundRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3958,18 +4709,509 @@ inline void AnnounceRequest::set_allocated_text(::std::string* PROTOBUF_NULLABLE
 
 // -------------------------------------------------------------------
 
+// SoundValue
+
+// bool flag = 1;
+inline bool SoundValue::has_flag() const {
+  return value_case() == kFlag;
+}
+inline void SoundValue::set_has_flag() {
+  _impl_._oneof_case_[0] = kFlag;
+}
+inline void SoundValue::clear_flag() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value_case() == kFlag) {
+    _impl_.value_.flag_ = false;
+    clear_has_value();
+  }
+}
+inline bool SoundValue::flag() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundValue.flag)
+  return _internal_flag();
+}
+inline void SoundValue::set_flag(bool value) {
+  if (value_case() != kFlag) {
+    clear_value();
+    set_has_flag();
+  }
+  _impl_.value_.flag_ = value;
+  // @@protoc_insertion_point(field_set:modlock.wasm.effects.SoundValue.flag)
+}
+inline bool SoundValue::_internal_flag() const {
+  if (value_case() == kFlag) {
+    return _impl_.value_.flag_;
+  }
+  return false;
+}
+
+// float number = 2;
+inline bool SoundValue::has_number() const {
+  return value_case() == kNumber;
+}
+inline void SoundValue::set_has_number() {
+  _impl_._oneof_case_[0] = kNumber;
+}
+inline void SoundValue::clear_number() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value_case() == kNumber) {
+    _impl_.value_.number_ = 0;
+    clear_has_value();
+  }
+}
+inline float SoundValue::number() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundValue.number)
+  return _internal_number();
+}
+inline void SoundValue::set_number(float value) {
+  if (value_case() != kNumber) {
+    clear_value();
+    set_has_number();
+  }
+  _impl_.value_.number_ = value;
+  // @@protoc_insertion_point(field_set:modlock.wasm.effects.SoundValue.number)
+}
+inline float SoundValue::_internal_number() const {
+  if (value_case() == kNumber) {
+    return _impl_.value_.number_;
+  }
+  return 0;
+}
+
+// string name = 3;
+inline bool SoundValue::has_name() const {
+  return value_case() == kName;
+}
+inline void SoundValue::set_has_name() {
+  _impl_._oneof_case_[0] = kName;
+}
+inline void SoundValue::clear_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value_case() == kName) {
+    _impl_.value_.name_.Destroy();
+    clear_has_value();
+  }
+}
+inline const ::std::string& SoundValue::name() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundValue.name)
+  return _internal_name();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void SoundValue::set_name(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value_case() != kName) {
+    clear_value();
+
+    set_has_name();
+    _impl_.value_.name_.InitDefault();
+  }
+  _impl_.value_.name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.effects.SoundValue.name)
+}
+inline ::std::string* PROTOBUF_NONNULL SoundValue::mutable_name()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  if (value_case() != kName) {
+    clear_value();
+
+    set_has_name();
+    _impl_.value_.name_.InitDefault();
+  }
+  ::std::string* _s = _internal_mutable_name();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.effects.SoundValue.name)
+  return _s;
+}
+inline const ::std::string& SoundValue::_internal_name() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  if (value_case() != kName) {
+    return ::google::protobuf::internal::GetEmptyStringAlreadyInited();
+  }
+  return _impl_.value_.name_.Get();
+}
+inline void SoundValue::_internal_set_name(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.value_.name_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL SoundValue::_internal_mutable_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.value_.name_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE SoundValue::release_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.effects.SoundValue.name)
+  if (value_case() != kName) {
+    return nullptr;
+  }
+  clear_has_value();
+  return _impl_.value_.name_.Release();
+}
+inline void SoundValue::set_allocated_name(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (has_value()) {
+    clear_value();
+  }
+  if (value != nullptr) {
+    set_has_name();
+    _impl_.value_.name_.InitAllocated(value, GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.effects.SoundValue.name)
+}
+
+// .modlock.geometry.Vec3 position = 4;
+inline bool SoundValue::has_position() const {
+  return value_case() == kPosition;
+}
+inline bool SoundValue::_internal_has_position() const {
+  return value_case() == kPosition;
+}
+inline void SoundValue::set_has_position() {
+  _impl_._oneof_case_[0] = kPosition;
+}
+inline ::modlock::geometry::Vec3* PROTOBUF_NULLABLE SoundValue::release_position() {
+  // @@protoc_insertion_point(field_release:modlock.wasm.effects.SoundValue.position)
+  if (value_case() == kPosition) {
+    clear_has_value();
+    auto* temp = _impl_.value_.position_;
+    if (GetArena() != nullptr) {
+      temp = ::google::protobuf::internal::DuplicateIfNonNull(temp);
+    }
+    _impl_.value_.position_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline const ::modlock::geometry::Vec3& SoundValue::_internal_position() const {
+  return value_case() == kPosition ? static_cast<const ::modlock::geometry::Vec3&>(*_impl_.value_.position_)
+                     : reinterpret_cast<const ::modlock::geometry::Vec3&>(::modlock::geometry::_Vec3_default_instance_);
+}
+inline const ::modlock::geometry::Vec3& SoundValue::position() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundValue.position)
+  return _internal_position();
+}
+inline ::modlock::geometry::Vec3* PROTOBUF_NULLABLE SoundValue::unsafe_arena_release_position() {
+  // @@protoc_insertion_point(field_unsafe_arena_release:modlock.wasm.effects.SoundValue.position)
+  if (value_case() == kPosition) {
+    clear_has_value();
+    auto* temp = _impl_.value_.position_;
+    _impl_.value_.position_ = nullptr;
+    return temp;
+  } else {
+    return nullptr;
+  }
+}
+inline void SoundValue::unsafe_arena_set_allocated_position(
+    ::modlock::geometry::Vec3* PROTOBUF_NULLABLE value) {
+  // We rely on the oneof clear method to free the earlier contents
+  // of this oneof. We can directly use the pointer we're given to
+  // set the new value.
+  clear_value();
+  if (value) {
+    set_has_position();
+    _impl_.value_.position_ = value;
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.effects.SoundValue.position)
+}
+inline ::modlock::geometry::Vec3* PROTOBUF_NONNULL SoundValue::_internal_mutable_position() {
+  if (value_case() != kPosition) {
+    clear_value();
+    set_has_position();
+    _impl_.value_.position_ = 
+        ::google::protobuf::Message::DefaultConstruct<::modlock::geometry::Vec3>(GetArena());
+  }
+  return _impl_.value_.position_;
+}
+inline ::modlock::geometry::Vec3* PROTOBUF_NONNULL SoundValue::mutable_position()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::modlock::geometry::Vec3* _msg = _internal_mutable_position();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.effects.SoundValue.position)
+  return _msg;
+}
+
+inline bool SoundValue::has_value() const {
+  return value_case() != VALUE_NOT_SET;
+}
+inline void SoundValue::clear_has_value() {
+  _impl_._oneof_case_[0] = VALUE_NOT_SET;
+}
+inline SoundValue::ValueCase SoundValue::value_case() const {
+  return SoundValue::ValueCase(_impl_._oneof_case_[0]);
+}
+// -------------------------------------------------------------------
+
+// SoundField
+
+// string name = 1;
+inline void SoundField::clear_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& SoundField::name() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundField.name)
+  return _internal_name();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void SoundField::set_name(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.effects.SoundField.name)
+}
+inline ::std::string* PROTOBUF_NONNULL SoundField::mutable_name()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_name();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.effects.SoundField.name)
+  return _s;
+}
+inline const ::std::string& SoundField::_internal_name() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.name_.Get();
+}
+inline void SoundField::_internal_set_name(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL SoundField::_internal_mutable_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.name_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE SoundField::release_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.effects.SoundField.name)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.name_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  return released;
+}
+inline void SoundField::set_allocated_name(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.name_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.name_.IsDefault()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.effects.SoundField.name)
+}
+
+// .modlock.wasm.effects.SoundValue value = 2;
+inline bool SoundField::has_value() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  PROTOBUF_ASSUME(!value || _impl_.value_ != nullptr);
+  return value;
+}
+inline void SoundField::clear_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.value_ != nullptr) _impl_.value_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::modlock::wasm::effects::SoundValue& SoundField::_internal_value() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::wasm::effects::SoundValue* p = _impl_.value_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::effects::SoundValue&>(::modlock::wasm::effects::_SoundValue_default_instance_);
+}
+inline const ::modlock::wasm::effects::SoundValue& SoundField::value() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundField.value)
+  return _internal_value();
+}
+inline void SoundField::unsafe_arena_set_allocated_value(
+    ::modlock::wasm::effects::SoundValue* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.value_);
+  }
+  _impl_.value_ = reinterpret_cast<::modlock::wasm::effects::SoundValue*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.effects.SoundField.value)
+}
+inline ::modlock::wasm::effects::SoundValue* PROTOBUF_NULLABLE SoundField::release_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::modlock::wasm::effects::SoundValue* released = _impl_.value_;
+  _impl_.value_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::wasm::effects::SoundValue* PROTOBUF_NULLABLE SoundField::unsafe_arena_release_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.effects.SoundField.value)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::modlock::wasm::effects::SoundValue* temp = _impl_.value_;
+  _impl_.value_ = nullptr;
+  return temp;
+}
+inline ::modlock::wasm::effects::SoundValue* PROTOBUF_NONNULL SoundField::_internal_mutable_value() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.value_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::effects::SoundValue>(GetArena());
+    _impl_.value_ = reinterpret_cast<::modlock::wasm::effects::SoundValue*>(p);
+  }
+  return _impl_.value_;
+}
+inline ::modlock::wasm::effects::SoundValue* PROTOBUF_NONNULL SoundField::mutable_value()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::modlock::wasm::effects::SoundValue* _msg = _internal_mutable_value();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.effects.SoundField.value)
+  return _msg;
+}
+inline void SoundField::set_allocated_value(::modlock::wasm::effects::SoundValue* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.value_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+
+  _impl_.value_ = reinterpret_cast<::modlock::wasm::effects::SoundValue*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.effects.SoundField.value)
+}
+
+// -------------------------------------------------------------------
+
+// SoundEntity
+
+// string name = 1;
+inline void SoundEntity::clear_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& SoundEntity::name() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundEntity.name)
+  return _internal_name();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void SoundEntity::set_name(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.effects.SoundEntity.name)
+}
+inline ::std::string* PROTOBUF_NONNULL SoundEntity::mutable_name()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_name();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.effects.SoundEntity.name)
+  return _s;
+}
+inline const ::std::string& SoundEntity::_internal_name() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.name_.Get();
+}
+inline void SoundEntity::_internal_set_name(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL SoundEntity::_internal_mutable_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.name_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE SoundEntity::release_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.effects.SoundEntity.name)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.name_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  return released;
+}
+inline void SoundEntity::set_allocated_name(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.name_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.name_.IsDefault()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.effects.SoundEntity.name)
+}
+
+// uint32 entity = 2;
+inline void SoundEntity::clear_entity() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entity_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::uint32_t SoundEntity::entity() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundEntity.entity)
+  return _internal_entity();
+}
+inline void SoundEntity::set_entity(::uint32_t value) {
+  _internal_set_entity(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.effects.SoundEntity.entity)
+}
+inline ::uint32_t SoundEntity::_internal_entity() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entity_;
+}
+inline void SoundEntity::_internal_set_entity(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entity_ = value;
+}
+
+// -------------------------------------------------------------------
+
 // SoundOptions
 
 // optional float volume = 1;
 inline bool SoundOptions::has_volume() const {
-  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000008U);
   return value;
 }
 inline void SoundOptions::clear_volume() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.volume_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000002U);
+                  0x00000008U);
 }
 inline float SoundOptions::volume() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundOptions.volume)
@@ -3977,7 +5219,7 @@ inline float SoundOptions::volume() const {
 }
 inline void SoundOptions::set_volume(float value) {
   _internal_set_volume(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
   // @@protoc_insertion_point(field_set:modlock.wasm.effects.SoundOptions.volume)
 }
 inline float SoundOptions::_internal_volume() const {
@@ -3991,14 +5233,14 @@ inline void SoundOptions::_internal_set_volume(float value) {
 
 // optional float pitch = 2;
 inline bool SoundOptions::has_pitch() const {
-  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000004U);
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000010U);
   return value;
 }
 inline void SoundOptions::clear_pitch() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.pitch_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000004U);
+                  0x00000010U);
 }
 inline float SoundOptions::pitch() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundOptions.pitch)
@@ -4006,7 +5248,7 @@ inline float SoundOptions::pitch() const {
 }
 inline void SoundOptions::set_pitch(float value) {
   _internal_set_pitch(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
   // @@protoc_insertion_point(field_set:modlock.wasm.effects.SoundOptions.pitch)
 }
 inline float SoundOptions::_internal_pitch() const {
@@ -4066,6 +5308,118 @@ inline ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL
 SoundOptions::_internal_mutable_listeners() {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return &_impl_.listeners_;
+}
+
+// repeated .modlock.wasm.effects.SoundField fields = 4;
+inline int SoundOptions::_internal_fields_size() const {
+  return _internal_fields().size();
+}
+inline int SoundOptions::fields_size() const {
+  return _internal_fields_size();
+}
+inline void SoundOptions::clear_fields() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.fields_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::modlock::wasm::effects::SoundField* PROTOBUF_NONNULL SoundOptions::mutable_fields(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.effects.SoundOptions.fields)
+  return _internal_mutable_fields()->Mutable(index);
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>* PROTOBUF_NONNULL SoundOptions::mutable_fields()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.effects.SoundOptions.fields)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_fields();
+}
+inline const ::modlock::wasm::effects::SoundField& SoundOptions::fields(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundOptions.fields)
+  return _internal_fields().Get(index);
+}
+inline ::modlock::wasm::effects::SoundField* PROTOBUF_NONNULL SoundOptions::add_fields()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::modlock::wasm::effects::SoundField* _add =
+      _internal_mutable_fields()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.effects.SoundOptions.fields)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>& SoundOptions::fields() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.effects.SoundOptions.fields)
+  return _internal_fields();
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>&
+SoundOptions::_internal_fields() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.fields_;
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>* PROTOBUF_NONNULL
+SoundOptions::_internal_mutable_fields() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.fields_;
+}
+
+// repeated .modlock.wasm.effects.SoundEntity entities = 5;
+inline int SoundOptions::_internal_entities_size() const {
+  return _internal_entities().size();
+}
+inline int SoundOptions::entities_size() const {
+  return _internal_entities_size();
+}
+inline void SoundOptions::clear_entities() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline ::modlock::wasm::effects::SoundEntity* PROTOBUF_NONNULL SoundOptions::mutable_entities(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.effects.SoundOptions.entities)
+  return _internal_mutable_entities()->Mutable(index);
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundEntity>* PROTOBUF_NONNULL SoundOptions::mutable_entities()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.effects.SoundOptions.entities)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_entities();
+}
+inline const ::modlock::wasm::effects::SoundEntity& SoundOptions::entities(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.SoundOptions.entities)
+  return _internal_entities().Get(index);
+}
+inline ::modlock::wasm::effects::SoundEntity* PROTOBUF_NONNULL SoundOptions::add_entities()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::modlock::wasm::effects::SoundEntity* _add =
+      _internal_mutable_entities()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.effects.SoundOptions.entities)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundEntity>& SoundOptions::entities() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.effects.SoundOptions.entities)
+  return _internal_entities();
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundEntity>&
+SoundOptions::_internal_entities() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entities_;
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundEntity>* PROTOBUF_NONNULL
+SoundOptions::_internal_mutable_entities() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.entities_;
 }
 
 // -------------------------------------------------------------------
@@ -4492,7 +5846,7 @@ inline void AdjustSoundRequest::clear_id() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.id_ = 0u;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000001U);
+                  0x00000002U);
 }
 inline ::uint32_t AdjustSoundRequest::id() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.effects.AdjustSoundRequest.id)
@@ -4500,7 +5854,7 @@ inline ::uint32_t AdjustSoundRequest::id() const {
 }
 inline void AdjustSoundRequest::set_id(::uint32_t value) {
   _internal_set_id(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
   // @@protoc_insertion_point(field_set:modlock.wasm.effects.AdjustSoundRequest.id)
 }
 inline ::uint32_t AdjustSoundRequest::_internal_id() const {
@@ -4514,14 +5868,14 @@ inline void AdjustSoundRequest::_internal_set_id(::uint32_t value) {
 
 // optional float volume = 2;
 inline bool AdjustSoundRequest::has_volume() const {
-  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000004U);
   return value;
 }
 inline void AdjustSoundRequest::clear_volume() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.volume_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000002U);
+                  0x00000004U);
 }
 inline float AdjustSoundRequest::volume() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.effects.AdjustSoundRequest.volume)
@@ -4529,7 +5883,7 @@ inline float AdjustSoundRequest::volume() const {
 }
 inline void AdjustSoundRequest::set_volume(float value) {
   _internal_set_volume(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
   // @@protoc_insertion_point(field_set:modlock.wasm.effects.AdjustSoundRequest.volume)
 }
 inline float AdjustSoundRequest::_internal_volume() const {
@@ -4543,14 +5897,14 @@ inline void AdjustSoundRequest::_internal_set_volume(float value) {
 
 // optional float pitch = 3;
 inline bool AdjustSoundRequest::has_pitch() const {
-  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000004U);
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000008U);
   return value;
 }
 inline void AdjustSoundRequest::clear_pitch() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.pitch_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000004U);
+                  0x00000008U);
 }
 inline float AdjustSoundRequest::pitch() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.effects.AdjustSoundRequest.pitch)
@@ -4558,7 +5912,7 @@ inline float AdjustSoundRequest::pitch() const {
 }
 inline void AdjustSoundRequest::set_pitch(float value) {
   _internal_set_pitch(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
   // @@protoc_insertion_point(field_set:modlock.wasm.effects.AdjustSoundRequest.pitch)
 }
 inline float AdjustSoundRequest::_internal_pitch() const {
@@ -4568,6 +5922,62 @@ inline float AdjustSoundRequest::_internal_pitch() const {
 inline void AdjustSoundRequest::_internal_set_pitch(float value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.pitch_ = value;
+}
+
+// repeated .modlock.wasm.effects.SoundField fields = 4;
+inline int AdjustSoundRequest::_internal_fields_size() const {
+  return _internal_fields().size();
+}
+inline int AdjustSoundRequest::fields_size() const {
+  return _internal_fields_size();
+}
+inline void AdjustSoundRequest::clear_fields() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.fields_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::modlock::wasm::effects::SoundField* PROTOBUF_NONNULL AdjustSoundRequest::mutable_fields(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.effects.AdjustSoundRequest.fields)
+  return _internal_mutable_fields()->Mutable(index);
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>* PROTOBUF_NONNULL AdjustSoundRequest::mutable_fields()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.effects.AdjustSoundRequest.fields)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_fields();
+}
+inline const ::modlock::wasm::effects::SoundField& AdjustSoundRequest::fields(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.effects.AdjustSoundRequest.fields)
+  return _internal_fields().Get(index);
+}
+inline ::modlock::wasm::effects::SoundField* PROTOBUF_NONNULL AdjustSoundRequest::add_fields()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::modlock::wasm::effects::SoundField* _add =
+      _internal_mutable_fields()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.effects.AdjustSoundRequest.fields)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>& AdjustSoundRequest::fields() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.effects.AdjustSoundRequest.fields)
+  return _internal_fields();
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>&
+AdjustSoundRequest::_internal_fields() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.fields_;
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::effects::SoundField>* PROTOBUF_NONNULL
+AdjustSoundRequest::_internal_mutable_fields() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.fields_;
 }
 
 // -------------------------------------------------------------------

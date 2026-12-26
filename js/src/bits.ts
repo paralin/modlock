@@ -16,7 +16,10 @@ export const Buttons = {
   crouch: 1n << 2n,
   /** dash is the dash key, Shift by default (IN_INNATE_1). */
   dash: 1n << 44n,
-  /** use is the interact key. */
+  /**
+   * use is the engine's +use button, which no action in the key settings sends.
+   * The client answers the interact key, E by default, itself.
+   */
   use: 1n << 5n,
   /** altFire is the zoom and alternate fire button, right mouse by default. */
   altFire: 1n << 11n,
@@ -58,19 +61,27 @@ export const Buttons = {
 
 /** Layers names collision layers for Trace, as bits. */
 export const Layers = {
-  /** solid is the world and solid objects. */
+  /** solid is the world and solid objects, without clips, the sky or foliage. */
   solid: 1n << 0n,
   /** hitbox is the hit boxes of heroes and units. */
   hitbox: 1n << 1n,
   /** trigger is invisible volumes that react to touch. */
   trigger: 1n << 2n,
+  /** sky is the map's sky. */
+  sky: 1n << 3n,
   /** playerClip is walls that only stop heroes. */
   playerClip: 1n << 4n,
+  /** npcClip is walls for units that are not players, and invisible walls. */
+  npcClip: 1n << 5n,
   /** player is player-controlled heroes. */
   player: 1n << 18n,
   /** npc is units that are not players. */
   npc: 1n << 19n,
-  /** staticLevel is the map's built geometry, foliage included. */
+  /**
+   * staticLevel is every fixed shape of the map. Besides what solid finds it
+   * has foliage and windows, and also the clips and the sky, which stop a
+   * line in empty air. Exclude sky, playerClip and npcClip to leave those out.
+   */
   staticLevel: 1n << 30n,
   /** hero is heroes' bodies. */
   hero: 1n << 37n,

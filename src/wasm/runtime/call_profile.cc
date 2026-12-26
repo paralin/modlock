@@ -4,7 +4,7 @@
 
 #include "google/protobuf/descriptor.h"
 #include "utf8_validity.h"
-#include "wasm/core/console_lines.h"
+#include "modlock/wasm_console_lines.h"
 #include "wasm/core/files.h"
 
 namespace modlock::wasm {

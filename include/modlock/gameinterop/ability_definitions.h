@@ -43,6 +43,9 @@ class MODLOCK_API AbilityDefinitions {
     bool disabled;
     // native_definition_pointer is borrowed from the mapped engine registry.
     void* native_definition_pointer;
+
+    // IsItem reports whether this is an item rather than a hero ability.
+    bool IsItem() const { return name.starts_with("upgrade_"); }
   };
 
   // Missing, disabled and enabled definitions remain distinct. This lookup

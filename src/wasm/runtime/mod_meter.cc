@@ -60,7 +60,7 @@ void ModMeter::Ran(Clock::time_point began) {
     slowest_report_ = mod_.instance->Report();
     slowest_frame_ = mod_.instance->Describe();
   }
-  pacer_.Ran(spent);
+  pacer_.Ran(spent, mod_.instance ? mod_.instance->ProcessorTime() : spent);
   if (skipped_ == 0 || ended - shed_logged_ < kPeriod) {
     return;
   }

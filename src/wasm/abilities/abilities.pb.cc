@@ -180,6 +180,32 @@ struct ModifierDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 ModifierDefaultTypeInternal _Modifier_default_instance_;
 
+inline constexpr KeepItemQualityRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        player_{0},
+        active_{false} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR KeepItemQualityRequest::KeepItemQualityRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(KeepItemQualityRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct KeepItemQualityRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR KeepItemQualityRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~KeepItemQualityRequestDefaultTypeInternal() {}
+  union {
+    KeepItemQualityRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 KeepItemQualityRequestDefaultTypeInternal _KeepItemQualityRequest_default_instance_;
+
 inline constexpr HoldReloadRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -503,7 +529,9 @@ inline constexpr AbilityOptions::Impl_::Impl_(
         cooldown_end_{0},
         recharge_end_{0},
         max_charges_{0},
-        cooldown_{0} {}
+        cooldown_{0},
+        enhanced_{false},
+        corrupted_{false} {}
 
 template <typename>
 PROTOBUF_CONSTEXPR AbilityOptions::AbilityOptions(::_pbi::ConstantInitialized)
@@ -573,7 +601,9 @@ inline constexpr Ability::Impl_::Impl_(
         state_{0u},
         cooldown_start_{0},
         recharge_start_{0},
-        recharge_end_{0} {}
+        recharge_end_{0},
+        enhanced_{false},
+        corrupted_{false} {}
 
 template <typename>
 PROTOBUF_CONSTEXPR Ability::Ability(::_pbi::ConstantInitialized)
@@ -729,7 +759,7 @@ const ::uint32_t
         0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::Ability, _impl_._has_bits_),
-        15, // hasbit index offset
+        17, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::Ability, _impl_.name_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::Ability, _impl_.slot_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::Ability, _impl_.entity_),
@@ -742,6 +772,8 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::Ability, _impl_.recharge_start_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::Ability, _impl_.recharge_end_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::Ability, _impl_.imbues_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::Ability, _impl_.enhanced_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::Ability, _impl_.corrupted_),
         1,
         2,
         3,
@@ -754,9 +786,11 @@ const ::uint32_t
         10,
         11,
         0,
+        12,
+        13,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::AbilityOptions, _impl_._has_bits_),
-        11, // hasbit index offset
+        13, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::AbilityOptions, _impl_.player_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::AbilityOptions, _impl_.ability_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::AbilityOptions, _impl_.upgrades_),
@@ -765,6 +799,8 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::AbilityOptions, _impl_.recharge_end_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::AbilityOptions, _impl_.max_charges_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::AbilityOptions, _impl_.cooldown_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::AbilityOptions, _impl_.enhanced_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::AbilityOptions, _impl_.corrupted_),
         1,
         0,
         2,
@@ -773,6 +809,8 @@ const ::uint32_t
         5,
         6,
         7,
+        8,
+        9,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::GiveItemRequest, _impl_._has_bits_),
         6, // hasbit index offset
@@ -793,6 +831,13 @@ const ::uint32_t
         0,
         2,
         3,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::KeepItemQualityRequest, _impl_._has_bits_),
+        5, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::KeepItemQualityRequest, _impl_.player_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::KeepItemQualityRequest, _impl_.active_),
+        0,
+        1,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::abilities::TrainAbilityRequest, _impl_._has_bits_),
         5, // hasbit index offset
@@ -945,25 +990,26 @@ static const ::_pbi::MigrationSchema
         {5, sizeof(::modlock::wasm::abilities::RefreshAbilityRequest)},
         {12, sizeof(::modlock::wasm::abilities::AbilitiesResponse)},
         {17, sizeof(::modlock::wasm::abilities::Ability)},
-        {44, sizeof(::modlock::wasm::abilities::AbilityOptions)},
-        {63, sizeof(::modlock::wasm::abilities::GiveItemRequest)},
-        {72, sizeof(::modlock::wasm::abilities::BuyItemRequest)},
-        {83, sizeof(::modlock::wasm::abilities::TrainAbilityRequest)},
-        {90, sizeof(::modlock::wasm::abilities::ReplaceAbilityRequest)},
-        {101, sizeof(::modlock::wasm::abilities::HoldModifierRequest)},
-        {110, sizeof(::modlock::wasm::abilities::GiveModifierRequest)},
-        {119, sizeof(::modlock::wasm::abilities::ModifierStateRequest)},
-        {126, sizeof(::modlock::wasm::abilities::ActiveResponse)},
-        {131, sizeof(::modlock::wasm::abilities::ModifiersResponse)},
-        {136, sizeof(::modlock::wasm::abilities::Modifier)},
-        {159, sizeof(::modlock::wasm::abilities::HoldModifierStateRequest)},
-        {168, sizeof(::modlock::wasm::abilities::HeroBuildRequest)},
-        {173, sizeof(::modlock::wasm::abilities::HeroBuildResponse)},
-        {178, sizeof(::modlock::wasm::abilities::BuildCategory)},
-        {187, sizeof(::modlock::wasm::abilities::BuildItem)},
-        {194, sizeof(::modlock::wasm::abilities::HoldEntityModifierRequest)},
-        {203, sizeof(::modlock::wasm::abilities::GiveEntityModifierRequest)},
-        {212, sizeof(::modlock::wasm::abilities::AbilityCastEvent)},
+        {48, sizeof(::modlock::wasm::abilities::AbilityOptions)},
+        {71, sizeof(::modlock::wasm::abilities::GiveItemRequest)},
+        {80, sizeof(::modlock::wasm::abilities::BuyItemRequest)},
+        {91, sizeof(::modlock::wasm::abilities::KeepItemQualityRequest)},
+        {98, sizeof(::modlock::wasm::abilities::TrainAbilityRequest)},
+        {105, sizeof(::modlock::wasm::abilities::ReplaceAbilityRequest)},
+        {116, sizeof(::modlock::wasm::abilities::HoldModifierRequest)},
+        {125, sizeof(::modlock::wasm::abilities::GiveModifierRequest)},
+        {134, sizeof(::modlock::wasm::abilities::ModifierStateRequest)},
+        {141, sizeof(::modlock::wasm::abilities::ActiveResponse)},
+        {146, sizeof(::modlock::wasm::abilities::ModifiersResponse)},
+        {151, sizeof(::modlock::wasm::abilities::Modifier)},
+        {174, sizeof(::modlock::wasm::abilities::HoldModifierStateRequest)},
+        {183, sizeof(::modlock::wasm::abilities::HeroBuildRequest)},
+        {188, sizeof(::modlock::wasm::abilities::HeroBuildResponse)},
+        {193, sizeof(::modlock::wasm::abilities::BuildCategory)},
+        {202, sizeof(::modlock::wasm::abilities::BuildItem)},
+        {209, sizeof(::modlock::wasm::abilities::HoldEntityModifierRequest)},
+        {218, sizeof(::modlock::wasm::abilities::GiveEntityModifierRequest)},
+        {227, sizeof(::modlock::wasm::abilities::AbilityCastEvent)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::abilities::_HoldReloadRequest_default_instance_._instance,
@@ -973,6 +1019,7 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::abilities::_AbilityOptions_default_instance_._instance,
     &::modlock::wasm::abilities::_GiveItemRequest_default_instance_._instance,
     &::modlock::wasm::abilities::_BuyItemRequest_default_instance_._instance,
+    &::modlock::wasm::abilities::_KeepItemQualityRequest_default_instance_._instance,
     &::modlock::wasm::abilities::_TrainAbilityRequest_default_instance_._instance,
     &::modlock::wasm::abilities::_ReplaceAbilityRequest_default_instance_._instance,
     &::modlock::wasm::abilities::_HoldModifierRequest_default_instance_._instance,
@@ -999,59 +1046,64 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\014\n\004held\030\001 \001(\010\"8\n\025RefreshAbilityRequest\022\016"
     "\n\006player\030\001 \001(\005\022\017\n\007ability\030\002 \001(\t\"G\n\021Abili"
     "tiesResponse\0222\n\tabilities\030\001 \003(\0132\037.modloc"
-    "k.wasm.abilities.Ability\"\337\001\n\007Ability\022\014\n\004"
+    "k.wasm.abilities.Ability\"\204\002\n\007Ability\022\014\n\004"
     "name\030\001 \001(\t\022\014\n\004slot\030\002 \001(\005\022\016\n\006entity\030\003 \001(\r"
     "\022\020\n\010upgrades\030\004 \001(\r\022\017\n\007charges\030\005 \001(\005\022\024\n\014c"
     "ooldown_end\030\006 \001(\002\022\n\n\002id\030\007 \001(\r\022\r\n\005state\030\010"
     " \001(\r\022\026\n\016cooldown_start\030\t \001(\002\022\026\n\016recharge"
     "_start\030\n \001(\002\022\024\n\014recharge_end\030\013 \001(\002\022\016\n\006im"
-    "bues\030\014 \003(\t\"\235\002\n\016AbilityOptions\022\016\n\006player\030"
-    "\001 \001(\005\022\017\n\007ability\030\002 \001(\t\022\025\n\010upgrades\030\003 \001(\r"
-    "H\000\210\001\001\022\024\n\007charges\030\004 \001(\005H\001\210\001\001\022\031\n\014cooldown_"
-    "end\030\005 \001(\002H\002\210\001\001\022\031\n\014recharge_end\030\006 \001(\002H\003\210\001"
-    "\001\022\030\n\013max_charges\030\007 \001(\005H\004\210\001\001\022\025\n\010cooldown\030"
-    "\010 \001(\002H\005\210\001\001B\013\n\t_upgradesB\n\n\010_chargesB\017\n\r_"
-    "cooldown_endB\017\n\r_recharge_endB\016\n\014_max_ch"
-    "argesB\013\n\t_cooldown\"M\n\017GiveItemRequest\022\016\n"
-    "\006player\030\001 \001(\005\022\014\n\004item\030\002 \001(\t\022\022\n\005imbue\030\003 \001"
-    "(\rH\000\210\001\001B\010\n\006_imbue\"l\n\016BuyItemRequest\022\016\n\006p"
-    "layer\030\001 \001(\005\022\014\n\004item\030\002 \001(\t\022\022\n\005imbue\030\003 \001(\r"
-    "H\000\210\001\001\022\023\n\006source\030\004 \001(\rH\001\210\001\001B\010\n\006_imbueB\t\n\007"
-    "_source\"3\n\023TrainAbilityRequest\022\016\n\006player"
-    "\030\001 \001(\005\022\014\n\004slot\030\002 \001(\r\"c\n\025ReplaceAbilityRe"
-    "quest\022\016\n\006player\030\001 \001(\005\022\r\n\005index\030\002 \001(\r\022\017\n\007"
-    "ability\030\003 \001(\t\022\021\n\004keep\030\004 \001(\010H\000\210\001\001B\007\n\005_kee"
-    "p\"W\n\023HoldModifierRequest\022\016\n\006player\030\001 \001(\005"
-    "\022\020\n\010modifier\030\002 \001(\t\022\023\n\006active\030\003 \001(\010H\000\210\001\001B"
-    "\t\n\007_active\"H\n\023GiveModifierRequest\022\016\n\006pla"
-    "yer\030\001 \001(\005\022\020\n\010modifier\030\002 \001(\t\022\017\n\007seconds\030\003"
-    " \001(\002\"5\n\024ModifierStateRequest\022\016\n\006entity\030\001"
-    " \001(\r\022\r\n\005state\030\002 \001(\t\" \n\016ActiveResponse\022\016\n"
-    "\006active\030\001 \001(\010\"H\n\021ModifiersResponse\0223\n\tmo"
-    "difiers\030\001 \003(\0132 .modlock.wasm.abilities.M"
-    "odifier\"\304\001\n\010Modifier\022\014\n\004name\030\001 \001(\t\022\022\n\ncl"
-    "ass_name\030\002 \001(\t\022\016\n\006caster\030\003 \001(\r\022\017\n\007abilit"
-    "y\030\004 \001(\r\022\013\n\003age\030\005 \001(\002\022\026\n\tremaining\030\006 \001(\002H"
-    "\000\210\001\001\022\016\n\006stacks\030\007 \001(\005\022\022\n\nmax_stacks\030\010 \001(\005"
-    "\022\014\n\004team\030\t \001(\r\022\020\n\010disabled\030\n \001(\010B\014\n\n_rem"
-    "aining\"Y\n\030HoldModifierStateRequest\022\016\n\006en"
-    "tity\030\001 \001(\r\022\r\n\005state\030\002 \001(\t\022\023\n\006active\030\003 \001("
-    "\010H\000\210\001\001B\t\n\007_active\" \n\020HeroBuildRequest\022\014\n"
-    "\004hero\030\001 \001(\t\"N\n\021HeroBuildResponse\0229\n\ncate"
-    "gories\030\001 \003(\0132%.modlock.wasm.abilities.Bu"
-    "ildCategory\"d\n\rBuildCategory\022\014\n\004name\030\001 \001"
-    "(\t\022\023\n\013description\030\002 \001(\t\0220\n\005items\030\003 \003(\0132!"
-    ".modlock.wasm.abilities.BuildItem\"-\n\tBui"
-    "ldItem\022\014\n\004item\030\001 \001(\t\022\022\n\nannotation\030\002 \001(\t"
-    "\"]\n\031HoldEntityModifierRequest\022\016\n\006entity\030"
-    "\001 \001(\r\022\020\n\010modifier\030\002 \001(\t\022\023\n\006active\030\003 \001(\010H"
-    "\000\210\001\001B\t\n\007_active\"N\n\031GiveEntityModifierReq"
-    "uest\022\016\n\006entity\030\001 \001(\r\022\020\n\010modifier\030\002 \001(\t\022\017"
-    "\n\007seconds\030\003 \001(\002\"o\n\020AbilityCastEvent\022\016\n\006c"
-    "aster\030\001 \001(\r\022\016\n\006player\030\002 \001(\005\022\017\n\007ability\030\003"
-    " \001(\r\022\014\n\004name\030\004 \001(\t\022\014\n\004slot\030\005 \001(\005\022\016\n\006targ"
-    "et\030\006 \001(\rB9Z7github.com/paralin/modlock/s"
-    "rc/wasm/abilities;abilitiesb\006proto3"
+    "bues\030\014 \003(\t\022\020\n\010enhanced\030\r \001(\010\022\021\n\tcorrupte"
+    "d\030\016 \001(\010\"\347\002\n\016AbilityOptions\022\016\n\006player\030\001 \001"
+    "(\005\022\017\n\007ability\030\002 \001(\t\022\025\n\010upgrades\030\003 \001(\rH\000\210"
+    "\001\001\022\024\n\007charges\030\004 \001(\005H\001\210\001\001\022\031\n\014cooldown_end"
+    "\030\005 \001(\002H\002\210\001\001\022\031\n\014recharge_end\030\006 \001(\002H\003\210\001\001\022\030"
+    "\n\013max_charges\030\007 \001(\005H\004\210\001\001\022\025\n\010cooldown\030\010 \001"
+    "(\002H\005\210\001\001\022\025\n\010enhanced\030\t \001(\010H\006\210\001\001\022\026\n\tcorrup"
+    "ted\030\n \001(\010H\007\210\001\001B\013\n\t_upgradesB\n\n\010_chargesB"
+    "\017\n\r_cooldown_endB\017\n\r_recharge_endB\016\n\014_ma"
+    "x_chargesB\013\n\t_cooldownB\013\n\t_enhancedB\014\n\n_"
+    "corrupted\"M\n\017GiveItemRequest\022\016\n\006player\030\001"
+    " \001(\005\022\014\n\004item\030\002 \001(\t\022\022\n\005imbue\030\003 \001(\rH\000\210\001\001B\010"
+    "\n\006_imbue\"l\n\016BuyItemRequest\022\016\n\006player\030\001 \001"
+    "(\005\022\014\n\004item\030\002 \001(\t\022\022\n\005imbue\030\003 \001(\rH\000\210\001\001\022\023\n\006"
+    "source\030\004 \001(\rH\001\210\001\001B\010\n\006_imbueB\t\n\007_source\"H"
+    "\n\026KeepItemQualityRequest\022\016\n\006player\030\001 \001(\005"
+    "\022\023\n\006active\030\002 \001(\010H\000\210\001\001B\t\n\007_active\"3\n\023Trai"
+    "nAbilityRequest\022\016\n\006player\030\001 \001(\005\022\014\n\004slot\030"
+    "\002 \001(\r\"c\n\025ReplaceAbilityRequest\022\016\n\006player"
+    "\030\001 \001(\005\022\r\n\005index\030\002 \001(\r\022\017\n\007ability\030\003 \001(\t\022\021"
+    "\n\004keep\030\004 \001(\010H\000\210\001\001B\007\n\005_keep\"W\n\023HoldModifi"
+    "erRequest\022\016\n\006player\030\001 \001(\005\022\020\n\010modifier\030\002 "
+    "\001(\t\022\023\n\006active\030\003 \001(\010H\000\210\001\001B\t\n\007_active\"H\n\023G"
+    "iveModifierRequest\022\016\n\006player\030\001 \001(\005\022\020\n\010mo"
+    "difier\030\002 \001(\t\022\017\n\007seconds\030\003 \001(\002\"5\n\024Modifie"
+    "rStateRequest\022\016\n\006entity\030\001 \001(\r\022\r\n\005state\030\002"
+    " \001(\t\" \n\016ActiveResponse\022\016\n\006active\030\001 \001(\010\"H"
+    "\n\021ModifiersResponse\0223\n\tmodifiers\030\001 \003(\0132 "
+    ".modlock.wasm.abilities.Modifier\"\304\001\n\010Mod"
+    "ifier\022\014\n\004name\030\001 \001(\t\022\022\n\nclass_name\030\002 \001(\t\022"
+    "\016\n\006caster\030\003 \001(\r\022\017\n\007ability\030\004 \001(\r\022\013\n\003age\030"
+    "\005 \001(\002\022\026\n\tremaining\030\006 \001(\002H\000\210\001\001\022\016\n\006stacks\030"
+    "\007 \001(\005\022\022\n\nmax_stacks\030\010 \001(\005\022\014\n\004team\030\t \001(\r\022"
+    "\020\n\010disabled\030\n \001(\010B\014\n\n_remaining\"Y\n\030HoldM"
+    "odifierStateRequest\022\016\n\006entity\030\001 \001(\r\022\r\n\005s"
+    "tate\030\002 \001(\t\022\023\n\006active\030\003 \001(\010H\000\210\001\001B\t\n\007_acti"
+    "ve\" \n\020HeroBuildRequest\022\014\n\004hero\030\001 \001(\t\"N\n\021"
+    "HeroBuildResponse\0229\n\ncategories\030\001 \003(\0132%."
+    "modlock.wasm.abilities.BuildCategory\"d\n\r"
+    "BuildCategory\022\014\n\004name\030\001 \001(\t\022\023\n\013descripti"
+    "on\030\002 \001(\t\0220\n\005items\030\003 \003(\0132!.modlock.wasm.a"
+    "bilities.BuildItem\"-\n\tBuildItem\022\014\n\004item\030"
+    "\001 \001(\t\022\022\n\nannotation\030\002 \001(\t\"]\n\031HoldEntityM"
+    "odifierRequest\022\016\n\006entity\030\001 \001(\r\022\020\n\010modifi"
+    "er\030\002 \001(\t\022\023\n\006active\030\003 \001(\010H\000\210\001\001B\t\n\007_active"
+    "\"N\n\031GiveEntityModifierRequest\022\016\n\006entity\030"
+    "\001 \001(\r\022\020\n\010modifier\030\002 \001(\t\022\017\n\007seconds\030\003 \001(\002"
+    "\"o\n\020AbilityCastEvent\022\016\n\006caster\030\001 \001(\r\022\016\n\006"
+    "player\030\002 \001(\005\022\017\n\007ability\030\003 \001(\r\022\014\n\004name\030\004 "
+    "\001(\t\022\014\n\004slot\030\005 \001(\005\022\016\n\006target\030\006 \001(\rB9Z7git"
+    "hub.com/paralin/modlock/src/wasm/abiliti"
+    "es;abilitiesb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fabilities_2fabilities_2eproto_deps[1] = {
@@ -1061,13 +1113,13 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fabilities_2fabilities_2eproto = {
     false,
     false,
-    2395,
+    2580,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fabilities_2fabilities_2eproto,
     "github.com/paralin/modlock/src/wasm/abilities/abilities.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fabilities_2fabilities_2eproto_once,
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fabilities_2fabilities_2eproto_deps,
     1,
-    23,
+    24,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fabilities_2fabilities_2eproto::offsets,
@@ -1962,9 +2014,9 @@ Ability::Ability(
                offsetof(Impl_, slot_),
            reinterpret_cast<const char*>(&from._impl_) +
                offsetof(Impl_, slot_),
-           offsetof(Impl_, recharge_end_) -
+           offsetof(Impl_, corrupted_) -
                offsetof(Impl_, slot_) +
-               sizeof(Impl_::recharge_end_));
+               sizeof(Impl_::corrupted_));
 
   // @@protoc_insertion_point(copy_constructor:modlock.wasm.abilities.Ability)
 }
@@ -1980,9 +2032,9 @@ inline void Ability::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char*>(&_impl_) +
                offsetof(Impl_, slot_),
            0,
-           offsetof(Impl_, recharge_end_) -
+           offsetof(Impl_, corrupted_) -
                offsetof(Impl_, slot_) +
-               sizeof(Impl_::recharge_end_));
+               sizeof(Impl_::corrupted_));
 }
 Ability::~Ability() {
   // @@protoc_insertion_point(destructor:modlock.wasm.abilities.Ability)
@@ -2054,16 +2106,16 @@ Ability::GetClassData() const {
   return Ability_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<4, 12, 0, 57, 2>
+const ::_pbi::TcParseTable<4, 14, 0, 57, 2>
 Ability::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(Ability, _impl_._has_bits_),
     0, // no _extensions_
-    12, 120,  // max_field_number, fast_idx_mask
+    14, 120,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294963200,  // skipmap
+    4294950912,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    12,  // num_field_entries
+    14,  // num_field_entries
     0,  // num_aux_entries
     offsetof(decltype(_table_), field_names),  // no aux_entries
     Ability_class_data_.base(),
@@ -2122,8 +2174,14 @@ Ability::_table_ = {
     {::_pbi::TcParser::FastUR1,
      {98, 0, 0,
       PROTOBUF_FIELD_OFFSET(Ability, _impl_.imbues_)}},
-    {::_pbi::TcParser::MiniParse, {}},
-    {::_pbi::TcParser::MiniParse, {}},
+    // bool enhanced = 13;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(Ability, _impl_.enhanced_), 12>(),
+     {104, 12, 0,
+      PROTOBUF_FIELD_OFFSET(Ability, _impl_.enhanced_)}},
+    // bool corrupted = 14;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(Ability, _impl_.corrupted_), 13>(),
+     {112, 13, 0,
+      PROTOBUF_FIELD_OFFSET(Ability, _impl_.corrupted_)}},
     {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
@@ -2152,6 +2210,10 @@ Ability::_table_ = {
     {PROTOBUF_FIELD_OFFSET(Ability, _impl_.recharge_end_), _Internal::kHasBitsOffset + 11, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
     // repeated string imbues = 12;
     {PROTOBUF_FIELD_OFFSET(Ability, _impl_.imbues_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcRepeated | ::_fl::kUtf8String | ::_fl::kRepSString)},
+    // bool enhanced = 13;
+    {PROTOBUF_FIELD_OFFSET(Ability, _impl_.enhanced_), _Internal::kHasBitsOffset + 12, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+    // bool corrupted = 14;
+    {PROTOBUF_FIELD_OFFSET(Ability, _impl_.corrupted_), _Internal::kHasBitsOffset + 13, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
   }},
   // no aux_entries
   {{
@@ -2182,10 +2244,10 @@ PROTOBUF_NOINLINE void Ability::Clear() {
         reinterpret_cast<char*>(&_impl_.id_) -
         reinterpret_cast<char*>(&_impl_.slot_)) + sizeof(_impl_.id_));
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00000f00U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00003f00U)) {
     ::memset(&_impl_.state_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.recharge_end_) -
-        reinterpret_cast<char*>(&_impl_.state_)) + sizeof(_impl_.recharge_end_));
+        reinterpret_cast<char*>(&_impl_.corrupted_) -
+        reinterpret_cast<char*>(&_impl_.state_)) + sizeof(_impl_.corrupted_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -2320,6 +2382,24 @@ PROTOBUF_NOINLINE void Ability::Clear() {
     }
   }
 
+  // bool enhanced = 13;
+  if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+    if (this_._internal_enhanced() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteBoolToArray(
+          13, this_._internal_enhanced(), target);
+    }
+  }
+
+  // bool corrupted = 14;
+  if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+    if (this_._internal_corrupted() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteBoolToArray(
+          14, this_._internal_corrupted(), target);
+    }
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -2404,7 +2484,7 @@ PROTOBUF_NOINLINE void Ability::Clear() {
       }
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00000f00U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00003f00U)) {
     // uint32 state = 8;
     if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (this_._internal_state() != 0) {
@@ -2428,6 +2508,18 @@ PROTOBUF_NOINLINE void Ability::Clear() {
     if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (::absl::bit_cast<::uint32_t>(this_._internal_recharge_end()) != 0) {
         total_size += 5;
+      }
+    }
+    // bool enhanced = 13;
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+      if (this_._internal_enhanced() != 0) {
+        total_size += 2;
+      }
+    }
+    // bool corrupted = 14;
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+      if (this_._internal_corrupted() != 0) {
+        total_size += 2;
       }
     }
   }
@@ -2496,7 +2588,7 @@ void Ability::MergeImpl(::google::protobuf::MessageLite& to_msg,
       }
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00000f00U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00003f00U)) {
     if (CheckHasBit(cached_has_bits, 0x00000100U)) {
       if (from._internal_state() != 0) {
         _this->_impl_.state_ = from._impl_.state_;
@@ -2515,6 +2607,16 @@ void Ability::MergeImpl(::google::protobuf::MessageLite& to_msg,
     if (CheckHasBit(cached_has_bits, 0x00000800U)) {
       if (::absl::bit_cast<::uint32_t>(from._internal_recharge_end()) != 0) {
         _this->_impl_.recharge_end_ = from._impl_.recharge_end_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00001000U)) {
+      if (from._internal_enhanced() != 0) {
+        _this->_impl_.enhanced_ = from._impl_.enhanced_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00002000U)) {
+      if (from._internal_corrupted() != 0) {
+        _this->_impl_.corrupted_ = from._impl_.corrupted_;
       }
     }
   }
@@ -2540,8 +2642,8 @@ void Ability::InternalSwap(Ability* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
   _impl_.imbues_.InternalSwap(&other->_impl_.imbues_);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.name_, &other->_impl_.name_, arena);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(Ability, _impl_.recharge_end_)
-      + sizeof(Ability::_impl_.recharge_end_)
+      PROTOBUF_FIELD_OFFSET(Ability, _impl_.corrupted_)
+      + sizeof(Ability::_impl_.corrupted_)
       - PROTOBUF_FIELD_OFFSET(Ability, _impl_.slot_)>(
           reinterpret_cast<char*>(&_impl_.slot_),
           reinterpret_cast<char*>(&other->_impl_.slot_));
@@ -2594,9 +2696,9 @@ AbilityOptions::AbilityOptions(
                offsetof(Impl_, player_),
            reinterpret_cast<const char*>(&from._impl_) +
                offsetof(Impl_, player_),
-           offsetof(Impl_, cooldown_) -
+           offsetof(Impl_, corrupted_) -
                offsetof(Impl_, player_) +
-               sizeof(Impl_::cooldown_));
+               sizeof(Impl_::corrupted_));
 
   // @@protoc_insertion_point(copy_constructor:modlock.wasm.abilities.AbilityOptions)
 }
@@ -2611,9 +2713,9 @@ inline void AbilityOptions::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char*>(&_impl_) +
                offsetof(Impl_, player_),
            0,
-           offsetof(Impl_, cooldown_) -
+           offsetof(Impl_, corrupted_) -
                offsetof(Impl_, player_) +
-               sizeof(Impl_::cooldown_));
+               sizeof(Impl_::corrupted_));
 }
 AbilityOptions::~AbilityOptions() {
   // @@protoc_insertion_point(destructor:modlock.wasm.abilities.AbilityOptions)
@@ -2673,16 +2775,16 @@ AbilityOptions::GetClassData() const {
   return AbilityOptions_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<3, 8, 0, 61, 2>
+const ::_pbi::TcParseTable<4, 10, 0, 61, 2>
 AbilityOptions::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_._has_bits_),
     0, // no _extensions_
-    8, 56,  // max_field_number, fast_idx_mask
+    10, 120,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967040,  // skipmap
+    4294966272,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    8,  // num_field_entries
+    10,  // num_field_entries
     0,  // num_aux_entries
     offsetof(decltype(_table_), field_names),  // no aux_entries
     AbilityOptions_class_data_.base(),
@@ -2692,10 +2794,7 @@ AbilityOptions::_table_ = {
     ::_pbi::TcParser::GetTable<::modlock::wasm::abilities::AbilityOptions>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    // optional float cooldown = 8;
-    {::_pbi::TcParser::FastF32S1,
-     {69, 7, 0,
-      PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.cooldown_)}},
+    {::_pbi::TcParser::MiniParse, {}},
     // int32 player = 1;
     {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AbilityOptions, _impl_.player_), 1>(),
      {8, 1, 0,
@@ -2724,6 +2823,23 @@ AbilityOptions::_table_ = {
     {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AbilityOptions, _impl_.max_charges_), 6>(),
      {56, 6, 0,
       PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.max_charges_)}},
+    // optional float cooldown = 8;
+    {::_pbi::TcParser::FastF32S1,
+     {69, 7, 0,
+      PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.cooldown_)}},
+    // optional bool enhanced = 9;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(AbilityOptions, _impl_.enhanced_), 8>(),
+     {72, 8, 0,
+      PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.enhanced_)}},
+    // optional bool corrupted = 10;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(AbilityOptions, _impl_.corrupted_), 9>(),
+     {80, 9, 0,
+      PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.corrupted_)}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
+    {::_pbi::TcParser::MiniParse, {}},
   }}, {{
     65535, 65535
   }}, {{
@@ -2743,6 +2859,10 @@ AbilityOptions::_table_ = {
     {PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.max_charges_), _Internal::kHasBitsOffset + 6, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
     // optional float cooldown = 8;
     {PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.cooldown_), _Internal::kHasBitsOffset + 7, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
+    // optional bool enhanced = 9;
+    {PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.enhanced_), _Internal::kHasBitsOffset + 8, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+    // optional bool corrupted = 10;
+    {PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.corrupted_), _Internal::kHasBitsOffset + 9, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
   }},
   // no aux_entries
   {{
@@ -2766,6 +2886,11 @@ PROTOBUF_NOINLINE void AbilityOptions::Clear() {
     ::memset(&_impl_.player_, 0, static_cast<::size_t>(
         reinterpret_cast<char*>(&_impl_.cooldown_) -
         reinterpret_cast<char*>(&_impl_.player_)) + sizeof(_impl_.cooldown_));
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00000300U)) {
+    ::memset(&_impl_.enhanced_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.corrupted_) -
+        reinterpret_cast<char*>(&_impl_.enhanced_)) + sizeof(_impl_.corrupted_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -2851,6 +2976,20 @@ PROTOBUF_NOINLINE void AbilityOptions::Clear() {
         8, this_._internal_cooldown(), target);
   }
 
+  // optional bool enhanced = 9;
+  if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteBoolToArray(
+        9, this_._internal_enhanced(), target);
+  }
+
+  // optional bool corrupted = 10;
+  if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteBoolToArray(
+        10, this_._internal_corrupted(), target);
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -2877,6 +3016,7 @@ PROTOBUF_NOINLINE void AbilityOptions::Clear() {
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
   total_size += ::absl::popcount(0x000000b0U & cached_has_bits) * 5;
+  total_size += ::absl::popcount(0x00000300U & cached_has_bits) * 2;
   if (BatchCheckHasBit(cached_has_bits, 0x0000004fU)) {
     // string ability = 2;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
@@ -2960,6 +3100,14 @@ void AbilityOptions::MergeImpl(::google::protobuf::MessageLite& to_msg,
       _this->_impl_.cooldown_ = from._impl_.cooldown_;
     }
   }
+  if (BatchCheckHasBit(cached_has_bits, 0x00000300U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000100U)) {
+      _this->_impl_.enhanced_ = from._impl_.enhanced_;
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000200U)) {
+      _this->_impl_.corrupted_ = from._impl_.corrupted_;
+    }
+  }
   _this->_impl_._has_bits_[0] |= cached_has_bits;
   _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
       from._internal_metadata_);
@@ -2981,8 +3129,8 @@ void AbilityOptions::InternalSwap(AbilityOptions* PROTOBUF_RESTRICT PROTOBUF_NON
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
   ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.ability_, &other->_impl_.ability_, arena);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.cooldown_)
-      + sizeof(AbilityOptions::_impl_.cooldown_)
+      PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.corrupted_)
+      + sizeof(AbilityOptions::_impl_.corrupted_)
       - PROTOBUF_FIELD_OFFSET(AbilityOptions, _impl_.player_)>(
           reinterpret_cast<char*>(&_impl_.player_),
           reinterpret_cast<char*>(&other->_impl_.player_));
@@ -3711,6 +3859,289 @@ void BuyItemRequest::InternalSwap(BuyItemRequest* PROTOBUF_RESTRICT PROTOBUF_NON
 }
 
 ::google::protobuf::Metadata BuyItemRequest::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class KeepItemQualityRequest::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<KeepItemQualityRequest>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(KeepItemQualityRequest, _impl_._has_bits_);
+};
+
+KeepItemQualityRequest::KeepItemQualityRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, KeepItemQualityRequest_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.abilities.KeepItemQualityRequest)
+}
+KeepItemQualityRequest::KeepItemQualityRequest(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const KeepItemQualityRequest& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, KeepItemQualityRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(from._impl_) {
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+PROTOBUF_NDEBUG_INLINE KeepItemQualityRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void KeepItemQualityRequest::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, player_),
+           0,
+           offsetof(Impl_, active_) -
+               offsetof(Impl_, player_) +
+               sizeof(Impl_::active_));
+}
+KeepItemQualityRequest::~KeepItemQualityRequest() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.abilities.KeepItemQualityRequest)
+  SharedDtor(*this);
+}
+inline void KeepItemQualityRequest::SharedDtor(MessageLite& self) {
+  KeepItemQualityRequest& this_ = static_cast<KeepItemQualityRequest&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL KeepItemQualityRequest::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) KeepItemQualityRequest(arena);
+}
+constexpr auto KeepItemQualityRequest::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(KeepItemQualityRequest),
+                                            alignof(KeepItemQualityRequest));
+}
+constexpr auto KeepItemQualityRequest::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_KeepItemQualityRequest_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &KeepItemQualityRequest::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<KeepItemQualityRequest>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &KeepItemQualityRequest::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<KeepItemQualityRequest>(), &KeepItemQualityRequest::ByteSizeLong,
+              &KeepItemQualityRequest::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(KeepItemQualityRequest, _impl_._cached_size_),
+          false,
+      },
+      &KeepItemQualityRequest::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fabilities_2fabilities_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull KeepItemQualityRequest_class_data_ =
+        KeepItemQualityRequest::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+KeepItemQualityRequest::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&KeepItemQualityRequest_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(KeepItemQualityRequest_class_data_.tc_table);
+  return KeepItemQualityRequest_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<1, 2, 0, 0, 2>
+KeepItemQualityRequest::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(KeepItemQualityRequest, _impl_._has_bits_),
+    0, // no _extensions_
+    2, 8,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967292,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    2,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    KeepItemQualityRequest_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::abilities::KeepItemQualityRequest>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // optional bool active = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(KeepItemQualityRequest, _impl_.active_), 1>(),
+     {16, 1, 0,
+      PROTOBUF_FIELD_OFFSET(KeepItemQualityRequest, _impl_.active_)}},
+    // int32 player = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(KeepItemQualityRequest, _impl_.player_), 0>(),
+     {8, 0, 0,
+      PROTOBUF_FIELD_OFFSET(KeepItemQualityRequest, _impl_.player_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // int32 player = 1;
+    {PROTOBUF_FIELD_OFFSET(KeepItemQualityRequest, _impl_.player_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // optional bool active = 2;
+    {PROTOBUF_FIELD_OFFSET(KeepItemQualityRequest, _impl_.active_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void KeepItemQualityRequest::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.abilities.KeepItemQualityRequest)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    ::memset(&_impl_.player_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.active_) -
+        reinterpret_cast<char*>(&_impl_.player_)) + sizeof(_impl_.active_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL KeepItemQualityRequest::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const KeepItemQualityRequest& this_ = static_cast<const KeepItemQualityRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL KeepItemQualityRequest::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const KeepItemQualityRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.abilities.KeepItemQualityRequest)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // int32 player = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (this_._internal_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<1>(
+              stream, this_._internal_player(), target);
+    }
+  }
+
+  // optional bool active = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteBoolToArray(
+        2, this_._internal_active(), target);
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.abilities.KeepItemQualityRequest)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t KeepItemQualityRequest::ByteSizeLong(const MessageLite& base) {
+  const KeepItemQualityRequest& this_ = static_cast<const KeepItemQualityRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t KeepItemQualityRequest::ByteSizeLong() const {
+  const KeepItemQualityRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.abilities.KeepItemQualityRequest)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  total_size += static_cast<bool>(0x00000002U & cached_has_bits) * 2;
+   {
+    // int32 player = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (this_._internal_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_player());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void KeepItemQualityRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<KeepItemQualityRequest*>(&to_msg);
+  auto& from = static_cast<const KeepItemQualityRequest&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.abilities.KeepItemQualityRequest)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_player() != 0) {
+        _this->_impl_.player_ = from._impl_.player_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      _this->_impl_.active_ = from._impl_.active_;
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void KeepItemQualityRequest::CopyFrom(const KeepItemQualityRequest& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.abilities.KeepItemQualityRequest)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void KeepItemQualityRequest::InternalSwap(KeepItemQualityRequest* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(KeepItemQualityRequest, _impl_.active_)
+      + sizeof(KeepItemQualityRequest::_impl_.active_)
+      - PROTOBUF_FIELD_OFFSET(KeepItemQualityRequest, _impl_.player_)>(
+          reinterpret_cast<char*>(&_impl_.player_),
+          reinterpret_cast<char*>(&other->_impl_.player_));
+}
+
+::google::protobuf::Metadata KeepItemQualityRequest::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================

@@ -16,7 +16,7 @@ with `|` (`+` in Luau).
 import { Buttons, onInput, onStart, watchInput } from 'modlock'
 
 onStart(() => {
-  watchInput(Buttons.reload | Buttons.use)
+  watchInput(Buttons.reload | Buttons.item4)
 })
 
 onInput((player, pressed) => {
@@ -28,7 +28,7 @@ onInput((player, pressed) => {
 
 ```luau
 modlock.onStart(function()
-	modlock.watchInput(modlock.Buttons.reload + modlock.Buttons.use)
+	modlock.watchInput(modlock.Buttons.reload + modlock.Buttons.item4)
 end)
 
 modlock.onInput(function(player, pressed)
@@ -41,7 +41,7 @@ end)
 ```python
 @modlock.on_start
 def watch(args: list[str]) -> None:
-    modlock.watch_input(modlock.Buttons.RELOAD | modlock.Buttons.USE)
+    modlock.watch_input(modlock.Buttons.RELOAD | modlock.Buttons.ITEM4)
 
 
 @modlock.on_input
@@ -52,7 +52,7 @@ def pressed(player: modlock.Player, pressed: modlock.Buttons, released: modlock.
 
 ```go
 mod.OnStart(func([]string) {
-	_ = mod.WatchInput(mod.ButtonReload | mod.ButtonUse)
+	_ = mod.WatchInput(mod.ButtonReload | mod.ButtonItem4)
 })
 
 mod.OnInput(func(p mod.Player, pressed, released uint64) {
@@ -63,6 +63,13 @@ mod.OnInput(func(p mod.Player, pressed, released uint64) {
 ```
 
 </Samples>
+
+A button follows the action a player bound, whichever key they chose. The
+interact key, E by default, sends the server no button, because the client
+answers it. `use` is the engine's own `+use` button, which no action in the key
+settings sends. For an action of your own, watch a button that players do have a
+key for, such as `reload`, `parry` or `item1` to `item4`, and block it if the
+game should not also act on it.
 
 To track how long a player holds a button, record the time when its bit
 appears in the press mask and check the time again when it appears in the

@@ -6,6 +6,8 @@ import "slices"
 
 // subscriptions holds the handlers of each event in registration order.
 type subscriptions struct {
+	// asked is Start's answer, or nil before the mod starts.
+	asked *StartResult
 	// start holds the OnStart handlers.
 	start []func(args []string)
 	// frame holds the OnFrame handlers.
@@ -74,6 +76,14 @@ type subscriptions struct {
 	playerLanguageChanged []func(player Player, language string)
 }
 
+// warnLate logs that a handler registered with name never runs when the mod
+// already started without asking for its event.
+func (s *subscriptions) warnLate(name string, wanted func(*StartResult) bool) {
+	if s.asked != nil && !wanted(s.asked) {
+		Log(name, " was called after the mod started and has no effect: call it from init or in OnStart")
+	}
+}
+
 // OnStart reports that the server has started the mod, once, before any other
 // event, with the words after -- on the modlock dev or play command line. The
 // mod starts before any world loads, so find the map's entities once a world
@@ -105,6 +115,7 @@ func OnChat(handler func(line *ChatEvent)) {
 
 // OnChat registers handler as the package function of its name describes.
 func (r *Registry) OnChat(handler func(line *ChatEvent)) {
+	r.warnLate("OnChat", (*StartResult).GetChat)
 	r.chat = append(r.chat, handler)
 }
 
@@ -121,6 +132,7 @@ func OnPing(handler func(ping *PingEvent) *PingResult) {
 
 // OnPing registers handler as the package function of its name describes.
 func (r *Registry) OnPing(handler func(ping *PingEvent) *PingResult) {
+	r.warnLate("OnPing", (*StartResult).GetPings)
 	r.ping = append(r.ping, handler)
 }
 
@@ -221,6 +233,7 @@ func OnDamage(handler func(hit *DamageEvent) *DamageResult) {
 
 // OnDamage registers handler as the package function of its name describes.
 func (r *Registry) OnDamage(handler func(hit *DamageEvent) *DamageResult) {
+	r.warnLate("OnDamage", (*StartResult).GetDamage)
 	r.damage = append(r.damage, handler)
 }
 
@@ -231,6 +244,7 @@ func OnDamaged(handler func(hit *DamagedEvent)) {
 
 // OnDamaged registers handler as the package function of its name describes.
 func (r *Registry) OnDamaged(handler func(hit *DamagedEvent)) {
+	r.warnLate("OnDamaged", (*StartResult).GetDamaged)
 	r.damaged = append(r.damaged, handler)
 }
 
@@ -243,6 +257,7 @@ func OnKill(handler func(kill *KillEvent)) {
 
 // OnKill registers handler as the package function of its name describes.
 func (r *Registry) OnKill(handler func(kill *KillEvent)) {
+	r.warnLate("OnKill", (*StartResult).GetKills)
 	r.kill = append(r.kill, handler)
 }
 
@@ -255,6 +270,7 @@ func OnAbilityCast(handler func(cast *AbilityCastEvent)) {
 
 // OnAbilityCast registers handler as the package function of its name describes.
 func (r *Registry) OnAbilityCast(handler func(cast *AbilityCastEvent)) {
+	r.warnLate("OnAbilityCast", (*StartResult).GetCasts)
 	r.abilityCast = append(r.abilityCast, handler)
 }
 
@@ -268,6 +284,7 @@ func OnModifierEvent(name string, handler func(event *ModifierFiredEvent)) {
 
 // OnModifierEvent registers handler as the package function of its name describes.
 func (r *Registry) OnModifierEvent(name string, handler func(event *ModifierFiredEvent)) {
+	r.warnLate("OnModifierEvent", func(a *StartResult) bool { return slices.Contains(a.GetModifierEvents(), name) })
 	if r.modifierEvent == nil {
 		r.modifierEvent = map[string]callbacks[*ModifierFiredEvent]{}
 	}
@@ -286,6 +303,7 @@ func OnHeal(handler func(heal *HealEvent)) {
 
 // OnHeal registers handler as the package function of its name describes.
 func (r *Registry) OnHeal(handler func(heal *HealEvent)) {
+	r.warnLate("OnHeal", (*StartResult).GetHeals)
 	r.heal = append(r.heal, handler)
 }
 
@@ -296,6 +314,7 @@ func OnLevelChange(handler func(change *LevelEvent)) {
 
 // OnLevelChange registers handler as the package function of its name describes.
 func (r *Registry) OnLevelChange(handler func(change *LevelEvent)) {
+	r.warnLate("OnLevelChange", (*StartResult).GetLevels)
 	r.levelChange = append(r.levelChange, handler)
 }
 
@@ -307,6 +326,7 @@ func OnMelee(handler func(swing *MeleeEvent)) {
 
 // OnMelee registers handler as the package function of its name describes.
 func (r *Registry) OnMelee(handler func(swing *MeleeEvent)) {
+	r.warnLate("OnMelee", (*StartResult).GetMelees)
 	r.melee = append(r.melee, handler)
 }
 
@@ -318,6 +338,7 @@ func OnParry(handler func(parry *ParryEvent)) {
 
 // OnParry registers handler as the package function of its name describes.
 func (r *Registry) OnParry(handler func(parry *ParryEvent)) {
+	r.warnLate("OnParry", (*StartResult).GetParries)
 	r.parry = append(r.parry, handler)
 }
 
@@ -412,6 +433,7 @@ func OnPlayerJoin(handler func(joined *PlayerJoinedEvent)) {
 
 // OnPlayerJoin registers handler as the package function of its name describes.
 func (r *Registry) OnPlayerJoin(handler func(joined *PlayerJoinedEvent)) {
+	r.warnLate("OnPlayerJoin", (*StartResult).GetJoins)
 	r.playerJoin = append(r.playerJoin, handler)
 }
 
@@ -426,6 +448,7 @@ func OnPlayerAway(handler func(away *PlayerAwayEvent)) {
 
 // OnPlayerAway registers handler as the package function of its name describes.
 func (r *Registry) OnPlayerAway(handler func(away *PlayerAwayEvent)) {
+	r.warnLate("OnPlayerAway", (*StartResult).GetJoins)
 	r.playerAway = append(r.playerAway, handler)
 }
 
@@ -438,6 +461,7 @@ func OnPlayerReturn(handler func(returned *PlayerReturnedEvent)) {
 
 // OnPlayerReturn registers handler as the package function of its name describes.
 func (r *Registry) OnPlayerReturn(handler func(returned *PlayerReturnedEvent)) {
+	r.warnLate("OnPlayerReturn", (*StartResult).GetJoins)
 	r.playerReturn = append(r.playerReturn, handler)
 }
 
@@ -457,6 +481,7 @@ func OnPlayerLeave(handler func(left *PlayerLeftEvent)) {
 
 // OnPlayerLeave registers handler as the package function of its name describes.
 func (r *Registry) OnPlayerLeave(handler func(left *PlayerLeftEvent)) {
+	r.warnLate("OnPlayerLeave", (*StartResult).GetJoins)
 	r.playerLeave = append(r.playerLeave, handler)
 }
 

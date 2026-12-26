@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -15,6 +16,7 @@
 #include "try.h"
 #include "wasm/core/lifetime.h"
 #include "wasm/core/module.h"
+#include "wasm/core/services.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/players/hero_picks.h"
 #include "wasm/players/roster.h"
@@ -28,10 +30,13 @@ class GameServices;
 // ability points, and its abilities and items. It owns what the mod changed
 // that outlives one call, the frozen heroes and the cooldown lengths and
 // charge limits, and gives each back when the mod stops.
-class Heroes final : public Module, public HeroesCalls {
+class Heroes final : public Module, public HeroesCalls, private GameServices::PurchaseSource {
  public:
   // services and players outlive the heroes.
-  Heroes(GameServices& services, Roster& players) : services_(services), players_(players) {}
+  Heroes(GameServices& services, Roster& players) : services_(services), players_(players) {
+    services_.AddPurchaseSource(this);
+  }
+  ~Heroes() override { services_.RemovePurchaseSource(this); }
 
   Heroes(const Heroes&) = delete;
   Heroes& operator=(const Heroes&) = delete;
@@ -49,6 +54,7 @@ class Heroes final : public Module, public HeroesCalls {
   Result<> GiveItem(const abilities::GiveItemRequest& request) override;
   Result<> TrainAbility(const abilities::TrainAbilityRequest& request) override;
   Result<> BuyItem(const abilities::BuyItemRequest& request) override;
+  Result<> KeepItemQuality(const abilities::KeepItemQualityRequest& request) override;
   Result<abilities::HeroBuildResponse> HeroBuild(
       const abilities::HeroBuildRequest& request) override;
   Result<> ReplaceAbility(const abilities::ReplaceAbilityRequest& request) override;
@@ -74,6 +80,16 @@ class Heroes final : public Module, public HeroesCalls {
  private:
   // AfterLeave forgets the slot's pending Change Hero pick.
   void AfterLeave(int32_t slot) override { picks_.Forget(slot); }
+
+  void AfterClear() override { selling_.reset(); }
+
+  void Buying(void* pawn) override;
+  void Bought(void* pawn, void* item) override;
+
+  Result<uint32_t> WithQuality(const abilities::AbilityOptions& request,
+                               const gameinterop::PawnObserver::Ability& ability, uint32_t bits);
+  Result<> SetUpgrades(int32_t slot, const gameinterop::PawnObserver::Ability& ability,
+                       uint32_t bits);
 
   // LatchTime is the time a hero's stamina latch counts from: the simulation
   // time without the ticks the game spent paused.
@@ -116,6 +132,10 @@ class Heroes final : public Module, public HeroesCalls {
           static_cast<void>(players_.Observer().SetPreparationFrozen(slot, false));
         }
       }};
+  // kept_ is the slots whose shop purchases keep component item quality.
+  PerSlot<std::monostate, SlotLife{.leave = kDrop, .world_ending = kDrop, .clear = kDrop}> kept_{
+      *this};
+  std::optional<std::vector<gameinterop::PawnObserver::Ability>> selling_;
 };
 
 }  // namespace modlock::wasm

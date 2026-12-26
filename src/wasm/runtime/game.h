@@ -98,6 +98,9 @@ class Game {
   // Frame runs once per server frame while the mod runs.
   void Frame();
 
+  // WorldStarting tells the modules that a world starts, before its map spawns.
+  void WorldStarting();
+
   // WorldReady resolves at map load what a mod's calls would otherwise look
   // up in the server module on first use, every recorded signature included,
   // so no first call stalls a frame with players in it.

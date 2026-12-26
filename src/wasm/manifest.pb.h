@@ -1462,6 +1462,7 @@ class MODLOCK_API Manifest final : public ::google::protobuf::Message
     kEntryFieldNumber = 6,
     kMapFieldNumber = 7,
     kContentAddonFieldNumber = 13,
+    kModlockVersionFieldNumber = 18,
     kMovementFieldNumber = 8,
     kLanguageFieldNumber = 4,
     kRuntimeFieldNumber = 5,
@@ -1660,6 +1661,21 @@ class MODLOCK_API Manifest final : public ::google::protobuf::Message
   ::std::string* PROTOBUF_NONNULL _internal_mutable_content_addon();
 
   public:
+  // string modlock_version = 18;
+  void clear_modlock_version() ;
+  const ::std::string& modlock_version() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_modlock_version(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_modlock_version();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_modlock_version();
+  void set_allocated_modlock_version(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_modlock_version() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_modlock_version(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_modlock_version();
+
+  public:
   // .modlock.wasm.Movement movement = 8;
   bool has_movement() const;
   void clear_movement() ;
@@ -1719,8 +1735,8 @@ class MODLOCK_API Manifest final : public ::google::protobuf::Message
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<5, 17,
-                                   7, 82,
+  static const ::google::protobuf::internal::TcParseTable<5, 18,
+                                   7, 97,
                                    2>
       _table_;
 
@@ -1753,6 +1769,7 @@ class MODLOCK_API Manifest final : public ::google::protobuf::Message
     ::google::protobuf::internal::ArenaStringPtr entry_;
     ::google::protobuf::internal::ArenaStringPtr map_;
     ::google::protobuf::internal::ArenaStringPtr content_addon_;
+    ::google::protobuf::internal::ArenaStringPtr modlock_version_;
     ::modlock::wasm::Movement* PROTOBUF_NULLABLE movement_;
     int language_;
     int runtime_;
@@ -1982,7 +1999,7 @@ inline void Manifest::clear_language() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.language_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00002000U);
+                  0x00004000U);
 }
 inline ::modlock::wasm::Manifest_Language Manifest::language() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.Manifest.language)
@@ -1990,7 +2007,7 @@ inline ::modlock::wasm::Manifest_Language Manifest::language() const {
 }
 inline void Manifest::set_language(::modlock::wasm::Manifest_Language value) {
   _internal_set_language(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00002000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00004000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.Manifest.language)
 }
 inline ::modlock::wasm::Manifest_Language Manifest::_internal_language() const {
@@ -2007,7 +2024,7 @@ inline void Manifest::clear_runtime() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.runtime_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00004000U);
+                  0x00008000U);
 }
 inline ::modlock::wasm::Manifest_Runtime Manifest::runtime() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.Manifest.runtime)
@@ -2015,7 +2032,7 @@ inline ::modlock::wasm::Manifest_Runtime Manifest::runtime() const {
 }
 inline void Manifest::set_runtime(::modlock::wasm::Manifest_Runtime value) {
   _internal_set_runtime(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00004000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00008000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.Manifest.runtime)
 }
 inline ::modlock::wasm::Manifest_Runtime Manifest::_internal_runtime() const {
@@ -2159,7 +2176,7 @@ inline void Manifest::set_allocated_map(::std::string* PROTOBUF_NULLABLE value) 
 
 // .modlock.wasm.Movement movement = 8;
 inline bool Manifest::has_movement() const {
-  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00001000U);
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00002000U);
   PROTOBUF_ASSUME(!value || _impl_.movement_ != nullptr);
   return value;
 }
@@ -2167,7 +2184,7 @@ inline void Manifest::clear_movement() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (_impl_.movement_ != nullptr) _impl_.movement_->Clear();
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00001000U);
+                  0x00002000U);
 }
 inline const ::modlock::wasm::Movement& Manifest::_internal_movement() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
@@ -2186,16 +2203,16 @@ inline void Manifest::unsafe_arena_set_allocated_movement(
   }
   _impl_.movement_ = reinterpret_cast<::modlock::wasm::Movement*>(value);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[0], 0x00001000U);
+    SetHasBit(_impl_._has_bits_[0], 0x00002000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00001000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00002000U);
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.Manifest.movement)
 }
 inline ::modlock::wasm::Movement* PROTOBUF_NULLABLE Manifest::release_movement() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
 
-  ClearHasBit(_impl_._has_bits_[0], 0x00001000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00002000U);
   ::modlock::wasm::Movement* released = _impl_.movement_;
   _impl_.movement_ = nullptr;
   if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
@@ -2215,7 +2232,7 @@ inline ::modlock::wasm::Movement* PROTOBUF_NULLABLE Manifest::unsafe_arena_relea
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:modlock.wasm.Manifest.movement)
 
-  ClearHasBit(_impl_._has_bits_[0], 0x00001000U);
+  ClearHasBit(_impl_._has_bits_[0], 0x00002000U);
   ::modlock::wasm::Movement* temp = _impl_.movement_;
   _impl_.movement_ = nullptr;
   return temp;
@@ -2230,7 +2247,7 @@ inline ::modlock::wasm::Movement* PROTOBUF_NONNULL Manifest::_internal_mutable_m
 }
 inline ::modlock::wasm::Movement* PROTOBUF_NONNULL Manifest::mutable_movement()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[0], 0x00001000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00002000U);
   ::modlock::wasm::Movement* _msg = _internal_mutable_movement();
   // @@protoc_insertion_point(field_mutable:modlock.wasm.Manifest.movement)
   return _msg;
@@ -2247,9 +2264,9 @@ inline void Manifest::set_allocated_movement(::modlock::wasm::Movement* PROTOBUF
     if (message_arena != submessage_arena) {
       value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
     }
-    SetHasBit(_impl_._has_bits_[0], 0x00001000U);
+    SetHasBit(_impl_._has_bits_[0], 0x00002000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[0], 0x00001000U);
+    ClearHasBit(_impl_._has_bits_[0], 0x00002000U);
   }
 
   _impl_.movement_ = reinterpret_cast<::modlock::wasm::Movement*>(value);
@@ -2417,7 +2434,7 @@ inline void Manifest::clear_free_for_all() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.free_for_all_ = false;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00008000U);
+                  0x00010000U);
 }
 inline bool Manifest::free_for_all() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.Manifest.free_for_all)
@@ -2425,7 +2442,7 @@ inline bool Manifest::free_for_all() const {
 }
 inline void Manifest::set_free_for_all(bool value) {
   _internal_set_free_for_all(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00008000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00010000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.Manifest.free_for_all)
 }
 inline bool Manifest::_internal_free_for_all() const {
@@ -2663,7 +2680,7 @@ inline void Manifest::clear_game_mode() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.game_mode_ = 0;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00010000U);
+                  0x00020000U);
 }
 inline ::modlock::wasm::Manifest_GameMode Manifest::game_mode() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.Manifest.game_mode)
@@ -2671,7 +2688,7 @@ inline ::modlock::wasm::Manifest_GameMode Manifest::game_mode() const {
 }
 inline void Manifest::set_game_mode(::modlock::wasm::Manifest_GameMode value) {
   _internal_set_game_mode(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00010000U);
+  SetHasBit(_impl_._has_bits_[0], 0x00020000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.Manifest.game_mode)
 }
 inline ::modlock::wasm::Manifest_GameMode Manifest::_internal_game_mode() const {
@@ -2681,6 +2698,71 @@ inline ::modlock::wasm::Manifest_GameMode Manifest::_internal_game_mode() const 
 inline void Manifest::_internal_set_game_mode(::modlock::wasm::Manifest_GameMode value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.game_mode_ = value;
+}
+
+// string modlock_version = 18;
+inline void Manifest::clear_modlock_version() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.modlock_version_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00001000U);
+}
+inline const ::std::string& Manifest::modlock_version() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.Manifest.modlock_version)
+  return _internal_modlock_version();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void Manifest::set_modlock_version(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00001000U);
+  _impl_.modlock_version_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.Manifest.modlock_version)
+}
+inline ::std::string* PROTOBUF_NONNULL Manifest::mutable_modlock_version()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00001000U);
+  ::std::string* _s = _internal_mutable_modlock_version();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.Manifest.modlock_version)
+  return _s;
+}
+inline const ::std::string& Manifest::_internal_modlock_version() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.modlock_version_.Get();
+}
+inline void Manifest::_internal_set_modlock_version(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.modlock_version_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL Manifest::_internal_mutable_modlock_version() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.modlock_version_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE Manifest::release_modlock_version() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.Manifest.modlock_version)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00001000U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00001000U);
+  auto* released = _impl_.modlock_version_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.modlock_version_.Set("", GetArena());
+  }
+  return released;
+}
+inline void Manifest::set_allocated_modlock_version(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00001000U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00001000U);
+  }
+  _impl_.modlock_version_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.modlock_version_.IsDefault()) {
+    _impl_.modlock_version_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.Manifest.modlock_version)
 }
 
 // -------------------------------------------------------------------

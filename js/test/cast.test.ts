@@ -20,6 +20,7 @@ import {
   type Connection,
   onFrame,
   players,
+  setRespawnDelay,
   type Want,
 } from '../src/index.js'
 
@@ -84,6 +85,10 @@ bind((bytes) => {
   return Reply.toBinary({})
 })
 
+/** play runs the cast of the test that runs now. */
+let play: (seconds: number) => void = () => {}
+onFrame(({ timeSeconds }) => play(timeSeconds))
+
 /** report delivers the host's player report. */
 function report(players: ConnectionMessage[]): void {
   deliver(
@@ -121,7 +126,7 @@ test('a cast keeps one member per human and gets them the hero they want', () =>
     want: (member) => member.want,
     bots: 'kick',
   })
-  onFrame(({ timeSeconds }) => cast.frame(timeSeconds))
+  play = (seconds) => cast.frame(seconds)
 
   // A human still joining is no member; a bot is kicked once.
   const ada = {
@@ -220,4 +225,30 @@ test('a cast keeps one member per human and gets them the hero they want', () =>
   frame(55)
   expect(events).toEqual(['leave Ada', 'join Ada', 'leave Ada'])
   expect(cast.size).toBe(0)
+})
+
+test("a free hero stays the player's to pick", () => {
+  const cast = new Cast({
+    join: (c: Connection) => c.player,
+    want: { hero: 'free', respawn: 3 },
+  })
+  play = (seconds) => cast.frame(seconds)
+
+  // Grace stands on a team without a hero, as a spectator who joins one does
+  // while they choose. Neither the cast nor the respawn delay picks for her.
+  setRespawnDelay(3)
+  const grace = { player: 5, name: 'Grace', ready: true, generation: 1 }
+  heroes.set(5, { hero: 0, team: 2, health: 0 })
+  report([grace])
+  for (const seconds of [100, 104, 120]) expect(frame(seconds)).toEqual([])
+
+  // She picks a hero, falls and comes back as she would with any other want.
+  heroes.set(5, { hero: 9, team: 2, health: 600 })
+  expect(frame(121)).toEqual([])
+  heroes.get(5)!.health = 0
+  expect(frame(122)).toEqual([])
+  expect(frame(125)).toEqual(['Respawn 5'])
+  setRespawnDelay()
+  report([])
+  frame(126)
 })

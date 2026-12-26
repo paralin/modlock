@@ -170,6 +170,86 @@ By the time a new world loads, the game has already removed everything your mod
 placed. So in your world event handler, drop your references to the old objects
 and place new ones.
 
+## Set a sound's fields
+
+The game plays each sound through a sound stack, a script that reads the
+sound's public fields. `volume` and `pitch` scale two of them. `fields` sets
+any other by its name in the stack, without `public.`.
+
+This example plays the seventh recording of a sound that has one for each
+note, half a second from now. Count the recordings from 0.
+
+<Samples>
+
+```ts
+import { emitSound } from 'modlock'
+
+emitSound(entity, 'Music.Arp.Hideout.Bell', {
+  fields: [
+    { name: 'vsnd_selection_index', value: 6 },
+    { name: 'delay', value: 0.5 },
+  ],
+})
+```
+
+```luau
+modlock.emitSound(entity, "Music.Arp.Hideout.Bell", {
+    fields = {
+        { name = "vsnd_selection_index", value = 6 },
+        { name = "delay", value = 0.5 },
+    },
+})
+```
+
+```python
+modlock.emit_sound(
+    entity,
+    "Music.Arp.Hideout.Bell",
+    modlock.SoundOptions(
+        fields=[
+            modlock.SoundField(name="vsnd_selection_index", value=6.0),
+            modlock.SoundField(name="delay", value=0.5),
+        ]
+    ),
+)
+```
+
+```go
+// import "github.com/paralin/modlock/src/wasm/effects"
+number := func(value float32) *effects.SoundValue {
+    return &effects.SoundValue{Value: &effects.SoundValue_Number{Number: value}}
+}
+_, _ = mod.EmitSound(entity, "Music.Arp.Hideout.Bell", &mod.SoundOptions{
+    Fields: []*mod.SoundField{
+        {Name: "vsnd_selection_index", Value: number(6)},
+        {Name: "delay", Value: number(0.5)},
+    },
+})
+```
+
+</Samples>
+
+Most of the game's world sounds share a stack that reads these fields:
+
+| Field | Value |
+| --- | --- |
+| `delay` | Seconds before the sound starts |
+| `volume_fade_in`, `volume_fade_out` | Seconds |
+| `volume_atten` | A scale for the loudness |
+| `position` | Where the sound plays |
+| `position_force_from_input` | `true` keeps the sound at `position` instead of on its entity |
+| `position_offset` | An offset from the entity |
+| `attachment` | The name of an attachment on the entity |
+| `vsnd_selection_index` | Which recording to play, from 0, for a sound that picks by index |
+
+A stack ignores a field it does not read, and the game skips a value of the
+wrong kind, so a mistake is silent. A field that takes text, such as a
+subtitle, cannot be set.
+
+Some sounds play differently for the players in a fight. Name those with
+`entities`, which takes entity handles, in fields such as
+`entity_index_attacker`, `entity_index_victim` and `owner_entity_index`.
+
 ## Hide effects and mute sounds
 
 Each rule matches one sound by name or one particle by its 64-bit ID.

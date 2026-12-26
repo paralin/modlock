@@ -4,8 +4,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <iostream>
+#include <optional>
 #include <utility>
+#include <variant>
+#include <vector>
 
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
@@ -39,7 +43,7 @@ Result<gameinterop::engine::ScreenEffectState> ScreenState(effects::ScreenEffect
 }  // namespace
 
 Result<> Effects::ServerCommand(const ServerCommandRequest& request) {
-  return console_.Run(request.command());
+  return console_.Run(mod_, request.command());
 }
 
 Result<> Effects::Chat(const effects::ChatRequest& request) {
@@ -178,6 +182,53 @@ Result<effects::SoundResponse> Effects::PlaySound(const std::string& sound, int3
                                                   const effects::SoundOptions& options) {
   MODLOCK_TRY(messages, services_.messages());
 
+  using SoundField = gameinterop::NativeUserMessages::SoundField;
+  std::vector<SoundField> packed;
+  if (options.has_volume()) {
+    packed.push_back({"volume_mult", options.volume()});
+  }
+  if (options.has_pitch()) {
+    packed.push_back({"pitch_adjust", options.pitch()});
+  }
+  for (const auto& field : options.fields()) {
+    const auto& value = field.value();
+    switch (value.value_case()) {
+      case effects::SoundValue::kFlag:
+        packed.push_back({field.name(), value.flag()});
+        break;
+      case effects::SoundValue::kNumber:
+        packed.push_back({field.name(), value.number()});
+        break;
+      case effects::SoundValue::kName:
+        packed.push_back({field.name(), value.name()});
+        break;
+      case effects::SoundValue::kPosition:
+        packed.push_back({field.name(), std::array{static_cast<float>(value.position().x()),
+                                                   static_cast<float>(value.position().y()),
+                                                   static_cast<float>(value.position().z())}});
+        break;
+      case effects::SoundValue::VALUE_NOT_SET:
+        return std::unexpected("the sound field " + field.name() + " has no value");
+    }
+  }
+  for (const auto& entity : options.entities()) {
+    MODLOCK_CHECK(LiveEntity(entity.entity()));
+    packed.push_back(
+        {entity.name(), static_cast<float>(gameinterop::EntityIndexOf(entity.entity()))});
+  }
+  for (const auto& field : packed) {
+    if (const auto* number = std::get_if<float>(&field.value)) {
+      if (!std::isfinite(*number)) {
+        return std::unexpected("the sound field " + field.name + " must be finite");
+      }
+    } else if (const auto* position = std::get_if<std::array<float, 3>>(&field.value)) {
+      if (!std::isfinite((*position)[0]) || !std::isfinite((*position)[1]) ||
+          !std::isfinite((*position)[2])) {
+        return std::unexpected("the sound field " + field.name + " must be finite");
+      }
+    }
+  }
+
   // Send to the listed players, or to every player, skipping any slot that
   // holds no player to hear it.
   const uint64_t humans = HumanSlots();
@@ -188,10 +239,7 @@ Result<effects::SoundResponse> Effects::PlaySound(const std::string& sound, int3
     }
   }
 
-  MODLOCK_TRY(id, (*messages)->StartSound(
-                      recipients, sound, source,
-                      {options.has_volume() ? std::optional(options.volume()) : std::nullopt,
-                       options.has_pitch() ? std::optional(options.pitch()) : std::nullopt}));
+  MODLOCK_TRY(id, (*messages)->StartSound(recipients, sound, source, packed));
   effects::SoundResponse response;
   response.set_id(*id);
   return response;
@@ -213,10 +261,48 @@ Result<effects::SoundResponse> Effects::EmitSound(const effects::EmitSoundReques
 Result<> Effects::AdjustSound(const effects::AdjustSoundRequest& request) {
   // Every player gets the change; one not playing the sound ignores it.
   MODLOCK_TRY(messages, services_.messages());
-  return (*messages)->SetSoundFields(
-      HumanSlots(), request.id(),
-      {request.has_volume() ? std::optional(request.volume()) : std::nullopt,
-       request.has_pitch() ? std::optional(request.pitch()) : std::nullopt});
+  using SoundField = gameinterop::NativeUserMessages::SoundField;
+  std::vector<SoundField> packed;
+  if (request.has_volume()) {
+    packed.push_back({"volume_mult", request.volume()});
+  }
+  if (request.has_pitch()) {
+    packed.push_back({"pitch_adjust", request.pitch()});
+  }
+  for (const auto& field : request.fields()) {
+    const auto& value = field.value();
+    switch (value.value_case()) {
+      case effects::SoundValue::kFlag:
+        packed.push_back({field.name(), value.flag()});
+        break;
+      case effects::SoundValue::kNumber:
+        packed.push_back({field.name(), value.number()});
+        break;
+      case effects::SoundValue::kName:
+        packed.push_back({field.name(), value.name()});
+        break;
+      case effects::SoundValue::kPosition:
+        packed.push_back({field.name(), std::array{static_cast<float>(value.position().x()),
+                                                   static_cast<float>(value.position().y()),
+                                                   static_cast<float>(value.position().z())}});
+        break;
+      case effects::SoundValue::VALUE_NOT_SET:
+        return std::unexpected("the sound field " + field.name() + " has no value");
+    }
+  }
+  for (const auto& field : packed) {
+    if (const auto* number = std::get_if<float>(&field.value)) {
+      if (!std::isfinite(*number)) {
+        return std::unexpected("the sound field " + field.name + " must be finite");
+      }
+    } else if (const auto* position = std::get_if<std::array<float, 3>>(&field.value)) {
+      if (!std::isfinite((*position)[0]) || !std::isfinite((*position)[1]) ||
+          !std::isfinite((*position)[2])) {
+        return std::unexpected("the sound field " + field.name + " must be finite");
+      }
+    }
+  }
+  return (*messages)->SetSoundFields(HumanSlots(), request.id(), packed);
 }
 
 Result<> Effects::StopSound(const effects::StopSoundRequest& request) {

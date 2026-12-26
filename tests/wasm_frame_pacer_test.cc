@@ -26,7 +26,7 @@ int Skipped(FramePacer& pacer, microseconds work, int frames) {
       ++skipped;
       continue;
     }
-    pacer.Ran(work);
+    pacer.Ran(work, work);
   }
   return skipped;
 }
@@ -58,7 +58,7 @@ TEST(FramePacerTest, OneLongFrameSkipsUntilRepaid) {
   FramePacer pacer;
   FramePacer::Clock::time_point at{std::chrono::hours(1)};
   ASSERT_TRUE(pacer.Due(at));
-  pacer.Ran(milliseconds(100));
+  pacer.Ran(milliseconds(100), milliseconds(100));
   at += milliseconds(100);
   int skipped = 0;
   while (!pacer.Due(at)) {
@@ -68,15 +68,41 @@ TEST(FramePacerTest, OneLongFrameSkipsUntilRepaid) {
   EXPECT_EQ(skipped, 6);
 }
 
+TEST(FramePacerTest, LongWaitSkipsNothing) {
+  // The engine thread waited out nearly all of a 333 ms frame, so the mod's next
+  // frame runs.
+  FramePacer pacer;
+  FramePacer::Clock::time_point at{std::chrono::hours(1)};
+  ASSERT_TRUE(pacer.Due(at));
+  pacer.Ran(milliseconds(333), milliseconds(1));
+  EXPECT_TRUE(pacer.Due(at + milliseconds(333)));
+}
+
+TEST(FramePacerTest, CoarseProcessorClockChargesTheWholeFrame) {
+  // Frames as long as the interval skip half even when the processor clock
+  // has not moved during any of them.
+  FramePacer pacer;
+  FramePacer::Clock::time_point at{std::chrono::hours(1)};
+  int skipped = 0;
+  for (int frame = 0; frame < 3840; ++frame, at += kInterval) {
+    if (pacer.Due(at)) {
+      pacer.Ran(kInterval, microseconds(0));
+    } else {
+      ++skipped;
+    }
+  }
+  EXPECT_GE(skipped, 3840 / 2 - 1);
+}
+
 TEST(FramePacerTest, QuietTimeBanksNothing) {
   // An hour with no frames leaves the mod owing nothing, not owed an hour.
   FramePacer pacer;
   FramePacer::Clock::time_point at{std::chrono::hours(1)};
   ASSERT_TRUE(pacer.Due(at));
-  pacer.Ran(milliseconds(1));
+  pacer.Ran(milliseconds(1), milliseconds(1));
   at += std::chrono::hours(1);
   ASSERT_TRUE(pacer.Due(at));
-  pacer.Ran(milliseconds(40));
+  pacer.Ran(milliseconds(40), milliseconds(40));
   EXPECT_FALSE(pacer.Due(at + kInterval));
 }
 

@@ -9,6 +9,7 @@ import type {
   BinaryReader,
   Writer,
 } from '@aptre/protobuf-es-lite/binary-encoding'
+import { Vec3 } from '../../geometry/geometry.pb.js'
 
 /**
  * ScreenEffect is a stock full-screen view effect.
@@ -236,6 +237,196 @@ export const AnnounceRequest: MessageType<AnnounceRequest> =
   )
 
 /**
+ * SoundValue is the value of a sound's public field. The field's sound stack
+ * declares which kind it takes; a player's game skips a value of another kind.
+ *
+ * @generated from message modlock.wasm.effects.SoundValue
+ */
+export interface SoundValue {
+  /**
+   * @generated from oneof modlock.wasm.effects.SoundValue.value
+   */
+  value?:
+    | { value?: undefined; case: undefined }
+    | { value: boolean; case: 'flag' }
+    | { value: number; case: 'number' }
+    | { value: string; case: 'name' }
+    | { value: Vec3; case: 'position' }
+}
+
+export const SoundValue: MessageType<SoundValue> =
+  /* @__PURE__ */ createMessageType<SoundValue>(
+    'modlock.wasm.effects.SoundValue',
+    () => [
+      [1, 'flag', 8, 0, 0, 'value'],
+      [2, 'number', 2, 0, 0, 'value'],
+      [3, 'name', 9, 0, 0, 'value'],
+      [4, 'position', 11, 0, Vec3.codec, 'value'],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: SoundValue): SoundValue => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.value = { case: 'flag', value: r.bool() }
+              break
+            case 2:
+              m.value = { case: 'number', value: r.float() }
+              break
+            case 3:
+              m.value = { case: 'name', value: r.string() }
+              break
+            case 4:
+              m.value = {
+                case: 'position',
+                value: Vec3.decode(
+                  r,
+                  r.delimited(),
+                  m.value?.case === 'position' ? m.value.value : {},
+                ),
+              }
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: SoundValue, w: Writer): void => {
+        {
+          const o = m.value
+          if (o?.case === 'flag' && o.value != null) w.uint32(8).bool(o.value)
+        }
+        {
+          const o = m.value
+          if (o?.case === 'number' && o.value != null)
+            w.uint32(21).float(o.value)
+        }
+        {
+          const o = m.value
+          if (o?.case === 'name' && o.value != null)
+            w.uint32(26).string(o.value)
+        }
+        {
+          const o = m.value
+          if (o?.case === 'position' && o.value != null)
+            Vec3.writeField(w, 4, o.value)
+        }
+      },
+    },
+  )
+
+/**
+ * SoundField sets one public field of a sound.
+ *
+ * @generated from message modlock.wasm.effects.SoundField
+ */
+export interface SoundField {
+  /**
+   * Name is the field's name without "public.", such as vsnd_selection_index.
+   */
+  name?: string
+  /**
+   * Value is the field's new value.
+   */
+  value?: SoundValue
+}
+
+export const SoundField: MessageType<SoundField> =
+  /* @__PURE__ */ createMessageType<SoundField>(
+    'modlock.wasm.effects.SoundField',
+    () => [
+      [1, 'name', 9],
+      [2, 'value', 11, 0, SoundValue.codec],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: SoundField): SoundField => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.name = r.string()
+              break
+            case 2:
+              m.value = SoundValue.decode(r, r.delimited(), m.value ?? {})
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: SoundField, w: Writer): void => {
+        {
+          const v = m.name
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.value
+          if (v != null) SoundValue.writeField(w, 2, v)
+        }
+      },
+    },
+  )
+
+/**
+ * SoundEntity sets a public field that holds an entity.
+ *
+ * @generated from message modlock.wasm.effects.SoundEntity
+ */
+export interface SoundEntity {
+  /**
+   * Name is the field's name without "public.", such as owner_entity_index.
+   */
+  name?: string
+  /**
+   * Entity is the entity's handle.
+   */
+  entity?: number
+}
+
+export const SoundEntity: MessageType<SoundEntity> =
+  /* @__PURE__ */ createMessageType<SoundEntity>(
+    'modlock.wasm.effects.SoundEntity',
+    () => [
+      [1, 'name', 9],
+      [2, 'entity', 13],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: SoundEntity): SoundEntity => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.name = r.string()
+              break
+            case 2:
+              m.entity = r.uint32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: SoundEntity, w: Writer): void => {
+        {
+          const v = m.name
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.entity
+          if (v) w.uint32(16).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
  * SoundOptions shape one sound; the zero value plays it to every player as
  * the game made it.
  *
@@ -255,6 +446,15 @@ export interface SoundOptions {
    * player.
    */
   listeners?: number[]
+  /**
+   * Fields set public fields of the sound's stack, the script that plays it.
+   * The game ignores a field the stack does not read.
+   */
+  fields?: SoundField[]
+  /**
+   * Entities set the public fields that hold an entity.
+   */
+  entities?: SoundEntity[]
 }
 
 export const SoundOptions: MessageType<SoundOptions> =
@@ -264,6 +464,8 @@ export const SoundOptions: MessageType<SoundOptions> =
       [1, 'volume', 2, 4],
       [2, 'pitch', 2, 4],
       [3, 'listeners', 5, 3],
+      [4, 'fields', 11, 1, SoundField.codec],
+      [5, 'entities', 11, 1, SoundEntity.codec],
     ],
     {
       decode: (r: BinaryReader, end: number, m: SoundOptions): SoundOptions => {
@@ -280,6 +482,14 @@ export const SoundOptions: MessageType<SoundOptions> =
             case 3:
               for (const e = r.run(t), a = (m.listeners ??= []); r.pos < e;)
                 a.push(r.int32())
+              break
+            case 4:
+              ;(m.fields ??= []).push(SoundField.decode(r, r.delimited(), {}))
+              break
+            case 5:
+              ;(m.entities ??= []).push(
+                SoundEntity.decode(r, r.delimited(), {}),
+              )
               break
             default:
               r.skip(t)
@@ -303,6 +513,14 @@ export const SoundOptions: MessageType<SoundOptions> =
             for (const e of a) w.int32(e)
             w.join(s)
           }
+        }
+        {
+          const a = m.fields
+          if (a != null) for (const e of a) SoundField.writeField(w, 4, e)
+        }
+        {
+          const a = m.entities
+          if (a != null) for (const e of a) SoundEntity.writeField(w, 5, e)
         }
       },
     },
@@ -508,6 +726,11 @@ export interface AdjustSoundRequest {
    * Pitch replaces the sound's pitch scale when present.
    */
   pitch?: number
+  /**
+   * Fields replace public fields of the sound. A stack reads some fields, such
+   * as vsnd_selection_index, only when the sound starts.
+   */
+  fields?: SoundField[]
 }
 
 export const AdjustSoundRequest: MessageType<AdjustSoundRequest> =
@@ -517,6 +740,7 @@ export const AdjustSoundRequest: MessageType<AdjustSoundRequest> =
       [1, 'id', 13],
       [2, 'volume', 2, 4],
       [3, 'pitch', 2, 4],
+      [4, 'fields', 11, 1, SoundField.codec],
     ],
     {
       decode: (
@@ -537,6 +761,9 @@ export const AdjustSoundRequest: MessageType<AdjustSoundRequest> =
             case 3:
               m.pitch = r.float()
               break
+            case 4:
+              ;(m.fields ??= []).push(SoundField.decode(r, r.delimited(), {}))
+              break
             default:
               r.skip(t)
           }
@@ -555,6 +782,10 @@ export const AdjustSoundRequest: MessageType<AdjustSoundRequest> =
         {
           const v = m.pitch
           if (v != null) w.uint32(29).float(v)
+        }
+        {
+          const a = m.fields
+          if (a != null) for (const e of a) SoundField.writeField(w, 4, e)
         }
       },
     },

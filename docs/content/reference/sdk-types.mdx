@@ -356,6 +356,8 @@ Pitch, yaw and roll are in degrees.
 - `readonly rechargeStart: number`
 - `readonly rechargeEnd: number`
 - `readonly imbues: string[]`
+- `readonly enhanced: boolean`
+- `readonly corrupted: boolean`
 
 </Only>
 
@@ -373,6 +375,8 @@ Pitch, yaw and roll are in degrees.
 - `rechargeStart: number`
 - `rechargeEnd: number`
 - `imbues: { string }`
+- `enhanced: boolean`
+- `corrupted: boolean`
 
 </Only>
 
@@ -390,6 +394,8 @@ Pitch, yaw and roll are in degrees.
 - `recharge_start: float = 0.0`
 - `recharge_end: float = 0.0`
 - `imbues: list[str] = dataclasses.field(default_factory=lambda: list[str]())`
+- `enhanced: bool = False`
+- `corrupted: bool = False`
 
 </Only>
 
@@ -407,6 +413,8 @@ Pitch, yaw and roll are in degrees.
 - `RechargeStart float32`
 - `RechargeEnd float32`
 - `Imbues []string`
+- `Enhanced bool`
+- `Corrupted bool`
 
 </Only>
 
@@ -425,6 +433,8 @@ Pitch, yaw and roll are in degrees.
 - `rechargeEnd?: number`
 - `maxCharges?: number`
 - `cooldown?: number`
+- `enhanced?: boolean`
+- `corrupted?: boolean`
 
 </Only>
 
@@ -437,6 +447,8 @@ Pitch, yaw and roll are in degrees.
 - `rechargeEnd: number?`
 - `maxCharges: number?`
 - `cooldown: number?`
+- `enhanced: boolean?`
+- `corrupted: boolean?`
 
 </Only>
 
@@ -449,6 +461,8 @@ Pitch, yaw and roll are in degrees.
 - `recharge_end: float | None = None`
 - `max_charges: int | None = None`
 - `cooldown: float | None = None`
+- `enhanced: bool | None = None`
+- `corrupted: bool | None = None`
 
 </Only>
 
@@ -461,6 +475,8 @@ Pitch, yaw and roll are in degrees.
 - `RechargeEnd *float32`
 - `MaxCharges *int32`
 - `Cooldown *float32`
+- `Enhanced *bool`
+- `Corrupted *bool`
 
 </Only>
 
@@ -579,6 +595,8 @@ Pitch, yaw and roll are in degrees.
 - `volume?: number`
 - `pitch?: number`
 - `listeners?: readonly number[]`
+- `fields?: readonly SoundField[]`
+- `entities?: readonly SoundEntity[]`
 
 </Only>
 
@@ -587,6 +605,8 @@ Pitch, yaw and roll are in degrees.
 - `volume: number?`
 - `pitch: number?`
 - `listeners: { number }?`
+- `fields: { SoundField }?`
+- `entities: { SoundEntity }?`
 
 </Only>
 
@@ -595,6 +615,8 @@ Pitch, yaw and roll are in degrees.
 - `volume: float | None = None`
 - `pitch: float | None = None`
 - `listeners: list[int] = dataclasses.field(default_factory=lambda: list[int]())`
+- `fields: list[SoundField] = dataclasses.field(default_factory=lambda: list[SoundField]())`
+- `entities: list[SoundEntity] = dataclasses.field(default_factory=lambda: list[SoundEntity]())`
 
 </Only>
 
@@ -603,6 +625,106 @@ Pitch, yaw and roll are in degrees.
 - `Volume *float32`
 - `Pitch *float32`
 - `Listeners []int32`
+- `Fields []*SoundField`
+- `Entities []*SoundEntity`
+
+</Only>
+
+</div>
+
+<div className="api-group api-members">
+
+## SoundField [#soundfield]
+
+<Only lang="ts">
+
+- `name: string`
+- `value: SoundValue`
+
+</Only>
+
+<Only lang="luau">
+
+- `name: string`
+- `value: SoundValue`
+
+</Only>
+
+<Only lang="python">
+
+- `name: str = ""`
+- `value: SoundValue | None = None`
+
+</Only>
+
+<Only lang="go">
+
+- `Name string`
+- `Value *SoundValue`
+
+</Only>
+
+</div>
+
+<div className="api-group api-members">
+
+## SoundValue [#soundvalue]
+
+<Only lang="ts">
+
+- `boolean | number | string | Vector`
+
+</Only>
+
+<Only lang="luau">
+
+- `boolean | number | string | Vector`
+
+</Only>
+
+<Only lang="python">
+
+- `bool | float | str | Vector`
+
+</Only>
+
+<Only lang="go">
+
+- `effects.SoundValue`
+
+</Only>
+
+</div>
+
+<div className="api-group api-members">
+
+## SoundEntity [#soundentity]
+
+<Only lang="ts">
+
+- `name: string`
+- `entity: number`
+
+</Only>
+
+<Only lang="luau">
+
+- `name: string`
+- `entity: number`
+
+</Only>
+
+<Only lang="python">
+
+- `name: str = ""`
+- `entity: int = 0`
+
+</Only>
+
+<Only lang="go">
+
+- `Name string`
+- `Entity uint32`
 
 </Only>
 

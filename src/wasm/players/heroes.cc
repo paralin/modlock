@@ -223,13 +223,20 @@ Result<abilities::AbilitiesResponse> Heroes::Abilities(const players::PlayerRequ
   MODLOCK_CHECK(players_.LivePawn(slot));
   MODLOCK_TRY(abilities, players_.Observer().CurrentAbilitiesForSlot(slot));
 
-  // Answer each ability's name, slot and timers.
+  // Answer each ability's name, slot and timers. A game without qualities has
+  // reported it, and its items read standard.
   abilities::AbilitiesResponse response;
+  const auto qualities = services_.Qualities();
   for (const auto& ability : *abilities) {
     // Name the ability, its slot and its entity.
     auto* out = response.add_abilities();
     if (auto definition = (*definitions)->Find(ability.subclass_id)) {
       out->set_name(definition->name);
+      if (qualities && definition->IsItem()) {
+        const auto quality = (*qualities)->Of(gameinterop::UpgradeBits(ability.upgrade_info));
+        out->set_enhanced(quality.enhanced);
+        out->set_corrupted(quality.corrupted);
+      }
     }
     out->set_slot(ability.slot);
     out->set_entity(ability.handle);
@@ -278,16 +285,13 @@ Result<> Heroes::SetAbility(const abilities::AbilityOptions& request) {
   // Find the player's ability.
   MODLOCK_TRY(ability, OwnedAbility(request.player(), request.ability()));
 
-  // Apply the requested upgrades.
-  if (request.has_upgrades()) {
-    MODLOCK_TRY(items, services_.items());
-    const gameinterop::AbilityUpgrade upgrade{
-        .subclass_id = ability->subclass_id,
-        .slot = ability->slot,
-        .upgrade_info = (ability->upgrade_info & 0xffff) | (request.upgrades() << 16),
-    };
-    MODLOCK_CHECK(players_.Observer().ApplyAbilityUpgrades(request.player(), std::span(&upgrade, 1),
-                                                           (*items)->set_bits));
+  // Apply the requested upgrades and quality at once.
+  if (request.has_upgrades() || request.has_enhanced() || request.has_corrupted()) {
+    MODLOCK_TRY(bits, WithQuality(request, *ability,
+                                  request.has_upgrades()
+                                      ? request.upgrades()
+                                      : gameinterop::UpgradeBits(ability->upgrade_info)));
+    MODLOCK_CHECK(SetUpgrades(request.player(), *ability, *bits));
   }
 
   // Limit the ability's charges.

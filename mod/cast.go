@@ -233,9 +233,12 @@ func (c *Cast[M]) reconcile(seat *seat[M], now float64) {
 		return
 	}
 	want := c.wantOf(seat)
-	hero := heroOf(want.Hero)
-	if hero == nil {
-		hero = c.stranded(seat, now)
+	var hero any
+	if want.Hero != FreeHero {
+		hero = heroOf(want.Hero)
+		if hero == nil {
+			hero = c.stranded(seat, now)
+		}
 	}
 	switch {
 	case hero != nil && !c.seated(seat, want, hero):
