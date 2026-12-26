@@ -4964,6 +4964,14 @@ _SCHEMA: wire.Schema = {
             wire.Field(1, "id", "uint32"),
         ],
     ),
+    "StopSoundByNameRequest": (
+        None,
+        [
+            wire.Field(1, "sound", "string"),
+            wire.Field(2, "entity", "uint32", optional=True),
+            wire.Field(3, "listeners", "int32", repeated=True),
+        ],
+    ),
     "ScreenEffectRequest": (
         None,
         [
@@ -7640,6 +7648,13 @@ def stop_sound(id: int) -> bool:
     ended is not an error.
     """
     return _call("StopSound", "StopSoundRequest", {"id": id}) is not None
+
+
+def stop_sound_by_name(sound: str, entity: int | None = None, listeners: list[int] | None = None) -> bool:
+    """stop_sound_by_name stops every playing instance of a named sound event on the
+    listed players' clients, including client-started map sounds.
+    """
+    return _call("StopSoundByName", "StopSoundByNameRequest", {"sound": sound, "entity": entity, "listeners": listeners}) is not None
 
 
 def watch_projectiles(options: ProjectileOptions) -> bool:

@@ -37,3 +37,4 @@ voice: SilenceVoice SilencePlayerVoice
 cues: HideCues
 effects: ServerCommand Chat CenterText Announce Heal Sound ScreenEffect
     ClearScreenEffect Damage KillEntity Trace EmitSound AdjustSound StopSound
+    StopSoundByName

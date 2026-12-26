@@ -56,6 +56,8 @@ class Effects final : public EffectsCalls {
       const effects::EmitSoundRequest& request) override;
   std::expected<void, std::string> AdjustSound(const effects::AdjustSoundRequest& request) override;
   std::expected<void, std::string> StopSound(const effects::StopSoundRequest& request) override;
+  std::expected<void, std::string> StopSoundByName(
+      const effects::StopSoundByNameRequest& request) override;
 
   // Heal raises a live hero's health, at most to its maximum.
   std::expected<void, std::string> Heal(const players::HealRequest& request) override;

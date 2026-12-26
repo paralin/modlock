@@ -65,6 +65,7 @@ const keepsPawns = new Set([
   'EmitSound',
   'AdjustSound',
   'StopSound',
+  'StopSoundByName',
   'Sound',
   'SilenceVoice',
   'SilencePlayerVoice',

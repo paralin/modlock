@@ -1019,6 +1019,11 @@ class EffectsCalls {
   // ended is not an error.
   virtual std::expected<void, std::string> StopSound(const effects::StopSoundRequest& request) = 0;
 
+  // StopSoundByName stops every playing instance of a named sound event on the
+  // listed players' clients, including client-started map sounds.
+  virtual std::expected<void, std::string> StopSoundByName(
+      const effects::StopSoundByNameRequest& request) = 0;
+
  protected:
   ~EffectsCalls() = default;
 };
@@ -2588,6 +2593,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the StopSound request is malformed");
          }
          return detail::Answer(calls.effects->StopSound(request));
+       }},
+      {"StopSoundByName",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.effects == nullptr) {
+           return detail::Absent(calls.absent, "StopSoundByName");
+         }
+         effects::StopSoundByNameRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the StopSoundByName request is malformed");
+         }
+         return detail::Answer(calls.effects->StopSoundByName(request));
        }},
   };
   const auto handler = handlers.find(call.method());

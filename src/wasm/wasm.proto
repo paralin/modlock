@@ -868,6 +868,10 @@ service Host {
   // ended is not an error.
   rpc StopSound(modlock.wasm.effects.StopSoundRequest) returns (Empty);
 
+  // StopSoundByName stops every playing instance of a named sound event on the
+  // listed players' clients, including client-started map sounds.
+  rpc StopSoundByName(modlock.wasm.effects.StopSoundByNameRequest) returns (Empty);
+
   // Kill kills a player's hero, crediting no one.
   rpc Kill(modlock.wasm.players.PlayerRequest) returns (Empty);
 

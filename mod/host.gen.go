@@ -2326,6 +2326,12 @@ func StopSound(id uint32) error {
 	return invoke("StopSound", &effectspb.StopSoundRequest{Id: id}, nil)
 }
 
+// StopSoundByName stops every playing instance of a named sound event on the
+// listed players' clients, including client-started map sounds.
+func StopSoundByName(sound string, entity *uint32, listeners []int32) error {
+	return invoke("StopSoundByName", &effectspb.StopSoundByNameRequest{Sound: sound, Entity: entity, Listeners: listeners}, nil)
+}
+
 // Kill kills a player's hero, crediting no one.
 func (p Player) Kill() error {
 	return invoke("Kill", &playerspb.PlayerRequest{Player: p.Slot()}, nil)

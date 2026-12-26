@@ -96,4 +96,9 @@ std::expected<void, std::string> StandInCalls::StopSound(const effects::StopSoun
   return Absent();
 }
 
+std::expected<void, std::string> StandInCalls::StopSoundByName(
+    const effects::StopSoundByNameRequest&) {
+  return Absent();
+}
+
 }  // namespace modlock::wasm
