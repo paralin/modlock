@@ -8,6 +8,7 @@ import (
 
 	"github.com/paralin/modlock/check"
 	"github.com/paralin/modlock/src/wasm"
+	"github.com/paralin/modlock/symbols"
 	"github.com/pkg/errors"
 )
 
@@ -68,7 +69,7 @@ func (m *Mod) Files() ([]string, error) {
 // them privately for the mod's developers.
 func (m *Mod) SymbolFiles() []string {
 	var files []string
-	for _, name := range []string{"mod.js.map", "mod.wasm.symbols.json"} {
+	for _, name := range symbols.SidecarNames {
 		if _, err := os.Stat(filepath.Join(m.Dir, name)); err == nil {
 			files = append(files, name)
 		}

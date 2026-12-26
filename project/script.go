@@ -52,10 +52,6 @@ const libraryPackage = `{
 }
 `
 
-// RolldownVersion is the Rolldown release that bundles and minifies a script
-// mod's release build.
-const RolldownVersion = rolldown.Version
-
 // scriptEntry returns the project's source entry, main.ts or main.js, or its JSX
 // form, such as main.tsx, when the project has that instead.
 func (p *Project) scriptEntry() string {
