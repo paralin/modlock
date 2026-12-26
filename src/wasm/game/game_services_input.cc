@@ -67,8 +67,9 @@ void GameServices::Input() {
   }
   input_ = std::move(*input);
 
-  // The input hook runs only for heroes, so a spectating or dead player's
-  // changes come from their commands.
+  // Button changes come from the players' commands, which arrive once each and
+  // also from a spectating or dead player. The input hook runs only for heroes,
+  // and runs a command later, or again when the player's next one is late.
   if (auto commands = Commands(); !commands) {
     std::cerr << "mod input: " << commands.error() << '\n';
   }
@@ -81,20 +82,15 @@ uint64_t GameServices::Filter(gameinterop::AbilityInputHook::Input& input) {
     blocked |= changes->Blocked(input.slot);
   }
 
-  // A press is a button held now that changed for this input; a release is
-  // one that changed and is up. Blocking clears a button from the stored
-  // state, so the engine reads every later command's button as changed; a
-  // blocked button's edges come from the player's last real held mask.
+  // Without the players' commands, take the changes from the hero's input.
   const uint64_t held = input.buttons[0];
-  auto& last = held_[static_cast<size_t>(input.slot)];
-  const uint64_t changed = (input.buttons[1] & ~blocked) | ((held ^ last) & blocked);
-  last = held;
-  const uint64_t pressed = held & changed;
-  const uint64_t released = ~held & changed;
+  const uint64_t last = std::exchange(held_[static_cast<size_t>(input.slot)], held);
+  if (!usercmds_) {
+    Record(input.slot, held & ~last, ~held & last);
+  }
 
-  // Queue the changes and add each mod's pending press, then apply the
-  // remaps to the input the presses made.
-  Record(input.slot, pressed, released);
+  // Add each mod's pending press, then apply the remaps to the input the
+  // presses made.
   for (auto* changes : inputs_) {
     changes->ApplyPress(input);
   }
@@ -109,9 +105,7 @@ uint64_t GameServices::Observed(int32_t slot, uint64_t pressed, uint64_t release
   if (!input_) {
     return 0;
   }
-  if (pressed || released) {
-    Record(slot, pressed, released);
-  }
+  Record(slot, pressed, released);
 
   // The input hook withholds a hero's buttons, but a spectating player has no
   // hero for it to run on, so their commands withhold the spectator buttons.
@@ -123,32 +117,12 @@ uint64_t GameServices::Observed(int32_t slot, uint64_t pressed, uint64_t release
 }
 
 void GameServices::Record(int32_t slot, uint64_t pressed, uint64_t released) {
-  // Drop what the other path recorded lately; without a tick, record all.
-  auto& recorded = recorded_[static_cast<size_t>(slot)];
-  if (const auto now = Tick()) {
-    if (*now - recorded.tick > 2) {
-      recorded = {.tick = *now};
-    }
-    pressed &= ~recorded.pressed;
-    released &= ~recorded.released;
-    recorded.pressed |= pressed;
-    recorded.released |= released;
-  }
   if (!pressed && !released) {
     return;
   }
   for (auto* changes : inputs_) {
     changes->Record(slot, pressed, released);
   }
-}
-
-std::optional<int32_t> GameServices::Tick() {
-  auto server = Server();
-  if (!server) {
-    return std::nullopt;
-  }
-  auto clock = (*server)->ReadClock();
-  return clock ? std::optional(clock->tick) : std::nullopt;
 }
 
 void GameServices::Projectiles() {

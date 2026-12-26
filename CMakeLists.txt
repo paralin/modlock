@@ -686,6 +686,7 @@ if(BUILD_TESTING)
     tests/gameinterop/modules/mapped_module_image_test.cc
     tests/gameinterop/abilities/modifier_slots_test.cc
     tests/gameinterop/abilities/modifier_states_test.cc
+    tests/gameinterop/input/button_edges_test.cc
     tests/gameinterop/input/client_command_hook_test.cc
     tests/gameinterop/server/client_convar_queries_test.cc
     tests/gameinterop/code_bytes_test.cc

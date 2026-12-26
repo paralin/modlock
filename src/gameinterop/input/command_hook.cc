@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "gameinterop/live_memory.h"
+#include "modlock/gameinterop/button_edges.h"
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/virtual_slots.h"
@@ -22,6 +23,9 @@ namespace {
 // bot's command with these, and the field getters at RVA 0x7e90e0 and
 // 0x7e9100 read the axes back.
 constexpr size_t kCommandStride = 0xa8;
+// Build 6950: ProcessUsercmds (server RVA 0x1ce2790) reads the command's number
+// here, and queues only the commands past the last one it ran.
+constexpr size_t kCommandNumber = 0x08;
 // The CCitadelUserCmdPB begins at +0x10; its has-bits word, whose bit 0 marks
 // the base message, is at +0x20, and its base message pointer at +0x48.
 constexpr size_t kCommandHasBits = 0x20;
@@ -56,6 +60,8 @@ CommandHook::Observe* g_observe = nullptr;
 // g_held is each slot's buttons in the last command driven, so a button that
 // goes up or down reads as changed.
 std::array<uint64_t, kMaxPlayerSlots> g_held{};
+// g_edges is each slot's button changes so far.
+std::array<ButtonEdges, kMaxPlayerSlots> g_edges{};
 // g_cameras is each slot's camera position in its latest commands.
 std::array<std::optional<std::array<float, 3>>, kMaxPlayerSlots> g_cameras{};
 bool g_reported_bare = false;
@@ -113,21 +119,18 @@ std::optional<std::array<float, 3>> Camera(const std::byte* commands, int count)
   return std::nullopt;
 }
 
-// Observe reports the buttons the batch pressed and released, folded in order,
-// then clears the buttons the observer withholds from every command in it.
+// Observe reports the buttons each command pressed and released, then clears
+// the buttons the observer withholds from it.
 void Observe(int32_t slot, std::byte* commands, int count) {
-  uint64_t pressed = 0;
-  uint64_t released = 0;
   for (int i = 0; i < count; ++i) {
-    const auto buttons = ReadAt<std::array<uint64_t, 3>>(
-        commands + static_cast<size_t>(i) * kCommandStride, kCommandButtons);
-    pressed |= buttons[0] & buttons[1];
-    released |= ~buttons[0] & buttons[1];
-  }
-  const uint64_t withheld = (*g_observe)(slot, pressed, released);
-  for (int i = 0; withheld && i < count; ++i) {
     auto* command = commands + static_cast<size_t>(i) * kCommandStride;
     auto buttons = ReadAt<std::array<uint64_t, 3>>(command, kCommandButtons);
+    const auto [pressed, released] =
+        g_edges[slot].Fold(ReadAt<int32_t>(command, kCommandNumber), buttons);
+    const uint64_t withheld = (*g_observe)(slot, pressed, released);
+    if (!withheld) {
+      continue;
+    }
     for (auto& mask : buttons) {
       mask &= ~withheld;
     }
@@ -190,6 +193,7 @@ struct CommandHook::Impl {
     g_decide = nullptr;
     g_observe = nullptr;
     g_held = {};
+    g_edges = {};
     g_cameras = {};
     g_angles_vtable = nullptr;
   }
