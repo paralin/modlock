@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"context"
 	"os"
+	"strings"
 	"path/filepath"
 
 	"github.com/paralin/modlock/internal/dist"
@@ -43,10 +44,17 @@ func DownloadHost(ctx context.Context, version string) (string, error) {
 // extract unpacks the zip archive at path into dir. An entry that names a
 // place outside dir makes the archive unreadable.
 func extract(path, dir string) error {
+	// Open the archive and refuse any entry that would land outside dir.
 	archive, err := zip.OpenReader(path)
 	if err != nil {
 		return errors.Wrap(err, "open the host archive")
 	}
 	defer archive.Close()
+	prefix := filepath.Clean(dir) + string(filepath.Separator)
+	for _, entry := range archive.File {
+		if !strings.HasPrefix(filepath.Join(dir, entry.Name), prefix) {
+			return errors.Errorf("the host archive has an unsafe entry %q", entry.Name)
+		}
+	}
 	return errors.Wrap(os.CopyFS(dir, archive), "extract the host")
 }
