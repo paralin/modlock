@@ -572,11 +572,12 @@ export const mapFragment = {
       }
 
       // Reflect the cube map of the volume it stands in, blurred by how rough
-      // it is.
+      // it is, and localized to the light that reaches the surface.
       #ifdef S2_CUBES
         float s2Rest = 1.0;
-        float s2Lod = sqrt(material.roughness) *
-          (log2(float(textureSize(s2Cubes, 0).x)) - 2.0);
+        float s2MaxLod = log2(float(textureSize(s2Cubes, 0).x)) - 2.0;
+        float s2Lod = sqrt(material.roughness) * s2MaxLod;
+        float s2LocalLit = dot(irradiance, vec3(0.2126, 0.7152, 0.0722)) / PI;
         for (int i = 0; i < S2_VOLUMES && s2Rest > 0.01; i++) {
           int row = S2_LIGHTS + i;
           float cube = s2Row(row, 3).w;
@@ -585,8 +586,11 @@ export const mapFragment = {
           float away;
           float weight = s2Rest * s2Inside(row, inner, away);
           if (weight <= 0.0) continue;
-          radiance += weight *
-            s2Reflect(row, cube - 1.0, inner, s2Ray, material.roughness, s2Lod);
+          vec3 s2CubeSample = s2Reflect(row, cube - 1.0, inner, s2Ray, material.roughness, s2Lod);
+          float s2CubeLit = dot(s2Cube(s2Cubes, cube - 1.0, s2Normal, s2MaxLod).rgb,
+            vec3(0.2126, 0.7152, 0.0722));
+          float s2CubeScale = clamp(s2LocalLit / max(s2CubeLit, 1e-3), 0.15, 1.0);
+          radiance += weight * s2CubeSample * s2CubeScale;
           s2Rest -= weight;
         }
         #ifdef S2_SKY

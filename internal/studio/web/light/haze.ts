@@ -194,8 +194,9 @@ export const hazeFragment = (count: number) => /* glsl */ `
       // Add its light through the haze in front of it.
       float stopped = thick * strength * stride *
         clamp((at - reach.x) / (reach.y - reach.x), 0.0, 1.0);
-      glow += baked(here) * lit * hue * stopped * left;
-      left *= exp(-stopped);
+      float trans = exp(-stopped);
+      glow += baked(here) * lit * hue * (1.0 - trans) * left;
+      left *= trans;
     }
     gl_FragColor = vec4(frame.rgb * left + glow, 1.0);
   }

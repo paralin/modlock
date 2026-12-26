@@ -38,6 +38,15 @@ class Params {
     return color
   }
 
+  // linearColor reads a linear vector parameter as a linear color.
+  linearColor(name: string, fallback: number): THREE.Color {
+    const v = this.lookup(this.material?.vectors, name)
+    const color = new THREE.Color(fallback)
+    if (v)
+      color.setRGB(v.x ?? 0, v.y ?? 0, v.z ?? 0, THREE.LinearSRGBColorSpace)
+    return color
+  }
+
   // correction reads a layer's contrast, saturation and brightness.
   correction(layer: number): THREE.Vector3 {
     const name = `g_vAlbedoContrastSaturationBrightness${layer}`
@@ -53,7 +62,11 @@ class Params {
 }
 
 // layerShaders are the environment shaders that paint layers over each other.
-const layerShaders = ['environment_layer.vfx', 'environment_blend.vfx']
+const layerShaders = [
+  'environment_layer.vfx',
+  'environment_blend.vfx',
+  'environment_texture_set.vfx',
+]
 
 // noColor is the surface color of a material without a color texture.
 const noColor = 0xc9c1b4
@@ -283,7 +296,7 @@ function surfaceUniforms(p: Params, shader: string) {
     s2MaskVertexTint: { value: p.int('g_bMaskVertexColorTint1', 1) !== 0 },
     s2VertexTintStrength: { value: p.float('g_fVertexColorStrength1', 1) },
     s2Csb: { value: p.correction(1) },
-    s2IllumTint: { value: p.color('g_vSelfIllumTint1', 0xffffff) },
+    s2IllumTint: { value: p.linearColor('g_vSelfIllumTint1', 0xffffff) },
     s2IllumAlbedo: { value: p.float('g_flSelfIllumAlbedoFactor1', 1) },
     s2IllumScale: { value: p.float('g_flSelfIllumScale1', 1) },
     s2AnglePower: { value: p.float('g_flAlphaAnglePower1', 0) },

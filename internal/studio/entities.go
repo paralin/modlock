@@ -115,11 +115,15 @@ func runtimeLight(class string, values entity.Values) *Light {
 	}
 	light.Color = values.Light("color", brightness)
 
-	// Place it and aim it along its forward axis.
+	// Place it and aim it along its forward axis. Only area lights use the
+	// precomputed OBB as their falloff box; spot and omni lights bound by
+	// range and cone.
 	light.Origin = values.Vector("origin")
 	light.Direction = values.Forward()
 	light.Range = values.Float("range", 0)
-	light.Bounds = lightBounds(values)
+	if light.Kind == Light_KIND_AREA {
+		light.Bounds = lightBounds(values)
+	}
 
 	// Only a stationary light has a channel of baked shadows.
 	if index := values.Number("bakedshadowindex", -1); mode == directStationary && index >= 0 {
