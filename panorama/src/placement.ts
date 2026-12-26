@@ -79,6 +79,7 @@ export function placementCommands(
   // Start another line where the next box would not fit.
   const line = (boxes: readonly [string, Box][]) =>
     writePlacement(mod, screen, hud, boxes)
+  if (!line([])) return []
   const lines: string[] = []
   let boxes: [string, Box][] = []
   for (const each of changed) {

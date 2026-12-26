@@ -16,8 +16,14 @@ Object.defineProperty(document, 'fonts', {
   value: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
 })
 
-const { DomPanel: Panel, domPanorama } = await import('./dom.js')
-const { ownedProperties } = await import('./css.js')
+const {
+  DomPanel: Panel,
+  domPanorama,
+  layoutFile,
+  layoutPath,
+  sheetPath,
+} = await import('./dom.js')
+const { ownedProperties, writeStyle } = await import('./css.js')
 const { control } = await import('./controls.js')
 const { inputOf } = await import('./inputs.js')
 
@@ -1055,4 +1061,88 @@ test('a drag follows the pointer that pressed, and is not also a click', async (
   point('pointerup', target, 200, 80)
   click(slot)
   expect(log).toEqual(['end', 'click'])
+})
+
+test('an image that names no scaling fits its panel whole', () => {
+  const scaled = (value: string) => {
+    const panel = new Panel('Image', 'image')
+    writeStyle(panel.element, 'scaling', value)
+    return panel.element.style.backgroundSize
+  }
+  expect(scaled('stretch')).toBe('100% 100%')
+  expect(scaled('stretch-to-fit-x-preserve-aspect')).toBe('100% auto')
+  expect(scaled('stretch-to-cover-preserve-aspect')).toBe('cover')
+  expect(scaled('none')).toBe('auto')
+  expect(scaled('stretch-to-fit-preserve-aspect')).toBe('contain')
+  expect(scaled('')).toBe('')
+})
+
+test('a clip replaces the one before it', () => {
+  // Panorama measures each side of a rect from the top or left edge, and CSS
+  // measures an inset from the side it is on.
+  const panel = new Panel('Panel', 'clipped')
+  const { style } = panel.element
+  panel.style.clip = 'rect( 10%, 75%, 80%, 5% )'
+  expect(style.clipPath).toBe('inset(10% 25% 20% 5%)')
+
+  panel.style.clip = 'radial( 50% 40%, -90deg, 120.5deg )'
+  expect(style.clipPath).toBe('')
+  expect(style.maskImage).toBe(
+    'conic-gradient(from -90deg at 50% 40%, #000 120.5deg, transparent 0)',
+  )
+
+  // A shape with a number missing is no clip.
+  for (const none of ['radial( 50% 50%, 0deg )', 'rect( 1% )', 'none', '']) {
+    panel.style.clip = 'rect( 0%, 50%, 100%, 0% )'
+    panel.style.clip = none
+    expect([style.clipPath, style.maskImage]).toEqual(['', ''])
+  }
+})
+
+test('a wash takes the background only where there is an image', () => {
+  // A color with no image leaves the panel's own background alone.
+  const plain = new Panel('Panel', 'plain')
+  plain.applyStyle({ backgroundColor: 'black', washColor: '#ff0000' })
+  expect(plain.element.style.backgroundColor).toBe('black')
+  expect(plain.element.style.maskImage).toBe('')
+
+  // An image is multiplied by the color inside its own shape.
+  const image = new Panel('Image', 'tinted')
+  image.SetImage('a.png')
+  image.style.washColor = '#ff0000'
+  expect(image.element.style.backgroundColor).toBe('#ff0000')
+  expect(image.element.style.backgroundBlendMode).toBe('multiply')
+  expect(image.element.style.maskImage).toBe('url("a.png")')
+  expect(image.element.style.maskSize).toBe('100% 100%')
+
+  // Taking the image away takes the tint with it.
+  image.SetImage('')
+  expect([
+    image.element.style.backgroundBlendMode,
+    image.element.style.maskImage,
+  ]).toEqual(['', ''])
+})
+
+test('a layout and its sheets load from the paths the page serves', () => {
+  // A page path stays as it is, and either game path form maps to one, with
+  // its query kept for the fetch and left out of the layout's reported file.
+  const page = '/layout/arena/board.xml?build=4'
+  expect(layoutPath(page)).toBe(page)
+  expect(layoutPath(`file://{resources}${page}`)).toBe(page)
+  expect(layoutPath('s2r://panorama/layout/arena/board.xml')).toBe(
+    '/layout/arena/board.xml',
+  )
+  expect(layoutFile(page)).toBe('file://{resources}/layout/arena/board.xml')
+
+  // A sheet goes by its addon and path, under the name it is served by.
+  expect(sheetPath('file://{resources}/styles/arena/ui/board.css')).toBe(
+    'arena/ui/board.css',
+  )
+  expect(sheetPath('s2r://panorama/styles/arena/board.vcss')).toBe(
+    'arena/board.css',
+  )
+
+  // The page serves nothing else.
+  expect(layoutPath('https://example.com/board.xml')).toBe('')
+  expect(sheetPath('file://{resources}/scripts/arena/board.js')).toBe('')
 })

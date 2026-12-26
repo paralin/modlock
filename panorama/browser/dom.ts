@@ -1058,7 +1058,7 @@ export class DomPanel implements Panel {
 // layoutPath returns the page path of a layout, from a page path or a game
 // path such as file://{resources}/layout/mod/board.xml, or '' if the page
 // does not serve it.
-function layoutPath(url: string): string {
+export function layoutPath(url: string): string {
   if (url.startsWith('/')) return url
   const match =
     /^(?:s2r:\/\/panorama|file:\/\/\{resources\})\/layout\/(.+\.xml)(\?.*)?$/.exec(
@@ -1069,7 +1069,7 @@ function layoutPath(url: string): string {
 
 // layoutFile is the game path Panorama's layoutfile reports for a layout the
 // page serves at path.
-function layoutFile(path: string): string {
+export function layoutFile(path: string): string {
   return `file://{resources}${path.replace(/\?.*$/, '')}`
 }
 
@@ -1103,7 +1103,7 @@ const refills = new Set<DomPanel>()
 
 // sheetPath returns the page path, <addon>/<path>.css, of a sheet a layout
 // includes by its game path, or '' for one the page does not serve.
-function sheetPath(src: string): string {
+export function sheetPath(src: string): string {
   const match =
     /^(?:s2r:\/\/panorama|file:\/\/\{resources\})\/styles\/([^/]+\/.+)\.v?css$/.exec(
       src,
