@@ -15,6 +15,9 @@ type message interface {
 	UnmarshalVT([]byte) error
 }
 
+// exchange is the host transport, replaced by tests.
+var exchange = hostExchange
+
 // Log writes one line to the server log under the mod's name. Arguments are
 // formatted as by fmt.Sprint.
 func Log(args ...any) {
@@ -35,7 +38,7 @@ func invoke(method string, request, response message) error {
 	}
 
 	// Exchange the call for the host's reply.
-	data, err = hostExchange(data)
+	data, err = exchange(data)
 	if err != nil {
 		return err
 	}

@@ -154,7 +154,7 @@ func (l *library) draw(v *view) bool {
 }
 
 // send asks the host to apply change to the player.
-func send(p mod.Player, change *uipb.Change) bool {
+var send = func(p mod.Player, change *uipb.Change) bool {
 	return mod.ApplyUi(p, change) == nil
 }
 
