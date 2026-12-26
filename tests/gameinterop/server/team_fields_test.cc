@@ -125,11 +125,12 @@ TEST(TeamFieldsTest, AnEnteringRivalSendsTheTeamTheBaselineHeld) {
   EXPECT_FALSE(ViewTeams(fields, chosen, kHero, 2, true, false, NoRival, view));
 }
 
-// Minimap is a team entity whose list holds the entities at 70 and 71. A
-// position stands before the entity it belongs to, as the engine sends it.
+// Minimap is a team entity whose list holds the entities at 70 and 71. The
+// list's size stands before its entries, and a position before the entity it
+// belongs to, as the engine sends them.
 Encoded Minimap() {
   Encoded team;
-  team.Bits({3}, 2, 8);
+  team.Bits({3}, 2, 8).Bits({7}, 2, 8);
   for (int entry = 0; entry < 2; ++entry) {
     team.Bits({7, entry, 0}, 0x51, 8)
         .Bits({7, entry, 1}, 0x22, 8)
@@ -178,6 +179,56 @@ TEST(TeamFieldsTest, AnEntryThatChangesItsEntityIsSentWhole) {
   ViewedFields view;
   ASSERT_TRUE(ViewTeams(fields, chosen, kTeam, 2, false, false, NoRival, view));
   EXPECT_EQ(view.paths, std::vector<uint32_t>(team.Paths().end() - 6, team.Paths().end()));
+}
+
+TEST(TeamFieldsTest, AnEnteringListIsSentWhole) {
+  auto team = Minimap();
+  const SerializedFields fields(team.Entity());
+  const std::vector<uint32_t> chosen = {PackPath({7}), PackPath({7, 0, 2}), PackPath({7, 1, 2})};
+  ViewedFields view;
+  ASSERT_TRUE(ViewTeams(
+      fields, chosen, kTeam, 2, false, true, [](uint32_t index) { return index == 71; }, view));
+  EXPECT_EQ(view.paths, team.Paths());
+  EXPECT_EQ(Seen(team, view, {7}), 2u);
+  EXPECT_EQ(Seen(team, view, {7, 0, 0}), 0x51u);
+  EXPECT_EQ(Seen(team, view, {7, 1, 0}), 0u);
+}
+
+TEST(TeamFieldsTest, AnEnteringListTheEngineKeepsBackStaysBack) {
+  auto team = Minimap();
+  const SerializedFields fields(team.Entity());
+  ViewedFields view;
+
+  // The engine chose only the team, and then nothing at all.
+  EXPECT_FALSE(ViewTeams(
+      fields, {{PackPath({3})}}, kTeam, 3, false, true, [](uint32_t) { return true; }, view));
+  EXPECT_TRUE(view.paths.empty());
+  ASSERT_TRUE(ViewTeams(fields, {}, kTeam, 3, false, true, [](uint32_t) { return true; }, view));
+  EXPECT_EQ(view.paths, std::vector<uint32_t>{PackPath({3})});
+}
+
+TEST(TeamFieldsTest, AnEmptyListSendsItsSizeAlone) {
+  Encoded team;
+  team.Bits({3}, 2, 8).Bits({7}, 0, 8);
+  ViewedFields view;
+  EXPECT_FALSE(ViewTeams(
+      SerializedFields(team.Entity()), team.Paths(), kTeam, 2, false, true,
+      [](uint32_t) { return true; }, view));
+}
+
+TEST(TeamFieldsTest, AListThatGrewKeepsItsSize) {
+  auto team = Minimap();
+  const SerializedFields fields(team.Entity());
+  std::vector<uint32_t> chosen = {PackPath({7})};
+  for (int field = 0; field < 6; ++field) {
+    chosen.push_back(PackPath({7, 1, field}));
+  }
+  ViewedFields view;
+  ASSERT_TRUE(ViewTeams(
+      fields, chosen, kTeam, 2, false, false, [](uint32_t index) { return index == 71; }, view));
+  EXPECT_TRUE(view.paths.empty());
+  EXPECT_EQ(Seen(team, view, {7}), 2u);
+  EXPECT_EQ(Seen(team, view, {7, 1, 0}), 0u);
 }
 
 TEST(TeamFieldsTest, ANumberKeepsTheLengthItTook) {
