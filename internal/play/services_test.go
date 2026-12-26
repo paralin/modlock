@@ -1,14 +1,19 @@
 package play
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/paralin/modlock/internal/report"
 	"github.com/paralin/modlock/persist"
+	"github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
 	persistpb "github.com/paralin/modlock/src/wasm/persist"
@@ -299,5 +304,49 @@ func TestRecordsStayInside(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
 		t.Errorf("files were made through a link: %v", entries)
+	}
+}
+
+// TestForwarderSendsTheSignIn forwards a service call with the saved sign-in
+// token and returns the service's payload.
+func TestForwarderSendsTheSignIn(t *testing.T) {
+	// Answer the call the mod makes.
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		call := &publish.ServiceCall{}
+		if err != nil || call.UnmarshalVT(body) != nil {
+			t.Errorf("read the call: %v", err)
+		}
+		want := &publish.ServiceCall{Mod: "drills", Service: "example.drills.v1", Method: "read", Payload: []byte("1")}
+		if r.Header.Get("Authorization") != "Bearer given" || !call.EqualVT(want) {
+			t.Errorf("the service got %v with %q", call, r.Header.Get("Authorization"))
+		}
+		data, _ := (&publish.ServiceAnswer{Payload: []byte("2")}).MarshalVT()
+		_, _ = w.Write(data)
+	}))
+	defer service.Close()
+
+	// Save a sign-in to it and open the services with forwarding.
+	dir := t.TempDir()
+	sessionPath := filepath.Join(dir, "session.json")
+	data, err := (&publish.Session{Origin: service.URL, Token: "given", ExpiresAt: time.Now().Add(time.Hour).UnixMilli()}).MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sessionPath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, built := makeProject(t, "drills", `"services":[{"name":"example.drills.v1"}]`)
+	mods, err := readMods([]string{built})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := newServices(mods, service.URL, sessionPath, func(report.Report) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := s.answer(t.Context(), &control.ServiceCall{Mod: "drills", Service: "example.drills.v1", Method: "read", Payload: []byte("1")})
+	if err != nil || string(reply) != "2" {
+		t.Errorf("the service answered %q, %v", reply, err)
 	}
 }

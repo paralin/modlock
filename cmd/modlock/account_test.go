@@ -177,3 +177,30 @@ func readUpload(t *testing.T, body io.Reader) *wasm.Manifest {
 		return manifest
 	}
 }
+
+// TestSigningInAndOut signs in only to a service that keeps the session
+// private, and signs out whether or not there is a sign-in.
+func TestSigningInAndOut(t *testing.T) {
+	// Save a sign-in in an account of the test's own.
+	keepConfig(t)
+	path, err := hyperlineSessionFile()
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, path, "{}")
+
+	// Refuse a service that would send the session in the clear.
+	if _, err := modlock(t, "login", "--origin", "http://example.com"); err == nil {
+		t.Error("signed in over plain http")
+	}
+
+	// Sign out twice.
+	for range 2 {
+		if text := printed(t, "logout"); text != "signed out\n" {
+			t.Errorf("logout printed %q", text)
+		}
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Errorf("the sign-in is still there: %v", err)
+		}
+	}
+}
