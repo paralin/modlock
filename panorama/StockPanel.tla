@@ -35,7 +35,8 @@
 \*
 \* Design "layer" is the guard as built: hide writes the inline collapse.
 \* On a panel drawn by sheets it marks "sheets", and restore clears the
-\* inline value through visible, as clearVisibility in src/visibility.ts does.
+\* inline value through visible, as clearVisibility in
+\* src/stock/visibility.ts does.
 \* On any other panel it records in the mark the inline value it replaced,
 \* again on every tick that finds another writer's value there, and restore
 \* writes the record back. Design "visible" is the guard before it, which wrote visible false

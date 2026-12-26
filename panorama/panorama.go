@@ -3,13 +3,12 @@
 // compile Drawing from src/draw.ts into that script, readScreenHud from
 // src/hud.ts to read the parts of the game's HUD the screens list, and the
 // StockGuard or its finders, hidePanel and restorePanel from src/guard.ts to
-// hide them and give them back, with src/ability-hud.ts, whose AbilityHud
-// listens on the ability bar and, through src/abilities.ts, draws the
-// replaced abilities the screens name on Tab and the bar. A host whose own
+// hide them and give them back, with src/stock/ability-hud.ts, whose
+// AbilityHud listens on the ability bar and, through src/abilities.ts, draws
+// the replaced abilities the screens name on Tab and the bar. A host whose own
 // guard holds the stock HUD holds an AbilityHud too. A host that draws mods'
-// own layouts installs
-// src/layout.ts, built as an IIFE with the global name Modlock, as
-// scripts/modlock/layout.js, which those layouts include.
+// own layouts installs src/layout.ts, built as an IIFE with the global name
+// Modlock, as scripts/modlock/layout.js, which those layouts include.
 // Vendoring this package delivers the source beside the ui protocol it reads.
 // A page may draw the same screens in a browser on browser/dom.ts, the
 // stand-in for game panels, which applies layout style sheets with
