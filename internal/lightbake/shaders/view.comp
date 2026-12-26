@@ -47,18 +47,15 @@ void main() {
     // Aim a ray through the pixel.
     vec2 p = (pixel + sequence(hash(i), n)) / vec2(width, height) * 2.0 - 1.0;
     vec3 toward = normalize(forward + right * p.x * slope * float(width) / float(height) - up * p.y * slope);
-    rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, accelerationStructureEXT(job.scene), gl_RayFlagsOpaqueEXT | gl_RayFlagsCullBackFacingTrianglesEXT,
-      0xff, eye, 1.0, toward, 1e6);
-    while (rayQueryProceedEXT(ray)) {}
-    if (rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionNoneEXT) {
+    uint prim;
+    vec2 b;
+    if (!traceView(job, eye, toward, prim, b)) {
       total += job.sky;
       continue;
     }
 
     // Read the light its surface sends out.
-    Triangle t = job.triangles.at[rayQueryGetIntersectionPrimitiveIndexEXT(ray, true)];
-    vec2 b = rayQueryGetIntersectionBarycentricsEXT(ray, true);
+    Triangle t = job.triangles.at[prim];
     total += unpackShared(t.emission);
     total += t.texel != NONE ? unpackShared(job.radiosity.at[t.texel])
       : sent(t, t.uv[0] * (1.0 - b.x - b.y) + t.uv[1] * b.x + t.uv[2] * b.y);

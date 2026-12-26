@@ -19,6 +19,9 @@ import (
 type Device struct {
 	// Name is the GPU's name as its driver reports it.
 	Name string
+	// RayQuery reports whether the device traces rays with hardware ray queries
+	// rather than the compute BVH fallback.
+	RayQuery bool
 
 	vk       commands
 	physical uintptr
@@ -33,10 +36,16 @@ type Device struct {
 // memoryType is one kind of memory a device allocates from.
 type memoryType struct{ flags uint32 }
 
-// Open finds the fastest GPU that can trace rays, preferring a discrete one,
-// whose name contains match when it is not empty. A software device is chosen
-// only when it is named or nothing else can trace rays.
+// Open finds the fastest GPU that can trace rays, preferring a discrete GPU
+// with hardware ray queries, then a compute GPU, and a software device only
+// when it is named or nothing else is available.
 func Open(match string) (*Device, error) {
+	return OpenMode(match, false)
+}
+
+// OpenMode opens a Vulkan device like Open. When forceBVH is true, hardware
+// ray queries are left off so the baker traces rays through its compute BVH.
+func OpenMode(match string, forceBVH bool) (*Device, error) {
 	// Create an instance through the system's loader.
 	proc, err := loader()
 	if err != nil {
@@ -49,7 +58,7 @@ func Open(match string) (*Device, error) {
 	}
 
 	// Pick the best device, then open it.
-	if err := d.pick(instance, match); err != nil {
+	if err := d.pick(instance, match, forceBVH); err != nil {
 		return nil, err
 	}
 	if err := d.open(); err != nil {
@@ -111,7 +120,7 @@ func (d *Device) instance(proc uintptr) (uintptr, error) {
 }
 
 // pick chooses the physical device that can trace rays and ranks highest.
-func (d *Device) pick(instance uintptr, match string) error {
+func (d *Device) pick(instance uintptr, match string, forceBVH bool) error {
 	// List the devices.
 	count := new(uint32)
 	if err := check("vkEnumeratePhysicalDevices", d.vk.enumeratePhysicalDevices, instance, count, 0); err != nil {
@@ -125,35 +134,60 @@ func (d *Device) pick(instance uintptr, match string) error {
 		return err
 	}
 
-	// Rank each that has the ray tracing extensions.
+	// Rank each device: discrete RT > other RT > discrete compute > other
+	// compute > software CPU.
 	best := 0
 	for _, device := range devices[:*count] {
-		// Read its name and type.
+		// Read its API version, type and name.
 		properties := make([]uint64, devicePropertiesSize/8)
 		call(d.vk.physicalDeviceProperties, device, &properties[0])
 		raw := unsafe.Slice((*byte)(unsafe.Pointer(&properties[0])), devicePropertiesSize)
+		apiVersion := *(*uint32)(unsafe.Pointer(&raw[0]))
 		kind := *(*uint32)(unsafe.Pointer(&raw[16]))
 		name := text(raw[deviceNameOffset : deviceNameOffset+256])
-		if !d.traces(device) || !contains(name, match) {
+		if apiVersion < apiVersion12 || !contains(name, match) {
+			continue
+		}
+		hasRT := !forceBVH && d.traces(device)
+		if !hasRT && !d.computes(device) {
 			continue
 		}
 
-		// Prefer a discrete GPU, then any GPU, then software.
-		rank := 2
-		switch kind {
-		case deviceTypeDiscrete:
+		var rank int
+		switch {
+		case kind == deviceTypeDiscrete && hasRT:
+			rank = 6
+		case kind != deviceTypeCPU && hasRT:
+			rank = 5
+		case kind == deviceTypeDiscrete:
+			rank = 4
+		case kind != deviceTypeCPU:
 			rank = 3
-		case deviceTypeCPU:
+		case hasRT:
+			rank = 2
+		default:
 			rank = 1
 		}
 		if rank > best {
-			best, d.physical, d.Name = rank, device, name
+			best, d.physical, d.Name, d.RayQuery = rank, device, name, hasRT
 		}
 	}
 	if best == 0 {
-		return errors.New("no Vulkan device here can trace rays")
+		return errors.New("no Vulkan 1.2 device here can trace rays")
 	}
 	return nil
+}
+
+// computes reports whether a physical device supports the Vulkan 1.2 compute
+// features the BVH shaders need: 64-bit integers, scalar block layout and
+// buffer device addresses.
+func (d *Device) computes(device uintptr) bool {
+	twelve := &features12{kind: typeFeatures12}
+	core := &features2{kind: typeFeatures2, next: unsafe.Pointer(twelve)}
+	call(d.vk.physicalDeviceFeatures2, device, core)
+	return core.features[featureInt64] != 0 &&
+		twelve.features[featureScalarLayout] != 0 &&
+		twelve.features[featureBufferAddress] != 0
 }
 
 // traces reports whether a physical device has the ray query extensions.

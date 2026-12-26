@@ -166,43 +166,46 @@ func (g *GameMaterials) load(name string) (*Material, error) {
 		return m, nil
 	}
 
-	// Average its color, tinted, and add its glow.
+	// Average its color, tinted, and add its glow. Self-illumination tints are
+	// already stored in linear space, and albedoFactor blends between pure tint
+	// and tint multiplied by albedo.
 	color := gray.Albedo
 	if average, ok := g.average(p, "g_tColor"); ok {
 		color = average
 	}
 	tint := p.vector("g_vColorTint")
 	levels := p.vector("g_vAlbedoContrastSaturationBrightness")
-	strength, tinted := g.glow(p)
+	strength, tinted, albedoFactor := g.glow(p)
 	for c := range color {
 		m.Albedo[c] = min(color[c]*linear(tint[c])*levels[2], 0.9)
-		m.Emission[c] = strength * linear(tinted[c]) * m.Albedo[c]
+		base := tinted[c] * (1 - albedoFactor + albedoFactor*m.Albedo[c])
+		m.Emission[c] = strength * base
 	}
 	return m, nil
 }
 
-// glow returns how strongly a material glows, averaged over its mask, and the
-// glow's tint.
-func (g *GameMaterials) glow(p *parameters) (strength float32, tint vec3) {
+// glow returns how strongly a material glows, averaged over its mask, the
+// linear glow tint, and how much the surface albedo multiplies the glow.
+func (g *GameMaterials) glow(p *parameters) (strength float32, tint vec3, albedoFactor float32) {
 	// A layered material keeps its mask with other data.
 	if !p.flag("F_SELF_ILLUM") {
 		scale := p.number("g_fLayerSelfIllumScale1", 0)
 		if scale == 0 {
-			return 0, vec3{}
+			return 0, vec3{}, 1
 		}
 		packed, ok := g.average(p, "g_tPacked")
 		if !ok {
-			return 0, vec3{}
+			return 0, vec3{}, 1
 		}
-		return scale * packed[0], p.vector("g_vLayerSelfIllumTint")
+		return scale * packed[0], p.vector("g_vLayerSelfIllumTint"), 1
 	}
 
-	// Any other glows all over without one.
+	// Any other glows all over without a mask.
 	strength = p.number("g_flSelfIllumScale", 1)
 	if mask, ok := g.average(p, "g_tSelfIllumMask"); ok {
 		strength *= mask[0]
 	}
-	return strength, p.vector("g_vSelfIllumTint")
+	return strength, p.vector("g_vSelfIllumTint"), p.number("g_flSelfIllumAlbedoFactor", 1)
 }
 
 // average returns the mean linear color of the texture a setting names, by

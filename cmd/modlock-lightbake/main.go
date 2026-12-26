@@ -30,6 +30,7 @@ func main() {
 type options struct {
 	script    string
 	draft     bool
+	bvh       bool
 	gpu       string
 	materials string
 	lights    string
@@ -46,6 +47,7 @@ func parse() (*options, error) {
 	flags := flag.NewFlagSet("modlock-lightbake", flag.ContinueOnError)
 	flags.StringVar(&o.script, "script", "", "the lighting script to run")
 	flags.BoolVar(&o.draft, "draft", false, "bake a quick look instead of the final light")
+	flags.BoolVar(&o.bvh, "bvh", false, "trace rays with the compute BVH instead of hardware ray queries")
 	flags.StringVar(&o.gpu, "gpu", "", "use the GPU whose name contains this")
 	flags.StringVar(&o.materials, "materials", "", "a JSON file of each material's color and glow, instead of the game's materials")
 	flags.StringVar(&o.lights, "lights", "", "a JSON file of lights to add to the map's own, and of where its reflections are drawn from")
@@ -92,7 +94,7 @@ func run() error {
 	}
 
 	// Light it.
-	device, err := vulkan.Open(o.gpu)
+	device, err := vulkan.OpenMode(o.gpu, o.bvh)
 	if err != nil {
 		return err
 	}

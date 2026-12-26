@@ -49,13 +49,19 @@ func (d *Device) findQueue() error {
 // create creates the logical device with one queue and the features the
 // shaders use.
 func (d *Device) create() error {
-	// Chain the features.
-	ray := &rayQueryFeatures{kind: typeRayQueryFeatures, rayQuery: bool32}
-	structures := &structureFeatures{kind: typeStructureFeatures, next: unsafe.Pointer(ray)}
-	structures.features[0] = bool32
-	twelve := &features12{kind: typeFeatures12, next: unsafe.Pointer(structures)}
+	// Chain the features. Hardware ray query extensions are requested only
+	// when the chosen device supports them.
+	twelve := &features12{kind: typeFeatures12}
 	twelve.features[featureScalarLayout] = bool32
 	twelve.features[featureBufferAddress] = bool32
+	var extensions []*byte
+	if d.RayQuery {
+		ray := &rayQueryFeatures{kind: typeRayQueryFeatures, rayQuery: bool32}
+		structures := &structureFeatures{kind: typeStructureFeatures, next: unsafe.Pointer(ray)}
+		structures.features[0] = bool32
+		twelve.next = unsafe.Pointer(structures)
+		extensions = []*byte{cstring(extensionAccelStructure), cstring(extensionRayQuery), cstring(extensionDeferredOperations)}
+	}
 	core := &features2{kind: typeFeatures2, next: unsafe.Pointer(twelve)}
 	core.features[featureInt64] = bool32
 
@@ -83,10 +89,12 @@ func (d *Device) create() error {
 	priority := new(float32)
 	*priority = 1
 	queue := &queueCreateInfo{kind: typeDeviceQueueCreateInfo, family: d.family, count: 1, priorities: priority}
-	extensions := []*byte{cstring(extensionAccelStructure), cstring(extensionRayQuery), cstring(extensionDeferredOperations)}
 	info := &deviceCreateInfo{
 		kind: typeDeviceCreateInfo, next: unsafe.Pointer(core), queueCount: 1, queues: queue,
-		extensionCount: uint32(len(extensions)), extensions: &extensions[0],
+		extensionCount: uint32(len(extensions)),
+	}
+	if len(extensions) > 0 {
+		info.extensions = &extensions[0]
 	}
 
 	// Create it.
@@ -100,37 +108,40 @@ func (d *Device) create() error {
 
 // resolve finds the device's entry points.
 func (d *Device) resolve() error {
-	for name, fn := range map[string]*uintptr{
-		"vkGetDeviceQueue":                           &d.vk.getDeviceQueue,
-		"vkCreateBuffer":                             &d.vk.createBuffer,
-		"vkDestroyBuffer":                            &d.vk.destroyBuffer,
-		"vkGetBufferMemoryRequirements":              &d.vk.bufferMemoryRequirements,
-		"vkAllocateMemory":                           &d.vk.allocateMemory,
-		"vkFreeMemory":                               &d.vk.freeMemory,
-		"vkBindBufferMemory":                         &d.vk.bindBufferMemory,
-		"vkMapMemory":                                &d.vk.mapMemory,
-		"vkGetBufferDeviceAddress":                   &d.vk.bufferAddress,
-		"vkCreateShaderModule":                       &d.vk.createShaderModule,
-		"vkCreatePipelineLayout":                     &d.vk.createPipelineLayout,
-		"vkCreateComputePipelines":                   &d.vk.createComputePipelines,
-		"vkCreateCommandPool":                        &d.vk.createCommandPool,
-		"vkAllocateCommandBuffers":                   &d.vk.allocateCommandBuffers,
-		"vkBeginCommandBuffer":                       &d.vk.beginCommandBuffer,
-		"vkEndCommandBuffer":                         &d.vk.endCommandBuffer,
-		"vkCmdBindPipeline":                          &d.vk.bindPipeline,
-		"vkCmdPushConstants":                         &d.vk.pushConstants,
-		"vkCmdDispatch":                              &d.vk.dispatch,
-		"vkCmdPipelineBarrier":                       &d.vk.pipelineBarrier,
-		"vkCmdCopyBuffer":                            &d.vk.copyBuffer,
-		"vkQueueSubmit":                              &d.vk.queueSubmit,
-		"vkQueueWaitIdle":                            &d.vk.queueWaitIdle,
-		"vkCreateAccelerationStructureKHR":           &d.vk.createStructure,
-		"vkGetAccelerationStructureBuildSizesKHR":    &d.vk.structureSizes,
-		"vkCmdBuildAccelerationStructuresKHR":        &d.vk.buildStructures,
-		"vkGetAccelerationStructureDeviceAddressKHR": &d.vk.structureAddress,
-		"vkDestroyDevice":                            &d.vk.destroyDevice,
-		"vkDeviceWaitIdle":                           &d.vk.deviceWaitIdle,
-	} {
+	procs := map[string]*uintptr{
+		"vkGetDeviceQueue":              &d.vk.getDeviceQueue,
+		"vkCreateBuffer":                &d.vk.createBuffer,
+		"vkDestroyBuffer":               &d.vk.destroyBuffer,
+		"vkGetBufferMemoryRequirements": &d.vk.bufferMemoryRequirements,
+		"vkAllocateMemory":              &d.vk.allocateMemory,
+		"vkFreeMemory":                  &d.vk.freeMemory,
+		"vkBindBufferMemory":            &d.vk.bindBufferMemory,
+		"vkMapMemory":                   &d.vk.mapMemory,
+		"vkGetBufferDeviceAddress":      &d.vk.bufferAddress,
+		"vkCreateShaderModule":          &d.vk.createShaderModule,
+		"vkCreatePipelineLayout":        &d.vk.createPipelineLayout,
+		"vkCreateComputePipelines":      &d.vk.createComputePipelines,
+		"vkCreateCommandPool":           &d.vk.createCommandPool,
+		"vkAllocateCommandBuffers":      &d.vk.allocateCommandBuffers,
+		"vkBeginCommandBuffer":          &d.vk.beginCommandBuffer,
+		"vkEndCommandBuffer":            &d.vk.endCommandBuffer,
+		"vkCmdBindPipeline":             &d.vk.bindPipeline,
+		"vkCmdPushConstants":            &d.vk.pushConstants,
+		"vkCmdDispatch":                 &d.vk.dispatch,
+		"vkCmdPipelineBarrier":          &d.vk.pipelineBarrier,
+		"vkCmdCopyBuffer":               &d.vk.copyBuffer,
+		"vkQueueSubmit":                 &d.vk.queueSubmit,
+		"vkQueueWaitIdle":               &d.vk.queueWaitIdle,
+		"vkDestroyDevice":               &d.vk.destroyDevice,
+		"vkDeviceWaitIdle":              &d.vk.deviceWaitIdle,
+	}
+	if d.RayQuery {
+		procs["vkCreateAccelerationStructureKHR"] = &d.vk.createStructure
+		procs["vkGetAccelerationStructureBuildSizesKHR"] = &d.vk.structureSizes
+		procs["vkCmdBuildAccelerationStructuresKHR"] = &d.vk.buildStructures
+		procs["vkGetAccelerationStructureDeviceAddressKHR"] = &d.vk.structureAddress
+	}
+	for name, fn := range procs {
 		if *fn = call(d.vk.deviceProc, d.device, cstring(name)); *fn == 0 {
 			return errors.Errorf("the driver has no %s", name)
 		}

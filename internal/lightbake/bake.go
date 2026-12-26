@@ -18,14 +18,22 @@ import (
 var (
 	//go:embed shaders/direct.spv
 	directCode []byte
+	//go:embed shaders/direct_bvh.spv
+	directBVHCode []byte
 	//go:embed shaders/gather.spv
 	gatherCode []byte
+	//go:embed shaders/gather_bvh.spv
+	gatherBVHCode []byte
 	//go:embed shaders/settle.spv
 	settleCode []byte
 	//go:embed shaders/probe.spv
 	probeCode []byte
+	//go:embed shaders/probe_bvh.spv
+	probeBVHCode []byte
 	//go:embed shaders/view.spv
 	viewCode []byte
+	//go:embed shaders/view_bvh.spv
+	viewBVHCode []byte
 )
 
 // job is the shaders' Job, whose layout it shares: the addresses of the
@@ -57,6 +65,10 @@ type job struct {
 	Radiosity uint64
 	// Probes receives what the pass draws or lights besides the lightmap.
 	Probes uint64
+	// BVHNodes holds the BVH2 nodes when tracing without hardware ray queries.
+	BVHNodes uint64
+	// BVHTriangles holds the BVH2 triangles in leaf order.
+	BVHTriangles uint64
 
 	// GridOrigin is the light grid's low corner.
 	GridOrigin vec3
@@ -100,9 +112,13 @@ type Baker struct {
 
 // NewBaker sends a scene to the GPU, writing each step's time to log.
 func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error) {
-	// Build the shaders.
+	// Build the shaders for the device's tracing path.
 	b := &Baker{scene: scene, device: device, log: log, shaders: map[string]*vulkan.Shader{}}
-	for name, code := range map[string][]byte{"direct": directCode, "gather": gatherCode, "settle": settleCode, "probe": probeCode, "view": viewCode} {
+	sources := map[string][]byte{"direct": directCode, "gather": gatherCode, "settle": settleCode, "probe": probeCode, "view": viewCode}
+	if !device.RayQuery {
+		sources = map[string][]byte{"direct": directBVHCode, "gather": gatherBVHCode, "settle": settleCode, "probe": probeBVHCode, "view": viewBVHCode}
+	}
+	for name, code := range sources {
 		shader, err := device.Shader(code)
 		if err != nil {
 			return nil, errors.Wrap(err, name)
@@ -127,12 +143,24 @@ func NewBaker(device *vulkan.Device, scene *Scene, log io.Writer) (*Baker, error
 	if err := b.makeRoom(); err != nil {
 		return nil, err
 	}
-	b.step("loaded", began, "%s", device.Name)
+	mode := "ray query"
+	if !device.RayQuery {
+		mode = "compute BVH"
+	}
+	b.step("loaded", began, "%s (%s)", device.Name, mode)
 	return b, b.sendJob()
 }
 
 // sendSurfaces builds the structure rays are traced against.
 func (b *Baker) sendSurfaces() error {
+	if !b.device.RayQuery {
+		nodes, tris := buildBVH(b.scene.triangles)
+		return stderrors.Join(
+			send(b.device, &b.job.BVHNodes, nodes),
+			send(b.device, &b.job.BVHTriangles, tris),
+		)
+	}
+
 	// Send every triangle's corners, which only the build reads.
 	positions := b.scene.positions()
 	soup, err := vulkan.Send(b.device, positions)
