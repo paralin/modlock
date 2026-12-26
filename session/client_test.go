@@ -200,6 +200,7 @@ func TestStopEndsAWaitForTheClient(t *testing.T) {
 	session := newClientSession(t)
 	session.console.connect(vconsole.LocalAddress(1), func(*vconsole.Session, error) { t.Error("a stopped session reported a console") })
 	session.Stop()
+	session.Stop()
 	session.console.connect(vconsole.LocalAddress(1), nil)
 	if session.console.session != nil {
 		t.Error("a stopped session connected")
