@@ -1,6 +1,12 @@
 package session
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"testing"
+)
 
 // TestLastAccount reads the account signed in last from loginusers.vdf as
 // older clients write it, with a MostRecent mark, and as current clients do,
@@ -43,5 +49,50 @@ func TestLastAccount(t *testing.T) {
 	}
 	if got := lastAccount([]byte(`"users" {}`)); got != 0 {
 		t.Fatalf("empty: got %d, want zero", got)
+	}
+}
+
+// TestFindSteam finds the installation and every library Steam lists, once,
+// and the game in whichever library has it.
+func TestFindSteam(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows names its Steam in the registry")
+	}
+
+	// Install Steam in the home directory, with the game in a library beside.
+	home, library := t.TempDir(), t.TempDir()
+	root := filepath.Join(home, ".local", "share", "Steam")
+	deadlock := filepath.Join(library, "steamapps", "common", "Deadlock")
+	for _, dir := range []string{filepath.Join(root, "steamapps"), deadlock} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	folders := `"libraryfolders" { "0" { "path" "` + root + `" } "1" { "path" "` + library + `" } }`
+	if err := os.WriteFile(filepath.Join(root, "steamapps", "libraryfolders.vdf"), []byte(folders), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("DEADLOCK_DIR", "")
+
+	// Find them all.
+	steam, err := FindSteam()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if steam.Root != root || !slices.Equal(steam.Libraries, []string{root, library}) {
+		t.Fatalf("found %q with the libraries %q", steam.Root, steam.Libraries)
+	}
+	if dir, err := steam.Deadlock(); err != nil || dir != deadlock {
+		t.Fatalf("found the game at %q, %v, want %q", dir, err, deadlock)
+	}
+	if steam.Account() != 0 {
+		t.Fatal("named an account nobody signed in to")
+	}
+
+	// DEADLOCK_DIR names another game.
+	t.Setenv("DEADLOCK_DIR", library)
+	if dir, err := steam.Deadlock(); err != nil || dir != library {
+		t.Fatalf("found the game at %q, %v, want %q", dir, err, library)
 	}
 }
