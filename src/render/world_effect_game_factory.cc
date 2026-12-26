@@ -278,19 +278,11 @@ class GameWorldEffect final : public WorldParticle {
           "accept-input, or remove)");
     }
 
-    // Check every setting and build the keyvalues before creating the entity, so
-    // a refusal leaves no entity that never spawned. The engine can fail to send
-    // such an entity to a client, which ends the server.
+    // Check every setting before creating the entity, so a refusal leaves no
+    // entity that never spawned. The engine can fail to send such an entity to
+    // a client, which ends the server.
     if (auto checked = Check(); !checked) {
       return checked;
-    }
-    const modlock::gameinterop::EntityKeyValue pairs[] = {
-        {.key = "effect_name", .value = std::string_view(settings_.resource)},
-        {.key = "start_active", .value = settings_.start_active},
-    };
-    auto built = modlock::gameinterop::BuildEntityKeyValues(factory_.calls_.key_values, pairs);
-    if (!built) {
-      return std::unexpected("effect: " + built.error());
     }
 
     // Create the entity and hold it by handle.
@@ -304,7 +296,8 @@ class GameWorldEffect final : public WorldParticle {
       return std::unexpected("info_particle_system has no live handle");
     }
 
-    // Apply the tint, data and control points.
+    // Apply the tint, data and control points, then place it before building
+    // keyvalues, since only the spawn call frees them.
     if (settings_.tint) {
       if (auto applied = Tint(*settings_.tint); !applied) {
         return applied;
@@ -320,10 +313,18 @@ class GameWorldEffect final : public WorldParticle {
         return applied;
       }
     }
-
-    // Place it, then spawn it.
     if (auto moved = Transform(settings_.origin, settings_.angles); !moved) {
       return moved;
+    }
+
+    // Build keyvalues last and spawn it.
+    const modlock::gameinterop::EntityKeyValue pairs[] = {
+        {.key = "effect_name", .value = std::string_view(settings_.resource)},
+        {.key = "start_active", .value = settings_.start_active},
+    };
+    auto built = modlock::gameinterop::BuildEntityKeyValues(factory_.calls_.key_values, pairs);
+    if (!built) {
+      return std::unexpected("effect: " + built.error());
     }
     factory_.calls_.queue_spawn_entity(factory_.calls_.entity_system,
                                        modlock::gameinterop::IdentityOf(entity), *built);
@@ -520,27 +521,30 @@ std::expected<std::unique_ptr<WorldEffect>, std::string> WorldEffectGameFactory:
     return std::unexpected("visual entity: native entity creation is unavailable");
   }
 
-  // Build the keyvalues with the classname a map would give, and create the
-  // entity. Spawn reads the key, not the factory: prop_dynamic_override marks
-  // itself an override prop only when its classname key names it.
+  // Create the entity and hold it by handle, so a removal by the engine leaves
+  // nothing dangling.
+  auto* entity = calls_.create_entity_by_name(nullptr, class_name, -1);
+  if (!entity) {
+    return std::unexpected(std::string("create ") + class_name + " returned null");
+  }
+  const gameinterop::EntityRef ref(calls_.entity_system, entity);
+  if (!ref.Get()) {
+    calls_.util_remove(entity);
+    return std::unexpected(std::string(class_name) + " has no live handle");
+  }
+
+  // Build keyvalues last, since only the spawn call frees them. They carry
+  // the classname a map would give: Spawn reads the key, not the factory, and
+  // prop_dynamic_override marks itself an override prop only when its
+  // classname key names it.
   std::vector<gameinterop::EntityKeyValue> keyed;
   keyed.reserve(properties.size() + 1);
   keyed.push_back({.key = "classname", .value = std::string_view(class_name)});
   keyed.insert(keyed.end(), properties.begin(), properties.end());
   auto values = gameinterop::BuildEntityKeyValues(calls_.key_values, keyed);
   if (!values) {
-    return std::unexpected(std::string(class_name) + ": " + values.error());
-  }
-  auto* entity = calls_.create_entity_by_name(nullptr, class_name, -1);
-  if (!entity) {
-    return std::unexpected(std::string("create ") + class_name + " returned null");
-  }
-
-  // Hold it by handle, so a removal by the engine leaves nothing dangling.
-  const gameinterop::EntityRef ref(calls_.entity_system, entity);
-  if (!ref.Get()) {
     calls_.util_remove(entity);
-    return std::unexpected(std::string(class_name) + " has no live handle");
+    return std::unexpected(std::string(class_name) + ": " + values.error());
   }
 
   // Place it, then spawn it.

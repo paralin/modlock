@@ -21,13 +21,14 @@ using modlock::render::WorldEffectGameFactory;
 std::vector<std::string> steps;
 int removes = 0;
 bool accept_result = true;
+bool create_result = true;
 alignas(16) std::array<void*, 200> vtable;
 alignas(16) std::array<void*, 4> entity;
 modlock::test_support::FakeEntityList entity_list;
 
 void* Create(void*, const char* name, int) {
   steps.emplace_back(std::string("create:") + name);
-  return entity.data();
+  return create_result ? entity.data() : nullptr;
 }
 
 void Teleport(void*, const float* p, const float*, const float*) {
@@ -126,7 +127,13 @@ class EffectTest : public ::testing::Test {
     steps.clear();
     removes = 0;
     accept_result = true;
+    create_result = true;
     factory = std::make_unique<WorldEffectGameFactory>(Calls());
+  }
+
+  // Did reports whether step ran.
+  static bool Did(const std::string& step) {
+    return std::find(steps.begin(), steps.end(), step) != steps.end();
   }
 
   std::unique_ptr<WorldEffectGameFactory> factory;
@@ -141,11 +148,10 @@ TEST_F(EffectTest, CreatesMovesAndRemovesOneNativeEffect) {
   auto effect = factory->Create(modlock::render::ParticleSettings{
       .resource = "particles/environment/powerup_spawner_ambient.vpcf", .origin = at});
   ASSERT_TRUE(effect) << effect.error();
-  ASSERT_EQ(steps,
-            (std::vector<std::string>{
-                "keyvalues", "kv:effect_name=particles/environment/powerup_spawner_ambient.vpcf",
-                "kv:start_active=1", "create:info_particle_system", "teleport:4", "queue",
-                "execute", "input:Start"}));
+  ASSERT_EQ(steps, (std::vector<std::string>{
+                       "create:info_particle_system", "teleport:4", "keyvalues",
+                       "kv:effect_name=particles/environment/powerup_spawner_ambient.vpcf",
+                       "kv:start_active=1", "queue", "execute", "input:Start"}));
 
   // Move it, then remove it: the end cap plays and the entity stays until
   // the end cap has had time to run.
@@ -231,6 +237,50 @@ TEST_F(EffectTest, RefusedSettingsCreateNoEntity) {
     EXPECT_TRUE(steps.empty()) << want;
     EXPECT_EQ(removes, 0) << want;
   }
+}
+
+// Only the spawn call frees keyvalues, so a creation that fails before it must
+// not have built any.
+TEST_F(EffectTest, FailedParticleBuildsNoKeyValues) {
+  const modlock::render::ParticleSettings settings{
+      .resource = "particles/environment/powerup_spawner_ambient.vpcf"};
+  create_result = false;
+  EXPECT_FALSE(factory->CreateParticle(settings));
+  EXPECT_FALSE(Did("keyvalues"));
+  EXPECT_FALSE(Did("queue"));
+  EXPECT_EQ(removes, 0);
+
+  create_result = true;
+  entity_list.Delete();
+  EXPECT_FALSE(factory->CreateParticle(settings));
+  EXPECT_FALSE(Did("keyvalues"));
+  EXPECT_FALSE(Did("queue"));
+  EXPECT_EQ(removes, 1);
+}
+
+TEST_F(EffectTest, FailedModelBuildsNoKeyValuesAndLeavesNoEntity) {
+  // The engine creates no entity.
+  const modlock::render::WorldModelSettings settings{
+      .resource = "models/props_gameplay/crate_wood_small.vmdl"};
+  create_result = false;
+  EXPECT_FALSE(factory->CreateModel(settings));
+  EXPECT_FALSE(Did("keyvalues"));
+  EXPECT_EQ(removes, 0);
+
+  // The entity it creates has no live handle.
+  create_result = true;
+  entity_list.Delete();
+  EXPECT_FALSE(factory->CreateModel(settings));
+  EXPECT_FALSE(Did("keyvalues"));
+  EXPECT_EQ(removes, 1);
+
+  // The keyvalues do not build, so the entity goes unspawned.
+  auto calls = Calls();
+  calls.key_values.set_string = nullptr;
+  removes = 0;
+  EXPECT_FALSE(WorldEffectGameFactory(calls).CreateModel(settings));
+  EXPECT_FALSE(Did("queue"));
+  EXPECT_EQ(removes, 1);
 }
 
 TEST_F(EffectTest, FailedStartRemovesCreatedEntity) {
