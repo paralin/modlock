@@ -66,6 +66,43 @@ func TestRegistryDeliveryTiming(t *testing.T) {
 	}
 }
 
+// TestRegistryLateHandlers checks which events a started mod never receives.
+func TestRegistryLateHandlers(t *testing.T) {
+	// Ask for damage, leaves and spawns, one of them from a start handler.
+	r := &Registry{}
+	r.OnDamage(func(*DamageEvent) *DamageResult { return nil })
+	r.OnSpawn(func(Player, *Pawn) {})
+	r.OnStart(func([]string) {
+		if r.asked != nil {
+			t.Error("missed joins before the start ended")
+		}
+		r.OnPlayerLeave(func(*PlayerLeftEvent) {})
+	})
+	if _, err := r.Start(&StartEvent{}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Leaves bring joins too, and spawns their modifier event.
+	misses := func(wanted func(*StartResult) bool) bool {
+		return r.asked != nil && !wanted(r.asked)
+	}
+	wantsModifier := func(name string) func(*StartResult) bool {
+		return func(a *StartResult) bool { return slices.Contains(a.GetModifierEvents(), name) }
+	}
+	for name, missed := range map[string]struct{ got, want bool }{
+		"damage":  {misses((*StartResult).GetDamage), false},
+		"joins":   {misses((*StartResult).GetJoins), false},
+		"spawns":  {misses(wantsModifier(respawnedEvent)), false},
+		"parries": {misses((*StartResult).GetParries), true},
+		"chat":    {misses((*StartResult).GetChat), true},
+		"killed":  {misses(wantsModifier("KILLED")), true},
+	} {
+		if missed.got != missed.want {
+			t.Errorf("%s: missed %v, want %v", name, missed.got, missed.want)
+		}
+	}
+}
+
 // TestRegistryFoldsAndCompletion checks distinct fold contracts and reentrant
 // duplicate replies without a host service or a player-data operation.
 func TestRegistryFoldsAndCompletion(t *testing.T) {
