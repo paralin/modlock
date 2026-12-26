@@ -73,6 +73,9 @@ const (
 	kindFlagged  = 0x80
 )
 
+// flagResource is the flag byte of a string that names a resource.
+const flagResource = 1
+
 // lanes are a buffer's 1-, 2-, 4- and 8-byte values, each kept together.
 type lanes [4][]byte
 

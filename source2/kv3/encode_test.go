@@ -12,6 +12,7 @@ func TestEncode(t *testing.T) {
 	// Encode one value of each kind, nested.
 	value := Object{
 		{Key: "name", Value: "panel"},
+		{Key: "material", Value: Resource("materials/a.vmat")},
 		{Key: "empty", Value: ""},
 		{Key: "nothing", Value: nil},
 		{Key: "on", Value: true},
@@ -34,7 +35,7 @@ func TestEncode(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]any{
-		"name": "panel", "empty": "", "nothing": nil, "on": true, "off": false,
+		"name": "panel", "material": "materials/a.vmat", "empty": "", "nothing": nil, "on": true, "off": false,
 		"small": int64(-7), "unsigned": int64(math.MaxUint32), "large": int64(math.MinInt64),
 		"huge": uint64(math.MaxUint64), "half": 0.5,
 		"list": []any{"panel", int64(1), []any{}, map[string]any{"a": "x", "b": int64(2)}},
