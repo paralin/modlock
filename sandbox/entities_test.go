@@ -26,6 +26,9 @@ func TestEntities(t *testing.T) {
 	}
 	s.entities = idx
 	build := testBuild("test")
+	if len(idx.order) != 3 {
+		t.Fatalf("the fixture holds %d entities, want 3", len(idx.order))
+	}
 
 	// FindEntitiesByName matches the stored name exactly, as the game does.
 	// Handles stay stable from firstMapEntity.
@@ -40,6 +43,9 @@ func TestEntities(t *testing.T) {
 	placement := mustPosition(t, s, build, goHandles[0])
 	if placement.GetPosition().GetX() != 625 || placement.GetPosition().GetY() != -700 || placement.GetPosition().GetZ() != 0.1 {
 		t.Fatalf("go position = %+v, want 625,-700,0.1", placement.GetPosition())
+	}
+	if placement.GetFacing().GetPitch() != 0 || placement.GetFacing().GetYaw() != 0 || placement.GetFacing().GetRoll() != 0 {
+		t.Fatalf("go angles = %+v, want 0,0,0", placement.GetFacing())
 	}
 	if name := mustName(t, s, build, goHandles[0]); name != "go" {
 		t.Fatalf("EntityName = %q, want go", name)
@@ -59,8 +65,15 @@ func TestEntities(t *testing.T) {
 	if width := mustFloat(t, s, build, goHandles[0], "width"); width != 200 {
 		t.Fatalf("width = %v, want 200", width)
 	}
+	if dpi := mustFloat(t, s, build, goHandles[0], "panel_dpi"); dpi != 2.5 {
+		t.Fatalf("panel_dpi = %v, want 2.5", dpi)
+	}
+	if got := idx.order[0].keys["ignore_input"]; got != "0" {
+		t.Fatalf("ignore_input = %v, want \"0\"", got)
+	}
 
-	// A stale handle and an unknown type answer as the host does.
+	// A stale handle, an unknown type, a malformed request and an unknown
+	// method answer as the host does.
 	request, _ := (&entities.EntityRequest{Entity: firstMapEntity + 99}).MarshalVT()
 	if reply := s.answer(build, &serviceCalls{}, &wasm.Call{Method: "EntityName", Request: request}); reply.GetError() != "no live entity has that handle" {
 		t.Fatalf("stale EntityName answered %q", reply.GetError())
@@ -68,6 +81,12 @@ func TestEntities(t *testing.T) {
 	field, _ := (&fields.ReadFieldRequest{Entity: goHandles[0], Field: "width"}).MarshalVT()
 	if reply := s.answer(build, &serviceCalls{}, &wasm.Call{Method: "ReadField", Request: field}); reply.GetError() != "the field type is unknown" {
 		t.Fatalf("untyped ReadField answered %q", reply.GetError())
+	}
+	if reply := s.answer(build, &serviceCalls{}, &wasm.Call{Method: "EntityName", Request: []byte{0xff}}); reply.GetError() != "the EntityName request is malformed" {
+		t.Fatalf("malformed EntityName answered %q", reply.GetError())
+	}
+	if reply := s.answer(build, &serviceCalls{}, &wasm.Call{Method: "NoSuchMethod"}); reply.GetError() != "" || len(reply.GetResponse()) != 0 {
+		t.Fatalf("unknown method answered %v", reply)
 	}
 
 	panels := mustFind(t, s, build, "point_clientui_world_panel")
@@ -103,6 +122,9 @@ func TestEntities(t *testing.T) {
 	}
 	if name := mustName(t, s, build, handles[0]); name != "start" {
 		t.Fatalf("lump EntityName = %q, want start", name)
+	}
+	if place := mustPosition(t, s, build, handles[0]); place.GetPosition().GetX() != 10 || place.GetPosition().GetY() != 20 || place.GetPosition().GetZ() != 30 || place.GetFacing().GetYaw() != 90 {
+		t.Fatalf("lump position/facing = %+v, want (10,20,30) yaw 90", place)
 	}
 	if width := mustFloat(t, s, build, handles[0], "m_flWidth"); width != 64 {
 		t.Fatalf("lump m_flWidth = %v, want 64", width)

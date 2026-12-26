@@ -261,12 +261,13 @@ func TestRuntimeEntities(t *testing.T) {
 	if found := mustFind(t, s, build, "point_servercommand"); len(found) != 0 {
 		t.Fatalf("a refused class was indexed: %v", found)
 	}
-	nan := math.NaN()
-	if reply := callMethod(s, build, "CreateEntity", &entities.EntityOptions{
-		DesignerName: "prop_dynamic",
-		Position:     &geometry.Vec3{X: nan},
-	}); reply.GetError() != "entity placement is nonfinite" {
-		t.Fatalf("nonfinite placement = %q", reply.GetError())
+	for _, x := range []float64{math.NaN(), 1e39} {
+		if reply := callMethod(s, build, "CreateEntity", &entities.EntityOptions{
+			DesignerName: "prop_dynamic",
+			Position:     &geometry.Vec3{X: x},
+		}); reply.GetError() != "entity placement is nonfinite" {
+			t.Fatalf("nonfinite placement %v = %q", x, reply.GetError())
+		}
 	}
 	if reply := callMethod(s, build, "WriteField", &fields.WriteFieldRequest{
 		Entity: handle,
