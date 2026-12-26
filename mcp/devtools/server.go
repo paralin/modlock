@@ -495,20 +495,15 @@ func (t *Tools) modReload(ctx context.Context, args reloadArgs) (*mcp.Result, er
 
 	// Reload it, and wait for the server to say how that went.
 	after := t.journal.sequence()
-	if err := r.started.Reload(ctx, opened.Output()); err != nil {
+	limited, done, err := r.reload(ctx, opened.Output(), reloadWait)
+	if err != nil {
 		return nil, err
 	}
-	limited, done := context.WithTimeout(ctx, reloadWait)
 	defer done()
 	stop := context.AfterFunc(t.ctx, done)
 	defer stop()
-	go func() {
-		select {
-		case <-r.done:
-			done()
-		case <-limited.Done():
-		}
-	}()
+
+	// Wait for the mod to report whether the reload succeeded.
 	entries, _ := t.journal.await(limited, 1, after, func(e *entry) bool {
 		return e.mod == slug && (e.kind == "started" || e.kind == "failed")
 	})
@@ -591,20 +586,11 @@ func (t *Tools) modEval(ctx context.Context, args evalArgs) (*mcp.Result, error)
 	if err != nil {
 		return nil, err
 	}
-	answer := make(chan *control.ModCallResult, 1)
 	r.mu.Lock()
 	if args.Mod == "" {
 		args.Mod = r.newest
 	}
-	r.lastCall++
-	id := "eval-" + strconv.FormatUint(r.lastCall, 10)
-	r.calls[id] = answer
 	r.mu.Unlock()
-	defer func() {
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		delete(r.calls, id)
-	}()
 	if args.Mod == "" {
 		return nil, errors.New("no mod has started yet")
 	}
@@ -614,25 +600,18 @@ func (t *Tools) modEval(ctx context.Context, args evalArgs) (*mcp.Result, error)
 	if args.TimeoutSeconds != 0 {
 		wait = seconds(args.TimeoutSeconds)
 	}
-	limited, done := context.WithTimeout(ctx, wait)
-	defer done()
-	call := &control.ModCall{Mod: args.Mod, Service: "console", Method: "run", Payload: []byte(strings.TrimSpace(args.Code)), Id: id}
-	if err := r.started.Call(limited, call); err != nil {
+	result, err := r.call(ctx, wait, &control.ModCall{Mod: args.Mod, Service: "console", Method: "run", Payload: []byte(strings.TrimSpace(args.Code))})
+	if err != nil {
 		return nil, err
 	}
-	select {
-	case result := <-answer:
-		if failure := result.GetError(); strings.Contains(failure, "serves no service") {
-			return nil, errors.Errorf("%s has no console; only a mod written in Python has one", args.Mod)
-		} else if failure != "" {
-			return nil, errors.New(failure)
-		}
-		return mcp.Text(strings.TrimRight(string(result.GetPayload()), "\n")), nil
-	case <-r.done:
-		return nil, errors.New("the dev server stopped before the mod answered")
-	case <-limited.Done():
-		return nil, errors.Errorf("%s did not answer within %s", args.Mod, wait)
+
+	// Report a console error, or return the printed output.
+	if failure := result.GetError(); strings.Contains(failure, "serves no service") {
+		return nil, errors.Errorf("%s has no console; only a mod written in Python has one", args.Mod)
+	} else if failure != "" {
+		return nil, errors.New(failure)
 	}
+	return mcp.Text(strings.TrimRight(string(result.GetPayload()), "\n")), nil
 }
 
 // inputArgs are sandbox_input's arguments.
@@ -677,6 +656,72 @@ func (t *Tools) sandboxInput(ctx context.Context, args inputArgs) (*mcp.Result, 
 	r.mu.Unlock()
 
 	// Read the one input given.
+	input, err := args.input(newest)
+	if err != nil {
+		return nil, err
+	}
+
+	// Pass it on. A mod answers with its next frame.
+	after := t.journal.sequence()
+	if refused := r.started.Input(ctx, input); refused != "" {
+		return nil, errors.New(refused)
+	}
+	return mcp.Text("sent; what the mod does follows in mod_log after sequence " + strconv.FormatUint(after, 10)), nil
+}
+
+// reload sends a reload to the server and returns a context that ends after
+// wait, when ctx ends, or when the server stops.
+func (r *run) reload(ctx context.Context, output string, wait time.Duration) (context.Context, context.CancelFunc, error) {
+	// Ask the server to reload before starting the wait.
+	if err := r.started.Reload(ctx, output); err != nil {
+		return nil, nil, err
+	}
+	limited, done := context.WithTimeout(ctx, wait)
+	go func() {
+		select {
+		case <-r.done:
+			done()
+		case <-limited.Done():
+		}
+	}()
+	return limited, done, nil
+}
+
+// call sends call to the server and waits up to wait for its answer.
+func (r *run) call(ctx context.Context, wait time.Duration, call *control.ModCall) (*control.ModCallResult, error) {
+	// Register a one-shot slot for the answer and remove it on return.
+	answer := make(chan *control.ModCallResult, 1)
+	r.mu.Lock()
+	r.lastCall++
+	id := "eval-" + strconv.FormatUint(r.lastCall, 10)
+	r.calls[id] = answer
+	r.mu.Unlock()
+	defer func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		delete(r.calls, id)
+	}()
+
+	// Send the call and wait for its answer, server exit or deadline.
+	limited, done := context.WithTimeout(ctx, wait)
+	defer done()
+	call.Id = id
+	if err := r.started.Call(limited, call); err != nil {
+		return nil, err
+	}
+	select {
+	case result := <-answer:
+		return result, nil
+	case <-r.done:
+		return nil, errors.New("the dev server stopped before the mod answered")
+	case <-limited.Done():
+		return nil, errors.Errorf("%s did not answer within %s", call.GetMod(), wait)
+	}
+}
+
+// input returns the one player input described by args.
+func (args inputArgs) input(newest string) (*modcli.Input, error) {
+	// Collect each populated input variant and require exactly one.
 	var inputs []*modcli.Input
 	if args.Command != "" {
 		inputs = append(inputs, &modcli.Input{Body: &modcli.Input_Command{Command: args.Command}})
@@ -696,13 +741,7 @@ func (t *Tools) sandboxInput(ctx context.Context, args inputArgs) (*mcp.Result, 
 	if len(inputs) != 1 {
 		return nil, errors.New("give exactly one of command, press and change")
 	}
-
-	// Pass it on. A mod answers with its next frame.
-	after := t.journal.sequence()
-	if refused := r.started.Input(ctx, inputs[0]); refused != "" {
-		return nil, errors.New(refused)
-	}
-	return mcp.Text("sent; what the mod does follows in mod_log after sequence " + strconv.FormatUint(after, 10)), nil
+	return inputs[0], nil
 }
 
 // orNewest returns the mod named, or the newest one when none is.

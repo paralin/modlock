@@ -278,21 +278,8 @@ func (t *Tools) clientConsole(ctx context.Context, args consoleArgs) (*mcp.Resul
 		lines = append(lines, line.Text)
 	}
 	result := mcp.Text(strings.Join(lines, "\n"))
-	var notes []string
-	if len(ran.Unknown) != 0 {
-		notes = append(notes, "the game has no command "+strings.Join(ran.Unknown, ", "))
-	}
-	for _, mismatch := range ran.Mismatches {
-		notes = append(notes, fmt.Sprintf("%s holds %q, not %q", mismatch.Name, mismatch.Value, mismatch.Asked))
-	}
-	switch {
-	case !ran.Completed:
-		result.IsError = true
-		notes = append(notes, "the game did not finish the commands in time; it runs them only while it draws, and not while a map loads")
-	case ran.Cut:
-		notes = append(notes, "the output still went on when the time ran out")
-	}
-	if len(notes) != 0 {
+	result.IsError = !ran.Completed
+	if notes := remarks(ran); len(notes) != 0 {
 		result.AddText(strings.Join(notes, "\n"))
 	}
 	return result, nil
@@ -418,17 +405,42 @@ func (t *Tools) clientCvars(ctx context.Context, args cvarsArgs) (*mcp.Result, e
 	for name, value := range read {
 		values[name] = value
 	}
-	var unknown []string
-	for _, name := range slices.Concat(args.Names, names(sets)) {
-		if _, ok := values[name]; !ok && !slices.Contains(unknown, name) {
-			unknown = append(unknown, name)
-		}
-	}
+	unknown := missing(values, slices.Concat(args.Names, names(sets)))
 	described["values"] = values
 	if len(unknown) != 0 {
 		described["unknown"] = unknown
 	}
 	return mcp.JSON(described)
+}
+
+// remarks explains what went wrong while running console commands.
+func remarks(ran *vconsole.Result) []string {
+	// Report unknown commands, value mismatches and cut or timed-out output.
+	var notes []string
+	if len(ran.Unknown) != 0 {
+		notes = append(notes, "the game has no command "+strings.Join(ran.Unknown, ", "))
+	}
+	for _, mismatch := range ran.Mismatches {
+		notes = append(notes, fmt.Sprintf("%s holds %q, not %q", mismatch.Name, mismatch.Value, mismatch.Asked))
+	}
+	switch {
+	case !ran.Completed:
+		notes = append(notes, "the game did not finish the commands in time; it runs them only while it draws, and not while a map loads")
+	case ran.Cut:
+		notes = append(notes, "the output still went on when the time ran out")
+	}
+	return notes
+}
+
+// missing returns each variable in asked that has no entry in values, once.
+func missing(values map[string]string, asked []string) []string {
+	var unknown []string
+	for _, name := range asked {
+		if _, ok := values[name]; !ok && !slices.Contains(unknown, name) {
+			unknown = append(unknown, name)
+		}
+	}
+	return unknown
 }
 
 // names returns the names of variables.
