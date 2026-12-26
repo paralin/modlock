@@ -77,19 +77,26 @@ class Buttons(enum.IntFlag):
 class Layers(enum.IntFlag):
     """Layers names collision layers for trace, as bits."""
 
-    # SOLID is the world and solid objects.
+    # SOLID is the world and solid objects, without clips, the sky or foliage.
     SOLID = 1
     # HITBOX is the hit boxes of heroes and units.
     HITBOX = 1 << 1
     # TRIGGER is invisible volumes that react to touch.
     TRIGGER = 1 << 2
+    # SKY is the map's sky.
+    SKY = 1 << 3
     # PLAYER_CLIP is walls that only stop heroes.
     PLAYER_CLIP = 1 << 4
+    # NPC_CLIP is walls for units that are not players, and invisible walls.
+    NPC_CLIP = 1 << 5
     # PLAYER is player-controlled heroes.
     PLAYER = 1 << 18
     # NPC is units that are not players.
     NPC = 1 << 19
-    # STATIC_LEVEL is the map's built geometry, foliage included.
+    # STATIC_LEVEL is every fixed shape of the map. Besides what SOLID finds it
+    # has foliage and windows, and also the clips and the sky, which stop a
+    # line in empty air. Exclude SKY, PLAYER_CLIP and NPC_CLIP to leave those
+    # out.
     STATIC_LEVEL = 1 << 30
     # HERO, TROOPER and BUILDING are those units' bodies.
     HERO = 1 << 37
@@ -219,7 +226,9 @@ class Want:
 
     # hero seats the member on a hero: its name as players know it or as the
     # game does, such as "Calico" or "hero_nano", its id, or "any" for the
-    # hero they have or else a random one.
+    # hero they have or else a random one. "free" leaves the hero to the player
+    # and the game. None does too, but a human who stands on a team without a
+    # hero then gets a random one.
     hero: str | int | None = None
     # team is the team, 2 or 3, to seat the member on. Without one a member
     # keeps their hero's team, or else joins the side with fewer members.
@@ -391,7 +400,11 @@ class Cast[M]:
         if now - seat.asked_at < 1 or changing:
             return
         want = self._want if isinstance(self._want, Want) else self._want(seat.member)
-        hero = want.hero if want.hero is not None else self._stranded(seat, now)
+        hero = want.hero
+        if hero is None:
+            hero = self._stranded(seat, now)
+        elif hero == "free":
+            hero = None
         if hero is not None and not self._seated(seat, want, hero):
             seat.asked_at = now
             self._seat(seat, want, hero)
@@ -409,9 +422,10 @@ class Cast[M]:
         """_stranded returns "any" for a human whose hero is free when the
         game has left them on a team without one for _CHANGE_SECONDS since
         they joined, and otherwise leaves the hero free. Such a pawn never
-        gets a hero on its own, while a player still choosing one has no pawn
-        and a spectator stands on team 1. A bot is left to the game, which
-        seats it."""
+        gets a hero on its own, while a player who just joined and still
+        chooses one has no pawn and a spectator stands on team 1. A spectator
+        who joins a team has a pawn while they pick, so a mode that lets them
+        wants "free". A bot is left to the game, which seats it."""
         pawn = seat.pawn
         heroless = pawn is not None and pawn.hero == 0 and pawn.team in (2, 3)
         if heroless and not seat.connection.bot and now - seat.joined_at >= _CHANGE_SECONDS:
@@ -480,8 +494,8 @@ class Cast[M]:
 _seated: dict[int, tuple[int, Want]] = {}
 
 # _unseated is the want of a player the mod did not seat: only the respawn
-# delay.
-_unseated: Want | None = None
+# delay. Their hero is their own, or another Cast's, to pick.
+_unseated = Want(hero="free")
 
 # _seating is the Cast that seats players, once the mod uses seating.
 _seating: Cast[Connection] | None = None
@@ -492,7 +506,7 @@ def _seat_want(member: Connection) -> Want:
     held = _seated.get(member.player.slot)
     if held is not None and held[0] == member.generation:
         return held[1]
-    return _unseated if _unseated is not None else _NO_WANT
+    return _unseated
 
 
 def _seat_left(member: Connection, connection: Connection) -> None:
@@ -543,8 +557,7 @@ class _PlayerMethods:
         held = connection(self)
         if held is None:
             return False
-        respawn = None if _unseated is None else _unseated.respawn
-        _seated[self.slot] = (held.generation, Want(hero=hero, team=team, respawn=respawn))
+        _seated[self.slot] = (held.generation, Want(hero=hero, team=team, respawn=_unseated.respawn))
         _start_seating()
         return True
 
@@ -554,7 +567,7 @@ def set_respawn_delay(seconds: float | None) -> None:
     place of the game's own respawn time. None leaves fallen heroes to the
     game again."""
     global _unseated
-    _unseated = None if seconds is None else Want(respawn=seconds)
+    _unseated = Want(hero="free", respawn=seconds)
     for slot, (generation, want) in _seated.items():
         _seated[slot] = (generation, dataclasses.replace(want, respawn=seconds))
     _start_seating()

@@ -12,6 +12,7 @@ import type {
   Placed,
   Screen,
 } from './diff.js'
+import { engine, entryOf } from './equal.js'
 import { fillLists } from './window.js'
 
 /** Mark is where a layout's logs ended: places, nodes, extras and elements. */
@@ -93,6 +94,17 @@ export class Layout {
     return this.part
   }
 
+  /**
+   * holds reports whether the previous part is all that root, laid out at
+   * place, would draw: the part's own root was the same element. The layer
+   * can then keep that part, lists included, since a new list window is drawn
+   * into the part when the player's screen asks for it.
+   */
+  holds(root: UiElement, place: string): boolean {
+    const placed = this.previous?.placed.get(place)
+    return placed !== undefined && this.same(root, placed.element)
+  }
+
   /** nodes returns the nodes recorded in this layout's part. */
   nodes(): Node[] {
     return [...this.part.nodes.values()].map(({ node }) => node)
@@ -100,15 +112,7 @@ export class Layout {
 
   /** add records a node. */
   add(node: Node): void {
-    // Steam id is Node's only bigint. Convert it once instead of calling a
-    // replacer for every property of every node and its nested styles. The
-    // value is unknown to JSON.stringify, since scriptc stringifies unknown
-    // but not Node's full record type.
-    const value: unknown =
-      node.steamId === undefined
-        ? node
-        : { ...node, steamId: String(node.steamId) }
-    const entry = { node, encoded: JSON.stringify(value) }
+    const entry = entryOf(node)
     this.part.nodes.set(node.id!, entry)
     this.part.delta!.added.push(node.id!)
     this.nodesLog.push(entry)
@@ -195,6 +199,7 @@ export class Layout {
   same(next: UiElement, last: UiElement): boolean {
     // The same object matches, and so do elements sharing one props object.
     if (next === last) return true
+    if (engine.equal !== undefined) return engine.equal(next, last, 'speaking')
     if (next.type !== last.type || next.key !== last.key) return false
     if (next.props.speaking !== undefined) return false
     if (next.props === last.props) return true
@@ -263,7 +268,9 @@ function sameValue(layout: Layout, a: unknown, b: unknown): boolean {
   if (Array.isArray(a)) {
     if (!Array.isArray(b) || a.length !== b.length) return false
     for (let i = 0; i < a.length; i++) {
-      if (!sameValue(layout, a[i], b[i])) return false
+      const next: unknown = a[i]
+      const last: unknown = b[i]
+      if (next !== last && !sameValue(layout, next, last)) return false
     }
     return true
   }
@@ -296,7 +303,13 @@ function sameValue(layout: Layout, a: unknown, b: unknown): boolean {
   if (names.length !== Object.keys(right).length) return false
   for (let i = 0; i < names.length; i++) {
     const name = names[i]!
-    if (!sameValue(layout, left[name], right[name])) return false
+    const next = left[name]
+    const last = right[name]
+    if (next === last) {
+      if (next === undefined && !(name in right)) return false
+      continue
+    }
+    if (!sameValue(layout, next, last)) return false
   }
   return true
 }

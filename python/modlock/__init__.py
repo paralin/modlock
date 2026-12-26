@@ -1185,7 +1185,8 @@ class Ability:
     # it.
     entity: int = 0
     # upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-    # its upgrades.
+    # its upgrades. An item's quality is stored here too; read it from
+    # enhanced and corrupted, since a game update can move its bits.
     upgrades: int = 0
     # charges is the charges the ability holds.
     charges: int = 0
@@ -1204,6 +1205,12 @@ class Ability:
     recharge_end: float = 0.0
     # imbues names the abilities an imbuing item strengthens.
     imbues: list[str] = dataclasses.field(default_factory=lambda: list[str]())
+    # enhanced is true for an enhanced item, as Street Brawl gives. It is false
+    # for an ability that is not an item.
+    enhanced: bool = False
+    # corrupted is true for a corrupted item, as the Broker sells. An item can
+    # be enhanced and corrupted at once, and a standard item is neither.
+    corrupted: bool = False
 
     @classmethod
     def of(cls, **fields: Any) -> Self:
@@ -1240,6 +1247,15 @@ class AbilityOptions:
     # keeps its end time (adjust with cooldown_end). Persists on this hero's
     # ability until the mod stops, the hero changes, or the ability is replaced.
     cooldown: float | None = None
+    # enhanced makes an item enhanced, or takes that away when false. The item
+    # keeps its other upgrades. The call fails for an ability that is not an
+    # item, and for an item the game has no enhanced version of.
+    enhanced: bool | None = None
+    # corrupted makes an item corrupted, with the bonuses and the penalty the
+    # game gives it this match, or takes that away when false. The call fails
+    # for an ability that is not an item, and for an item the game has no
+    # corrupted version of, such as most items of the first two tiers.
+    corrupted: bool | None = None
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
@@ -4003,7 +4019,8 @@ class Player:
 
     def set_ability(self, options: AbilityOptions) -> bool:
         """set_ability changes the upgrades, charges or timers of one of the hero's
-        abilities. An omitted option stays as it is.
+        abilities, or the quality of one of its items. An omitted option stays as
+        it is.
         """
         return _call("SetAbility", "AbilityOptions", _with(options, "player", self)) is not None
 
@@ -4023,6 +4040,16 @@ class Player:
         rejects—and fails without buying if the ability cannot be imbued.
         """
         return _call("BuyItem", "BuyItemRequest", {"player": self, "item": item, "imbue": imbue, "source": source}) is not None
+
+    def keep_item_quality(self, active: bool | None = None) -> bool:
+        """keep_item_quality keeps the quality of the player's items when the shop
+        builds them into a bigger one: an item bought with an enhanced or a
+        corrupted component is enhanced or corrupted too, where the game has that
+        version of it. Without this the game sells the bigger item standard. It
+        lasts through deaths and hero changes until it is released, the player
+        leaves or the mod stops.
+        """
+        return _call("KeepItemQuality", "KeepItemQualityRequest", {"player": self, "active": active}) is not None
 
     def train_ability(self, slot: int) -> bool:
         """train_ability trains or upgrades whatever ability the hero holds in a
@@ -4309,8 +4336,7 @@ class Player:
         held = connection(self)
         if held is None:
             return False
-        respawn = None if _unseated is None else _unseated.respawn
-        _seated[self.slot] = (held.generation, Want(hero=hero, team=team, respawn=respawn))
+        _seated[self.slot] = (held.generation, Want(hero=hero, team=team, respawn=_unseated.respawn))
         _start_seating()
         return True
 
@@ -4469,6 +4495,8 @@ _SCHEMA: wire.Schema = {
             wire.Field(10, "recharge_start", "float"),
             wire.Field(11, "recharge_end", "float"),
             wire.Field(12, "imbues", "string", repeated=True),
+            wire.Field(13, "enhanced", "bool"),
+            wire.Field(14, "corrupted", "bool"),
         ],
     ),
     "AbilityOptions": (
@@ -4482,6 +4510,8 @@ _SCHEMA: wire.Schema = {
             wire.Field(6, "recharge_end", "float", optional=True),
             wire.Field(7, "max_charges", "int32", optional=True),
             wire.Field(8, "cooldown", "float", optional=True),
+            wire.Field(9, "enhanced", "bool", optional=True),
+            wire.Field(10, "corrupted", "bool", optional=True),
         ],
     ),
     "GiveItemRequest": (
@@ -4499,6 +4529,13 @@ _SCHEMA: wire.Schema = {
             wire.Field(2, "item", "string"),
             wire.Field(3, "imbue", "uint32", optional=True),
             wire.Field(4, "source", "uint32", optional=True),
+        ],
+    ),
+    "KeepItemQualityRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "active", "bool", optional=True),
         ],
     ),
     "TrainAbilityRequest": (
@@ -7733,19 +7770,26 @@ class Buttons(enum.IntFlag):
 class Layers(enum.IntFlag):
     """Layers names collision layers for trace, as bits."""
 
-    # SOLID is the world and solid objects.
+    # SOLID is the world and solid objects, without clips, the sky or foliage.
     SOLID = 1
     # HITBOX is the hit boxes of heroes and units.
     HITBOX = 1 << 1
     # TRIGGER is invisible volumes that react to touch.
     TRIGGER = 1 << 2
+    # SKY is the map's sky.
+    SKY = 1 << 3
     # PLAYER_CLIP is walls that only stop heroes.
     PLAYER_CLIP = 1 << 4
+    # NPC_CLIP is walls for units that are not players, and invisible walls.
+    NPC_CLIP = 1 << 5
     # PLAYER is player-controlled heroes.
     PLAYER = 1 << 18
     # NPC is units that are not players.
     NPC = 1 << 19
-    # STATIC_LEVEL is the map's built geometry, foliage included.
+    # STATIC_LEVEL is every fixed shape of the map. Besides what SOLID finds it
+    # has foliage and windows, and also the clips and the sky, which stop a
+    # line in empty air. Exclude SKY, PLAYER_CLIP and NPC_CLIP to leave those
+    # out.
     STATIC_LEVEL = 1 << 30
     # HERO, TROOPER and BUILDING are those units' bodies.
     HERO = 1 << 37
@@ -7875,7 +7919,9 @@ class Want:
 
     # hero seats the member on a hero: its name as players know it or as the
     # game does, such as "Calico" or "hero_nano", its id, or "any" for the
-    # hero they have or else a random one.
+    # hero they have or else a random one. "free" leaves the hero to the player
+    # and the game. None does too, but a human who stands on a team without a
+    # hero then gets a random one.
     hero: str | int | None = None
     # team is the team, 2 or 3, to seat the member on. Without one a member
     # keeps their hero's team, or else joins the side with fewer members.
@@ -8047,7 +8093,11 @@ class Cast[M]:
         if now - seat.asked_at < 1 or changing:
             return
         want = self._want if isinstance(self._want, Want) else self._want(seat.member)
-        hero = want.hero if want.hero is not None else self._stranded(seat, now)
+        hero = want.hero
+        if hero is None:
+            hero = self._stranded(seat, now)
+        elif hero == "free":
+            hero = None
         if hero is not None and not self._seated(seat, want, hero):
             seat.asked_at = now
             self._seat(seat, want, hero)
@@ -8065,9 +8115,10 @@ class Cast[M]:
         """_stranded returns "any" for a human whose hero is free when the
         game has left them on a team without one for _CHANGE_SECONDS since
         they joined, and otherwise leaves the hero free. Such a pawn never
-        gets a hero on its own, while a player still choosing one has no pawn
-        and a spectator stands on team 1. A bot is left to the game, which
-        seats it."""
+        gets a hero on its own, while a player who just joined and still
+        chooses one has no pawn and a spectator stands on team 1. A spectator
+        who joins a team has a pawn while they pick, so a mode that lets them
+        wants "free". A bot is left to the game, which seats it."""
         pawn = seat.pawn
         heroless = pawn is not None and pawn.hero == 0 and pawn.team in (2, 3)
         if heroless and not seat.connection.bot and now - seat.joined_at >= _CHANGE_SECONDS:
@@ -8136,8 +8187,8 @@ class Cast[M]:
 _seated: dict[int, tuple[int, Want]] = {}
 
 # _unseated is the want of a player the mod did not seat: only the respawn
-# delay.
-_unseated: Want | None = None
+# delay. Their hero is their own, or another Cast's, to pick.
+_unseated = Want(hero="free")
 
 # _seating is the Cast that seats players, once the mod uses seating.
 _seating: Cast[Connection] | None = None
@@ -8148,7 +8199,7 @@ def _seat_want(member: Connection) -> Want:
     held = _seated.get(member.player.slot)
     if held is not None and held[0] == member.generation:
         return held[1]
-    return _unseated if _unseated is not None else _NO_WANT
+    return _unseated
 
 
 def _seat_left(member: Connection, connection: Connection) -> None:
@@ -8175,7 +8226,7 @@ def set_respawn_delay(seconds: float | None) -> None:
     place of the game's own respawn time. None leaves fallen heroes to the
     game again."""
     global _unseated
-    _unseated = None if seconds is None else Want(respawn=seconds)
+    _unseated = Want(hero="free", respawn=seconds)
     for slot, (generation, want) in _seated.items():
         _seated[slot] = (generation, dataclasses.replace(want, respawn=seconds))
     _start_seating()

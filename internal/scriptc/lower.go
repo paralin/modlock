@@ -54,6 +54,10 @@ type lowerer struct {
 	lowered bool
 	// attributed reports whether any JSON import gained its attribute.
 	attributed bool
+	// note is called with each token as it is copied, when set: a word, a byte
+	// of punctuation, a string literal in its quotes, or the first byte of any
+	// other literal or element, whose own code follows.
+	note func(token string)
 }
 
 // line returns the line number of pos, for errors.
@@ -170,17 +174,22 @@ func (l *lowerer) token(out *strings.Builder, s *scan) error {
 			word := l.word()
 			out.WriteString(word)
 			s.word(word)
+			l.noted(word)
 			return nil
 		}
 		out.WriteByte(c)
 		l.pos++
 		s.symbol(c)
+		l.noted(string(rune(c)))
 		return nil
 	}
 
 	// Copy a literal or lower an element, each of which is an operand.
 	module := s.module()
 	s.value()
+	if c == '`' || c == '/' || c == '<' {
+		l.noted(string(rune(c)))
+	}
 	switch c {
 	case '`':
 		return l.template(out)
@@ -195,6 +204,13 @@ func (l *lowerer) token(out *strings.Builder, s *scan) error {
 	}
 }
 
+// noted reports a token to note, if anything listens.
+func (l *lowerer) noted(token string) {
+	if l.note != nil {
+		l.note(token)
+	}
+}
+
 // text copies one string literal. When it is a module specifier that names a
 // JSON module and no attributes follow, text adds the JSON type attribute.
 func (l *lowerer) text(out *strings.Builder, module bool) error {
@@ -202,6 +218,7 @@ func (l *lowerer) text(out *strings.Builder, module bool) error {
 	if err := l.quoted(out); err != nil {
 		return err
 	}
+	l.noted(string(l.src[start:l.pos]))
 	if module && l.unattributedJSON(start) {
 		out.WriteString(jsonAttribute)
 		l.attributed = true

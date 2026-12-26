@@ -48,12 +48,32 @@ interface PluginContext {
 }
 
 /**
+ * ownSource resolves a path under modlock as the project's entry imports it,
+ * and returns the TypeScript source it leads to, or null when the project's
+ * paths lead to anything else, such as declarations or built code.
+ */
+async function ownSource(context: PluginContext, path: string) {
+  const entry = resolve(options.dir, options.entry)
+  const found = await context.resolve(path, entry, { skipSelf: true })
+  const isSource = found?.id.endsWith('.ts') && !found.id.endsWith('.d.ts')
+  return isSource ? found : null
+}
+
+/** usesSource settles once whether the project maps the library to source. */
+let usesSource: Promise<boolean> | undefined
+
+/**
  * library resolves modlock and each path under it. A project that maps
  * modlock to its own TypeScript source, as the library's suite does, bundles
  * that source, with its QuickJS entry for modlock itself, so the project and
  * the library share one module graph as in its scriptc build. Any other
  * project gets the built library, ahead of tsconfig paths that may name
  * only its types.
+ *
+ * Where the project's paths lead the QuickJS entry decides for every import of
+ * modlock, whichever file makes it. The library keeps the mod's handlers in
+ * its modules, so a bundle that took one path from the source and another from
+ * built code would hold two sets, and the host would call only one of them.
  */
 const library = {
   name: 'modlock-library',
@@ -64,10 +84,20 @@ const library = {
     }
 
     // The project's own paths win only when they lead to TypeScript source.
-    const mapped = source === 'modlock' ? 'modlock/quickjs' : source
-    const own = await this.resolve(mapped, importer, { skipSelf: true })
-    if (own && own.id.endsWith('.ts') && !own.id.endsWith('.d.ts')) {
-      return own
+    // The library's entry is its JSX runtime too, which has no source file of
+    // its own for the paths to find.
+    const entry = 'modlock/quickjs'
+    usesSource ??= ownSource(this, entry).then((found) => found !== null)
+    if (await usesSource) {
+      const entered = source === 'modlock' || source === 'modlock/jsx-runtime'
+      const found = await ownSource(this, entered ? entry : source)
+      if (found) {
+        return found
+      }
+      return this.error({
+        message: `tsconfig.json maps modlock to source, but ${source} does not lead to source`,
+        id: importer,
+      })
     }
 
     // Otherwise the same path under the built library.

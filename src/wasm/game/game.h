@@ -31,6 +31,7 @@
 #include "modlock/gameinterop/full_updates.h"
 #include "modlock/gameinterop/game_rules.h"
 #include "modlock/gameinterop/hero_definitions.h"
+#include "modlock/gameinterop/item_quality.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/match_clock.h"
 #include "modlock/gameinterop/movement_hook.h"
@@ -38,6 +39,7 @@
 #include "modlock/gameinterop/native_user_messages.h"
 #include "modlock/gameinterop/pawn_observer.h"
 #include "modlock/gameinterop/projectile_impact_hook.h"
+#include "modlock/gameinterop/purchase_hook.h"
 #include "modlock/gameinterop/team_views.h"
 #include "modlock/gameinterop/transmit_hook.h"
 #include "modlock/gameinterop/view_origin_hook.h"
@@ -176,6 +178,8 @@ class GameServices {
 
   Sources<CueSource>& CueSources() { return cue_sources_; }
 
+  Sources<PurchaseSource>& PurchaseSources() { return purchase_sources_; }
+
   // The services below resolve on first use, as the class comment describes;
   // each module asks for the ones its calls need.
 
@@ -203,6 +207,9 @@ class GameServices {
   std::expected<const gameinterop::ImbueFunctions*, std::string> Imbues();
   std::expected<const gameinterop::TrainFunctions*, std::string> Training();
   std::expected<const gameinterop::BuyFunctions*, std::string> Shop();
+  // Qualities reads the items' qualities. It resolves once; a game that lacks
+  // a name it needs logs one line and stays without qualities.
+  std::expected<const gameinterop::ItemQualities*, std::string> Qualities();
   std::expected<const gameinterop::AbilitySlots*, std::string> Slots();
   std::expected<gameinterop::CreateAbility, std::string> CreateAbility();
   std::expected<gameinterop::RespawnPawn, std::string> Respawn();
@@ -270,6 +277,9 @@ class GameServices {
 
   // Voice installs the shared voice hook on first use.
   std::expected<void, std::string> Voice();
+
+  // Purchases installs the shared shop purchase hook on first use.
+  std::expected<void, std::string> Purchases();
 
   // Cues installs the shared effect filter on engine's user message filter
   // on first use.
@@ -394,6 +404,10 @@ class GameServices {
   std::optional<gameinterop::ImbueFunctions> imbues_;
   std::optional<gameinterop::TrainFunctions> training_;
   std::optional<gameinterop::BuyFunctions> shop_;
+  // purchases_ reports the shop's purchases, installed the first time a mod
+  // keeps items' quality through them. It hooks the function shop_ found.
+  std::optional<gameinterop::PurchaseHook> purchases_;
+  std::optional<std::expected<gameinterop::ItemQualities, std::string>> qualities_;
   std::optional<gameinterop::AbilitySlots> slots_;
   gameinterop::CreateAbility create_ability_ = nullptr;
   gameinterop::RespawnPawn respawn_ = nullptr;
@@ -437,6 +451,7 @@ class GameServices {
   Sources<ProjectileSource> projectile_sources_;
   Sources<VoiceSource> voices_;
   Sources<CueSource> cue_sources_;
+  Sources<PurchaseSource> purchase_sources_;
   std::optional<gameinterop::AbilityInputHook> input_;
   bool input_wanted_ = false;
   // held_ is each player's held buttons before blocking, for blocked edges.

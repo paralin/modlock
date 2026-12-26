@@ -61,19 +61,25 @@ modlock.Buttons = {
 
 -- Layers names collision layers for trace, as bits.
 modlock.Layers = {
-	-- solid is the world and solid objects.
+	-- solid is the world and solid objects, without clips, the sky or foliage.
 	solid = 1,
 	-- hitbox is the hit boxes of heroes and units.
 	hitbox = 2 ^ 1,
 	-- trigger is invisible volumes that react to touch.
 	trigger = 2 ^ 2,
+	-- sky is the map's sky.
+	sky = 2 ^ 3,
 	-- playerClip is walls that only stop heroes.
 	playerClip = 2 ^ 4,
+	-- npcClip is walls for units that are not players, and invisible walls.
+	npcClip = 2 ^ 5,
 	-- player is player-controlled heroes.
 	player = 2 ^ 18,
 	-- npc is units that are not players.
 	npc = 2 ^ 19,
-	-- staticLevel is the map's built geometry, foliage included.
+	-- staticLevel is every fixed shape of the map. Besides what solid finds it
+	-- has foliage and windows, and also the clips and the sky, which stop a
+	-- line in empty air. Exclude sky, playerClip and npcClip to leave those out.
 	staticLevel = 2 ^ 30,
 	-- hero, trooper and building are those units' bodies.
 	hero = 2 ^ 37,
@@ -599,7 +605,9 @@ end
 export type Want = {
 	-- hero seats the member on a hero: its name as players know it or as the
 	-- game does, such as "Calico" or "hero_nano", its id, or "any" for the hero
-	-- they have or else a random one.
+	-- they have or else a random one. "free" leaves the hero to the player and
+	-- the game. Without a hero it is free too, but a human who stands on a team
+	-- without one then gets a random hero.
 	hero: (string | number)?,
 	-- team is the team, 2 or 3, to seat the member on. Without one a member
 	-- keeps their hero's team, or else joins the side with fewer heroes.
@@ -815,8 +823,10 @@ end
 -- stranded returns "any" for a human whose hero is free when the game has
 -- left them on a team without one for changeSeconds since they joined, and
 -- otherwise leaves the hero free. Such a pawn never gets a hero on its own,
--- while a player still choosing one has no pawn and a spectator stands on
--- team 1. A bot is left to the game, which seats it.
+-- while a player who just joined and still chooses one has no pawn and a
+-- spectator stands on team 1. A spectator who joins a team has a pawn while
+-- they pick, so a mode that lets them wants "free". A bot is left to the game,
+-- which seats it.
 local function stranded<M>(seat: Seat<M>, now: number): string?
 	local pawn = seat.pawn
 	local heroless = pawn ~= nil and pawn.hero == 0 and (pawn.team == 2 or pawn.team == 3)
@@ -930,6 +940,8 @@ local function reconcile<M>(cast: CastState<M>, seat: Seat<M>, now: number)
 	local hero: (string | number)? = want.hero
 	if hero == nil then
 		hero = stranded(seat, now)
+	elseif hero == "free" then
+		hero = nil
 	end
 	if hero ~= nil and not seated(seat, want, hero) then
 		seat.askedAt = now
@@ -1386,8 +1398,8 @@ export type Seating = {
 local wishes: { [number]: { generation: number, want: Want } } = {}
 
 -- unseated is the want of a player the mod did not seat: only the respawn
--- delay.
-local unseated: Want = {}
+-- delay. Their hero is their own, or another Cast's, to pick.
+local unseated: Want = { hero = "free" }
 
 -- seating is the Cast that seats players, once the mod uses seating.
 local seating: Cast<Connection>? = nil
@@ -1462,7 +1474,7 @@ end
 -- game's own respawn time. Without seconds it leaves fallen heroes to the game
 -- again.
 function modlock.setRespawnDelay(seconds: number?)
-	unseated = { respawn = seconds }
+	unseated = { hero = "free", respawn = seconds }
 	for _, held in wishes do
 		held.want = { hero = held.want.hero, team = held.want.team, respawn = seconds }
 	end

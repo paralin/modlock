@@ -590,7 +590,8 @@ class HeroesCalls {
       const players::PlayerRequest& request) = 0;
 
   // SetAbility changes the upgrades, charges or timers of one of the hero's
-  // abilities. An omitted option stays as it is.
+  // abilities, or the quality of one of its items. An omitted option stays as
+  // it is.
   virtual std::expected<void, std::string> SetAbility(const abilities::AbilityOptions& request) = 0;
 
   // GiveItem gives the hero an item, enabled and free. A hero that owns it
@@ -605,6 +606,15 @@ class HeroesCalls {
   // abilities placed by ReplaceAbility, which buydependentitem normally
   // rejects—and fails without buying if the ability cannot be imbued.
   virtual std::expected<void, std::string> BuyItem(const abilities::BuyItemRequest& request) = 0;
+
+  // KeepItemQuality keeps the quality of the player's items when the shop
+  // builds them into a bigger one: an item bought with an enhanced or a
+  // corrupted component is enhanced or corrupted too, where the game has that
+  // version of it. Without this the game sells the bigger item standard. It
+  // lasts through deaths and hero changes until it is released, the player
+  // leaves or the mod stops.
+  virtual std::expected<void, std::string> KeepItemQuality(
+      const abilities::KeepItemQualityRequest& request) = 0;
 
   // TrainAbility trains or upgrades whatever ability the hero holds in a
   // slot, 0 to 3, as the player holding the upgrade key and pressing the
@@ -1983,6 +1993,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the BuyItem request is malformed");
          }
          return detail::Answer(calls.heroes->BuyItem(request));
+       }},
+      {"KeepItemQuality",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.heroes == nullptr) {
+           return detail::Absent(calls.absent, "KeepItemQuality");
+         }
+         abilities::KeepItemQualityRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the KeepItemQuality request is malformed");
+         }
+         return detail::Answer(calls.heroes->KeepItemQuality(request));
        }},
       {"TrainAbility",
        [](const HostCalls& calls, const std::string& bytes) {

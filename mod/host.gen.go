@@ -1472,7 +1472,8 @@ func (p Player) Abilities() ([]*Ability, error) {
 }
 
 // SetAbility changes the upgrades, charges or timers of one of the hero's
-// abilities. An omitted option stays as it is.
+// abilities, or the quality of one of its items. An omitted option stays as
+// it is.
 func (p Player) SetAbility(options *AbilityOptions) error {
 	request := options.CloneVT()
 	if request == nil {
@@ -1497,6 +1498,16 @@ func (p Player) GiveItem(item string, imbue *uint32) error {
 // rejects—and fails without buying if the ability cannot be imbued.
 func (p Player) BuyItem(item string, imbue, source *uint32) error {
 	return invoke("BuyItem", &abilitiespb.BuyItemRequest{Player: p.Slot(), Item: item, Imbue: imbue, Source: source}, nil)
+}
+
+// KeepItemQuality keeps the quality of the player's items when the shop
+// builds them into a bigger one: an item bought with an enhanced or a
+// corrupted component is enhanced or corrupted too, where the game has that
+// version of it. Without this the game sells the bigger item standard. It
+// lasts through deaths and hero changes until it is released, the player
+// leaves or the mod stops.
+func (p Player) KeepItemQuality(active *bool) error {
+	return invoke("KeepItemQuality", &abilitiespb.KeepItemQualityRequest{Player: p.Slot(), Active: active}, nil)
 }
 
 // TrainAbility trains or upgrades whatever ability the hero holds in a

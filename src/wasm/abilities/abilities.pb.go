@@ -95,7 +95,8 @@ type Ability struct {
 	// it.
 	Entity uint32 `protobuf:"varint,3,opt,name=entity,proto3" json:"entity,omitempty"`
 	// Upgrades holds the bought tiers: bit 0 unlocks it and bits 1 to 3 are
-	// its upgrades.
+	// its upgrades. An item's quality is stored here too; read it from
+	// enhanced and corrupted, since a game update can move its bits.
 	Upgrades uint32 `protobuf:"varint,4,opt,name=upgrades,proto3" json:"upgrades,omitempty"`
 	// Charges is the charges the ability holds.
 	Charges int32 `protobuf:"varint,5,opt,name=charges,proto3" json:"charges,omitempty"`
@@ -114,6 +115,12 @@ type Ability struct {
 	RechargeEnd float32 `protobuf:"fixed32,11,opt,name=recharge_end,json=rechargeEnd,proto3" json:"rechargeEnd,omitempty"`
 	// Imbues names the abilities an imbuing item strengthens.
 	Imbues []string `protobuf:"bytes,12,rep,name=imbues,proto3" json:"imbues,omitempty"`
+	// Enhanced is true for an enhanced item, as Street Brawl gives. It is false
+	// for an ability that is not an item.
+	Enhanced bool `protobuf:"varint,13,opt,name=enhanced,proto3" json:"enhanced,omitempty"`
+	// Corrupted is true for a corrupted item, as the Broker sells. An item can
+	// be enhanced and corrupted at once, and a standard item is neither.
+	Corrupted bool `protobuf:"varint,14,opt,name=corrupted,proto3" json:"corrupted,omitempty"`
 }
 
 func (x *Ability) Reset() {
@@ -206,6 +213,20 @@ func (x *Ability) GetImbues() []string {
 	return nil
 }
 
+func (x *Ability) GetEnhanced() bool {
+	if x != nil {
+		return x.Enhanced
+	}
+	return false
+}
+
+func (x *Ability) GetCorrupted() bool {
+	if x != nil {
+		return x.Corrupted
+	}
+	return false
+}
+
 // AbilityOptions changes one ability of a player's hero.
 type AbilityOptions struct {
 	unknownFields []byte
@@ -234,6 +255,15 @@ type AbilityOptions struct {
 	// keeps its end time (adjust with cooldown_end). Persists on this hero's
 	// ability until the mod stops, the hero changes, or the ability is replaced.
 	Cooldown *float32 `protobuf:"fixed32,8,opt,name=cooldown,proto3,oneof" json:"cooldown,omitempty"`
+	// Enhanced makes an item enhanced, or takes that away when false. The item
+	// keeps its other upgrades. The call fails for an ability that is not an
+	// item, and for an item the game has no enhanced version of.
+	Enhanced *bool `protobuf:"varint,9,opt,name=enhanced,proto3,oneof" json:"enhanced,omitempty"`
+	// Corrupted makes an item corrupted, with the bonuses and the penalty the
+	// game gives it this match, or takes that away when false. The call fails
+	// for an ability that is not an item, and for an item the game has no
+	// corrupted version of, such as most items of the first two tiers.
+	Corrupted *bool `protobuf:"varint,10,opt,name=corrupted,proto3,oneof" json:"corrupted,omitempty"`
 }
 
 func (x *AbilityOptions) Reset() {
@@ -296,6 +326,20 @@ func (x *AbilityOptions) GetCooldown() float32 {
 		return *x.Cooldown
 	}
 	return 0
+}
+
+func (x *AbilityOptions) GetEnhanced() bool {
+	if x != nil && x.Enhanced != nil {
+		return *x.Enhanced
+	}
+	return false
+}
+
+func (x *AbilityOptions) GetCorrupted() bool {
+	if x != nil && x.Corrupted != nil {
+		return *x.Corrupted
+	}
+	return false
 }
 
 // GiveItemRequest gives one player's hero an item.
@@ -383,6 +427,36 @@ func (x *BuyItemRequest) GetSource() uint32 {
 		return *x.Source
 	}
 	return 0
+}
+
+// KeepItemQualityRequest keeps or stops keeping the quality of a player's items
+// through the bigger items built from them.
+type KeepItemQualityRequest struct {
+	unknownFields []byte
+	// Player is the target player slot.
+	Player int32 `protobuf:"varint,1,opt,name=player,proto3" json:"player,omitempty"`
+	// Active keeps quality when true or omitted; false stops keeping it.
+	Active *bool `protobuf:"varint,2,opt,name=active,proto3,oneof" json:"active,omitempty"`
+}
+
+func (x *KeepItemQualityRequest) Reset() {
+	*x = KeepItemQualityRequest{}
+}
+
+func (*KeepItemQualityRequest) ProtoMessage() {}
+
+func (x *KeepItemQualityRequest) GetPlayer() int32 {
+	if x != nil {
+		return x.Player
+	}
+	return 0
+}
+
+func (x *KeepItemQualityRequest) GetActive() bool {
+	if x != nil && x.Active != nil {
+		return *x.Active
+	}
+	return false
 }
 
 // TrainAbilityRequest trains or upgrades one of a player's abilities.
@@ -1078,6 +1152,8 @@ func (m *Ability) CloneVT() *Ability {
 	r.CooldownStart = m.CooldownStart
 	r.RechargeStart = m.RechargeStart
 	r.RechargeEnd = m.RechargeEnd
+	r.Enhanced = m.Enhanced
+	r.Corrupted = m.Corrupted
 	r.Imbues = protobuf_go_lite.CloneSlice(m.Imbues)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
@@ -1102,6 +1178,8 @@ func (m *AbilityOptions) CloneVT() *AbilityOptions {
 	r.RechargeEnd = protobuf_go_lite.ClonePtr(m.RechargeEnd)
 	r.MaxCharges = protobuf_go_lite.ClonePtr(m.MaxCharges)
 	r.Cooldown = protobuf_go_lite.ClonePtr(m.Cooldown)
+	r.Enhanced = protobuf_go_lite.ClonePtr(m.Enhanced)
+	r.Corrupted = protobuf_go_lite.ClonePtr(m.Corrupted)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -1146,6 +1224,23 @@ func (m *BuyItemRequest) CloneVT() *BuyItemRequest {
 }
 
 func (m *BuyItemRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *KeepItemQualityRequest) CloneVT() *KeepItemQualityRequest {
+	if m == nil {
+		return (*KeepItemQualityRequest)(nil)
+	}
+	r := new(KeepItemQualityRequest)
+	r.Player = m.Player
+	r.Active = protobuf_go_lite.ClonePtr(m.Active)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *KeepItemQualityRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
@@ -1542,6 +1637,12 @@ func (this *Ability) EqualVT(that *Ability) bool {
 	if !protobuf_go_lite.EqualSlice(this.Imbues, that.Imbues) {
 		return false
 	}
+	if this.Enhanced != that.Enhanced {
+		return false
+	}
+	if this.Corrupted != that.Corrupted {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -1581,6 +1682,12 @@ func (this *AbilityOptions) EqualVT(that *AbilityOptions) bool {
 		return false
 	}
 	if !protobuf_go_lite.EqualPtr(this.Cooldown, that.Cooldown) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Enhanced, that.Enhanced) {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Corrupted, that.Corrupted) {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -1643,6 +1750,29 @@ func (this *BuyItemRequest) EqualVT(that *BuyItemRequest) bool {
 
 func (this *BuyItemRequest) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*BuyItemRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *KeepItemQualityRequest) EqualVT(that *KeepItemQualityRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.Player != that.Player {
+		return false
+	}
+	if !protobuf_go_lite.EqualPtr(this.Active, that.Active) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *KeepItemQualityRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*KeepItemQualityRequest)
 	if !ok {
 		return false
 	}
@@ -2288,6 +2418,16 @@ func (x *Ability) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("imbues")
 		s.WriteStringArray(x.Imbues)
 	}
+	if x.Enhanced || s.HasField("enhanced") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("enhanced")
+		s.WriteBool(x.Enhanced)
+	}
+	if x.Corrupted || s.HasField("corrupted") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("corrupted")
+		s.WriteBool(x.Corrupted)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -2345,6 +2485,12 @@ func (x *Ability) UnmarshalProtoJSON(s *json.UnmarshalState) {
 				return
 			}
 			x.Imbues = s.ReadStringArray()
+		case "enhanced":
+			s.AddField("enhanced")
+			x.Enhanced = s.ReadBool()
+		case "corrupted":
+			s.AddField("corrupted")
+			x.Corrupted = s.ReadBool()
 		}
 	})
 }
@@ -2401,6 +2547,16 @@ func (x *AbilityOptions) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteMoreIf(&wroteField)
 		s.WriteObjectField("cooldown")
 		s.WriteFloat32(*x.Cooldown)
+	}
+	if x.Enhanced != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("enhanced")
+		s.WriteBool(*x.Enhanced)
+	}
+	if x.Corrupted != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("corrupted")
+		s.WriteBool(*x.Corrupted)
 	}
 	s.WriteObjectEnd()
 }
@@ -2473,6 +2629,22 @@ func (x *AbilityOptions) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			t := s.ReadFloat32()
 			x.Cooldown = &t
+		case "enhanced":
+			s.AddField("enhanced")
+			if s.ReadNil() {
+				x.Enhanced = nil
+				return
+			}
+			t := s.ReadBool()
+			x.Enhanced = &t
+		case "corrupted":
+			s.AddField("corrupted")
+			if s.ReadNil() {
+				x.Corrupted = nil
+				return
+			}
+			t := s.ReadBool()
+			x.Corrupted = &t
 		}
 	})
 }
@@ -2618,6 +2790,61 @@ func (x *BuyItemRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the BuyItemRequest from JSON.
 func (x *BuyItemRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the KeepItemQualityRequest message to JSON.
+func (x *KeepItemQualityRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Player != 0 || s.HasField("player") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("player")
+		s.WriteInt32(x.Player)
+	}
+	if x.Active != nil {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("active")
+		s.WriteBool(*x.Active)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the KeepItemQualityRequest to JSON.
+func (x *KeepItemQualityRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the KeepItemQualityRequest message from JSON.
+func (x *KeepItemQualityRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "player":
+			s.AddField("player")
+			x.Player = s.ReadInt32()
+		case "active":
+			s.AddField("active")
+			if s.ReadNil() {
+				x.Active = nil
+				return
+			}
+			t := s.ReadBool()
+			x.Active = &t
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the KeepItemQualityRequest from JSON.
+func (x *KeepItemQualityRequest) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -3789,6 +4016,16 @@ func (m *Ability) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.Corrupted {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Corrupted)
+		i--
+		dAtA[i] = 0x70
+	}
+	if m.Enhanced {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Enhanced)
+		i--
+		dAtA[i] = 0x68
+	}
 	if len(m.Imbues) > 0 {
 		for iNdEx := len(m.Imbues) - 1; iNdEx >= 0; iNdEx-- {
 			i = protobuf_go_lite.EncodeString(dAtA, i, m.Imbues[iNdEx])
@@ -3882,6 +4119,16 @@ func (m *AbilityOptions) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	_ = l
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Corrupted != nil {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, *m.Corrupted)
+		i--
+		dAtA[i] = 0x50
+	}
+	if m.Enhanced != nil {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, *m.Enhanced)
+		i--
+		dAtA[i] = 0x48
 	}
 	if m.Cooldown != nil {
 		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(math.Float32bits(float32(*m.Cooldown))))
@@ -4016,6 +4263,48 @@ func (m *BuyItemRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i = protobuf_go_lite.EncodeString(dAtA, i, m.Item)
 		i--
 		dAtA[i] = 0x12
+	}
+	if m.Player != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *KeepItemQualityRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *KeepItemQualityRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *KeepItemQualityRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Active != nil {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, *m.Active)
+		i--
+		dAtA[i] = 0x10
 	}
 	if m.Player != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Player))
@@ -4853,6 +5142,8 @@ func (m *Ability) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.RechargeStart)
 	n += protobuf_go_lite.SizeFixed32NonZero(1, m.RechargeEnd)
 	n += protobuf_go_lite.SizeStringSlice(1, m.Imbues)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Enhanced)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Corrupted)
 	n += len(m.unknownFields)
 	return n
 }
@@ -4871,6 +5162,8 @@ func (m *AbilityOptions) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeFixed32Ptr(1, m.RechargeEnd)
 	n += protobuf_go_lite.SizeVarintPtr(1, m.MaxCharges)
 	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Cooldown)
+	n += protobuf_go_lite.SizeBoolPtr(1, m.Enhanced)
+	n += protobuf_go_lite.SizeBoolPtr(1, m.Corrupted)
 	n += len(m.unknownFields)
 	return n
 }
@@ -4898,6 +5191,18 @@ func (m *BuyItemRequest) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Item)
 	n += protobuf_go_lite.SizeVarintPtr(1, m.Imbue)
 	n += protobuf_go_lite.SizeVarintPtr(1, m.Source)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *KeepItemQualityRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Player)
+	n += protobuf_go_lite.SizeBoolPtr(1, m.Active)
 	n += len(m.unknownFields)
 	return n
 }
@@ -5240,6 +5545,14 @@ func (x *Ability) MarshalProtoText() string {
 		}
 		protobuf_go_lite.TextWriteListEnd(&sb)
 	}
+	if x.Enhanced != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "enhanced")
+		protobuf_go_lite.TextWriteBool(&sb, x.Enhanced)
+	}
+	if x.Corrupted != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "corrupted")
+		protobuf_go_lite.TextWriteBool(&sb, x.Corrupted)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
@@ -5284,6 +5597,14 @@ func (x *AbilityOptions) MarshalProtoText() string {
 	if x.Cooldown != nil {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "cooldown")
 		protobuf_go_lite.TextWriteFloat32(&sb, *x.Cooldown)
+	}
+	if x.Enhanced != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "enhanced")
+		protobuf_go_lite.TextWriteBool(&sb, *x.Enhanced)
+	}
+	if x.Corrupted != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "corrupted")
+		protobuf_go_lite.TextWriteBool(&sb, *x.Corrupted)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -5343,6 +5664,27 @@ func (x *BuyItemRequest) MarshalProtoText() string {
 }
 
 func (x *BuyItemRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *KeepItemQualityRequest) MarshalProtoText() string {
+	if x == nil {
+		return "KeepItemQualityRequest {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "KeepItemQualityRequest")
+	if x.Player != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "player")
+		protobuf_go_lite.TextWriteInt(&sb, x.Player)
+	}
+	if x.Active != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "active")
+		protobuf_go_lite.TextWriteBool(&sb, *x.Active)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *KeepItemQualityRequest) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -6083,6 +6425,26 @@ func (m *Ability) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Imbues = append(m.Imbues, v)
+		case 13:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Enhanced", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Enhanced = bool(v)
+		case 14:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Corrupted", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Corrupted = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -6214,6 +6576,28 @@ func (m *AbilityOptions) UnmarshalVT(dAtA []byte) error {
 			v = uint32(_v32)
 			v2 := float32(math.Float32frombits(v))
 			m.Cooldown = &v2
+		case 9:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Enhanced", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			b := bool(v)
+			m.Enhanced = &b
+		case 10:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Corrupted", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			b := bool(v)
+			m.Corrupted = &b
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -6368,6 +6752,69 @@ func (m *BuyItemRequest) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Source = &v
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *KeepItemQualityRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: KeepItemQualityRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: KeepItemQualityRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Player", wireType)
+			}
+			m.Player = 0
+			m.Player, iNdEx, err = protobuf_go_lite.DecodeVarintInt32(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Active", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			b := bool(v)
+			m.Active = &b
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

@@ -9,12 +9,17 @@ import (
 // AnyHero keeps the member's current hero or assigns a random released hero.
 const AnyHero = "any"
 
+// FreeHero leaves the member's hero to the player and the game, even while
+// they stand on a team without one.
+const FreeHero = "free"
+
 // Want specifies the desired hero, team, and respawn state for a member;
 // zero-value fields are unconstrained.
 type Want struct {
 	// Hero assigns the member's hero by display name ("Calico"), internal name
-	// ("hero_nano"), numeric ID (int/uint32), or AnyHero. Nil leaves the hero
-	// unconstrained.
+	// ("hero_nano"), numeric ID (int/uint32), or AnyHero. FreeHero leaves
+	// the hero to the player and the game. So does nil, but a human who stands
+	// on a team without a hero then gets a random one.
 	Hero any
 	// Team is the team, 2 or 3, to seat the member on. Without one a member
 	// keeps their hero's team, or else joins the side with fewer heroes.
@@ -281,8 +286,11 @@ func (c *Cast[M]) reconcile(seat *seat[M], now float64) {
 	}
 	want := c.wantOf(seat)
 	hero := heroOf(want.Hero)
-	if hero == nil {
+	switch hero {
+	case nil:
 		hero = c.stranded(seat, now)
+	case FreeHero:
+		hero = nil
 	}
 	switch {
 	case hero != nil && !c.seated(seat, want, hero):
@@ -297,8 +305,10 @@ func (c *Cast[M]) reconcile(seat *seat[M], now float64) {
 // stranded returns AnyHero for a human whose hero is free when the game has
 // left them on a team without one for changeSeconds since they joined, and
 // otherwise nil, leaving the hero free. Such a pawn never gets a hero on its
-// own, while a player still choosing one has no pawn and a spectator stands on
-// team 1. A bot is left to the game, which seats it.
+// own, while a player who just joined and still chooses one has no pawn and a
+// spectator stands on team 1. A spectator who joins a team has a pawn while
+// they pick, so a mode that lets them wants FreeHero. A bot is left to the
+// game, which seats it.
 func (c *Cast[M]) stranded(seat *seat[M], now float64) any {
 	team := seat.pawn.GetTeam()
 	heroless := seat.pawn != nil && seat.pawn.GetHero() == 0 && (team == 2 || team == 3)
