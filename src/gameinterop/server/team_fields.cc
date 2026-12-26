@@ -143,6 +143,14 @@ bool ViewTeams(const SerializedFields& fields, std::span<const uint32_t> chosen,
     return WriteFieldNumber(out.data, fields.At(field), value);
   };
 
+  // The engine keeps the other team's list from a client and then chose no
+  // field of it. An entry sent anyway would arrive without the list's size.
+  bool list_sent = false;
+  if (entering && layout.minimap >= 0) {
+    const auto first = std::ranges::lower_bound(chosen, PackPath({layout.minimap}));
+    list_sent = first != chosen.end() && UnpackPath(*first).root == layout.minimap;
+  }
+
   // The entry of a list the walk is inside, or the field when it has none.
   uint32_t part = 0;
   bool entry_rivals = false;
@@ -166,7 +174,7 @@ bool ViewTeams(const SerializedFields& fields, std::span<const uint32_t> chosen,
       }
       part = EntryOf(paths[field]);
       entry_rivals = false;
-      entry_new = entering;
+      entry_new = false;
 
       // The entity stands after some of the fields it decides about.
       if (const auto path = UnpackPath(part);
@@ -179,7 +187,7 @@ bool ViewTeams(const SerializedFields& fields, std::span<const uint32_t> chosen,
           const auto entity = index ? FromZigzag(*index) : 0;
           entry_rivals = entity > 0 && is_rival(static_cast<uint32_t>(entity));
         }
-        entry_new = entering || std::ranges::binary_search(chosen, names);
+        entry_new = list_sent || std::ranges::binary_search(chosen, names);
       }
     }
 
