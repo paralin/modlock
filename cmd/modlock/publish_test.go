@@ -116,3 +116,39 @@ func TestPublishUploadsARelease(t *testing.T) {
 		t.Errorf("a refused publish uploaded %v", uploaded)
 	}
 }
+
+// TestPublishHyperlineNamesThePage checks that publishing through the HTTP
+// endpoint prints the mod's page URL on the chosen origin and any warnings the
+// service returns.
+func TestPublishHyperlineNamesThePage(t *testing.T) {
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		data, err := (&publish.Release{
+			Slug:     "demo",
+			Version:  "0.1.0",
+			Warnings: []string{"Rebuild it."},
+		}).MarshalVT()
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-protobuf")
+		_, _ = w.Write(data)
+	}))
+	defer service.Close()
+	useDemo(t)
+	data, err := (&publish.Session{Origin: service.URL, Token: "given", ExpiresAt: time.Now().Add(time.Hour).UnixMilli()}).MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile("../session.json", data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	text := printed(t, "publish", "--origin", service.URL, "--session-file", "../session.json")
+	if want := service.URL + "/creators/mods/demo"; !strings.Contains(text, want) {
+		t.Errorf("printed %q, want %s", text, want)
+	}
+	if want := "warning: Rebuild it."; !strings.Contains(text, want) {
+		t.Errorf("printed %q, want %s", text, want)
+	}
+}
