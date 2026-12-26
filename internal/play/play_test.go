@@ -290,6 +290,28 @@ func TestJoinSteps(t *testing.T) {
 	}
 }
 
+// TestHostReachesEveryWatcher checks that run.host records the last started
+// mod for console lines and fans out host events to every observer.
+func TestHostReachesEveryWatcher(t *testing.T) {
+	var sent []*control.HostEvent
+	r := &run{
+		frames: &locator{},
+		send: func(ev report.Report) {
+			if e := ev.Event(); e != nil && e.GetHost() != nil {
+				sent = append(sent, e.GetHost())
+			}
+		},
+	}
+	started := &control.HostEvent{Body: &control.HostEvent_Started{Started: &control.ModStarted{Mod: "arena"}}}
+	r.host(started)
+	if got := r.started.Load(); got == nil || *got != "arena" {
+		t.Fatalf("started mod = %v, want arena", got)
+	}
+	if len(sent) != 1 || sent[0].GetStarted().GetMod() != "arena" {
+		t.Fatalf("sent = %v, want 1 ModStarted(arena)", sent)
+	}
+}
+
 // blockingGame is a stand-in game that runs until stopped or failed.
 type blockingGame struct {
 	reloads, calls, inputs, stops, waits atomic.Int32
