@@ -3,8 +3,52 @@ package python
 import (
 	"io/fs"
 	"os/exec"
+	"path"
+	"regexp"
+	"strings"
 	"testing"
 )
+
+// imported matches a module that a module of the library imports by its place
+// beside it: the dots that climb to a package, then the module's name.
+var imported = regexp.MustCompile(`(?m)^from (\.+)([\w.]+) import`)
+
+// TestLibraryHoldsItsModules checks that the embedded library holds every
+// module one of its modules imports, so a mod's build misses none.
+func TestLibraryHoldsItsModules(t *testing.T) {
+	// Walk every embedded module and check its relative imports.
+	checked := 0
+	err := fs.WalkDir(Library, ".", func(name string, entry fs.DirEntry, err error) error {
+		// Read each module.
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		source, err := fs.ReadFile(Library, name)
+		if err != nil {
+			return err
+		}
+
+		// Resolve what it imports, one directory up for each dot after the
+		// first.
+		for _, match := range imported.FindAllStringSubmatch(string(source), -1) {
+			checked++
+			from := path.Join(path.Dir(name), strings.Repeat("../", len(match[1])-1))
+			module := path.Join(from, strings.ReplaceAll(match[2], ".", "/"))
+			_, file := fs.Stat(Library, module+".py")
+			_, pkg := fs.Stat(Library, module+"/__init__.py")
+			if file != nil && pkg != nil {
+				t.Errorf("%s imports %s, which the library does not hold", name, module)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if checked == 0 {
+		t.Error("no module of the library imports another")
+	}
+}
 
 // TestLibrary runs the library's Python tests in the version its mods run.
 func TestLibrary(t *testing.T) {
