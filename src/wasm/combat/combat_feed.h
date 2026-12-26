@@ -25,6 +25,8 @@ namespace modlock::wasm {
 // queues.
 class CombatFeed {
  public:
+  static constexpr size_t kMaxQueued = 1024;
+
   // mod and game outlive the feed.
   CombatFeed(LoadedMod& mod, Game& game) : mod_(mod), game_(game) {}
 
@@ -50,6 +52,8 @@ class CombatFeed {
   void Drop();
 
  private:
+  friend struct CombatQueueTestPeer;
+
   // Queues is what the game reported since the last frame, beside the applied
   // hits. typed holds heals, levels, swings and parries in the order the game
   // fired them.

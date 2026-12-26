@@ -17,9 +17,6 @@ namespace {
 // out.
 constexpr std::string_view kModifierEventPrefix = "MODIFIER_EVENT_";
 
-// kMaxQueued bounds each queue between frames.
-constexpr size_t kMaxQueued = 1024;
-
 // ActionOf names a movement execution the game announced.
 movement::MovementAction ActionOf(gameinterop::MovementExecution execution) {
   using enum gameinterop::MovementExecution;
@@ -75,7 +72,7 @@ uint32_t EntityOf(uint32_t handle) {
 // Push queues item unless the queue is full.
 template <typename Item>
 void Push(std::vector<Item>& queue, Item item) {
-  if (queue.size() < kMaxQueued) {
+  if (queue.size() < CombatFeed::kMaxQueued) {
     queue.push_back(std::move(item));
   }
 }

@@ -64,12 +64,22 @@ foreach(source IN ITEMS players/attendance players/controller_table players/play
   list(APPEND mod_test_sources src/wasm/${source}.cc)
 endforeach()
 modlock_add_tests(modlock_mod_tests ${mod_tests} ${mod_test_sources})
+if(NOT WIN32)
+  target_sources(modlock_mod_tests PRIVATE
+    tests/wasm/combat_queue_test.cc
+    tests/wasm/handoff_state_test.cc
+    tests/wasm/restart_offer_test.cc
+    tests/wasm/world/world_mods_test.cc
+    tests/wasm/world/world_test.cc)
+endif()
 add_dependencies(modlock_mod_tests hello-go_wasm extension-go_wasm luau_runtime python_runtime
   quickjs_runtime)
 target_compile_definitions(modlock_mod_tests PRIVATE
   HELLO_GO_WASM="${CMAKE_CURRENT_BINARY_DIR}/hello-go.wasm"
   EXTENSION_GO_WASM="${CMAKE_CURRENT_BINARY_DIR}/extension-go.wasm"
   LUAU_WASM="${luau_wasm}" QUICKJS_WASM="${quickjs_wasm}" PYTHON_WASM="${python_wasm}"
+  ENTITIES_PREVIOUS_JS="${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/entities-previous/build/mod.js"
+  ENTITIES_MOD="${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/entities"
   HELLO_LUAU_MAIN="${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-luau/main.luau"
   LUAU_LIBRARY="${CMAKE_CURRENT_SOURCE_DIR}/luau/modlock"
   HELLO_PYTHON_MAIN="${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-python/main.py"

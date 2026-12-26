@@ -105,7 +105,7 @@ Result<entities::AliveResponse> Alive(Result<bool> alive) {
 Result<gameinterop::WorldEntities*> World::Entities() {
   if (!entities_) {
     // Build the world's entities on the host's resolved calls.
-    MODLOCK_TRY(calls, services_.entity_calls());
+    MODLOCK_TRY(calls, services_.EntityCalls());
     entities_.emplace(**calls);
   }
   return &*entities_;
@@ -113,12 +113,10 @@ Result<gameinterop::WorldEntities*> World::Entities() {
 
 void World::Frame() {
   // Forget the limits of the removed entities that are gone by now.
-  if (auto system = gameinterop::ResolveLiveEntitySystem()) {
+  if (auto system = services_.EntitySystem()) {
     placed_.Prune([&](uint32_t entity) { return AtIndex(*system, entity); });
   }
-  if (auto* effects = services_.effects.Loaded()) {
-    (*effects)->Sweep(std::chrono::steady_clock::now());
-  }
+  services_.SweepEffects(std::chrono::steady_clock::now());
 
   // Finish the entities spawned this frame together.
   if (spawned_ && entities_) {
@@ -129,23 +127,21 @@ void World::Frame() {
 
 void World::AfterWorldEnding() {
   entities_.reset();
-  if (auto* effects = services_.effects.Loaded()) {
-    (*effects)->InvalidateAfterEngineReset();
-  }
+  services_.InvalidateEffects();
   spawned_ = false;
 }
 
 void World::Withhold(gameinterop::TransmitSet& set, const Sight&) {
   // Without a loaded world nothing hangs below an entity.
-  auto system = gameinterop::ResolveLiveEntitySystem();
+  auto system = services_.EntitySystem();
   if (!system) {
     return;
   }
   placed_.Withhold(
       set, [&](uint32_t entity) { return AtIndex(*system, entity); },
       [this](uint32_t entity, auto visit) {
-        if (entities_) {
-          entities_->ForEachDescendant(entity, visit);
+        if (auto entities = Entities()) {
+          (*entities)->ForEachDescendant(entity, visit);
         }
       });
 }
@@ -703,53 +699,6 @@ Result<objects::ObjectResponse> World::CreateFog(const objects::FogOptions& requ
 }
 
 Result<> World::MoveEntity(const entities::MoveEntityRequest& request) {
-  if (auto found = placed_.Find(request.entity())) {
-    auto* thing = *found;
-    if (auto* effect = std::get_if<std::unique_ptr<render::WorldEffect>>(&thing->body)) {
-      std::optional<geometry::Vec3> origin;
-      if (request.has_position()) {
-        origin = request.position();
-      }
-      std::optional<std::array<float, 3>> angles;
-      if (request.has_facing()) {
-        angles = Floats(request.facing());
-      }
-      (*effect)->Move(origin, angles);
-      return {};
-    }
-    if (auto* text = std::get_if<std::unique_ptr<render::WorldTextEntity>>(&thing->body)) {
-      std::optional<geometry::Vec3> origin;
-      if (request.has_position()) {
-        origin = request.position();
-      }
-      std::optional<geometry::EulerAngles> facing;
-      if (request.has_facing()) {
-        facing = request.facing();
-      }
-      (*text)->SetOrigin(origin, facing);
-      return {};
-    }
-    if (thing->kind == PlacedThing::Kind::kUnit) {
-      MODLOCK_TRY(world, Entities());
-      std::optional<Vector> position;
-      if (request.has_position()) {
-        position = Floats(request.position());
-      }
-      std::optional<Vector> facing;
-      if (request.has_facing()) {
-        facing = Floats(request.facing());
-      }
-      std::optional<Vector> velocity;
-      if (request.has_velocity()) {
-        velocity = Floats(request.velocity());
-      }
-      MODLOCK_TRY(alive, (*world)->Move(request.entity(), position, facing, velocity));
-      if (!*alive) {
-        return std::unexpected("the entity is gone");
-      }
-      return {};
-    }
-  }
   std::optional<Vector> position;
   if (request.has_position()) {
     position = Floats(request.position());
@@ -762,7 +711,60 @@ Result<> World::MoveEntity(const entities::MoveEntityRequest& request) {
   if (request.has_velocity()) {
     velocity = Floats(request.velocity());
   }
-  return MoveEntity(request.entity(), position, facing, velocity);
+  if (auto found = placed_.Find(request.entity())) {
+    auto* thing = *found;
+    if (thing->kind == PlacedThing::Kind::kUnit) {
+      MODLOCK_TRY(world, Entities());
+      MODLOCK_TRY(alive, (*world)->Move(request.entity(), position, facing, velocity));
+      if (!*alive) {
+        return std::unexpected("no live entity has that handle");
+      }
+      return {};
+    }
+    if (!std::holds_alternative<std::monostate>(thing->body)) {
+      std::optional<uint32_t> live_handle;
+      if (auto* effect = std::get_if<std::unique_ptr<render::WorldEffect>>(&thing->body)) {
+        std::optional<geometry::Vec3> origin;
+        if (request.has_position()) {
+          origin = request.position();
+        }
+        (*effect)->Move(origin, facing);
+        live_handle = (*effect)->Handle();
+      } else if (auto* text = std::get_if<std::unique_ptr<render::WorldTextEntity>>(&thing->body)) {
+        std::optional<geometry::Vec3> origin;
+        if (request.has_position()) {
+          origin = request.position();
+        }
+        std::optional<geometry::EulerAngles> angles;
+        if (request.has_facing()) {
+          angles = request.facing();
+        }
+        (*text)->SetOrigin(origin, angles);
+        live_handle = (*text)->Handle();
+      }
+      if (!live_handle) {
+        return std::unexpected("no live entity has that handle");
+      }
+      if (velocity) {
+        MODLOCK_TRY(system, services_.EntitySystem());
+        void* const live = gameinterop::EntityInstance(*system, *live_handle);
+        if (!live) {
+          return std::unexpected("no live entity has that handle");
+        }
+        gameinterop::TeleportEntity(live, nullptr, nullptr, velocity->data());
+      }
+      return {};
+    }
+  }
+  MODLOCK_TRY(system, services_.EntitySystem());
+  void* const live = gameinterop::EntityInstance(*system, request.entity());
+  if (!live) {
+    return std::unexpected("no live entity has that handle");
+  }
+  gameinterop::TeleportEntity(live, position ? position->data() : nullptr,
+                              facing ? facing->data() : nullptr,
+                              velocity ? velocity->data() : nullptr);
+  return {};
 }
 
 Result<> World::MoveEntity(uint32_t entity, const std::optional<Vector>& position,

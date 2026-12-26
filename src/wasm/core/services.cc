@@ -38,22 +38,43 @@ namespace {
 // InWorld gives a world object factory the current world's entity system,
 // since each world has its own.
 template <typename Factory>
-auto InWorld(Factory& factory)
+auto InWorld(GameServices& services, Factory& factory)
     -> Result<decltype(std::declval<typename Factory::Answer>()->get())> {
   MODLOCK_TRY(built, factory());
-  MODLOCK_TRY(entities, gameinterop::ResolveLiveEntitySystem());
+  MODLOCK_TRY(entities, services.EntitySystem());
   (**built)->SetEntitySystem(*entities);
   return (*built)->get();
 }
 
 }  // namespace
 
+Result<void*> GameServices::EntitySystem() {
+  return gameinterop::ResolveLiveEntitySystem();
+}
+
+Result<const gameinterop::WorldEntities::Calls*> GameServices::EntityCalls() {
+  MODLOCK_TRY(calls, entity_calls());
+  return *calls;
+}
+
 Result<render::WorldTextGameFactory*> GameServices::Text() {
-  return InWorld(text);
+  return InWorld(*this, text);
 }
 
 Result<render::WorldEffectGameFactory*> GameServices::Effects() {
-  return InWorld(effects);
+  return InWorld(*this, effects);
+}
+
+void GameServices::SweepEffects(std::chrono::steady_clock::time_point now) {
+  if (auto* loaded = effects.Loaded()) {
+    (*loaded)->Sweep(now);
+  }
+}
+
+void GameServices::InvalidateEffects() {
+  if (auto* loaded = effects.Loaded()) {
+    (*loaded)->InvalidateAfterEngineReset();
+  }
 }
 
 Result<gameinterop::ClientConvarQueries*> GameServices::ConvarQueries() {

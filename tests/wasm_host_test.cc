@@ -57,6 +57,8 @@ class Events final : public WasmHostObserver {
 
   void Held(std::string_view, bool held) override { seen.push_back(held ? "held" : "released"); }
 
+  void Commanded(std::string_view, std::string_view) override { ++commanded; }
+
   // Halted keeps how many events came before each halt, and runs on_halted.
   void Halted(std::string_view) override {
     halted.push_back(seen.size());
@@ -81,6 +83,8 @@ class Events final : public WasmHostObserver {
     return {};
   }
 
+  // commanded counts the console lines reported.
+  int commanded = 0;
   std::vector<std::string> seen;
   // paths keeps the build path of each start, in order.
   std::vector<std::filesystem::path> paths;
@@ -684,6 +688,33 @@ TEST(WasmHost, AModInsideAHostCallIsBusyAndKeepsItsInstance) {
   EXPECT_FALSE(host.Busy("extension-go"));
   (*second)->Stop();
   (*plugin)->Stop();
+  host.Unobserve(&events);
+}
+
+// A mod can still be called while its build stops, so a line it sends then
+// reaches the host as any other. Once stopped, it sends no more.
+TEST(WasmHost, AStoppingModsLinesReachTheHostUntilItHasStopped) {
+  // Have the mod send a line from inside its own halt.
+  WasmHost host({});
+  host.Provide("shout", Shout);
+  Events events;
+  std::expected<std::string, std::string> stopping;
+  events.on_halted = [&] {
+    stopping = host.Call("extension-go", "reach", "command", "");
+  };
+  host.Observe(&events);
+  auto plugin = host.Load(EXTENSION_GO_WASM, PluginContext{.check_only = true});
+  ASSERT_TRUE(plugin) << plugin.error();
+  ASSERT_TRUE((*plugin)->Start());
+  (*plugin)->Stop();
+  ASSERT_FALSE(stopping);
+  EXPECT_EQ(stopping.error(), "no game is running");
+
+  // The stopped mod's code no longer runs, and no line ran without a game.
+  const auto stopped = host.Call("extension-go", "reach", "command", "");
+  ASSERT_FALSE(stopped);
+  EXPECT_NE(stopped.error(), "no game is running");
+  EXPECT_EQ(events.commanded, 0);
   host.Unobserve(&events);
 }
 

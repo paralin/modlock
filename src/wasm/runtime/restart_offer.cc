@@ -9,15 +9,6 @@
 
 namespace modlock::wasm {
 
-namespace {
-
-// kWarnPeriod is how often the players hear of the restart, and kOfferWindow
-// how long a slow event keeps it offered.
-constexpr auto kWarnPeriod = std::chrono::minutes(1);
-constexpr auto kOfferWindow = std::chrono::minutes(5);
-
-}  // namespace
-
 void RestartOffer::Listen() {
   if (command_.Active()) {
     return;
@@ -55,8 +46,7 @@ bool RestartOffer::HearCommand(std::string_view text) {
   }
 
   // Take the request while a restart is offered.
-  if (state_ == State::kStopped ||
-      (state_ == State::kSlow && std::chrono::steady_clock::now() < slow_until_)) {
+  if (state_ == State::kStopped || (state_ == State::kSlow && now_() < slow_until_)) {
     state_ = State::kAsked;
     return true;
   }
@@ -64,10 +54,10 @@ bool RestartOffer::HearCommand(std::string_view text) {
 }
 
 void RestartOffer::Slowed() {
-  const auto now = std::chrono::steady_clock::now();
+  const auto now = now_();
   if (state_ == State::kNone || state_ == State::kSlow) {
     state_ = State::kSlow;
-    slow_until_ = now + kOfferWindow;
+    slow_until_ = now + kSlowWindow;
   }
   if (now - warned_at_ >= kWarnPeriod) {
     Warn("is running slowly. If it seems stuck, type /restartmod to restart it.");
@@ -85,7 +75,7 @@ void RestartOffer::Stopped() {
 }
 
 void RestartOffer::Remind() {
-  if (state_ == State::kStopped && std::chrono::steady_clock::now() - warned_at_ >= kWarnPeriod) {
+  if (state_ == State::kStopped && now_() - warned_at_ >= kWarnPeriod) {
     Warn("stopped. Type /restartmod to start it again.");
   }
 }
@@ -106,7 +96,7 @@ void RestartOffer::Drop() {
 }
 
 void RestartOffer::Warn(std::string_view what) {
-  warned_at_ = std::chrono::steady_clock::now();
+  warned_at_ = now_();
   const auto& title = mod_.build.manifest.name();
   const auto text = (title.empty() ? mod_.name : title) + " " + std::string(what);
   if (mod_.WithoutGame()) {

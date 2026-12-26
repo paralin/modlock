@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <functional>
 #include <string_view>
 
 #include "modlock/engine_host.h"
@@ -15,8 +16,15 @@ namespace modlock::wasm {
 // the running instance releases its hold.
 class RestartOffer {
  public:
+  using Clock = std::chrono::steady_clock;
+  using Now = std::function<Clock::time_point()>;
+
+  static constexpr auto kWarnPeriod = std::chrono::minutes(1);
+  static constexpr auto kSlowWindow = std::chrono::minutes(5);
+
   // mod outlives the offer.
-  explicit RestartOffer(LoadedMod& mod) : mod_(mod) {}
+  explicit RestartOffer(LoadedMod& mod, Now now = Clock::now)
+      : mod_(mod), now_(std::move(now)) {}
 
   // Listen hears the players' command for the plugin's lifetime, since a
   // stopped instance has no commands of its own.
@@ -50,6 +58,9 @@ class RestartOffer {
   // Remind tells the players of a stopped mod again, once a while.
   void Remind();
 
+  // Stopped reports whether the mod is stopped and waiting for a restart.
+  bool StoppedState() const { return state_ == State::kStopped; }
+
   // Withdraw ends the offer, and a request for it.
   void Withdraw() { state_ = State::kNone; }
 
@@ -70,11 +81,12 @@ class RestartOffer {
   void Warn(std::string_view what);
 
   LoadedMod& mod_;
+  Now now_;
   State state_ = State::kNone;
   // slow_until_ is when a slow event's offer ends, and warned_at_ the
   // players' last warning.
-  std::chrono::steady_clock::time_point slow_until_;
-  std::chrono::steady_clock::time_point warned_at_;
+  Clock::time_point slow_until_{};
+  Clock::time_point warned_at_{};
   Subscription command_;
 };
 

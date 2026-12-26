@@ -31,12 +31,14 @@ class TransmitSource {
 // is installed the first time a mod needs it.
 class Sight {
  public:
+  virtual ~Sight() = default;
+
   Sources<Camera>& Cameras() { return cameras_; }
 
   Sources<TransmitSource>& Transmitters() { return transmitters_; }
 
   // Transmit installs the transmit hook.
-  Result<> Transmit();
+  virtual Result<> Transmit();
 
   // ViewOrigins installs the view-origin hook through controller, any live
   // player controller.

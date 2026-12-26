@@ -126,6 +126,8 @@ Result<gameinterop::AbilityModifier::Calls> ResolveModifierCalls(
 // on the engine thread.
 class GameServices {
  public:
+  virtual ~GameServices() = default;
+
   // ModifierLayout locates an entity's modifier list and state masks.
   struct ModifierLayout {
     size_t property = 0;
@@ -182,8 +184,12 @@ class GameServices {
   // system, which Text and Effects give them before each use.
   Lazy<&render::WorldTextGameFactory::TryCreate> text{image};
   Lazy<&render::WorldEffectGameFactory::TryCreate> effects{image};
-  Result<render::WorldTextGameFactory*> Text();
-  Result<render::WorldEffectGameFactory*> Effects();
+  virtual Result<void*> EntitySystem();
+  virtual Result<const gameinterop::WorldEntities::Calls*> EntityCalls();
+  virtual Result<render::WorldTextGameFactory*> Text();
+  virtual Result<render::WorldEffectGameFactory*> Effects();
+  virtual void SweepEffects(std::chrono::steady_clock::time_point now);
+  virtual void InvalidateEffects();
 
   // GuardOwnShots keeps a hero that holds friendly fire from shooting itself.
   // It tries once and reports a failure, which leaves bullets stock.

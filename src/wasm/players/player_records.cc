@@ -108,7 +108,7 @@ Result<> PlayerRecords::Handoff(std::optional<int32_t> slot, std::string text) {
   }
 
   // Hold a player's state with their account.
-  if (const auto steam_id = SteamId(*slot); steam_id == 0 || text.empty()) {
+  if (const auto steam_id = steam_id_(*slot); steam_id == 0 || text.empty()) {
     handoff_players_.erase(*slot);
   } else {
     handoff_players_.insert_or_assign(*slot, std::pair{steam_id, std::move(text)});
@@ -123,7 +123,7 @@ std::string PlayerRecords::HandedOff(std::optional<int32_t> slot) const {
 
   // A player reads only what was handed off for their own account.
   const auto found = handoff_players_.find(*slot);
-  return found != handoff_players_.end() && found->second.first == SteamId(*slot)
+  return found != handoff_players_.end() && found->second.first == steam_id_(*slot)
              ? found->second.second
              : std::string();
 }

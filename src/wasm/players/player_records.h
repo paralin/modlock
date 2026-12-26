@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -22,7 +23,8 @@ namespace modlock::wasm {
 class PlayerRecords {
  public:
   // mod outlives the records.
-  explicit PlayerRecords(LoadedMod& mod) : mod_(mod) {}
+  explicit PlayerRecords(LoadedMod& mod, std::function<uint64_t(int32_t)> steam_id = SteamId)
+      : mod_(mod), steam_id_(std::move(steam_id)) {}
 
   // Setting returns the player's value of a declared setting: the kept value
   // while the manifest still accepts it, and the default otherwise.
@@ -64,6 +66,7 @@ class PlayerRecords {
   void HandOn(int32_t slot);
 
   LoadedMod& mod_;
+  std::function<uint64_t(int32_t)> steam_id_;
   // tallies_ holds each player's metric totals by slot, with the account they
   // belong to.
   std::map<int32_t, std::pair<uint64_t, Tally>> tallies_;
