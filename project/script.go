@@ -250,7 +250,7 @@ func (p *Project) buildWorkers(ctx context.Context, library string, output io.Wr
 	for _, entry := range entries {
 		script, _, err := p.bundle(ctx, library, entry, output, mode)
 		if err != nil {
-			return errors.Wrap(err, entry)
+			return errors.Wrapf(err, "the worker %s does not bundle", entry)
 		}
 		name := strings.TrimSuffix(filepath.Base(entry), ".ts") + ".js"
 		if err := writeFile(filepath.Join(p.Output(), check.DataDir, name), script); err != nil {
@@ -325,6 +325,9 @@ func (p *Project) sheetPlugin() api.Plugin {
 func (p *Project) writeBuild(content, sourceMap, wasmSymbols []byte, runtime wasm.Manifest_Runtime, entry, stale string) error {
 	// Replace the entry, then write or drop each symbol sidecar so stale maps
 	// never outlive their build.
+	if err := os.MkdirAll(p.Output(), 0o755); err != nil {
+		return errors.Wrap(err, "write the build")
+	}
 	if err := replaceFile(filepath.Join(p.Output(), entry), content); err != nil {
 		return errors.Wrap(err, "write the build")
 	}
