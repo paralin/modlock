@@ -1,6 +1,7 @@
 package sandbox
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/paralin/modlock/src/geometry"
@@ -159,6 +160,58 @@ func TestBots(t *testing.T) {
 	if len(mustPlayers(t, s, mod)) != 1 {
 		t.Fatal("take left bots in the roster")
 	}
+}
+
+// TestReport tells an instance of each change to the roster once, naming who
+// left before who joined, and tells one that takes no joins only the list.
+func TestReport(t *testing.T) {
+	// report returns what the roster tells one listener, each event with the slots it names.
+	type told struct {
+		method string
+		slots  []int32
+	}
+	s := newSandbox(Config{})
+	mod := testBuild("hud")
+	report := func(heard *[maxPlayerSlots]*players.Connection, seen *uint64, joins bool) []told {
+		var events []told
+		_ = s.roster.report(heard, seen, joins, func(method string, event message) error {
+			switch event := event.(type) {
+			case *players.PlayersChangedEvent:
+				events = append(events, told{method, slotsOf(event.GetPlayers())})
+			case *players.PlayerJoinedEvent:
+				events = append(events, told{method, []int32{event.GetConnection().GetPlayer()}})
+			case *players.PlayerLeftEvent:
+				events = append(events, told{method, []int32{event.GetConnection().GetPlayer()}})
+			}
+			return nil
+		})
+		return events
+	}
+	expect := func(got []told, want ...told) {
+		t.Helper()
+		if !slices.EqualFunc(got, want, func(a, b told) bool { return a.method == b.method && slices.Equal(a.slots, b.slots) }) {
+			t.Fatalf("told %v, want %v", got, want)
+		}
+	}
+
+	// A new instance hears the human join, once.
+	var heard [maxPlayerSlots]*players.Connection
+	var seen uint64
+	expect(report(&heard, &seen, true), told{"PlayersChanged", []int32{0}}, told{"PlayerJoined", []int32{0}})
+	expect(report(&heard, &seen, true))
+
+	// It hears a bot join, and one that takes its slot replace it.
+	bot := &players.BotOptions{Hero: &players.BotOptions_HeroId{HeroId: 4}}
+	slot := mustAddBot(t, s, mod, bot)
+	expect(report(&heard, &seen, true), told{"PlayersChanged", []int32{0, slot}}, told{"PlayerJoined", []int32{slot}})
+	s.roster.take("hud")
+	mustAddBot(t, s, mod, bot)
+	expect(report(&heard, &seen, true), told{"PlayersChanged", []int32{0, slot}}, told{"PlayerLeft", []int32{slot}}, told{"PlayerJoined", []int32{slot}})
+
+	// An instance that asks for no joins hears only the list.
+	var silent [maxPlayerSlots]*players.Connection
+	var silentSeen uint64
+	expect(report(&silent, &silentSeen, false), told{"PlayersChanged", []int32{0, slot}})
 }
 
 func testBuild(slug string) *Build {

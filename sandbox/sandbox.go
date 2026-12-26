@@ -399,7 +399,9 @@ func (s *Sandbox) start(ctx context.Context, name string, build *Build) (*runnin
 	if err != nil {
 		s.roster.take(name)
 		s.takeWorld(name)
-		_ = run.mod.Close(ctx)
+		if run.mod != nil {
+			_ = run.mod.Close(ctx)
+		}
 		return nil, err
 	}
 	return run, nil
@@ -646,7 +648,9 @@ func (s *Sandbox) close() {
 			_ = mod.mod.Close(ctx)
 		}
 	}
-	_ = s.cache.Close(ctx)
+	if s.cache != nil {
+		_ = s.cache.Close(ctx)
+	}
 	for slug, dir := range s.tempRecords {
 		if err := os.RemoveAll(dir); err != nil {
 			s.log(slug, "service "+persist.Service+": "+err.Error())

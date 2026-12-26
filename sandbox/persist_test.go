@@ -1,6 +1,8 @@
 package sandbox
 
 import (
+	"errors"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -76,5 +78,30 @@ func TestPersistService(t *testing.T) {
 	ended = call(s, build, "Get", &persistpb.GetRequest{Player: 3, Generation: 1, Type: "stats"})
 	if ended.GetFailure() != wasm.ServiceFailure_SERVICE_FAILURE_REFUSED || !strings.Contains(ended.GetError(), "no player is in slot 3") {
 		t.Fatalf("slot 3: %v", ended)
+	}
+}
+
+// TestSessionRecords reuses a mod's temporary persist directory across reloads
+// within one session, isolates different mods, and removes them on close.
+func TestSessionRecords(t *testing.T) {
+	// Open temporary stores for one mod twice and another mod once.
+	s := newSandbox(Config{Events: func(*control.HostEvent) {}})
+	first, again, other := testBuild("trial"), testBuild("trial"), testBuild("other")
+	if err := s.openRecords("", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.openRecords("", again); err != nil || again.records.Dir() != first.records.Dir() {
+		t.Fatalf("the next instance keeps records in %v, %v, want %s", again.records, err, first.records.Dir())
+	}
+	if err := s.openRecords("", other); err != nil || other.records.Dir() == first.records.Dir() {
+		t.Fatalf("another mod keeps records in %v, %v, want its own directory", other.records, err)
+	}
+
+	// Closing the session removes every temporary directory it created.
+	s.close()
+	for _, store := range []*persist.Store{first.records, other.records} {
+		if _, err := os.Stat(store.Dir()); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("the session left %s: %v", store.Dir(), err)
+		}
 	}
 }

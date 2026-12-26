@@ -358,15 +358,13 @@ func resolveHero(name string, id uint32) (uint32, error) {
 // heard. Each instance keeps what it heard, so a reloaded mod hears every
 // player again. It runs between events, never inside a host call.
 func (s *Sandbox) announceTo(ctx context.Context, run *running) error {
-	// Skip an instance that stopped or already saw this roster.
-	r := s.roster
-	if run.mod == nil || run.seen == r.revision {
+	// Skip a stopped instance.
+	if run.mod == nil {
 		return nil
 	}
-	run.seen = r.revision
 
-	// Deliver one roster event and stop if the mod trapped.
-	deliver := func(method string, event message) error {
+	// Deliver each roster event and stop if the mod trapped.
+	return s.roster.report(&run.heard, &run.seen, run.wants.GetJoins(), func(method string, event message) error {
 		if run.mod == nil {
 			return nil
 		}
@@ -375,27 +373,38 @@ func (s *Sandbox) announceTo(ctx context.Context, run *running) error {
 			return err
 		}
 		return nil
+	})
+}
+
+// report tells one instance about a roster it has not seen: PlayersChanged
+// with every seat, then, when joins is set, PlayerLeft for each player it heard
+// join who is gone and PlayerJoined for each it has not heard.
+func (r *roster) report(heard *[maxPlayerSlots]*players.Connection, seen *uint64, joins bool, deliver func(method string, event message) error) error {
+	// Skip a roster this instance already saw.
+	if *seen == r.revision {
+		return nil
 	}
+	*seen = r.revision
 	if err := deliver("PlayersChanged", &players.PlayersChangedEvent{Players: r.connections()}); err != nil {
 		return err
 	}
-	if !run.wants.GetJoins() {
+	if !joins {
 		return nil
 	}
 
 	// Report who left before who joined, so a reused slot reads in order.
-	for slot, heard := range run.heard {
+	for slot, prev := range heard {
 		occupied := r.seat(int32(slot))
-		if heard != nil && (occupied == nil || occupied.conn.GetGeneration() != heard.GetGeneration()) {
-			run.heard[slot] = nil
-			if err := deliver("PlayerLeft", &players.PlayerLeftEvent{Connection: heard, Disconnected: true}); err != nil {
+		if prev != nil && (occupied == nil || occupied.conn.GetGeneration() != prev.GetGeneration()) {
+			heard[slot] = nil
+			if err := deliver("PlayerLeft", &players.PlayerLeftEvent{Connection: prev, Disconnected: true}); err != nil {
 				return err
 			}
 		}
 	}
 	for slot, occupied := range r.occupied() {
-		if run.heard[slot] == nil {
-			run.heard[slot] = occupied.conn.CloneVT()
+		if heard[slot] == nil {
+			heard[slot] = occupied.conn.CloneVT()
 			if err := deliver("PlayerJoined", &players.PlayerJoinedEvent{Connection: occupied.conn.CloneVT()}); err != nil {
 				return err
 			}

@@ -368,6 +368,61 @@ func TestWorldObjects(t *testing.T) {
 	}
 }
 
+// TestObjectVisibility hides an object from players and shows it again, but
+// refuses an entity that is not an object and a slot the server cannot hold.
+func TestObjectVisibility(t *testing.T) {
+	// Hide and show a model.
+	s := newSandbox(Config{})
+	build := &Build{Manifest: &wasm.Manifest{Slug: "test", Version: "1"}}
+	model := mustObject(t, s, build, "CreateModel", &objectspb.ModelOptions{Resource: "models/house.vmdl"})
+	mustCallOK(t, s, build, "SetObjectHidden", &objectspb.SetObjectHiddenRequest{Object: model, Hidden: true})
+	mustCallOK(t, s, build, "ShowObjectOnlyTo", &objectspb.ShowObjectOnlyToRequest{Object: model, Players: []int32{0}})
+	mustCallOK(t, s, build, "ShowObjectToAll", &objectspb.ObjectRequest{Object: model})
+
+	// Refuse a slot past the server's, and an entity from CreateEntity.
+	if reply := callMethod(s, build, "ShowObjectOnlyTo", &objectspb.ShowObjectOnlyToRequest{Object: model, Players: []int32{64}}); reply.GetError() != "player slot out of range" {
+		t.Fatalf("shown to slot 64 = %q", reply.GetError())
+	}
+	prop := mustCreate(t, s, build, &entities.EntityOptions{DesignerName: "prop_dynamic"})
+	if reply := callMethod(s, build, "SetObjectHidden", &objectspb.SetObjectHiddenRequest{Object: prop, Hidden: true}); reply.GetError() != "no object has that identifier" {
+		t.Fatalf("an entity hidden as an object = %q", reply.GetError())
+	}
+}
+
+// TestUnitsAndPickups moves a unit and looks for a pickup, and both calls say
+// when the mod has removed what they name.
+func TestUnitsAndPickups(t *testing.T) {
+	// Move a unit, then remove it.
+	s := newSandbox(Config{})
+	build := &Build{Manifest: &wasm.Manifest{Slug: "test", Version: "1"}}
+	unit := &npcs.NpcResponse{}
+	mustAnswer(t, s, build, "SpawnNpc", &npcs.NpcOptions{ClassName: "npc_trooper"}, unit)
+	move := &npcs.MoveNpcRequest{Npc: unit.GetNpc(), Position: &geometry.Vec3{X: 4}}
+	if !mustAlive(t, s, build, "MoveNpc", move) {
+		t.Fatal("a spawned unit was gone")
+	}
+	if place := mustPosition(t, s, build, unit.GetNpc()); place.GetPosition().GetX() != 4 {
+		t.Fatalf("the unit moved to %+v, want x 4", place.GetPosition())
+	}
+	if !mustAlive(t, s, build, "RemoveNpc", &npcs.NpcRequest{Npc: unit.GetNpc()}) || mustAlive(t, s, build, "MoveNpc", move) {
+		t.Fatal("a removed unit was still there")
+	}
+
+	// Look for a pickup of the urn's own class, before and after its removal.
+	pickup := &entities.PickupResponse{}
+	mustAnswer(t, s, build, "CreatePickup", &entities.CreatePickupRequest{Kind: entities.PickupKind_PICKUP_KIND_URN}, pickup)
+	if class := mustClass(t, s, build, pickup.GetPickup()); class != "citadel_item_pickup_idol" {
+		t.Fatalf("the urn is a %s", class)
+	}
+	request := &entities.PickupRequest{Pickup: pickup.GetPickup()}
+	if !mustAlive(t, s, build, "PickupPresent", request) {
+		t.Fatal("a placed pickup was gone")
+	}
+	if !mustAlive(t, s, build, "RemovePickup", request) || mustAlive(t, s, build, "PickupPresent", request) {
+		t.Fatal("a removed pickup was still there")
+	}
+}
+
 // TestEntityCallsServeEveryKind moves, hides, shows and removes one entity of
 // each kind through the entity calls alone.
 func TestEntityCallsServeEveryKind(t *testing.T) {

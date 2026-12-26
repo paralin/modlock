@@ -134,6 +134,42 @@ func TestWorld(t *testing.T) {
 	}
 }
 
+// TestMoveRefusesNoPawn refuses to move a player who has no living pawn, and
+// resumes movement samples once a watched spectator selects a hero.
+func TestMoveRefusesNoPawn(t *testing.T) {
+	// Refuse a slot nobody holds, or that no server has.
+	s := newSandbox(Config{})
+	mod := testBuild("hud")
+	if err := callWorld(s, mod, "Teleport", 7, &geometry.Vec3{}, &geometry.EulerAngles{}, nil).GetError(); err == "" {
+		t.Fatal("Teleport of a missing slot was accepted")
+	}
+	if err := callWatch(s, mod, 99, true).GetError(); err == "" {
+		t.Fatal("WatchMovement of an invalid slot was accepted")
+	}
+
+	// Refuse to move a spectator, who gives no samples even while watched.
+	if err := callPlayer(s, mod, "Spectate", 0).GetError(); err != "" {
+		t.Fatalf("Spectate: %s", err)
+	}
+	if err := callWorld(s, mod, "MovePlayer", 0, &geometry.Vec3{X: 1}, &geometry.EulerAngles{}, nil).GetError(); err == "" {
+		t.Fatal("MovePlayer on a spectator was accepted")
+	}
+	if err := callWatch(s, mod, 0, true).GetError(); err != "" {
+		t.Fatalf("WatchMovement on spectator: %s", err)
+	}
+	if got := s.frameEvent(0).GetMovement(); len(got) != 0 {
+		t.Fatalf("spectator samples = %d, want none", len(got))
+	}
+
+	// A hero brings them back, still watched.
+	if err := callSelect(s, mod, 0, 15, 2).GetError(); err != "" {
+		t.Fatalf("SelectHero after spectate: %s", err)
+	}
+	if got := s.frameEvent(0).GetMovement(); len(got) != 1 {
+		t.Fatalf("after SelectHero, samples = %d, want 1", len(got))
+	}
+}
+
 func callWorld(s *Sandbox, build *Build, method string, slot int32, position *geometry.Vec3, facing *geometry.EulerAngles, velocity *geometry.Vec3) *wasm.Reply {
 	var request []byte
 	switch method {
