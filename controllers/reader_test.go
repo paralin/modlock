@@ -176,6 +176,101 @@ func TestStreamSendsFullThenChanges(t *testing.T) {
 	}
 }
 
+// TestStreamListsRemoved lists a detached device once and clears it on the next
+// heartbeat.
+func TestStreamListsRemoved(t *testing.T) {
+	// Start SDL and open a stream with two virtual devices.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib := testSDL(t)
+	if !lib.InitSubSystem(sdlInitReader) {
+		t.Fatal(lib.GetError())
+	}
+	defer lib.QuitSubSystem(sdlInitReader)
+
+	// Attach two virtual devices and open them.
+	padID, _ := attachVirtual(t, lib, "modlock test pad", true, 6, 15, 0)
+	radioID, _ := attachVirtual(t, lib, "modlock test radio", false, 8, 4, 1)
+	s := &stream{lib: lib, log: slog.Default(), devices: make(map[uint32]*device)}
+	defer s.closeAll()
+	s.attach(padID)
+	s.attach(radioID)
+	pump(lib, s)
+
+	// Detach the radio twice and check that it is removed once.
+	t0 := time.Now()
+	s.frame(1, t0)
+	s.detach(radioID)
+	s.detach(radioID)
+	gone := s.frame(1, t0.Add(MinInterval))
+	if !slices.Equal(gone.GetRemoved(), []uint32{radioID}) || len(gone.GetAdded()) != 0 {
+		t.Fatalf("detached: %v", gone)
+	}
+	if beat := s.frame(1, t0.Add(MinInterval+Heartbeat)); len(beat.GetRemoved()) != 0 {
+		t.Fatalf("the device was removed again: %v", beat)
+	}
+}
+
+// TestStepGivesCommands passes on a command with each frame, and between frames
+// once an input moves, and stops at a frame that is not sent.
+func TestStepGivesCommands(t *testing.T) {
+	// Start SDL and bind the radio's last axis.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	lib := testSDL(t)
+	if !lib.InitSubSystem(sdlInitReader) {
+		t.Fatal(lib.GetError())
+	}
+	defer lib.QuitSubSystem(sdlInitReader)
+
+	// Attach two virtual devices and open them.
+	padID, _ := attachVirtual(t, lib, "modlock test pad", true, 6, 15, 0)
+	radioID, radioJS := attachVirtual(t, lib, "modlock test radio", false, 8, 4, 1)
+	s := &stream{lib: lib, log: slog.Default(), devices: make(map[uint32]*device)}
+	defer s.closeAll()
+	s.attach(padID)
+	s.attach(radioID)
+	pump(lib, s)
+
+	binding := &pb.CommandBinding{Axes: []*pb.AxisBinding{{Axis: pb.CommandAxis_COMMAND_AXIS_FORWARD, Raw: new(uint32(7))}}}
+	var commands []*Command
+	frames := 0
+	send := func(*pb.ControllerFrame) error { frames++; return nil }
+	step := func(epoch uint32) {
+		t.Helper()
+		if err := s.step(epoch, binding, send, func(cmd *Command) { commands = append(commands, cmd) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Without a want there is neither, and the first want brings both.
+	step(0)
+	if frames != 0 || len(commands) != 0 {
+		t.Fatalf("an unwatched reader sent %d frames and %d commands", frames, len(commands))
+	}
+	step(1)
+	if frames != 1 || len(commands) != 1 || commands[0].Axes[0] != 0 {
+		t.Fatalf("a want brought %d frames and the commands %v", frames, commands)
+	}
+
+	// A move inside the interval gives a command read live, and no frame.
+	s.last = time.Now().Add(time.Hour)
+	step(1)
+	lib.SetJoystickVirtualAxis(radioJS, 7, 32767)
+	pump(lib, s)
+	step(1)
+	if frames != 1 || len(commands) != 2 || commands[1].Axes[0] != 1 {
+		t.Fatalf("a move brought %d frames and the commands %v", frames, commands)
+	}
+
+	// A frame that is not sent ends the step with its error.
+	broken := errors.New("send failed")
+	err := s.step(2, binding, func(*pb.ControllerFrame) error { return broken }, func(*Command) { t.Error("gave a command after a failed frame") })
+	if !errors.Is(err, broken) {
+		t.Fatalf("a failed frame gave %v", err)
+	}
+}
+
 // TestRunFollowsHotplugAndStops runs the reader, sees a device attached
 // while it runs announced, and sees Run return once its context ends.
 func TestRunFollowsHotplugAndStops(t *testing.T) {
