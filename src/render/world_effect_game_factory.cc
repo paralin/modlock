@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "gameinterop/finite.h"
 #include "modlock/gameinterop/entity_abi.h"
 
 namespace modlock::render {
@@ -122,8 +123,7 @@ class GameWorldEffect final : public WorldParticle {
     }
 
     // Turning it alone leaves a particle that follows a parent in place.
-    if (entity && angles &&
-        std::ranges::all_of(*angles, [](float v) { return std::isfinite(v); })) {
+    if (entity && angles && gameinterop::AllFinite(*angles)) {
       constexpr std::array<float, 3> still{};
       gameinterop::TeleportEntity(entity, nullptr, angles->data(), still.data());
       settings_.angles = *angles;
@@ -146,7 +146,7 @@ class GameWorldEffect final : public WorldParticle {
       return std::unexpected("particle is no longer live");
     }
     if (!std::isfinite(origin.x()) || !std::isfinite(origin.y()) || !std::isfinite(origin.z()) ||
-        !std::ranges::all_of(angles, [](float v) { return std::isfinite(v); })) {
+        !gameinterop::AllFinite(angles)) {
       return std::unexpected("particle transform is not finite");
     }
     Teleport(entity, origin, angles);
@@ -178,8 +178,7 @@ class GameWorldEffect final : public WorldParticle {
     if (!entity_.Get()) {
       return std::unexpected("particle is no longer live");
     }
-    if (data.control_point < 0 || data.control_point >= 64 ||
-        !std::ranges::all_of(data.value, [](float v) { return std::isfinite(v); })) {
+    if (data.control_point < 0 || data.control_point >= 64 || !gameinterop::AllFinite(data.value)) {
       return std::unexpected("particle data control point or value is invalid");
     }
     auto fields = factory_.ResolveParticleFields();

@@ -1,5 +1,3 @@
-#include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <cstdint>
 #include <format>
@@ -10,6 +8,7 @@
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
+#include "wasm/lowercase.h"
 #include "wasm/plugin/wasm_plugin.h"
 
 // How players restart a mod that stopped or runs slowly.
@@ -44,8 +43,7 @@ void WasmPlugin::ListenForRestart() {
 bool WasmPlugin::HearRestart(std::string_view line) {
   // Match the command's name in any case, alone or before a mod's name.
   if (line.size() < kRestartCommand.size() ||
-      !std::ranges::equal(line.substr(0, kRestartCommand.size()), kRestartCommand,
-                          [](unsigned char a, unsigned char b) { return std::tolower(a) == b; })) {
+      !EqualIgnoringCase(line.substr(0, kRestartCommand.size()), kRestartCommand)) {
     return false;
   }
   line.remove_prefix(kRestartCommand.size());
