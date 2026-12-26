@@ -19,14 +19,14 @@ import (
 	"github.com/pkg/errors"
 )
 
-// RolldownVersion is the Rolldown release that bundles and minifies a script
+// rolldownVersion is the Rolldown release that bundles and minifies a script
 // mod's release build.
-const RolldownVersion = "1.2.15"
+const rolldownVersion = "1.2.15"
 
 // rolldownPackages are the packages Rolldown imports at run time, beside its
-// platform's binding, at the versions RolldownVersion asks for.
+// platform's binding, at the versions rolldownVersion asks for.
 var rolldownPackages = map[string]string{
-	"rolldown":              RolldownVersion,
+	"rolldown":              rolldownVersion,
 	"@oxc-project/types":    "0.155.0",
 	"@rolldown/pluginutils": "1.0.1",
 }
@@ -71,7 +71,7 @@ func (p *Project) bundleRolldown(ctx context.Context, library, entry string, out
 	if err != nil {
 		return nil, nil, err
 	}
-	packages := map[string]string{"@rolldown/binding-" + binding: RolldownVersion}
+	packages := map[string]string{"@rolldown/binding-" + binding: rolldownVersion}
 	for name, version := range rolldownPackages {
 		packages[name] = version
 	}

@@ -13,6 +13,8 @@ import (
 	"github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/internal/report"
 	"github.com/paralin/modlock/peernet"
+	"github.com/paralin/modlock/project"
+	"github.com/paralin/modlock/src/host_app/control"
 )
 
 // notes collects an operation's reports as a program's lines.
@@ -111,6 +113,51 @@ func TestRunEndsWithItsContext(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestApplyRestartsFailedMod reloads an unchanged build when the running mod
+// failed, while skipping reloads when the running mod did not fail.
+func TestApplyRestartsFailedMod(t *testing.T) {
+	var reloads int
+	fake := game(&fakeGame{reload: func(context.Context, string) error {
+		reloads++
+		return nil
+	}})
+	r := &run{
+		Options: Options{Project: &project.Project{Dir: t.TempDir()}, Watch: true},
+		send:    func(report.Report) {},
+	}
+	r.playing.Store(&fake)
+	sum := [32]byte{1, 2, 3}
+	loaded := sum
+
+	// Unchanged build with healthy mod skips reload.
+	if err := r.apply(t.Context(), built{sum: sum}, &loaded); err != nil {
+		t.Fatal(err)
+	}
+	if reloads != 0 {
+		t.Fatalf("healthy unchanged build reloaded %d times, want 0", reloads)
+	}
+
+	// Failed event forces reload even on identical build fingerprint.
+	r.modFailed.Store(true)
+	if err := r.apply(t.Context(), built{sum: sum}, &loaded); err != nil {
+		t.Fatal(err)
+	}
+	if reloads != 1 {
+		t.Fatalf("failed mod unchanged build reloaded %d times, want 1", reloads)
+	}
+}
+
+type fakeGame struct {
+	reload func(context.Context, string) error
+}
+
+func (f *fakeGame) Reload(ctx context.Context, path string) error { return f.reload(ctx, path) }
+func (f *fakeGame) Call(context.Context, *control.ModCall) error  { return nil }
+func (f *fakeGame) Deliver(context.Context, *cli.Input) error     { return nil }
+func (f *fakeGame) Share(context.Context, *sharing)               {}
+func (f *fakeGame) Wait() error                                   { return nil }
+func (f *fakeGame) Stop()                                         {}
 
 // TestReadLine reads lines of each length and end.
 func TestReadLine(t *testing.T) {

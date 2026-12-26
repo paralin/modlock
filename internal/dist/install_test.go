@@ -1,10 +1,15 @@
 package dist
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // TestInstallConcurrent installs one directory from several goroutines at
@@ -94,4 +99,56 @@ func TestInstallRepairsDamage(t *testing.T) {
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("parent holds %v, %v; want the installed directory alone", entries, err)
 	}
+}
+
+// TestDownloadStall fails when a server goes silent before or during a body,
+// while letting a slow but active server finish.
+func TestDownloadStall(t *testing.T) {
+	stall := 60 * time.Millisecond
+	t.Run("silent header", func(t *testing.T) {
+		done := make(chan struct{})
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			<-done
+		}))
+		defer func() { close(done); srv.Close() }()
+		err := download(t.Context(), srv.URL, filepath.Join(t.TempDir(), "f"), stall)
+		if err == nil || !strings.Contains(err.Error(), "sent nothing") {
+			t.Fatalf("got %v, want stall error", err)
+		}
+	})
+	t.Run("silent body", func(t *testing.T) {
+		done := make(chan struct{})
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, "part")
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
+			<-done
+		}))
+		defer func() { close(done); srv.Close() }()
+		err := download(t.Context(), srv.URL, filepath.Join(t.TempDir(), "f"), stall)
+		if err == nil || !strings.Contains(err.Error(), "sent nothing") {
+			t.Fatalf("got %v, want stall error", err)
+		}
+	})
+	t.Run("slow active", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			for range 4 {
+				_, _ = io.WriteString(w, "ok")
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+		}))
+		defer srv.Close()
+		out := filepath.Join(t.TempDir(), "f")
+		if err := download(t.Context(), srv.URL, out, stall); err != nil {
+			t.Fatalf("slow active download failed: %v", err)
+		}
+		got, err := os.ReadFile(out)
+		if err != nil || string(got) != "okokokok" {
+			t.Fatalf("got %q, %v", got, err)
+		}
+	})
 }

@@ -32,6 +32,8 @@ type Host struct {
 	// proton runs the Windows host on Linux, or is nil when the host runs
 	// directly.
 	proton *Proton
+	// control is the address the host dials, which no other running host has.
+	control string
 	// withoutGame is true for a host that runs no game, which ends itself
 	// when interrupted.
 	withoutGame bool
@@ -49,7 +51,7 @@ type Host struct {
 // end the server before Stop has released its players.
 func StartHost(ctx context.Context, config HostConfig) (*Host, error) {
 	// Choose how to run the host on this system.
-	host := &Host{withoutGame: config.WithoutGame, done: make(chan struct{})}
+	host := &Host{control: config.Control, withoutGame: config.WithoutGame, done: make(chan struct{})}
 	switch {
 	case config.WithoutGame || runtime.GOOS == "windows":
 		host.cmd = exec.Command(config.Executable, hostArguments(config, nativePath)...)
@@ -185,15 +187,15 @@ func (h *Host) Interrupt() bool {
 	return true
 }
 
-// Stop ends the host with every process it started and, under Proton, every
-// process in its prefix.
+// Stop ends the host with every process it started and, under Proton, the
+// processes that run it. Other sessions' hosts keep running.
 func (h *Host) Stop() {
 	if h == nil || h.cmd == nil || h.cmd.Process == nil {
 		return
 	}
 	killGroup(h.cmd.Process)
 	if h.proton != nil {
-		h.proton.Kill()
+		h.proton.KillHost(h.control)
 	}
 	if h.done != nil {
 		<-h.done

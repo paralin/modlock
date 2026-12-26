@@ -178,6 +178,55 @@ func (p *Proton) Command(ctx context.Context, path string, arguments ...string) 
 	return p.script(ctx, append([]string{"runinprefix", path}, arguments...)...)
 }
 
+// KillHost ends the host that dials control, with the processes that run it:
+// the proton script, its runtime's container and Wine's loader, each of which
+// has the host's arguments among its own. Every session's host shares the
+// prefix, so Wine's own processes keep running for the others, and exit by
+// themselves once no host is left.
+func (p *Proton) KillHost(control string) {
+	if control == "" {
+		p.Kill()
+		return
+	}
+	for range 50 {
+		processes := withArguments("/proc", "--control", control)
+		if len(processes) == 0 {
+			return
+		}
+		for _, id := range processes {
+			if process, err := os.FindProcess(id); err == nil {
+				_ = process.Kill()
+			}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// withArguments returns the processes listed in proc, Linux's process folder,
+// whose command lines hold flag followed by value.
+func withArguments(proc, flag, value string) []int {
+	entries, _ := os.ReadDir(proc)
+	var found []int
+	for _, entry := range entries {
+		id, err := strconv.Atoi(entry.Name())
+		if err != nil {
+			continue
+		}
+		line, err := os.ReadFile(filepath.Join(proc, entry.Name(), "cmdline"))
+		if err != nil {
+			continue
+		}
+		arguments := strings.Split(string(line), "\x00")
+		for i := 1; i < len(arguments); i++ {
+			if arguments[i-1] == flag && arguments[i] == value {
+				found = append(found, id)
+				break
+			}
+		}
+	}
+	return found
+}
+
 // Kill ends every process in the prefix.
 func (p *Proton) Kill() {
 	cmd := exec.Command(filepath.Join(p.Dir, "files", "bin", "wineserver"), "-k")

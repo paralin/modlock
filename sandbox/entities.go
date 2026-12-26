@@ -809,10 +809,7 @@ func isOneOf(field string, names ...string) bool {
 // contentAddon is the mod's content addon, which {addon} expands to: the
 // manifest's own name, or slug-version when it names none.
 func contentAddon(build *Build) string {
-	if addon := build.Manifest.GetContentAddon(); addon != "" {
-		return addon
-	}
-	return build.Manifest.GetSlug() + "-" + build.Manifest.GetVersion()
+	return build.Manifest.AddonName()
 }
 
 // withAddon returns text with each {addon} replaced by addon.

@@ -95,6 +95,9 @@ type run struct {
 	// started is the slug of the mod that started or reloaded last, which
 	// takes console lines.
 	started atomic.Pointer[string]
+	// modFailed is set when the running mod fails so the next save reloads it
+	// even if its build fingerprint did not change.
+	modFailed atomic.Bool
 	// playing is the running game, for the input that arrives beside the loop.
 	playing atomic.Pointer[game]
 	// ended receives why the game ended, once.
@@ -221,15 +224,16 @@ func (r *run) apply(ctx context.Context, result built, loaded *[sha256.Size]byte
 		r.send(report.Note(report.Warn, result.unknown.Error()))
 	}
 
-	// Leave a mod that did not change.
+	// Leave a mod that did not change unless it failed and is no longer running.
 	playing := r.playing.Load()
-	if playing != nil && result.unknown == nil && result.sum == *loaded {
+	if playing != nil && result.unknown == nil && result.sum == *loaded && !r.modFailed.Load() {
 		r.send(report.Note(report.Detail, "the mod did not change; the game keeps running it"))
 		return nil
 	}
 
 	// Load it.
 	*loaded = result.sum
+	r.modFailed.Store(false)
 	if playing == nil {
 		return r.start(ctx, []string{r.Project.Output()})
 	}
@@ -295,6 +299,9 @@ func (r *run) host(event *control.HostEvent) {
 	if started := event.GetStarted(); started != nil {
 		mod := started.GetMod()
 		r.started.Store(&mod)
+	}
+	if event.GetFailed() != nil {
+		r.modFailed.Store(true)
 	}
 	r.report(report.Event(&cli.Event{Body: &cli.Event_Host{Host: event}}))
 }

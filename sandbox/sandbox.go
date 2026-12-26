@@ -143,7 +143,6 @@ func newSandbox(config Config) *Sandbox {
 		tempRecords: map[string]string{},
 	}
 }
-
 // Reload replaces the running mod with the build at path, or reports why it
 // did not load and keeps the running one. It returns once the build loaded or
 // failed to.

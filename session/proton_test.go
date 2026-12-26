@@ -4,8 +4,10 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestRequiredRuntime checks that a Proton runs in the runtime its tool
@@ -99,5 +101,55 @@ func TestPrepareCompletesPrefix(t *testing.T) {
 	}
 	if got := count(); got != 1 {
 		t.Fatalf("complete prefix: %d setups, want 1", got)
+	}
+}
+
+// TestStopLeavesOtherHosts starts two hosts under Proton, stops one, and checks
+// that its process tree ends while the other host keeps running.
+func TestStopLeavesOtherHosts(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Proton runs only on Linux")
+	}
+	dir := t.TempDir()
+	script := "#!/bin/sh\nshift\nsh \"$@\" &\nwait\n"
+	if err := os.WriteFile(filepath.Join(dir, "proton"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(dir, "modlock-host")
+	if err := os.WriteFile(program, []byte("while :; do sleep 0.1; done\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	standIn := &Proton{Dir: dir, Prefix: t.TempDir(), steam: &Steam{Root: dir}}
+
+	start := func(control string) *Host {
+		t.Helper()
+		cmd := standIn.Command(t.Context(), program, "--control", control)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		host := &Host{cmd: cmd, proton: standIn, control: control}
+		t.Cleanup(func() {
+			host.Stop()
+			_ = host.Wait()
+		})
+		deadline := time.Now().Add(10 * time.Second)
+		for len(withArguments("/proc", "--control", control)) < 2 {
+			if time.Now().After(deadline) {
+				t.Fatalf("the host at %s did not start", control)
+			}
+			time.Sleep(time.Millisecond)
+		}
+		return host
+	}
+	base := "stand-in-" + strconv.Itoa(os.Getpid())
+	stopped := start(base + ":1")
+	start(base + ":10")
+
+	stopped.Stop()
+	if left := withArguments("/proc", "--control", base+":1"); len(left) != 0 {
+		t.Errorf("processes %v still run the stopped host", left)
+	}
+	if left := withArguments("/proc", "--control", base+":10"); len(left) < 2 {
+		t.Errorf("the other host has %d processes, want 2", len(left))
 	}
 }

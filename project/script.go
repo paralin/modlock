@@ -135,6 +135,11 @@ func (p *Project) buildMain(ctx context.Context, library string, output io.Write
 		if err == nil {
 			err = p.checkTwin(ctx, output, module, script)
 		}
+		// A canceled build keeps the previous one: scriptc was stopped, which
+		// does not mean that it cannot compile the mod.
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if err == nil {
 			return p.writeBuild(module, nil, symbols, wasm.Manifest_RUNTIME_WASM, Entry, ScriptEntry)
 		}

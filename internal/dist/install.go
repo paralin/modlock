@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/pkg/errors"
 )
@@ -23,34 +24,104 @@ func Cache(name ...string) (string, error) {
 	return filepath.Join(append([]string{cache, "modlock"}, name...)...), nil
 }
 
-// File writes the body at url to path, creating its directory.
+// stallTimeout is how long a download may go without receiving anything
+// before it fails. A connection that a computer lost while asleep or while it
+// changed networks can otherwise stay silent for good.
+const stallTimeout = 30 * time.Second
+
+// File writes the body at url to path, creating its directory. It fails when
+// the server sends nothing for stallTimeout.
 func File(ctx context.Context, url, path string) error {
-	body, err := get(ctx, url)
-	if err != nil {
-		return errors.Wrapf(err, "download %s", url)
-	}
-	defer body.Close()
-	return errors.Wrapf(write(path, body, 0o666), "download %s", url)
+	return errors.Wrapf(download(ctx, url, path, stallTimeout), "download %s", url)
 }
+
+// download writes the body at url to path as File does, and fails once the
+// server has sent nothing for stall.
+func download(ctx context.Context, url, path string, stall time.Duration) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	silence := time.AfterFunc(stall, func() {
+		cancel(errors.Errorf("the server sent nothing for %s", stall))
+	})
+	defer silence.Stop()
+
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return cause(ctx, err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return errors.New(response.Status)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	file, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	arrived := writerFunc(func(data []byte) (int, error) {
+		silence.Reset(stall)
+		return len(data), nil
+	})
+	if _, err := io.Copy(io.MultiWriter(file, arrived), response.Body); err != nil {
+		return cause(ctx, err)
+	}
+	return file.Close()
+}
+
+// cause returns why ctx ended, or err while it has not.
+func cause(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	return err
+}
+
+// writerFunc is a function that serves as an io.Writer.
+type writerFunc func(data []byte) (int, error)
+
+// Write calls f.
+func (f writerFunc) Write(data []byte) (int, error) { return f(data) }
 
 // get requests url and returns its body, or an error for any answer but 200.
 func get(ctx context.Context, url string) (io.ReadCloser, error) {
-	// Request the file.
+	ctx, cancel := context.WithTimeout(ctx, stallTimeout)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
+		cancel()
 		return nil, err
 	}
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
+		cancel()
 		return nil, err
 	}
 
 	// Take only a whole answer.
 	if response.StatusCode != http.StatusOK {
 		response.Body.Close()
+		cancel()
 		return nil, errors.Errorf("%s answered %s", url, response.Status)
 	}
-	return response.Body, nil
+	return &cancelReader{ReadCloser: response.Body, cancel: cancel}, nil
+}
+
+type cancelReader struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (c *cancelReader) Close() error {
+	err := c.ReadCloser.Close()
+	c.cancel()
+	return err
 }
 
 // filesName names the list of an install's files that Install writes inside
