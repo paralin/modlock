@@ -636,6 +636,14 @@ describe('style', () => {
     expect(shown(clear, { borderColor: '#ff0000' }, back)).toBe(picture)
   })
 
+  test('a border with no color has its room and shows nothing', () => {
+    const { style } = drawn({ border: '6px solid' })
+    expect([style.borderTopWidth, style.borderTopColor]).toEqual([
+      '6px',
+      'transparent',
+    ])
+  })
+
   test('text sizes take a bare number, and one side may shape the other', () => {
     expect(drawn({ fontSize: '30' }).style.fontSize).toBe('30px')
     const shaped = drawn({ height: 'width-percentage( 50% )' })
@@ -949,6 +957,22 @@ describe('layouts', () => {
       expect(style.zIndex).toBe('7')
       name.ClearPropertyFromCode('zIndex')
       expect(style.zIndex).toBe('3')
+    })
+  })
+
+  test("an inline style's broken line reads as a sheet's does", async () => {
+    const board = `<root><Panel style="color: #ff0000 width: 9px; flow-children: right and; z-index: 2"/></root>`
+    await serve({ '/layout/d/board.xml': board }, async () => {
+      const panel = host()
+      panel.BLoadLayout('/layout/d/board.xml')
+      await loaded()
+      const { style, classList } = panel.element
+      expect([style.color, style.width, style.zIndex]).toEqual([
+        '#ff0000',
+        '',
+        '2',
+      ])
+      expect(classList.contains('flow-none')).toBe(true)
     })
   })
 
