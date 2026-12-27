@@ -23,6 +23,11 @@ std::expected<PlayerSelectionCalls, std::string> PlayerSelectionCalls::Resolve(
     return std::unexpected(resolved.error());
   }
 
+  // Selection works without the rule for duplicate heroes.
+  if (auto allowed = ResolveSignature(server, "game-rules.duplicate-heroes-allowed")) {
+    calls.duplicate_heroes_allowed = reinterpret_cast<bool (*)()>(*allowed);
+  }
+
   // Removal is optional: without it a stripped hero stays in the world.
   if (auto remove = ResolveSignature(server, "entity.remove")) {
     calls.remove = reinterpret_cast<void (*)(void*)>(*remove);

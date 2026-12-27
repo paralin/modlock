@@ -396,6 +396,16 @@ signatures {
   shape: "CCitadelGameRules** global loaded by the force-KOTH callback"
 }
 
+# Whether two players may have one hero, which SelectHeroInternal asks before it
+# looks for the hero on another player. The pattern runs past the map names, where
+# a similar function returns instead of reading the second variable.
+signatures {
+  id: "game-rules.duplicate-heroes-allowed"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 48 83 EC 20 48 8B 05 ?? ?? ?? ?? 80 78 58 00 75 ?? 48 8B 05 ?? ?? ?? ?? 48 8D 15 ?? ?? ?? ?? 48 8B 58 60 48 3B DA 74 ?? 48 85 DB 74 ?? 48 8B CB E8 ?? ?? ?? ?? 85 C0 74 ?? 48 8D 15 ?? ?? ?? ?? 48 3B DA 74 ?? 48 8B CB E8 ?? ?? ?? ?? 85 C0 74 ?? 48 8B 05"
+  shape: "bool DuplicateHeroesAllowed()"
+}
+
 # CCitadelGameRules::BuildGameSessionManifest.
 signatures {
   id: "game-rules.manifest-builder"

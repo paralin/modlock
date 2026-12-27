@@ -24,6 +24,9 @@ constexpr int32_t kPlayerChoosingHero = 2;
 // yet. The caller asks again in a later frame.
 constexpr char kAwaitingPawn[] = "native pawn creation awaiting controller publication";
 
+// kHeroRefused reports a hero the game does not give the player.
+constexpr char kHeroRefused[] = "the game refused that hero; another player may have it";
+
 // StripHero runs pawn's own reaction to leaving old_team for the spectators,
 // which removes its abilities and items through UTIL_Remove and clears its
 // hero. It returns pawn once stripped, or nullptr when the reaction is not
@@ -110,6 +113,10 @@ class PawnObserver::PlayerJoin {
   // refuses it.
   std::expected<void, std::string> SelectHero(void* pawn, const HeroChoice& hero);
 
+  // AskForHero reports whether the game will still give pawn the hero after a
+  // team change strips the one it has. A refusal costs the player nothing here.
+  std::expected<void, std::string> AskForHero(void* pawn, const HeroChoice& hero);
+
   // HeldHero returns the ID of pawn's hero, or of the one loading for it.
   uint32_t HeldHero(void* pawn) const;
 
@@ -121,6 +128,9 @@ class PawnObserver::PlayerJoin {
   std::expected<void, std::string> AwaitHero();
 
  private:
+  // OthersHold reports whether another player has the hero with this ID.
+  bool OthersHold(uint32_t hero_id) const;
+
   PawnObserver& observer_;
   const PlayerSelectionCalls& calls_;
   const char* task_;
@@ -267,6 +277,39 @@ uint32_t PawnObserver::PlayerJoin::HeldHero(void* pawn) const {
   return ReadAt<uint32_t>(pawn, *layout.loading_hero_id);
 }
 
+bool PawnObserver::PlayerJoin::OthersHold(uint32_t hero_id) const {
+  for (int32_t slot = 0; slot < kMaxPlayerSlots; ++slot) {
+    if (slot == slot_ || !observer_.seams_.slot_state(slot).occupied) {
+      continue;
+    }
+    const void* controller = EntityOfIndex(entity_list_, slot + 1);
+    void* pawn = controller ? EntityOfHandle(
+                                  entity_list_,
+                                  ReadAt<uint32_t>(controller, *observer_.layout_.hero_pawn_handle))
+                            : nullptr;
+    if (pawn && HeldHero(pawn) == hero_id) {
+      return true;
+    }
+  }
+  return false;
+}
+
+std::expected<void, std::string> PawnObserver::PlayerJoin::AskForHero(void* pawn,
+                                                                      const HeroChoice& hero) {
+  // The game answers a request for any other hero by its own rules, and starts
+  // loading a hero it accepts.
+  if (HeldHero(pawn) != hero.id) {
+    return SelectHero(pawn, hero);
+  }
+
+  // It ignores a request for the hero the pawn has, so apply its rule here.
+  if (calls_.duplicate_heroes_allowed && !calls_.duplicate_heroes_allowed() &&
+      OthersHold(hero.id)) {
+    return std::unexpected(kHeroRefused);
+  }
+  return {};
+}
+
 std::expected<void, std::string> PawnObserver::PlayerJoin::SelectHero(void* pawn,
                                                                       const HeroChoice& hero) {
   // The game takes the old hero and starts loading the new one in this call,
@@ -278,7 +321,7 @@ std::expected<void, std::string> PawnObserver::PlayerJoin::SelectHero(void* pawn
 
   // Without the loading field an accepted hero reads as none until it spawns.
   if (observer_.layout_.loading_hero_id && (Pawn() != pawn || HeldHero(pawn) != hero.id)) {
-    return std::unexpected("the game refused that hero; another player may have it");
+    return std::unexpected(kHeroRefused);
   }
   return {};
 }
@@ -352,7 +395,7 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
       // The team change strips the hero, so ask for the new one while a
       // refusal still costs the player nothing. A client whose hero has no ID
       // left closes.
-      if (auto accepted = join.SelectHero(standing, hero); !accepted) {
+      if (auto accepted = join.AskForHero(standing, hero); !accepted) {
         return accepted;
       }
     }
@@ -383,6 +426,11 @@ std::expected<void, std::string> PawnObserver::SelectPlayer(int32_t slot, uint64
   // Bring a pawn the controller's change missed to the team, or the hero would
   // spawn on none. The move can strip a hero, so the selection follows it.
   if (static_cast<unsigned char*>(pawn)[layout_.team] != team && calls.change_pawn_team) {
+    if (join.HeldHero(pawn)) {
+      if (auto accepted = join.AskForHero(pawn, hero); !accepted) {
+        return accepted;
+      }
+    }
     calls.change_pawn_team(pawn, team);
     if (auto borrowed = join.Borrow(); !borrowed) {
       return borrowed;
