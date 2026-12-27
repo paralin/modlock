@@ -192,6 +192,10 @@ class World final : public Module, public WorldSource, private TransmitSource, p
     std::optional<std::array<float, 3>> velocity;
   };
 
+  // CheckFinite refuses a pose that holds NaN or infinity, which the engine
+  // would take as a place.
+  static std::expected<void, std::string> CheckFinite(const Pose& pose);
+
   // kSetScale is the input that rescales an entity.
   static constexpr char kSetScale[] = "SetAbsScale";
 

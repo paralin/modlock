@@ -96,6 +96,9 @@ std::expected<entities::AliveResponse, std::string> World::MoveNpc(
   if (request.has_velocity()) {
     pose.velocity = Floats(request.velocity());
   }
+  if (auto finite = CheckFinite(pose); !finite) {
+    return std::unexpected(finite.error());
+  }
   return Alive(MoveUnit(request.npc(), pose));
 }
 

@@ -1,10 +1,12 @@
 package world
 
 import (
+	"math"
 	"slices"
 	"testing"
 
 	"github.com/paralin/modlock/sandbox/hostcall"
+	"github.com/paralin/modlock/src/geometry"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/paralin/modlock/src/wasm/entities"
 	"github.com/paralin/modlock/src/wasm/fields"
@@ -129,6 +131,47 @@ func TestMoveEntities(t *testing.T) {
 	if got := places.GetPlacements().GetValues(); !slices.Equal(got, want) {
 		t.Fatalf("places = %v, want %v", got, want)
 	}
+}
+
+// TestMoveNonfinite refuses to move an entity by NaN or infinity, and moves the
+// others of a batch.
+func TestMoveNonfinite(t *testing.T) {
+	const refused = "a move needs finite numbers"
+	w := New(testMap())
+	panel := mustFindByName(t, w, board, "go")[0]
+	start := mustFind(t, w, board, "info_target")[0]
+	nan, inf := float32(math.NaN()), float32(math.Inf(1))
+	for name, request := range map[string]*entities.MoveEntitiesRequest{
+		"position": {Positions: []float32{1, nan, 3, 4, 5, 6}},
+		"facing":   {Positions: []float32{1, 2, 3, 4, 5, 6}, Facings: []float32{0, inf, 0, 0, 0, 0}},
+		"velocity": {Positions: []float32{1, 2, 3, 4, 5, 6}, Velocities: []float32{0, 0, nan, 0, 0, 0}},
+	} {
+		request.Entities = []uint32{start, panel}
+		before := entityPlace(t, w, start)
+		response := &entities.MoveEntitiesResponse{}
+		mustAnswer(t, w, board, "MoveEntities", request, response)
+		if got := response.GetResult(); !slices.Equal(got.GetUnmoved(), []uint32{start}) || got.GetError() != refused {
+			t.Errorf("%s: unmoved = %v with reason %q, want %d and %q", name, got.GetUnmoved(), got.GetError(), start, refused)
+		}
+		if got := entityPlace(t, w, start); !slices.Equal(got, before) {
+			t.Errorf("%s: the refused entity went from %v to %v", name, before, got)
+		}
+		if got := entityPlace(t, w, panel)[:3]; !slices.Equal(got, []float32{4, 5, 6}) {
+			t.Errorf("%s: the other entity stands at %v", name, got)
+		}
+	}
+	one := &entities.MoveEntityRequest{Entity: start, Position: &geometry.Vec3{X: math.NaN()}}
+	if got := callMethod(w, board, "MoveEntity", one).GetError(); got != refused {
+		t.Errorf("MoveEntity answered %q, want %q", got, refused)
+	}
+}
+
+// entityPlace returns the nine numbers EntityPositions gives for one entity.
+func entityPlace(t *testing.T, w *World, handle uint32) []float32 {
+	t.Helper()
+	places := &entities.EntityPositionsResponse{}
+	mustAnswer(t, w, board, "EntityPositions", &entities.EntityPositionsRequest{Entities: []uint32{handle}}, places)
+	return places.GetPlacements().GetValues()
 }
 
 // TestBatchLimits refuses a call that takes too many entities.

@@ -23,6 +23,9 @@ const solidVPhysics float64 = 6
 // facing it cannot hold.
 var errNonfinite = errors.New("entity placement is nonfinite")
 
+// errNonfiniteMove is how the host refuses to move an entity by NaN or infinity.
+var errNonfiniteMove = errors.New("a move needs finite numbers")
+
 // createModel places a model.
 func (m *modWorld) createModel(request *objectspb.ModelOptions) (hostcall.Message, error) {
 	// Refuse a resource or a scale the host would.
@@ -109,6 +112,9 @@ func (m *modWorld) moveObject(request *objectspb.MoveObjectRequest) (hostcall.Me
 	}
 
 	// Move its entity.
+	if !finitePlacement(request.GetPosition(), request.GetFacing()) {
+		return nil, errNonfiniteMove
+	}
 	facing := request.GetFacing()
 	if facing == nil && kind == placedText {
 		facing = &geometry.EulerAngles{}

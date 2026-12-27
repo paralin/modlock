@@ -407,6 +407,9 @@ func (m *modWorld) create(options *entities.EntityOptions) (uint32, error) {
 // moveEntity places an entity, and leaves a player's pawn, whose handle is not
 // one of the world's, where it stands.
 func (m *modWorld) moveEntity(request *entities.MoveEntityRequest) (hostcall.Message, error) {
+	if !finitePlacement(request.GetPosition(), request.GetFacing()) || !finitePlacement(request.GetVelocity(), nil) {
+		return nil, errNonfiniteMove
+	}
 	if moved := m.index.entity(request.GetEntity()); moved != nil {
 		moved.move(request.GetPosition(), request.GetFacing())
 	} else if request.GetEntity() >= FirstEntity {
@@ -416,13 +419,14 @@ func (m *modWorld) moveEntity(request *entities.MoveEntityRequest) (hostcall.Mes
 }
 
 // moveEntities places many entities from lists of three numbers for each, and
-// names those that are gone.
+// names those that did not move.
 func (m *modWorld) moveEntities(request *entities.MoveEntitiesRequest) (hostcall.Message, error) {
-	handles, positions, facings := request.GetEntities(), request.GetPositions(), request.GetFacings()
+	handles := request.GetEntities()
+	positions, facings, velocities := request.GetPositions(), request.GetFacings(), request.GetVelocities()
 	if len(handles) > maxEntities {
 		return nil, errors.Errorf("a call moves at most %d entities, and this one asks for %d", maxEntities, len(handles))
 	}
-	for _, list := range [][]float32{positions, facings, request.GetVelocities()} {
+	for _, list := range [][]float32{positions, facings, velocities} {
 		if len(list) != 0 && len(list) != 3*len(handles) {
 			return nil, errors.New("each list needs three numbers for each entity")
 		}
@@ -440,6 +444,10 @@ func (m *modWorld) moveEntities(request *entities.MoveEntitiesRequest) (hostcall
 			at := facings[3*at:]
 			move.Facing = &geometry.EulerAngles{Pitch: float64(at[0]), Yaw: float64(at[1]), Roll: float64(at[2])}
 		}
+		if len(velocities) != 0 {
+			at := velocities[3*at:]
+			move.Velocity = &geometry.Vec3{X: float64(at[0]), Y: float64(at[1]), Z: float64(at[2])}
+		}
 		if _, err := m.moveEntity(move); err != nil {
 			if len(result.Unmoved) == 0 {
 				result.Error = err.Error()
@@ -452,6 +460,9 @@ func (m *modWorld) moveEntities(request *entities.MoveEntitiesRequest) (hostcall
 
 // moveNpc places a unit and answers whether it is alive.
 func (m *modWorld) moveNpc(request *npcs.MoveNpcRequest) (hostcall.Message, error) {
+	if !finitePlacement(request.GetPosition(), request.GetFacing()) || !finitePlacement(request.GetVelocity(), nil) {
+		return nil, errNonfiniteMove
+	}
 	moved := m.index.entity(request.GetNpc())
 	if moved != nil {
 		moved.move(request.GetPosition(), request.GetFacing())

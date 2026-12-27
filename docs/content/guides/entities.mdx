@@ -133,7 +133,8 @@ frames when the values are long texts, so split a large job over several frames.
 To move many entities each frame, pass their handles to `moveEntities` with one
 list of numbers for each part to change: positions, facings and velocities. Each
 list holds three numbers for each entity. Leave a list out to keep that part of
-every entity as it is. This example raises every prop by one unit.
+every entity as it is. An empty list counts as left out. This example raises
+every prop by one unit.
 
 <Samples>
 
@@ -186,12 +187,13 @@ moved, err := mod.MoveEntities(places.GetEntities(), positions, nil, nil)
 </Samples>
 
 The result's `unmoved` lists the entities that didn't move, such as those that
-are gone, and `error` says why the first one didn't. The others still move. If a
-list doesn't hold three numbers for each entity, the call fails and moves
-nothing.
+are gone or were given a number that is NaN or infinite, and `error` says why the
+first one didn't. The others still move. If a list with numbers in it doesn't
+hold three for each entity, the call fails and moves nothing.
 
-One call to `moveEntities` or `entityPositions` takes at most 5,000 entities. A
-call with more fails.
+One call to `moveEntities` or `entityPositions` takes at most 5,000 entities, and
+a call with more fails. A call of that size takes an estimated two server frames,
+judging by the time that 1,000 entities take.
 
 ### Fields inside an animated prop
 

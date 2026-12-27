@@ -368,8 +368,8 @@ class WorldCalls {
   // facing and motion when given. Without a position it leaves the entity
   // where it is, so a velocity alone steers a body the physics simulates, such
   // as a prop_physics, which carries the motion on against the world. It fails
-  // once the entity is gone. A unit from SpawnNpc moves without the teleport
-  // that would reset its animation, and its velocity drives its walk, so a
+  // once the entity is gone, or when a number is NaN or infinite. A unit from SpawnNpc moves
+  // without the teleport that would reset its animation, and its velocity drives its walk, so a
   // mode can steer its units every frame. The physics step pulls a solid model
   // from CreateModel to its new place over one tick, so a model moved each
   // frame strikes physics props such as the Hideout ball with its speed
@@ -378,8 +378,9 @@ class WorldCalls {
       const entities::MoveEntityRequest& request) = 0;
 
   // MoveEntities moves many entities, each as MoveEntity moves one, from plain
-  // lists of numbers. An entity that is gone doesn't stop the others: the answer
-  // names it. The call fails, and moves nothing, when a list doesn't hold three
+  // lists of numbers. An empty list counts as left out. An entity that is gone,
+  // or whose numbers are not finite, doesn't stop the others: the answer names
+  // it. The call fails, and moves nothing, when a list doesn't hold three
   // numbers for each entity or when given more than 5,000 entities. Moving many
   // entities each frame costs far less this way than with a call for each.
   virtual std::expected<entities::MoveEntitiesResponse, std::string> MoveEntities(

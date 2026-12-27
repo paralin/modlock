@@ -11,6 +11,7 @@
 #include <variant>
 #include <vector>
 
+#include "gameinterop/finite.h"
 #include "modlock/gameinterop/console_variables.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "wasm/game/game.h"
@@ -26,6 +27,9 @@ constexpr char kNotCreated[] = "the mod did not create the entity";
 
 // kRemovedBot is the reason the server gives when it disconnects a mod's bot.
 constexpr char kRemovedBot[] = "removed by its mod";
+
+// kNonfinite refuses a move the engine would take to nowhere.
+constexpr char kNonfinite[] = "a move needs finite numbers";
 
 }  // namespace
 
@@ -123,7 +127,20 @@ std::expected<entities::AliveResponse, std::string> World::Alive(
   return response;
 }
 
+std::expected<void, std::string> World::CheckFinite(const Pose& pose) {
+  if (!gameinterop::AllFinite(Floats(pose.position.value_or(geometry::Vec3()))) ||
+      !gameinterop::AllFinite(Floats(pose.facing.value_or(geometry::EulerAngles()))) ||
+      (pose.velocity && !gameinterop::AllFinite(*pose.velocity))) {
+    return std::unexpected(kNonfinite);
+  }
+  return {};
+}
+
 std::expected<bool, std::string> World::Move(uint32_t handle, const Pose& pose) {
+  if (auto finite = CheckFinite(pose); !finite) {
+    return std::unexpected(finite.error());
+  }
+
   // The world moves a unit, and the engine's teleport any entity without a
   // wrapper, including one the mod did not create.
   const auto found = placed_.find(handle);

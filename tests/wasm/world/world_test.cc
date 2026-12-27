@@ -3,6 +3,7 @@
 // kind.
 #include <chrono>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -121,6 +122,47 @@ TEST_F(WorldTest, MoveEntitiesKeepsEachKindsWay) {
       EXPECT_EQ(Now().Find(handle).position, (Vector{x, 0, 0}));
       EXPECT_EQ(Now().Find(handle).velocity, (Vector{0, 0, 9}));
     }
+  }
+}
+
+TEST_F(WorldTest, NoKindMovesByANonfiniteNumber) {
+  constexpr auto kNaN = std::numeric_limits<float>::quiet_NaN();
+  constexpr auto kInfinity = std::numeric_limits<float>::infinity();
+  for (const auto handle : {Model(), Text("one"), Particle(), Unit()}) {
+    const auto before = Now().Find(handle).position;
+
+    // The single call refuses each part.
+    entities::MoveEntityRequest position;
+    position.set_entity(handle);
+    position.mutable_position()->set_x(kNaN);
+    EXPECT_EQ(Ask("MoveEntity", position), "a move needs finite numbers");
+    entities::MoveEntityRequest facing;
+    facing.set_entity(handle);
+    facing.mutable_facing()->set_yaw(kInfinity);
+    EXPECT_EQ(Ask("MoveEntity", facing), "a move needs finite numbers");
+    entities::MoveEntityRequest velocity;
+    velocity.set_entity(handle);
+    velocity.mutable_velocity()->set_z(kNaN);
+    EXPECT_EQ(Ask("MoveEntity", velocity), "a move needs finite numbers");
+
+    // A batch names the entity and moves those around it.
+    const auto first = Model();
+    const auto last = Model();
+    entities::MoveEntitiesRequest place;
+    for (const auto& [entity, x] : {std::pair{first, 1.0F}, {handle, kNaN}, {last, 3.0F}}) {
+      place.add_entities(entity);
+      for (const float part : {x, 0.0F, 0.0F}) {
+        place.add_positions(part);
+      }
+    }
+    entities::MoveEntitiesResponse moved;
+    EXPECT_EQ(Ask("MoveEntities", place, &moved), "");
+    ASSERT_EQ(moved.result().unmoved_size(), 1);
+    EXPECT_EQ(moved.result().unmoved(0), handle);
+    EXPECT_EQ(moved.result().error(), "a move needs finite numbers");
+    EXPECT_EQ(Now().Find(handle).position, before);
+    EXPECT_EQ(Now().Find(first).position, (Vector{1, 0, 0}));
+    EXPECT_EQ(Now().Find(last).position, (Vector{3, 0, 0}));
   }
 }
 
