@@ -145,8 +145,11 @@ class Layouts {
   void SetNameSlot(size_t slot) { name_slot_ = slot; }
 
   // Of returns the layout of the class handle names. fields is one of its
-  // entities.
-  TeamLayout Of(void* serializers, const void* handle, const SerializedFields& fields) {
+  // entities, and is_team says whether it is a team entity. A team without
+  // players does not name its minimap list, so what one team entity leaves out
+  // comes from the next one.
+  TeamLayout Of(void* serializers, const void* handle, const SerializedFields& fields,
+                bool is_team) {
     const auto* serializer = ReadAt<const void*>(handle, kHandleSerializerOffset);
     const auto* name = ReadAt<const void*>(serializer);
     std::scoped_lock lock(mutex_);
@@ -154,11 +157,13 @@ class Layouts {
     if (kept.name == name && kept.whole) {
       return kept.layout;
     }
-    kept.name = name;
-    kept.layout = Read(serializers, handle, fields);
-    // An empty minimap list does not say yet what its entries hold.
-    kept.whole = kept.layout.minimap < 0 || kept.layout.entity >= 0;
-    return kept.layout;
+    if (kept.name != name) {
+      kept = {.name = name};
+    }
+    auto& layout = kept.layout;
+    Read(serializers, handle, fields, layout);
+    kept.whole = !is_team || (layout.entity >= 0 && layout.controllers >= 0 && layout.pawns >= 0);
+    return layout;
   }
 
  private:
@@ -174,8 +179,9 @@ class Layouts {
     return name_ ? std::string_view(name_) : std::string_view();
   }
 
-  TeamLayout Read(void* serializers, const void* handle, const SerializedFields& fields) {
-    TeamLayout layout;
+  // Read adds the fields that this entity names to layout.
+  void Read(void* serializers, const void* handle, const SerializedFields& fields,
+            TeamLayout& layout) {
     int32_t root = -1;
     for (const auto packed : fields.Paths()) {
       const auto path = UnpackPath(packed);
@@ -210,7 +216,6 @@ class Layouts {
         }
       }
     }
-    return layout;
   }
 
   std::mutex mutex_;
@@ -272,7 +277,7 @@ bool WriteFieldsThunk(void* self, const void* handle, void* out, const void* ent
     return stock();
   }
   thread_local ViewedFields view;
-  const auto layout = g_layouts.Of(self, handle, fields);
+  const auto layout = g_layouts.Of(self, handle, fields, owner == kTeamList);
   const auto is_rival = [&](uint32_t at) {
     return IsRival(recipient, OwnerAt(at));
   };
