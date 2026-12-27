@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/paralin/modlock/sandbox/hostcall"
+	"github.com/paralin/modlock/src/geometry"
 	"github.com/paralin/modlock/src/wasm/entities"
 	"github.com/paralin/modlock/src/wasm/fields"
 	"github.com/paralin/modlock/src/wasm/npcs"
@@ -14,8 +15,14 @@ import (
 // sandbox seats.
 const hostPlayerSlots = 64
 
-// maxValues bounds the values one ReadFields call reads, as the host does.
-const maxValues = 10000
+// The most one call takes, as the host bounds it.
+const (
+	// maxValues bounds the values one ReadFields call reads.
+	maxValues = 10000
+	// maxEntities bounds the entities one EntityPositions or MoveEntities call
+	// takes.
+	maxEntities = 5000
+)
 
 // The host words a call on an entity it refuses this way.
 var (
@@ -88,6 +95,9 @@ func (m *modWorld) entityPosition(request *entities.EntityRequest) (hostcall.Mes
 // entityPositions answers with where many entities stand, leaving out those
 // that are gone. The sandbox moves nothing by itself, so each velocity is zero.
 func (m *modWorld) entityPositions(request *entities.EntityPositionsRequest) (hostcall.Message, error) {
+	if asked := len(request.GetEntities()); asked > maxEntities {
+		return nil, errors.Errorf("a call places at most %d entities, and this one asks for %d", maxEntities, asked)
+	}
 	placements := &entities.EntityPlacements{}
 	for _, handle := range request.GetEntities() {
 		found := m.index.entity(handle)
@@ -403,6 +413,41 @@ func (m *modWorld) moveEntity(request *entities.MoveEntityRequest) (hostcall.Mes
 		return nil, errNotLive
 	}
 	return nil, nil
+}
+
+// moveEntities places many entities from lists of three numbers for each, and
+// names those that are gone.
+func (m *modWorld) moveEntities(request *entities.MoveEntitiesRequest) (hostcall.Message, error) {
+	handles, positions, facings := request.GetEntities(), request.GetPositions(), request.GetFacings()
+	if len(handles) > maxEntities {
+		return nil, errors.Errorf("a call moves at most %d entities, and this one asks for %d", maxEntities, len(handles))
+	}
+	for _, list := range [][]float32{positions, facings, request.GetVelocities()} {
+		if len(list) != 0 && len(list) != 3*len(handles) {
+			return nil, errors.New("each list needs three numbers for each entity")
+		}
+	}
+
+	// Move each entity as moveEntity does.
+	result := &entities.MoveEntitiesResult{}
+	for at, handle := range handles {
+		move := &entities.MoveEntityRequest{Entity: handle}
+		if len(positions) != 0 {
+			at := positions[3*at:]
+			move.Position = &geometry.Vec3{X: float64(at[0]), Y: float64(at[1]), Z: float64(at[2])}
+		}
+		if len(facings) != 0 {
+			at := facings[3*at:]
+			move.Facing = &geometry.EulerAngles{Pitch: float64(at[0]), Yaw: float64(at[1]), Roll: float64(at[2])}
+		}
+		if _, err := m.moveEntity(move); err != nil {
+			if len(result.Unmoved) == 0 {
+				result.Error = err.Error()
+			}
+			result.Unmoved = append(result.Unmoved, handle)
+		}
+	}
+	return &entities.MoveEntitiesResponse{Result: result}, nil
 }
 
 // moveNpc places a unit and answers whether it is alive.

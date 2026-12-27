@@ -1943,6 +1943,25 @@ class FieldWrite:
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
+class MoveEntitiesResult:
+    """MoveEntitiesResult names the entities a MoveEntities call could not move."""
+
+    # unmoved are the handles of the entities that did not move, such as those
+    # that are gone.
+    unmoved: list[int] = dataclasses.field(default_factory=lambda: list[int]())
+    # error is why the first of them did not move. It is empty when every entity
+    # moved.
+    error: str = ""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a MoveEntitiesResult with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "MoveEntitiesResult", b""), **fields)
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
 class EntityClassName:
     """EntityClassName names one entity's class two ways."""
 
@@ -5242,6 +5261,28 @@ _SCHEMA: wire.Schema = {
             wire.Field(4, "velocity", "message", optional=True, message="Vec3"),
         ],
     ),
+    "MoveEntitiesRequest": (
+        None,
+        [
+            wire.Field(1, "entities", "uint32", repeated=True),
+            wire.Field(2, "positions", "float", repeated=True),
+            wire.Field(3, "facings", "float", repeated=True),
+            wire.Field(4, "velocities", "float", repeated=True),
+        ],
+    ),
+    "MoveEntitiesResponse": (
+        None,
+        [
+            wire.Field(1, "result", "message", optional=True, message="MoveEntitiesResult"),
+        ],
+    ),
+    "MoveEntitiesResult": (
+        MoveEntitiesResult,
+        [
+            wire.Field(1, "unmoved", "uint32", repeated=True),
+            wire.Field(2, "error", "string"),
+        ],
+    ),
     "PushEntityRequest": (
         None,
         [
@@ -7493,7 +7534,8 @@ def entity_positions(entities: list[int] | None = None) -> EntityPlacements | No
     """entity_positions returns where many live entities stand, as EntityPosition
     does for one. An entity that is gone or has no place in the world is left
     out. Reading many entities each frame costs far less this way than with a
-    call for each.
+    call for each. One call takes at most 5,000 entities, and fails when given
+    more.
     """
     response = _call("EntityPositions", "EntityPositionsRequest", {"entities": entities}, "EntityPositionsResponse")
     if response is None:
@@ -7816,6 +7858,19 @@ def rift() -> RiftState | None:
 def start_rift(position: Vector) -> bool:
     """start_rift opens the Rift objective at position now."""
     return _call("StartRift", "StartRiftRequest", {"position": position}) is not None
+
+
+def move_entities(entities: list[int] | None = None, positions: list[float] | None = None, facings: list[float] | None = None, velocities: list[float] | None = None) -> MoveEntitiesResult | None:
+    """move_entities moves many entities, each as MoveEntity moves one, from plain
+    lists of numbers. An entity that is gone doesn't stop the others: the answer
+    names it. The call fails, and moves nothing, when a list doesn't hold three
+    numbers for each entity or when given more than 5,000 entities. Moving many
+    entities each frame costs far less this way than with a call for each.
+    """
+    response = _call("MoveEntities", "MoveEntitiesRequest", {"entities": entities, "positions": positions, "facings": facings, "velocities": velocities}, "MoveEntitiesResponse")
+    if response is None:
+        return None
+    return response["result"]
 
 
 def emit_sound(entity: int, sound: str, options: SoundOptions | None = None) -> int | None:

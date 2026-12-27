@@ -98,6 +98,56 @@ func TestEntityPositions(t *testing.T) {
 	}
 }
 
+// TestMoveEntities moves many entities in one call. One that is gone does not
+// stop the others, and a list of the wrong length moves nothing.
+func TestMoveEntities(t *testing.T) {
+	w := New(testMap())
+	panel := mustFindByName(t, w, board, "go")[0]
+	start := mustFind(t, w, board, "info_target")[0]
+	const gone = FirstEntity + 99
+	response := &entities.MoveEntitiesResponse{}
+	mustAnswer(t, w, board, "MoveEntities", &entities.MoveEntitiesRequest{
+		Entities:  []uint32{start, gone, panel},
+		Positions: []float32{1, 2, 3, 0, 0, 0, 4, 5, 6},
+	}, response)
+	if got := response.GetResult(); !slices.Equal(got.GetUnmoved(), []uint32{gone}) || got.GetError() != errNotLive.Error() {
+		t.Fatalf("unmoved = %v with reason %q, want %d and %q", got.GetUnmoved(), got.GetError(), gone, errNotLive)
+	}
+
+	// A short list is refused.
+	short := callMethod(w, board, "MoveEntities", &entities.MoveEntitiesRequest{
+		Entities: []uint32{start, panel}, Facings: []float32{0, 45, 0},
+	})
+	if short.GetError() != "each list needs three numbers for each entity" {
+		t.Fatalf("a short list answered %q", short.GetError())
+	}
+
+	// The two live ones moved once and kept the way they face.
+	places := &entities.EntityPositionsResponse{}
+	mustAnswer(t, w, board, "EntityPositions", &entities.EntityPositionsRequest{Entities: []uint32{start, panel}}, places)
+	want := []float32{1, 2, 3, 0, 90, 0, 0, 0, 0, 4, 5, 6, 0, 0, 0, 0, 0, 0}
+	if got := places.GetPlacements().GetValues(); !slices.Equal(got, want) {
+		t.Fatalf("places = %v, want %v", got, want)
+	}
+}
+
+// TestBatchLimits refuses a call that takes too many entities.
+func TestBatchLimits(t *testing.T) {
+	w := New(testMap())
+	many := make([]uint32, maxEntities+1)
+	for method, call := range map[string]struct {
+		request hostcall.Message
+		want    string
+	}{
+		"EntityPositions": {&entities.EntityPositionsRequest{Entities: many}, "a call places at most 5000 entities, and this one asks for 5001"},
+		"MoveEntities":    {&entities.MoveEntitiesRequest{Entities: many}, "a call moves at most 5000 entities, and this one asks for 5001"},
+	} {
+		if got := callMethod(w, board, method, call.request).GetError(); got != call.want {
+			t.Errorf("%s answered %q, want %q", method, got, call.want)
+		}
+	}
+}
+
 // TestReadFields reads two fields of many entities in one call. An entity that
 // is gone and a field one entity lacks leave the other values in place.
 func TestReadFields(t *testing.T) {

@@ -69,6 +69,61 @@ TEST_F(WorldTest, MoveEntityKeepsEachKindsWay) {
   }
 }
 
+TEST_F(WorldTest, MoveEntitiesKeepsEachKindsWay) {
+  // Move one of each kind and one that is gone, without turning any.
+  const auto gone = Unit();
+  EXPECT_EQ(Ask("RemoveEntity", Named(gone)), "");
+  world_->Frame();
+  const std::vector<std::pair<uint32_t, std::string>> placed{
+      {Model(), "set"}, {gone, ""}, {Text("one"), "teleport"}, {Unit(), "set"}};
+  entities::MoveEntitiesRequest place;
+  entities::MoveEntitiesRequest push;
+  for (const auto& [handle, way] : placed) {
+    const auto x = static_cast<float>(place.entities_size() + 1);
+    place.add_entities(handle);
+    push.add_entities(handle);
+    for (const float part : {x, 0.0F, 0.0F}) {
+      place.add_positions(part);
+    }
+    for (const float part : {0.0F, 0.0F, 9.0F}) {
+      push.add_velocities(part);
+    }
+  }
+  entities::MoveEntitiesResponse moved;
+  EXPECT_EQ(Ask("MoveEntities", place, &moved), "");
+  ASSERT_EQ(moved.result().unmoved_size(), 1);
+  EXPECT_EQ(moved.result().unmoved(0), gone);
+  EXPECT_EQ(moved.result().error(), "no live entity has that handle");
+  for (const auto& [handle, way] : placed) {
+    if (handle != gone) {
+      EXPECT_EQ(Now().Find(handle).moved, way);
+    }
+  }
+
+  // A list that doesn't match the entities moves nothing.
+  auto uneven = place;
+  uneven.add_facings(30);
+  uneven.set_positions(0, 50);
+  EXPECT_EQ(Ask("MoveEntities", uneven), "each list needs three numbers for each entity");
+
+  // Nor does a call with too many entities.
+  entities::MoveEntitiesRequest many;
+  many.mutable_entities()->Resize(5001, placed[0].first);
+  EXPECT_EQ(Ask("MoveEntities", many),
+            "a call moves at most 5000 entities, and this one asks for 5001");
+
+  // A velocity alone leaves each one where the first call put it.
+  EXPECT_EQ(Ask("MoveEntities", push), "");
+  float x = 0;
+  for (const auto& [handle, way] : placed) {
+    ++x;
+    if (handle != gone) {
+      EXPECT_EQ(Now().Find(handle).position, (Vector{x, 0, 0}));
+      EXPECT_EQ(Now().Find(handle).velocity, (Vector{0, 0, 9}));
+    }
+  }
+}
+
 TEST_F(WorldTest, OnlyTheModsOwnEntitiesAreHiddenOrRemoved) {
   // Any live entity moves, as a projectile or a hero does.
   const auto hero = Game::Of(Game::Create(nullptr, "player", -1)).handle;

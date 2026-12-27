@@ -669,6 +669,9 @@ type FieldColumn = fieldspb.FieldColumn
 // FieldWrite writes one schema field of an entity the host creates.
 type FieldWrite = fieldspb.FieldWrite
 
+// MoveEntitiesResult names the entities a MoveEntities call could not move.
+type MoveEntitiesResult = entitiespb.MoveEntitiesResult
+
 // EntityClassName names one entity's class two ways.
 type EntityClassName = entitiespb.EntityClassName
 
@@ -1876,7 +1879,8 @@ func EntityPosition(entity uint32) (*EntityPlacement, error) {
 // EntityPositions returns where many live entities stand, as EntityPosition
 // does for one. An entity that is gone or has no place in the world is left
 // out. Reading many entities each frame costs far less this way than with a
-// call for each.
+// call for each. One call takes at most 5,000 entities, and fails when given
+// more.
 func EntityPositions(entities []uint32) (*EntityPlacements, error) {
 	request := &entitiespb.EntityPositionsRequest{Entities: entities}
 	response := &entitiespb.EntityPositionsResponse{}
@@ -2350,6 +2354,20 @@ func StartRift(position *Vector) error {
 // instead of passing through them.
 func (e Entity) Move(position *Vector, facing *Angles, velocity *Vector) error {
 	return invoke("MoveEntity", &entitiespb.MoveEntityRequest{Entity: e.Handle, Position: position, Facing: facing, Velocity: velocity}, nil)
+}
+
+// MoveEntities moves many entities, each as MoveEntity moves one, from plain
+// lists of numbers. An entity that is gone doesn't stop the others: the answer
+// names it. The call fails, and moves nothing, when a list doesn't hold three
+// numbers for each entity or when given more than 5,000 entities. Moving many
+// entities each frame costs far less this way than with a call for each.
+func MoveEntities(entities []uint32, positions, facings, velocities []float32) (*MoveEntitiesResult, error) {
+	request := &entitiespb.MoveEntitiesRequest{Entities: entities, Positions: positions, Facings: facings, Velocities: velocities}
+	response := &entitiespb.MoveEntitiesResponse{}
+	if err := invoke("MoveEntities", request, response); err != nil {
+		return nil, err
+	}
+	return response.GetResult(), nil
 }
 
 // Push adds a velocity and an angular velocity to any entity. On a

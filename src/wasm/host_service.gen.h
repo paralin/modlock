@@ -377,6 +377,14 @@ class WorldCalls {
   virtual std::expected<void, std::string> MoveEntity(
       const entities::MoveEntityRequest& request) = 0;
 
+  // MoveEntities moves many entities, each as MoveEntity moves one, from plain
+  // lists of numbers. An entity that is gone doesn't stop the others: the answer
+  // names it. The call fails, and moves nothing, when a list doesn't hold three
+  // numbers for each entity or when given more than 5,000 entities. Moving many
+  // entities each frame costs far less this way than with a call for each.
+  virtual std::expected<entities::MoveEntitiesResponse, std::string> MoveEntities(
+      const entities::MoveEntitiesRequest& request) = 0;
+
   // PushEntity adds a velocity and an angular velocity to any entity. On a
   // body the physics simulates, such as a prop_physics, it acts like an
   // impulse that the simulation carries on.
@@ -479,7 +487,8 @@ class FieldsCalls {
   // EntityPositions returns where many live entities stand, as EntityPosition
   // does for one. An entity that is gone or has no place in the world is left
   // out. Reading many entities each frame costs far less this way than with a
-  // call for each.
+  // call for each. One call takes at most 5,000 entities, and fails when given
+  // more.
   virtual std::expected<entities::EntityPositionsResponse, std::string> EntityPositions(
       const entities::EntityPositionsRequest& request) = 0;
 
@@ -1659,6 +1668,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the MoveEntity request is malformed");
          }
          return detail::Answer(calls.world->MoveEntity(request));
+       }},
+      {"MoveEntities",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.world == nullptr) {
+           return detail::Absent(calls.absent, "MoveEntities");
+         }
+         entities::MoveEntitiesRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the MoveEntities request is malformed");
+         }
+         return detail::Answer(calls.world->MoveEntities(request));
        }},
       {"PushEntity",
        [](const HostCalls& calls, const std::string& bytes) {

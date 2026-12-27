@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "modlock/gameinterop/native_memory.h"
+#include "wasm/batch.h"
 #include "wasm/fields/entity_fields.h"
 #include "wasm/fields/field_storage.h"
 #include "wasm/game/game.h"
@@ -36,11 +37,6 @@ bool Reserve(ListHeader& list, int32_t count, size_t stride) {
   list.capacity = capacity;
   return true;
 }
-
-// kMaxValues bounds the values one ReadFields call reads. The mod's time budget
-// is not checked while the host reads, so the bound keeps a call within a few
-// tens of milliseconds.
-constexpr int64_t kMaxValues = 10000;
 
 // List is a list field of an entity: its address and the header read there.
 struct List {
@@ -76,9 +72,8 @@ std::expected<fields::ReadFieldsResponse, std::string> Fields::ReadFields(
   // Refuse a call that would hold up the frame.
   const auto values =
       int64_t{std::max(request.entities_size(), 1)} * std::max(request.fields_size(), 1);
-  if (values > kMaxValues) {
-    return std::unexpected("a call reads at most " + std::to_string(kMaxValues) +
-                           " values, and this one asks for " + std::to_string(values));
+  if (auto fits = CheckBatch(values, kMaxBatchValues, "reads", "values"); !fits) {
+    return std::unexpected(fits.error());
   }
 
   // Give each field a column and a reader.
@@ -316,6 +311,10 @@ std::expected<entities::EntityPositionResponse, std::string> Fields::EntityPosit
 
 std::expected<entities::EntityPositionsResponse, std::string> Fields::EntityPositions(
     const entities::EntityPositionsRequest& request) {
+  if (auto fits = CheckBatch(request.entities_size(), kMaxBatchEntities, "places", "entities");
+      !fits) {
+    return std::unexpected(fits.error());
+  }
   entities::EntityPositionsResponse response;
   auto* placements = response.mutable_placements();
   placements->mutable_entities()->Reserve(request.entities_size());

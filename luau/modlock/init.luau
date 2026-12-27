@@ -1581,6 +1581,32 @@ export type FieldWrite = {
 	value: FieldValue,
 }
 
+-- MoveEntitiesResult names the entities a MoveEntities call could not move.
+export type MoveEntitiesResult = {
+	-- unmoved are the handles of the entities that did not move, such as those
+	-- that are gone.
+	unmoved: { number },
+	-- error is why the first of them did not move. It is empty when every entity
+	-- moved.
+	error: string,
+}
+
+-- MoveEntitiesResult holds the constructor of a MoveEntitiesResult.
+modlock.MoveEntitiesResult = {
+	-- of returns a MoveEntitiesResult with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		unmoved: { number }?,
+		error: string?,
+	}?): MoveEntitiesResult
+		local value = wire.decode(schema, "MoveEntitiesResult", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- EntityClassName names one entity's class two ways.
 export type EntityClassName = {
 	-- className is the server schema class, such as CCitadelPlayerPawn.
@@ -5755,6 +5781,19 @@ schema.MoveEntityRequest = {
 	{ number = 3, name = "facing", kind = "message", optional = true, message = "EulerAngles" },
 	{ number = 4, name = "velocity", kind = "message", optional = true, message = "Vec3" },
 }
+schema.MoveEntitiesRequest = {
+	{ number = 1, name = "entities", kind = "uint32", repeated = true },
+	{ number = 2, name = "positions", kind = "float", repeated = true },
+	{ number = 3, name = "facings", kind = "float", repeated = true },
+	{ number = 4, name = "velocities", kind = "float", repeated = true },
+}
+schema.MoveEntitiesResponse = {
+	{ number = 1, name = "result", kind = "message", optional = true, message = "MoveEntitiesResult" },
+}
+schema.MoveEntitiesResult = {
+	{ number = 1, name = "unmoved", kind = "uint32", repeated = true },
+	{ number = 2, name = "error", kind = "string" },
+}
 schema.PushEntityRequest = {
 	{ number = 1, name = "entity", kind = "uint32" },
 	{ number = 2, name = "velocity", kind = "message", message = "Vec3" },
@@ -7308,7 +7347,8 @@ end
 -- entityPositions returns where many live entities stand, as EntityPosition
 -- does for one. An entity that is gone or has no place in the world is left
 -- out. Reading many entities each frame costs far less this way than with a
--- call for each.
+-- call for each. One call takes at most 5,000 entities, and fails when given
+-- more.
 function modlock.entityPositions(entities: { number }?): EntityPlacements?
 	local response = call("EntityPositions", "EntityPositionsRequest", { entities = entities }, "EntityPositionsResponse")
 	if response == nil then
@@ -7623,6 +7663,19 @@ end
 -- startRift opens the Rift objective at position now.
 function modlock.startRift(position: Vector): boolean
 	return call("StartRift", "StartRiftRequest", { position = position }) ~= nil
+end
+
+-- moveEntities moves many entities, each as MoveEntity moves one, from plain
+-- lists of numbers. An entity that is gone doesn't stop the others: the answer
+-- names it. The call fails, and moves nothing, when a list doesn't hold three
+-- numbers for each entity or when given more than 5,000 entities. Moving many
+-- entities each frame costs far less this way than with a call for each.
+function modlock.moveEntities(entities: { number }?, positions: { number }?, facings: { number }?, velocities: { number }?): MoveEntitiesResult?
+	local response = call("MoveEntities", "MoveEntitiesRequest", { entities = entities, positions = positions, facings = facings, velocities = velocities }, "MoveEntitiesResponse")
+	if response == nil then
+		return nil
+	end
+	return response.result
 end
 
 -- emitSound plays one game sound on any entity, such as a projectile, and

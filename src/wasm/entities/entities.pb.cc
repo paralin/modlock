@@ -161,6 +161,64 @@ struct PickupRequestDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 PickupRequestDefaultTypeInternal _PickupRequest_default_instance_;
 
+inline constexpr MoveEntitiesResult::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        unmoved_{},
+        _unmoved_cached_byte_size_{0},
+        error_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()) {}
+
+template <typename>
+PROTOBUF_CONSTEXPR MoveEntitiesResult::MoveEntitiesResult(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(MoveEntitiesResult_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct MoveEntitiesResultDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR MoveEntitiesResultDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~MoveEntitiesResultDefaultTypeInternal() {}
+  union {
+    MoveEntitiesResult _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 MoveEntitiesResultDefaultTypeInternal _MoveEntitiesResult_default_instance_;
+
+inline constexpr MoveEntitiesRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        entities_{},
+        _entities_cached_byte_size_{0},
+        positions_{},
+        facings_{},
+        velocities_{} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR MoveEntitiesRequest::MoveEntitiesRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(MoveEntitiesRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct MoveEntitiesRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR MoveEntitiesRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~MoveEntitiesRequestDefaultTypeInternal() {}
+  union {
+    MoveEntitiesRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 MoveEntitiesRequestDefaultTypeInternal _MoveEntitiesRequest_default_instance_;
+
 inline constexpr FindEntitiesRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -506,6 +564,31 @@ struct MoveEntityRequestDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 MoveEntityRequestDefaultTypeInternal _MoveEntityRequest_default_instance_;
 
+inline constexpr MoveEntitiesResponse::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        result_{nullptr} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR MoveEntitiesResponse::MoveEntitiesResponse(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(MoveEntitiesResponse_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct MoveEntitiesResponseDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR MoveEntitiesResponseDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~MoveEntitiesResponseDefaultTypeInternal() {}
+  union {
+    MoveEntitiesResponse _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 MoveEntitiesResponseDefaultTypeInternal _MoveEntitiesResponse_default_instance_;
+
 inline constexpr EntityValue::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : value_{},
@@ -775,6 +858,29 @@ const ::uint32_t
         1,
         2,
         0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesRequest, _impl_._has_bits_),
+        7, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesRequest, _impl_.entities_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesRequest, _impl_.positions_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesRequest, _impl_.facings_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesRequest, _impl_.velocities_),
+        0,
+        1,
+        2,
+        3,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesResponse, _impl_._has_bits_),
+        4, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesResponse, _impl_.result_),
+        0,
+        0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesResult, _impl_._has_bits_),
+        5, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesResult, _impl_.unmoved_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::MoveEntitiesResult, _impl_.error_),
+        0,
+        1,
+        0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::PushEntityRequest, _impl_._has_bits_),
         6, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::entities::PushEntityRequest, _impl_.entity_),
@@ -955,35 +1061,41 @@ const ::uint32_t
 static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
         {0, sizeof(::modlock::wasm::entities::MoveEntityRequest)},
-        {11, sizeof(::modlock::wasm::entities::PushEntityRequest)},
-        {20, sizeof(::modlock::wasm::entities::EntityRequest)},
-        {25, sizeof(::modlock::wasm::entities::EntityClassResponse)},
-        {30, sizeof(::modlock::wasm::entities::EntityClassName)},
-        {37, sizeof(::modlock::wasm::entities::EntityPositionResponse)},
-        {42, sizeof(::modlock::wasm::entities::EntityPositionsRequest)},
-        {47, sizeof(::modlock::wasm::entities::EntityPositionsResponse)},
-        {52, sizeof(::modlock::wasm::entities::EntityPlacements)},
-        {59, sizeof(::modlock::wasm::entities::EntityPlacement)},
-        {68, sizeof(::modlock::wasm::entities::EntityResponse)},
-        {73, sizeof(::modlock::wasm::entities::EntityOptions)},
-        {92, sizeof(::modlock::wasm::entities::KeyValue)},
-        {99, sizeof(::modlock::wasm::entities::EntityValue)},
-        {108, sizeof(::modlock::wasm::entities::SetEntityHiddenRequest)},
-        {117, sizeof(::modlock::wasm::entities::ShowEntityOnlyToRequest)},
-        {124, sizeof(::modlock::wasm::entities::FireInputRequest)},
-        {135, sizeof(::modlock::wasm::entities::AliveResponse)},
-        {140, sizeof(::modlock::wasm::entities::CreatePickupRequest)},
-        {147, sizeof(::modlock::wasm::entities::PickupResponse)},
-        {152, sizeof(::modlock::wasm::entities::PickupRequest)},
-        {157, sizeof(::modlock::wasm::entities::FindEntitiesRequest)},
-        {162, sizeof(::modlock::wasm::entities::FindEntitiesByNameRequest)},
-        {167, sizeof(::modlock::wasm::entities::EntityNameResponse)},
-        {172, sizeof(::modlock::wasm::entities::RemoveEntitiesRequest)},
-        {177, sizeof(::modlock::wasm::entities::EntitiesResponse)},
-        {182, sizeof(::modlock::wasm::entities::CountResponse)},
+        {11, sizeof(::modlock::wasm::entities::MoveEntitiesRequest)},
+        {22, sizeof(::modlock::wasm::entities::MoveEntitiesResponse)},
+        {27, sizeof(::modlock::wasm::entities::MoveEntitiesResult)},
+        {34, sizeof(::modlock::wasm::entities::PushEntityRequest)},
+        {43, sizeof(::modlock::wasm::entities::EntityRequest)},
+        {48, sizeof(::modlock::wasm::entities::EntityClassResponse)},
+        {53, sizeof(::modlock::wasm::entities::EntityClassName)},
+        {60, sizeof(::modlock::wasm::entities::EntityPositionResponse)},
+        {65, sizeof(::modlock::wasm::entities::EntityPositionsRequest)},
+        {70, sizeof(::modlock::wasm::entities::EntityPositionsResponse)},
+        {75, sizeof(::modlock::wasm::entities::EntityPlacements)},
+        {82, sizeof(::modlock::wasm::entities::EntityPlacement)},
+        {91, sizeof(::modlock::wasm::entities::EntityResponse)},
+        {96, sizeof(::modlock::wasm::entities::EntityOptions)},
+        {115, sizeof(::modlock::wasm::entities::KeyValue)},
+        {122, sizeof(::modlock::wasm::entities::EntityValue)},
+        {131, sizeof(::modlock::wasm::entities::SetEntityHiddenRequest)},
+        {140, sizeof(::modlock::wasm::entities::ShowEntityOnlyToRequest)},
+        {147, sizeof(::modlock::wasm::entities::FireInputRequest)},
+        {158, sizeof(::modlock::wasm::entities::AliveResponse)},
+        {163, sizeof(::modlock::wasm::entities::CreatePickupRequest)},
+        {170, sizeof(::modlock::wasm::entities::PickupResponse)},
+        {175, sizeof(::modlock::wasm::entities::PickupRequest)},
+        {180, sizeof(::modlock::wasm::entities::FindEntitiesRequest)},
+        {185, sizeof(::modlock::wasm::entities::FindEntitiesByNameRequest)},
+        {190, sizeof(::modlock::wasm::entities::EntityNameResponse)},
+        {195, sizeof(::modlock::wasm::entities::RemoveEntitiesRequest)},
+        {200, sizeof(::modlock::wasm::entities::EntitiesResponse)},
+        {205, sizeof(::modlock::wasm::entities::CountResponse)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::entities::_MoveEntityRequest_default_instance_._instance,
+    &::modlock::wasm::entities::_MoveEntitiesRequest_default_instance_._instance,
+    &::modlock::wasm::entities::_MoveEntitiesResponse_default_instance_._instance,
+    &::modlock::wasm::entities::_MoveEntitiesResult_default_instance_._instance,
     &::modlock::wasm::entities::_PushEntityRequest_default_instance_._instance,
     &::modlock::wasm::entities::_EntityRequest_default_instance_._instance,
     &::modlock::wasm::entities::_EntityClassResponse_default_instance_._instance,
@@ -1023,62 +1135,68 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\001\001\0222\n\006facing\030\003 \001(\0132\035.modlock.geometry.Eu"
     "lerAnglesH\001\210\001\001\022-\n\010velocity\030\004 \001(\0132\026.modlo"
     "ck.geometry.Vec3H\002\210\001\001B\013\n\t_positionB\t\n\007_f"
-    "acingB\013\n\t_velocity\"\201\001\n\021PushEntityRequest"
-    "\022\016\n\006entity\030\001 \001(\r\022(\n\010velocity\030\002 \001(\0132\026.mod"
-    "lock.geometry.Vec3\022)\n\004spin\030\003 \001(\0132\026.modlo"
-    "ck.geometry.Vec3H\000\210\001\001B\007\n\005_spin\"\037\n\rEntity"
-    "Request\022\016\n\006entity\030\001 \001(\r\"K\n\023EntityClassRe"
-    "sponse\0224\n\004name\030\001 \001(\0132&.modlock.wasm.enti"
-    "ties.EntityClassName\"<\n\017EntityClassName\022"
-    "\022\n\nclass_name\030\001 \001(\t\022\025\n\rdesigner_name\030\002 \001"
-    "(\t\"S\n\026EntityPositionResponse\0229\n\tplacemen"
-    "t\030\001 \001(\0132&.modlock.wasm.entities.EntityPl"
-    "acement\"*\n\026EntityPositionsRequest\022\020\n\010ent"
-    "ities\030\001 \003(\r\"V\n\027EntityPositionsResponse\022;"
-    "\n\nplacements\030\001 \001(\0132\'.modlock.wasm.entiti"
-    "es.EntityPlacements\"4\n\020EntityPlacements\022"
-    "\020\n\010entities\030\001 \003(\r\022\016\n\006values\030\002 \003(\002\"\246\001\n\017En"
-    "tityPlacement\022(\n\010position\030\001 \001(\0132\026.modloc"
-    "k.geometry.Vec3\022-\n\006facing\030\002 \001(\0132\035.modloc"
-    "k.geometry.EulerAngles\022-\n\010velocity\030\003 \001(\013"
-    "2\026.modlock.geometry.Vec3H\000\210\001\001B\013\n\t_veloci"
-    "ty\" \n\016EntityResponse\022\016\n\006entity\030\001 \001(\r\"\307\002\n"
-    "\rEntityOptions\022\025\n\rdesigner_name\030\001 \001(\t\022\020\n"
-    "\010subclass\030\002 \001(\t\022\014\n\004team\030\003 \001(\005\022(\n\010positio"
-    "n\030\004 \001(\0132\026.modlock.geometry.Vec3\0222\n\006facin"
-    "g\030\005 \001(\0132\035.modlock.geometry.EulerAnglesH\000"
-    "\210\001\001\0223\n\nkey_values\030\006 \003(\0132\037.modlock.wasm.e"
-    "ntities.KeyValue\022/\n\006fields\030\007 \003(\0132\037.modlo"
-    "ck.wasm.fields.FieldWrite\022\034\n\017transmit_al"
-    "ways\030\010 \001(\010H\001\210\001\001B\t\n\007_facingB\022\n\020_transmit_"
-    "always\"J\n\010KeyValue\022\013\n\003key\030\001 \001(\t\0221\n\005value"
-    "\030\002 \001(\0132\".modlock.wasm.entities.EntityVal"
-    "ue\"\231\001\n\013EntityValue\022\021\n\007boolean\030\001 \001(\010H\000\022\021\n"
-    "\007integer\030\002 \001(\005H\000\022\020\n\006number\030\003 \001(\002H\000\022\016\n\004te"
-    "xt\030\004 \001(\tH\000\022(\n\006vector\030\005 \001(\0132\026.modlock.geo"
-    "metry.Vec3H\000\022\017\n\005color\030\006 \001(\007H\000B\007\n\005value\"H"
-    "\n\026SetEntityHiddenRequest\022\016\n\006entity\030\001 \001(\r"
-    "\022\016\n\006player\030\002 \001(\005\022\016\n\006hidden\030\003 \001(\010\":\n\027Show"
-    "EntityOnlyToRequest\022\016\n\006entity\030\001 \001(\r\022\017\n\007p"
-    "layers\030\002 \003(\005\"\231\001\n\020FireInputRequest\022\016\n\006ent"
-    "ity\030\001 \001(\r\022\r\n\005input\030\002 \001(\t\0226\n\005value\030\003 \001(\0132"
-    "\".modlock.wasm.entities.EntityValueH\000\210\001\001"
-    "\022\026\n\tactivator\030\004 \001(\rH\001\210\001\001B\010\n\006_valueB\014\n\n_a"
-    "ctivator\"\036\n\rAliveResponse\022\r\n\005alive\030\001 \001(\010"
-    "\"p\n\023CreatePickupRequest\022/\n\004kind\030\001 \001(\0162!."
-    "modlock.wasm.entities.PickupKind\022(\n\010posi"
-    "tion\030\002 \001(\0132\026.modlock.geometry.Vec3\" \n\016Pi"
-    "ckupResponse\022\016\n\006pickup\030\001 \001(\r\"\037\n\rPickupRe"
-    "quest\022\016\n\006pickup\030\001 \001(\r\")\n\023FindEntitiesReq"
-    "uest\022\022\n\nclass_name\030\001 \001(\t\")\n\031FindEntities"
-    "ByNameRequest\022\014\n\004name\030\001 \001(\t\"\"\n\022EntityNam"
-    "eResponse\022\014\n\004name\030\001 \001(\t\"+\n\025RemoveEntitie"
-    "sRequest\022\022\n\nclass_name\030\001 \001(\t\"$\n\020Entities"
-    "Response\022\020\n\010entities\030\001 \003(\r\"\036\n\rCountRespo"
-    "nse\022\r\n\005count\030\001 \001(\005*@\n\nPickupKind\022\023\n\017PICK"
-    "UP_KIND_URN\020\000\022\035\n\031PICKUP_KIND_MOVEMENT_BU"
-    "FF\020\001B7Z5github.com/paralin/modlock/src/w"
-    "asm/entities;entitiesb\006proto3"
+    "acingB\013\n\t_velocity\"_\n\023MoveEntitiesReques"
+    "t\022\020\n\010entities\030\001 \003(\r\022\021\n\tpositions\030\002 \003(\002\022\017"
+    "\n\007facings\030\003 \003(\002\022\022\n\nvelocities\030\004 \003(\002\"Q\n\024M"
+    "oveEntitiesResponse\0229\n\006result\030\001 \001(\0132).mo"
+    "dlock.wasm.entities.MoveEntitiesResult\"4"
+    "\n\022MoveEntitiesResult\022\017\n\007unmoved\030\001 \003(\r\022\r\n"
+    "\005error\030\002 \001(\t\"\201\001\n\021PushEntityRequest\022\016\n\006en"
+    "tity\030\001 \001(\r\022(\n\010velocity\030\002 \001(\0132\026.modlock.g"
+    "eometry.Vec3\022)\n\004spin\030\003 \001(\0132\026.modlock.geo"
+    "metry.Vec3H\000\210\001\001B\007\n\005_spin\"\037\n\rEntityReques"
+    "t\022\016\n\006entity\030\001 \001(\r\"K\n\023EntityClassResponse"
+    "\0224\n\004name\030\001 \001(\0132&.modlock.wasm.entities.E"
+    "ntityClassName\"<\n\017EntityClassName\022\022\n\ncla"
+    "ss_name\030\001 \001(\t\022\025\n\rdesigner_name\030\002 \001(\t\"S\n\026"
+    "EntityPositionResponse\0229\n\tplacement\030\001 \001("
+    "\0132&.modlock.wasm.entities.EntityPlacemen"
+    "t\"*\n\026EntityPositionsRequest\022\020\n\010entities\030"
+    "\001 \003(\r\"V\n\027EntityPositionsResponse\022;\n\nplac"
+    "ements\030\001 \001(\0132\'.modlock.wasm.entities.Ent"
+    "ityPlacements\"4\n\020EntityPlacements\022\020\n\010ent"
+    "ities\030\001 \003(\r\022\016\n\006values\030\002 \003(\002\"\246\001\n\017EntityPl"
+    "acement\022(\n\010position\030\001 \001(\0132\026.modlock.geom"
+    "etry.Vec3\022-\n\006facing\030\002 \001(\0132\035.modlock.geom"
+    "etry.EulerAngles\022-\n\010velocity\030\003 \001(\0132\026.mod"
+    "lock.geometry.Vec3H\000\210\001\001B\013\n\t_velocity\" \n\016"
+    "EntityResponse\022\016\n\006entity\030\001 \001(\r\"\307\002\n\rEntit"
+    "yOptions\022\025\n\rdesigner_name\030\001 \001(\t\022\020\n\010subcl"
+    "ass\030\002 \001(\t\022\014\n\004team\030\003 \001(\005\022(\n\010position\030\004 \001("
+    "\0132\026.modlock.geometry.Vec3\0222\n\006facing\030\005 \001("
+    "\0132\035.modlock.geometry.EulerAnglesH\000\210\001\001\0223\n"
+    "\nkey_values\030\006 \003(\0132\037.modlock.wasm.entitie"
+    "s.KeyValue\022/\n\006fields\030\007 \003(\0132\037.modlock.was"
+    "m.fields.FieldWrite\022\034\n\017transmit_always\030\010"
+    " \001(\010H\001\210\001\001B\t\n\007_facingB\022\n\020_transmit_always"
+    "\"J\n\010KeyValue\022\013\n\003key\030\001 \001(\t\0221\n\005value\030\002 \001(\013"
+    "2\".modlock.wasm.entities.EntityValue\"\231\001\n"
+    "\013EntityValue\022\021\n\007boolean\030\001 \001(\010H\000\022\021\n\007integ"
+    "er\030\002 \001(\005H\000\022\020\n\006number\030\003 \001(\002H\000\022\016\n\004text\030\004 \001"
+    "(\tH\000\022(\n\006vector\030\005 \001(\0132\026.modlock.geometry."
+    "Vec3H\000\022\017\n\005color\030\006 \001(\007H\000B\007\n\005value\"H\n\026SetE"
+    "ntityHiddenRequest\022\016\n\006entity\030\001 \001(\r\022\016\n\006pl"
+    "ayer\030\002 \001(\005\022\016\n\006hidden\030\003 \001(\010\":\n\027ShowEntity"
+    "OnlyToRequest\022\016\n\006entity\030\001 \001(\r\022\017\n\007players"
+    "\030\002 \003(\005\"\231\001\n\020FireInputRequest\022\016\n\006entity\030\001 "
+    "\001(\r\022\r\n\005input\030\002 \001(\t\0226\n\005value\030\003 \001(\0132\".modl"
+    "ock.wasm.entities.EntityValueH\000\210\001\001\022\026\n\tac"
+    "tivator\030\004 \001(\rH\001\210\001\001B\010\n\006_valueB\014\n\n_activat"
+    "or\"\036\n\rAliveResponse\022\r\n\005alive\030\001 \001(\010\"p\n\023Cr"
+    "eatePickupRequest\022/\n\004kind\030\001 \001(\0162!.modloc"
+    "k.wasm.entities.PickupKind\022(\n\010position\030\002"
+    " \001(\0132\026.modlock.geometry.Vec3\" \n\016PickupRe"
+    "sponse\022\016\n\006pickup\030\001 \001(\r\"\037\n\rPickupRequest\022"
+    "\016\n\006pickup\030\001 \001(\r\")\n\023FindEntitiesRequest\022\022"
+    "\n\nclass_name\030\001 \001(\t\")\n\031FindEntitiesByName"
+    "Request\022\014\n\004name\030\001 \001(\t\"\"\n\022EntityNameRespo"
+    "nse\022\014\n\004name\030\001 \001(\t\"+\n\025RemoveEntitiesReque"
+    "st\022\022\n\nclass_name\030\001 \001(\t\"$\n\020EntitiesRespon"
+    "se\022\020\n\010entities\030\001 \003(\r\"\036\n\rCountResponse\022\r\n"
+    "\005count\030\001 \001(\005*@\n\nPickupKind\022\023\n\017PICKUP_KIN"
+    "D_URN\020\000\022\035\n\031PICKUP_KIND_MOVEMENT_BUFF\020\001B7"
+    "Z5github.com/paralin/modlock/src/wasm/en"
+    "tities;entitiesb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto_deps[2] = {
@@ -1089,13 +1207,13 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto = {
     false,
     false,
-    2629,
+    2863,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto,
     "github.com/paralin/modlock/src/wasm/entities/entities.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto_once,
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto_deps,
     2,
-    27,
+    30,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto::offsets,
@@ -1512,6 +1630,995 @@ void MoveEntityRequest::InternalSwap(MoveEntityRequest* PROTOBUF_RESTRICT PROTOB
 }
 
 ::google::protobuf::Metadata MoveEntityRequest::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class MoveEntitiesRequest::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<MoveEntitiesRequest>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_._has_bits_);
+};
+
+MoveEntitiesRequest::MoveEntitiesRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, MoveEntitiesRequest_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.entities.MoveEntitiesRequest)
+}
+PROTOBUF_NDEBUG_INLINE MoveEntitiesRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::entities::MoveEntitiesRequest& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        entities_{visibility, arena, from.entities_},
+        _entities_cached_byte_size_{0},
+        positions_{visibility, arena, from.positions_},
+        facings_{visibility, arena, from.facings_},
+        velocities_{visibility, arena, from.velocities_} {}
+
+MoveEntitiesRequest::MoveEntitiesRequest(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const MoveEntitiesRequest& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, MoveEntitiesRequest_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  MoveEntitiesRequest* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.entities.MoveEntitiesRequest)
+}
+PROTOBUF_NDEBUG_INLINE MoveEntitiesRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        entities_{visibility, arena},
+        _entities_cached_byte_size_{0},
+        positions_{visibility, arena},
+        facings_{visibility, arena},
+        velocities_{visibility, arena} {}
+
+inline void MoveEntitiesRequest::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+}
+MoveEntitiesRequest::~MoveEntitiesRequest() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.entities.MoveEntitiesRequest)
+  SharedDtor(*this);
+}
+inline void MoveEntitiesRequest::SharedDtor(MessageLite& self) {
+  MoveEntitiesRequest& this_ = static_cast<MoveEntitiesRequest&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL MoveEntitiesRequest::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) MoveEntitiesRequest(arena);
+}
+constexpr auto MoveEntitiesRequest::InternalNewImpl_() {
+  constexpr auto arena_bits = ::google::protobuf::internal::EncodePlacementArenaOffsets({
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.entities_) +
+          decltype(MoveEntitiesRequest::_impl_.entities_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.positions_) +
+          decltype(MoveEntitiesRequest::_impl_.positions_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.facings_) +
+          decltype(MoveEntitiesRequest::_impl_.facings_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.velocities_) +
+          decltype(MoveEntitiesRequest::_impl_.velocities_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+  });
+  if (arena_bits.has_value()) {
+    return ::google::protobuf::internal::MessageCreator::ZeroInit(
+        sizeof(MoveEntitiesRequest), alignof(MoveEntitiesRequest), *arena_bits);
+  } else {
+    return ::google::protobuf::internal::MessageCreator(&MoveEntitiesRequest::PlacementNew_,
+                                 sizeof(MoveEntitiesRequest),
+                                 alignof(MoveEntitiesRequest));
+  }
+}
+constexpr auto MoveEntitiesRequest::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_MoveEntitiesRequest_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &MoveEntitiesRequest::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<MoveEntitiesRequest>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &MoveEntitiesRequest::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<MoveEntitiesRequest>(), &MoveEntitiesRequest::ByteSizeLong,
+              &MoveEntitiesRequest::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_._cached_size_),
+          false,
+      },
+      &MoveEntitiesRequest::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull MoveEntitiesRequest_class_data_ =
+        MoveEntitiesRequest::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+MoveEntitiesRequest::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&MoveEntitiesRequest_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(MoveEntitiesRequest_class_data_.tc_table);
+  return MoveEntitiesRequest_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<2, 4, 0, 0, 2>
+MoveEntitiesRequest::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_._has_bits_),
+    0, // no _extensions_
+    4, 24,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967280,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    4,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    MoveEntitiesRequest_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::entities::MoveEntitiesRequest>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // repeated float velocities = 4;
+    {::_pbi::TcParser::FastF32P1,
+     {34, 3, 0,
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.velocities_)}},
+    // repeated uint32 entities = 1;
+    {::_pbi::TcParser::FastV32P1,
+     {10, 0, 0,
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.entities_)}},
+    // repeated float positions = 2;
+    {::_pbi::TcParser::FastF32P1,
+     {18, 1, 0,
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.positions_)}},
+    // repeated float facings = 3;
+    {::_pbi::TcParser::FastF32P1,
+     {26, 2, 0,
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.facings_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // repeated uint32 entities = 1;
+    {PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.entities_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcRepeated | ::_fl::kPackedUInt32)},
+    // repeated float positions = 2;
+    {PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.positions_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcRepeated | ::_fl::kPackedFloat)},
+    // repeated float facings = 3;
+    {PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.facings_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcRepeated | ::_fl::kPackedFloat)},
+    // repeated float velocities = 4;
+    {PROTOBUF_FIELD_OFFSET(MoveEntitiesRequest, _impl_.velocities_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcRepeated | ::_fl::kPackedFloat)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void MoveEntitiesRequest::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.entities.MoveEntitiesRequest)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      _impl_.entities_.Clear();
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      _impl_.positions_.Clear();
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000004U)) {
+      _impl_.facings_.Clear();
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000008U)) {
+      _impl_.velocities_.Clear();
+    }
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL MoveEntitiesRequest::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const MoveEntitiesRequest& this_ = static_cast<const MoveEntitiesRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL MoveEntitiesRequest::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const MoveEntitiesRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.entities.MoveEntitiesRequest)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // repeated uint32 entities = 1;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+    {
+      int byte_size = this_._impl_._entities_cached_byte_size_.Get();
+      if (byte_size > 0) {
+        target = stream->WriteUInt32Packed(
+            1, this_._internal_entities(), byte_size, target);
+      }
+    }
+  }
+
+  // repeated float positions = 2;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+    if (this_._internal_positions_size() > 0) {
+      target = stream->WriteFixedPacked(2, this_._internal_positions(), target);
+    }
+  }
+
+  // repeated float facings = 3;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000004U)) {
+    if (this_._internal_facings_size() > 0) {
+      target = stream->WriteFixedPacked(3, this_._internal_facings(), target);
+    }
+  }
+
+  // repeated float velocities = 4;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000008U)) {
+    if (this_._internal_velocities_size() > 0) {
+      target = stream->WriteFixedPacked(4, this_._internal_velocities(), target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.entities.MoveEntitiesRequest)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t MoveEntitiesRequest::ByteSizeLong(const MessageLite& base) {
+  const MoveEntitiesRequest& this_ = static_cast<const MoveEntitiesRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t MoveEntitiesRequest::ByteSizeLong() const {
+  const MoveEntitiesRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.entities.MoveEntitiesRequest)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    // repeated uint32 entities = 1;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      total_size +=
+          ::_pbi::WireFormatLite::UInt32SizeWithPackedTagSize(
+              this_._internal_entities(), 1,
+              this_._impl_._entities_cached_byte_size_);
+    }
+    // repeated float positions = 2;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      ::size_t data_size = ::size_t{4} *
+          ::_pbi::FromIntSize(this_._internal_positions_size());
+      ::size_t tag_size = data_size == 0
+          ? 0
+          : 1 + ::_pbi::WireFormatLite::Int32Size(
+                              static_cast<::int32_t>(data_size));
+      total_size += tag_size + data_size;
+    }
+    // repeated float facings = 3;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000004U)) {
+      ::size_t data_size = ::size_t{4} *
+          ::_pbi::FromIntSize(this_._internal_facings_size());
+      ::size_t tag_size = data_size == 0
+          ? 0
+          : 1 + ::_pbi::WireFormatLite::Int32Size(
+                              static_cast<::int32_t>(data_size));
+      total_size += tag_size + data_size;
+    }
+    // repeated float velocities = 4;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000008U)) {
+      ::size_t data_size = ::size_t{4} *
+          ::_pbi::FromIntSize(this_._internal_velocities_size());
+      ::size_t tag_size = data_size == 0
+          ? 0
+          : 1 + ::_pbi::WireFormatLite::Int32Size(
+                              static_cast<::int32_t>(data_size));
+      total_size += tag_size + data_size;
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void MoveEntitiesRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<MoveEntitiesRequest*>(&to_msg);
+  auto& from = static_cast<const MoveEntitiesRequest&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.entities.MoveEntitiesRequest)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      _this->_internal_mutable_entities()->MergeFrom(from._internal_entities());
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000002U)) {
+      _this->_internal_mutable_positions()->MergeFrom(from._internal_positions());
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000004U)) {
+      _this->_internal_mutable_facings()->MergeFrom(from._internal_facings());
+    }
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000008U)) {
+      _this->_internal_mutable_velocities()->MergeFrom(from._internal_velocities());
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void MoveEntitiesRequest::CopyFrom(const MoveEntitiesRequest& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.entities.MoveEntitiesRequest)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void MoveEntitiesRequest::InternalSwap(MoveEntitiesRequest* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  _impl_.entities_.InternalSwap(&other->_impl_.entities_);
+  _impl_.positions_.InternalSwap(&other->_impl_.positions_);
+  _impl_.facings_.InternalSwap(&other->_impl_.facings_);
+  _impl_.velocities_.InternalSwap(&other->_impl_.velocities_);
+}
+
+::google::protobuf::Metadata MoveEntitiesRequest::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class MoveEntitiesResponse::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<MoveEntitiesResponse>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(MoveEntitiesResponse, _impl_._has_bits_);
+};
+
+MoveEntitiesResponse::MoveEntitiesResponse(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, MoveEntitiesResponse_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.entities.MoveEntitiesResponse)
+}
+PROTOBUF_NDEBUG_INLINE MoveEntitiesResponse::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::entities::MoveEntitiesResponse& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0} {}
+
+MoveEntitiesResponse::MoveEntitiesResponse(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const MoveEntitiesResponse& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, MoveEntitiesResponse_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  MoveEntitiesResponse* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::uint32_t cached_has_bits = _impl_._has_bits_[0];
+  _impl_.result_ = (CheckHasBit(cached_has_bits, 0x00000001U))
+                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.result_)
+                : nullptr;
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.entities.MoveEntitiesResponse)
+}
+PROTOBUF_NDEBUG_INLINE MoveEntitiesResponse::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void MoveEntitiesResponse::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  _impl_.result_ = {};
+}
+MoveEntitiesResponse::~MoveEntitiesResponse() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.entities.MoveEntitiesResponse)
+  SharedDtor(*this);
+}
+inline void MoveEntitiesResponse::SharedDtor(MessageLite& self) {
+  MoveEntitiesResponse& this_ = static_cast<MoveEntitiesResponse&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  delete this_._impl_.result_;
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL MoveEntitiesResponse::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) MoveEntitiesResponse(arena);
+}
+constexpr auto MoveEntitiesResponse::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(MoveEntitiesResponse),
+                                            alignof(MoveEntitiesResponse));
+}
+constexpr auto MoveEntitiesResponse::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_MoveEntitiesResponse_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &MoveEntitiesResponse::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<MoveEntitiesResponse>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &MoveEntitiesResponse::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<MoveEntitiesResponse>(), &MoveEntitiesResponse::ByteSizeLong,
+              &MoveEntitiesResponse::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(MoveEntitiesResponse, _impl_._cached_size_),
+          false,
+      },
+      &MoveEntitiesResponse::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull MoveEntitiesResponse_class_data_ =
+        MoveEntitiesResponse::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+MoveEntitiesResponse::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&MoveEntitiesResponse_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(MoveEntitiesResponse_class_data_.tc_table);
+  return MoveEntitiesResponse_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<0, 1, 1, 0, 2>
+MoveEntitiesResponse::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(MoveEntitiesResponse, _impl_._has_bits_),
+    0, // no _extensions_
+    1, 0,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967294,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    1,  // num_field_entries
+    1,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
+    MoveEntitiesResponse_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::entities::MoveEntitiesResponse>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // .modlock.wasm.entities.MoveEntitiesResult result = 1;
+    {::_pbi::TcParser::FastMtS1,
+     {10, 0, 0,
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesResponse, _impl_.result_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // .modlock.wasm.entities.MoveEntitiesResult result = 1;
+    {PROTOBUF_FIELD_OFFSET(MoveEntitiesResponse, _impl_.result_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
+  }},
+  {{
+      {::_pbi::TcParser::GetTable<::modlock::wasm::entities::MoveEntitiesResult>()},
+  }},
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void MoveEntitiesResponse::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.entities.MoveEntitiesResponse)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    ABSL_DCHECK(_impl_.result_ != nullptr);
+    _impl_.result_->Clear();
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL MoveEntitiesResponse::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const MoveEntitiesResponse& this_ = static_cast<const MoveEntitiesResponse&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL MoveEntitiesResponse::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const MoveEntitiesResponse& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.entities.MoveEntitiesResponse)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // .modlock.wasm.entities.MoveEntitiesResult result = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+        1, *this_._impl_.result_, this_._impl_.result_->GetCachedSize(), target,
+        stream);
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.entities.MoveEntitiesResponse)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t MoveEntitiesResponse::ByteSizeLong(const MessageLite& base) {
+  const MoveEntitiesResponse& this_ = static_cast<const MoveEntitiesResponse&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t MoveEntitiesResponse::ByteSizeLong() const {
+  const MoveEntitiesResponse& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.entities.MoveEntitiesResponse)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+   {
+    // .modlock.wasm.entities.MoveEntitiesResult result = 1;
+    cached_has_bits = this_._impl_._has_bits_[0];
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.result_);
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void MoveEntitiesResponse::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<MoveEntitiesResponse*>(&to_msg);
+  auto& from = static_cast<const MoveEntitiesResponse&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  ::google::protobuf::Arena* arena = _this->GetArena();
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.entities.MoveEntitiesResponse)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    ABSL_DCHECK(from._impl_.result_ != nullptr);
+    if (_this->_impl_.result_ == nullptr) {
+      _this->_impl_.result_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.result_);
+    } else {
+      _this->_impl_.result_->MergeFrom(*from._impl_.result_);
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void MoveEntitiesResponse::CopyFrom(const MoveEntitiesResponse& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.entities.MoveEntitiesResponse)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void MoveEntitiesResponse::InternalSwap(MoveEntitiesResponse* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  swap(_impl_.result_, other->_impl_.result_);
+}
+
+::google::protobuf::Metadata MoveEntitiesResponse::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class MoveEntitiesResult::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<MoveEntitiesResult>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(MoveEntitiesResult, _impl_._has_bits_);
+};
+
+MoveEntitiesResult::MoveEntitiesResult(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, MoveEntitiesResult_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.entities.MoveEntitiesResult)
+}
+PROTOBUF_NDEBUG_INLINE MoveEntitiesResult::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::entities::MoveEntitiesResult& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        unmoved_{visibility, arena, from.unmoved_},
+        _unmoved_cached_byte_size_{0},
+        error_(arena, from.error_) {}
+
+MoveEntitiesResult::MoveEntitiesResult(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const MoveEntitiesResult& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, MoveEntitiesResult_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  MoveEntitiesResult* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.entities.MoveEntitiesResult)
+}
+PROTOBUF_NDEBUG_INLINE MoveEntitiesResult::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        unmoved_{visibility, arena},
+        _unmoved_cached_byte_size_{0},
+        error_(arena) {}
+
+inline void MoveEntitiesResult::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+}
+MoveEntitiesResult::~MoveEntitiesResult() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.entities.MoveEntitiesResult)
+  SharedDtor(*this);
+}
+inline void MoveEntitiesResult::SharedDtor(MessageLite& self) {
+  MoveEntitiesResult& this_ = static_cast<MoveEntitiesResult&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.error_.Destroy();
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL MoveEntitiesResult::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) MoveEntitiesResult(arena);
+}
+constexpr auto MoveEntitiesResult::InternalNewImpl_() {
+  constexpr auto arena_bits = ::google::protobuf::internal::EncodePlacementArenaOffsets({
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesResult, _impl_.unmoved_) +
+          decltype(MoveEntitiesResult::_impl_.unmoved_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+  });
+  if (arena_bits.has_value()) {
+    return ::google::protobuf::internal::MessageCreator::CopyInit(
+        sizeof(MoveEntitiesResult), alignof(MoveEntitiesResult), *arena_bits);
+  } else {
+    return ::google::protobuf::internal::MessageCreator(&MoveEntitiesResult::PlacementNew_,
+                                 sizeof(MoveEntitiesResult),
+                                 alignof(MoveEntitiesResult));
+  }
+}
+constexpr auto MoveEntitiesResult::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_MoveEntitiesResult_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &MoveEntitiesResult::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<MoveEntitiesResult>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &MoveEntitiesResult::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<MoveEntitiesResult>(), &MoveEntitiesResult::ByteSizeLong,
+              &MoveEntitiesResult::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(MoveEntitiesResult, _impl_._cached_size_),
+          false,
+      },
+      &MoveEntitiesResult::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull MoveEntitiesResult_class_data_ =
+        MoveEntitiesResult::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+MoveEntitiesResult::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&MoveEntitiesResult_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(MoveEntitiesResult_class_data_.tc_table);
+  return MoveEntitiesResult_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<1, 2, 0, 54, 2>
+MoveEntitiesResult::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(MoveEntitiesResult, _impl_._has_bits_),
+    0, // no _extensions_
+    2, 8,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967292,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    2,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    MoveEntitiesResult_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::entities::MoveEntitiesResult>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // string error = 2;
+    {::_pbi::TcParser::FastUS1,
+     {18, 1, 0,
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesResult, _impl_.error_)}},
+    // repeated uint32 unmoved = 1;
+    {::_pbi::TcParser::FastV32P1,
+     {10, 0, 0,
+      PROTOBUF_FIELD_OFFSET(MoveEntitiesResult, _impl_.unmoved_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // repeated uint32 unmoved = 1;
+    {PROTOBUF_FIELD_OFFSET(MoveEntitiesResult, _impl_.unmoved_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcRepeated | ::_fl::kPackedUInt32)},
+    // string error = 2;
+    {PROTOBUF_FIELD_OFFSET(MoveEntitiesResult, _impl_.error_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+  }},
+  // no aux_entries
+  {{
+    "\50\0\5\0\0\0\0\0"
+    "modlock.wasm.entities.MoveEntitiesResult"
+    "error"
+  }},
+};
+PROTOBUF_NOINLINE void MoveEntitiesResult::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.entities.MoveEntitiesResult)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      _impl_.unmoved_.Clear();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      _impl_.error_.ClearNonDefaultToEmpty();
+    }
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL MoveEntitiesResult::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const MoveEntitiesResult& this_ = static_cast<const MoveEntitiesResult&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL MoveEntitiesResult::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const MoveEntitiesResult& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.entities.MoveEntitiesResult)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // repeated uint32 unmoved = 1;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+    {
+      int byte_size = this_._impl_._unmoved_cached_byte_size_.Get();
+      if (byte_size > 0) {
+        target = stream->WriteUInt32Packed(
+            1, this_._internal_unmoved(), byte_size, target);
+      }
+    }
+  }
+
+  // string error = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (!this_._internal_error().empty()) {
+      const ::std::string& _s = this_._internal_error();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "modlock.wasm.entities.MoveEntitiesResult.error");
+      target = stream->WriteStringMaybeAliased(2, _s, target);
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.entities.MoveEntitiesResult)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t MoveEntitiesResult::ByteSizeLong(const MessageLite& base) {
+  const MoveEntitiesResult& this_ = static_cast<const MoveEntitiesResult&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t MoveEntitiesResult::ByteSizeLong() const {
+  const MoveEntitiesResult& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.entities.MoveEntitiesResult)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    // repeated uint32 unmoved = 1;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      total_size +=
+          ::_pbi::WireFormatLite::UInt32SizeWithPackedTagSize(
+              this_._internal_unmoved(), 1,
+              this_._impl_._unmoved_cached_byte_size_);
+    }
+    // string error = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (!this_._internal_error().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_error());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void MoveEntitiesResult::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<MoveEntitiesResult*>(&to_msg);
+  auto& from = static_cast<const MoveEntitiesResult&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.entities.MoveEntitiesResult)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      _this->_internal_mutable_unmoved()->MergeFrom(from._internal_unmoved());
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (!from._internal_error().empty()) {
+        _this->_internal_set_error(from._internal_error());
+      } else {
+        if (_this->_impl_.error_.IsDefault()) {
+          _this->_internal_set_error("");
+        }
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void MoveEntitiesResult::CopyFrom(const MoveEntitiesResult& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.entities.MoveEntitiesResult)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void MoveEntitiesResult::InternalSwap(MoveEntitiesResult* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  _impl_.unmoved_.InternalSwap(&other->_impl_.unmoved_);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.error_, &other->_impl_.error_, arena);
+}
+
+::google::protobuf::Metadata MoveEntitiesResult::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================

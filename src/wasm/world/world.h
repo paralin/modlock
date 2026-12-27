@@ -126,6 +126,8 @@ class World final : public Module, public WorldSource, private TransmitSource, p
       const entities::ShowEntityOnlyToRequest& request) override;
   std::expected<void, std::string> ShowEntityToAll(const entities::EntityRequest& request) override;
   std::expected<void, std::string> MoveEntity(const entities::MoveEntityRequest& request) override;
+  std::expected<entities::MoveEntitiesResponse, std::string> MoveEntities(
+      const entities::MoveEntitiesRequest& request) override;
   std::expected<void, std::string> PushEntity(const entities::PushEntityRequest& request) override;
   std::expected<entities::EntitiesResponse, std::string> FindEntities(
       const entities::FindEntitiesRequest& request) override;

@@ -124,8 +124,74 @@ give a field, such as one of another class, is in that column's `refused`. It
 keeps its place in the column with a zero or an empty text, and `error` says why
 the first one was refused.
 
-One call reads at most 10,000 values, counted as entities times fields. A call
-that asks for more fails, so split a larger job over several calls or frames.
+One call reads at most 10,000 values, counted as entities times fields, and a
+call that asks for more fails. A call of that size can take about three server
+frames when the values are long texts, so split a large job over several frames.
+
+### Move many entities
+
+To move many entities each frame, pass their handles to `moveEntities` with one
+list of numbers for each part to change: positions, facings and velocities. Each
+list holds three numbers for each entity. Leave a list out to keep that part of
+every entity as it is. This example raises every prop by one unit.
+
+<Samples>
+
+```ts
+import { entityPositions, moveEntities } from 'modlock'
+
+const places = entityPositions(props)
+if (places) {
+  const positions = places.entities.flatMap((_, i) => {
+    const [x, y, z] = places.values.slice(9 * i, 9 * i + 3)
+    return [x, y, z + 1]
+  })
+  moveEntities(places.entities, positions)
+}
+```
+
+```luau
+local places = modlock.entityPositions(props)
+if places then
+	local positions = {}
+	for i = 1, #places.values, 9 do
+		table.insert(positions, places.values[i])
+		table.insert(positions, places.values[i + 1])
+		table.insert(positions, places.values[i + 2] + 1)
+	end
+	modlock.moveEntities(places.entities, positions)
+end
+```
+
+```python
+places = modlock.entity_positions(props)
+if places:
+    positions: list[float] = []
+    for i in range(0, len(places.values), 9):
+        x, y, z = places.values[i : i + 3]
+        positions += [x, y, z + 1]
+    modlock.move_entities(places.entities, positions)
+```
+
+```go
+places, err := mod.EntityPositions(props)
+values := places.GetValues()
+positions := make([]float32, 0, 3*len(places.GetEntities()))
+for i := 0; i < len(values); i += 9 {
+	positions = append(positions, values[i], values[i+1], values[i+2]+1)
+}
+moved, err := mod.MoveEntities(places.GetEntities(), positions, nil, nil)
+```
+
+</Samples>
+
+The result's `unmoved` lists the entities that didn't move, such as those that
+are gone, and `error` says why the first one didn't. The others still move. If a
+list doesn't hold three numbers for each entity, the call fails and moves
+nothing.
+
+One call to `moveEntities` or `entityPositions` takes at most 5,000 entities. A
+call with more fails.
 
 ### Fields inside an animated prop
 

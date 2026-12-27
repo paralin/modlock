@@ -14,7 +14,8 @@ world: Precache CreateModel CreateText CreateParticle CreateFog MoveObject
     ObjectEntity AddBot RemoveBot CreateEntity FireInput RemoveEntity
     SetEntityHidden ShowEntityOnlyTo ShowEntityToAll SpawnNpc ReadNpc MoveNpc
     SetNpcHealth RemoveNpc CreatePickup PickupPresent RemovePickup FindEntities
-    FindEntitiesByName RemoveEntities ClearMap MoveEntity PushEntity
+    FindEntitiesByName RemoveEntities ClearMap MoveEntity MoveEntities
+    PushEntity
 match: Pause MatchClock HoldMatchClock Rift StartRift
 fields: ReadField ReadFields WriteField ReadFieldList WriteFieldList EntityClass
     EntityName EntityPosition EntityPositions
