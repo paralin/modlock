@@ -636,6 +636,26 @@ describe('style', () => {
     expect(shown(clear, { borderColor: '#ff0000' }, back)).toBe(picture)
   })
 
+  test("hiding a panel leaves the mod's own classes alone", () => {
+    const panel = new Panel('Panel', '')
+    const own = () => [
+      panel.BHasClass('collapsed'),
+      panel.BHasClass('hidden'),
+      panel.visible,
+    ]
+    panel.applyStyle({ visibility: 'collapse' })
+    panel.visible = false
+    expect(own()).toEqual([false, false, false])
+
+    // A panel in sight may have classes by those names.
+    panel.AddClass('collapsed')
+    panel.AddClass('hidden')
+    panel.applyStyle({ visibility: 'visible' })
+    panel.visible = true
+    expect(own()).toEqual([true, true, true])
+    expect(panel.element.style.display).toBe('')
+  })
+
   test('a panel that adds its light blends', () => {
     const { style, classList } = drawn({ '-s2-mix-blend-mode': 'additive' })
     expect(style.getPropertyValue('mix-blend-mode')).toBe('screen')
