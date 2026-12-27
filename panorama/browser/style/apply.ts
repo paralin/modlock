@@ -1,11 +1,11 @@
 // Every style a mod's code, layouts and sheets set passes through applyStyle,
 // which writes Panorama's properties as the CSS that draws them alike.
 
-import { lineRatio, shrink } from './font.js'
-import { gradient } from './gradient.js'
-import { clip, filter, wash } from './image.js'
+import { face, fit, tracking } from './font.js'
+import { clip, filter, mask } from './image.js'
 import { applyMargin } from './margin.js'
 import { camel, kebab } from './names.js'
+import { setPaint } from './paint.js'
 
 /** weights maps Panorama's font weights to CSS's. */
 const weights: Record<string, string> = {
@@ -44,9 +44,14 @@ const writers = new Map<string, Writer>([
   ['verticalAlign', align('va')],
   ['width', size],
   ['height', size],
+  ['maxWidth', maximum],
+  ['maxHeight', maximum],
+  ['minHeight', minHeight],
   ['overflow', overflow],
-  ['x', offset('left')],
-  ['y', offset('top')],
+  ['x', offset],
+  ['y', offset],
+  ['position', position],
+  ['uiScale', uiScale],
   // A panel that ignores its parent's flow is taken out of flow-children and
   // sits at its x/y offsets and margins.
   ['ignoreParentFlow', toggle('ignore-parent-flow', 'true')],
@@ -55,21 +60,37 @@ const writers = new Map<string, Writer>([
   ['marginRight', margin],
   ['marginBottom', margin],
   ['marginLeft', margin],
-  ['textShadow', textShadow],
   ['textOverflow', textOverflow],
+  ['whiteSpace', whiteSpace],
+  ['letterSpacing', letterSpacing],
   ['fontFamily', fontFamily],
   ['fontSize', fontSize],
   ['fontWeight', fontWeight],
+  ['lineHeight', lineHeight],
+  ['backgroundColor', paint],
+  ['backgroundImage', paint],
+  ['backgroundSize', backgroundSize],
+  ['backgroundRepeat', paint],
+  ['backgroundPosition', paint],
+  ['backgroundImgOpacity', paint],
+  ['opacity', paint],
+  ['color', paint],
+  ['boxShadow', paint],
+  ['textShadow', paint],
   ['brightness', filter],
   ['contrast', filter],
   ['blur', filter],
-  ['saturation', (element, value) => filter(element, value, 'saturate')],
-  ['backgroundColor', backgroundColor],
-  ['border', border],
-  ['washColor', washColor],
+  ['saturation', filter],
+  ['hueRotation', filter],
+  ['washColor', filter],
+  ['imgShadow', filter],
+  ['opacityMask', mask],
   ['clip', clip],
+  ['border', border],
   ['visibility', visibility],
-  ['preTransformRotate2d', turn],
+  ['preTransformRotate2d', plain('rotate')],
+  ['preTransformScale2d', plain('scale')],
+  [camel('-s2-mix-blend-mode'), plain('mix-blend-mode')],
   ['transitionProperty', transitionProperty],
   // A panel leaves without a sound here.
   ['soundOut', () => {}],
@@ -122,40 +143,66 @@ function size(element: HTMLElement, value: string, name: string): void {
     return
   }
 
-  // Any other size is CSS's, and one that fits the children is its default.
-  element.style.setProperty(name, value === 'fit-children' ? '' : value)
-}
-
-/** overflow writes what happens along each axis to children that do not fit. */
-function overflow(element: HTMLElement, value: string): void {
-  const [x = '', y = x] = value.split(/\s+/)
-  const map = (part: string) =>
-    part === 'scroll' ? 'auto' : part === 'noclip' ? 'visible' : 'hidden'
-  element.style.overflowX = value ? map(x) : ''
-  element.style.overflowY = value ? map(y) : ''
-}
-
-/** offset moves a panel from side, which takes it out of its parent's flow. */
-function offset(side: 'left' | 'top'): Writer {
-  return (element, value) => {
-    // A panel outside its parent's flow sits at its offset.
-    const css = element.style
-    if (value) {
-      css.position = 'absolute'
-      css[side] = value
-      return
-    }
-
-    // One with no offset left joins the flow again, unless it ignores it.
-    css.removeProperty(side)
-    if (
-      !element.classList.contains('ignore-parent-flow') &&
-      !css.left &&
-      !css.top
-    ) {
-      css.removeProperty('position')
-    }
+  // A share of the panel's own other side is a shape.
+  const share = /^(?:width|height)-percentage\(\s*([\d.]+)%?\s*\)$/.exec(value)
+  if (share) {
+    const part = Number(share[1]) / 100
+    element.style.aspectRatio = String(name === 'width' ? part : 1 / part)
   }
+
+  // Any other size is CSS's, and one that fits the children is its default.
+  const own = share || value === 'fit-children' ? '' : value
+  element.style.setProperty(name, own)
+  element.classList.toggle(`sized-${name}`, own !== '')
+}
+
+/** maximum keeps a greatest size for panels.css, beside the parent's room. */
+function maximum(element: HTMLElement, value: string, name: string): void {
+  const axis = name === 'maxWidth' ? 'width' : 'height'
+  element.style.setProperty(`--max-${axis}`, value)
+  element.classList.toggle(`bounded-${axis}`, value !== '')
+}
+
+/**
+ * overflow writes what happens along each axis to children that do not fit.
+ * Panorama cuts each child to the room the ones before it leave, unless the
+ * value names scroll, clip, noclip or render, which leave them their own size.
+ */
+function overflow(element: HTMLElement, value: string): void {
+  // Read one value for both axes, or one for each.
+  const [x = '', y = x] = value.trim().split(/\s+/)
+  const map = (part: string) =>
+    part === 'scroll'
+      ? 'auto'
+      : part === 'noclip' || part === 'render'
+        ? 'visible'
+        : ''
+  const free = (part: string) => !!map(part) || part === 'clip'
+  element.style.overflowX = map(x)
+  element.style.overflowY = map(y)
+  element.classList.toggle('free-x', free(x))
+  element.classList.toggle('free-y', free(y))
+}
+
+/**
+ * offset moves a panel from where its alignment puts it, by the variable
+ * panels.css reads. A parent that flows its children ignores it.
+ */
+function offset(element: HTMLElement, value: string, name: string): void {
+  element.style.setProperty(`--${name}`, value)
+}
+
+/** position writes both offsets, and a depth the stand-in does not draw. */
+function position(element: HTMLElement, value: string): void {
+  const [x = '', y = ''] = value.trim().split(/\s+/)
+  offset(element, x, 'x')
+  offset(element, y, 'y')
+}
+
+/** uiScale scales the panel's own lengths, but not its percentages. */
+function uiScale(element: HTMLElement, value: string): void {
+  const scale = parseFloat(value) / 100
+  element.style.setProperty('zoom', scale > 0 ? String(scale) : '')
 }
 
 /** margin writes a margin or one of its sides. */
@@ -163,32 +210,73 @@ function margin(element: HTMLElement, value: string, name: string): void {
   applyMargin(element, name, value)
 }
 
-/** textShadow drops the strength Panorama adds after the blur radius. */
-function textShadow(element: HTMLElement, value: string): void {
-  element.style.textShadow = value.replace(
-    /^(\S+ \S+ \S+) [\d.]+ (\S+)$/,
-    '$1 $2',
-  )
+/** paint gives a value to the panel's paint, which blends as the game does. */
+function paint(element: HTMLElement, value: string, name: string): void {
+  setPaint(element, name as Parameters<typeof setPaint>[1], value)
 }
 
-/** textOverflow cuts text that does not fit, or shrinks it until it does. */
+/** backgroundSize writes an image's size, one length for both its sides. */
+function backgroundSize(element: HTMLElement, value: string): void {
+  const both = /^[\d.]+(px|%)$/.test(value.trim()) ? `${value} ${value}` : value
+  setPaint(element, 'backgroundSize', both)
+}
+
+/** plain writes a value as the CSS property called name. */
+function plain(name: string): Writer {
+  return (element, value) => element.style.setProperty(name, value)
+}
+
+/**
+ * textOverflow cuts text that does not fit, or shrinks it until it does. Text
+ * ends in an ellipsis unless the value says otherwise.
+ */
 function textOverflow(element: HTMLElement, value: string): void {
-  element.classList.toggle('ellipsis', value === 'ellipsis')
   element.classList.toggle('shrink', value === 'shrink')
-  shrink(element)
+  element.classList.toggle('cut', value === 'clip')
+  element.classList.toggle('spill', value === 'noclip')
+  fit(element)
+}
+
+/** whiteSpace keeps a label's own line breaks whether or not it wraps. */
+function whiteSpace(element: HTMLElement, value: string): void {
+  element.style.whiteSpace = value === 'nowrap' ? 'pre' : ''
+}
+
+/** letterSpacing keeps the spacing panels.css adds to the game's own. */
+function letterSpacing(element: HTMLElement, value: string): void {
+  element.style.setProperty('--spacing', value)
 }
 
 /** fontFamily writes a font with the line height its own metrics give. */
 function fontFamily(element: HTMLElement, value: string): void {
   element.style.fontFamily = value
-  lineRatio(element, value)
+  face(element, value)
+}
+
+/** pixels reads a bare number as pixels, as Panorama does for text. */
+function pixels(value: string): string {
+  return /^[\d.]+$/.test(value) ? `${value}px` : value
 }
 
 /** fontSize writes a font size, and keeps it for a label that shrinks. */
 function fontSize(element: HTMLElement, value: string): void {
-  element.style.fontSize = value
-  element.dataset.fontSize = value
-  shrink(element)
+  // The spacing between letters depends on the size too.
+  const size = pixels(value)
+  element.style.fontSize = size
+  element.dataset.fontSize = size
+  element.style.setProperty('--tracking', tracking(parseFloat(size)))
+  fit(element)
+}
+
+/** lineHeight writes a least height for each line, which panels.css reads. */
+function lineHeight(element: HTMLElement, value: string): void {
+  element.style.setProperty('--line-height', pixels(value))
+}
+
+/** minHeight writes a least height, and keeps it for a label that is cut. */
+function minHeight(element: HTMLElement, value: string): void {
+  element.style.minHeight = value
+  element.dataset.minHeight = value
 }
 
 /** fontWeight writes one of Panorama's named weights as CSS's number. */
@@ -196,20 +284,9 @@ function fontWeight(element: HTMLElement, value: string): void {
   element.style.fontWeight = weights[value] ?? value
 }
 
-/** backgroundColor writes a color or a gradient. */
-function backgroundColor(element: HTMLElement, value: string): void {
-  element.style.background = value === 'none' ? '' : gradient(value)
-}
-
 /** border writes a border, and clears the one Panorama rests at. */
 function border(element: HTMLElement, value: string): void {
   element.style.border = value === '0px none' ? '' : value
-}
-
-/** washColor tints the panel's image. */
-function washColor(element: HTMLElement, value: string): void {
-  element.dataset.wash = value
-  wash(element)
 }
 
 /**
@@ -223,15 +300,25 @@ function visibility(element: HTMLElement, value: string): void {
   element.style.removeProperty('visibility')
 }
 
-/** turn rotates before the transform, as CSS's rotate does. */
-function turn(element: HTMLElement, value: string): void {
-  element.style.rotate = value
+/** transitions names the CSS property that draws each Panorama one. */
+const transitions: Record<string, string> = {
+  'pre-transform-rotate2d': 'rotate',
+  'pre-transform-scale2d': 'scale',
+  x: 'left',
+  y: 'top',
+  position: 'left, top',
+  brightness: 'filter',
+  saturation: 'filter',
+  contrast: 'filter',
+  blur: 'filter',
+  'wash-color': 'filter',
+  'background-color': 'background-color, background-image',
 }
 
-/** transitionProperty names CSS's rotate where Panorama names its turn. */
+/** transitionProperty names the CSS property that eases for each named one. */
 function transitionProperty(element: HTMLElement, value: string): void {
-  element.style.transitionProperty = value.replace(
-    /pre-transform-rotate2d/g,
-    'rotate',
-  )
+  element.style.transitionProperty = value
+    .split(',')
+    .map((each) => transitions[each.trim()] ?? each.trim())
+    .join(', ')
 }

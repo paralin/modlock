@@ -20,6 +20,21 @@ the panels, inline styles and style sheets and supports scripts, snippets,
 tooltips and dragging. You can use the game's `@define` names from
 `citadel_base_styles.css`, such as `sans` and `goldColor`, in your styles.
 
+The preview reads fonts, images, hero portraits, style sheets and English text
+from your Deadlock install, so
+`s2r://panorama/images/hud/icons/icon_soul.vsvg` shows the game's icon and
+`#citadel_game_audio_muted` shows the game's words. If your build has a file at
+the same path, the preview shows yours.
+
+The preview lays out panels and blends colors as the game does. Check these in
+the game before you finish a design, because the preview only comes close:
+
+- translucent colors over the live world or over panels of different brightness
+- `hue-rotation`, `blur` and `border-image`
+- text that only just fits its box, since a line can differ by a few pixels
+- a child that lies wholly outside a parent with `overflow: noclip`, which the
+  game does not draw
+
 To preview a layout on its own, open `/layout/<mod>/<path>` on the preview
 server. Use your mod's slug or full addon name for `<mod>` and the layout's
 in-game path for `<path>`.

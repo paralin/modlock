@@ -255,8 +255,7 @@ export class Drags {
     lift: (display) => {
       // The display panel rides above every panel and takes no pointer, so
       // the panel under it hears the drag.
-      display.keepSheets()
-      display.top().element.append(display.element)
+      display.lift()
       display.element.style.pointerEvents = 'none'
       display.applyStyle({ zIndex: '1001' })
     },

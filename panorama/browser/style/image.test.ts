@@ -1,39 +1,57 @@
 import { expect, test } from 'bun:test'
 
-import { backgroundSize, clip, filter, wash } from './image.js'
+import { backgroundSize, clip, filter, imagePath, imageUrl } from './image.js'
 
 /** bare is an element as far as a picture's styles go. */
-function bare(style: Record<string, string> = {}) {
-  const element = { style, dataset: {} as Record<string, string> }
-  return { ...element, element: element as unknown as HTMLElement }
+function bare() {
+  const style: Record<string, string> = {}
+  return { style, element: { style } as unknown as HTMLElement }
 }
 
-test('an image that names no scaling fits its panel whole', () => {
-  expect(backgroundSize('stretch')).toBe('100% 100%')
+test('an image that names no scaling stretches to its panel', () => {
+  expect(backgroundSize('')).toBe('100% 100%')
+  expect(backgroundSize('stretch-to-fit-preserve-aspect')).toBe('contain')
   expect(backgroundSize('stretch-to-fit-x-preserve-aspect')).toBe('100% auto')
   expect(backgroundSize('stretch-to-cover-preserve-aspect')).toBe('cover')
   expect(backgroundSize('none')).toBe('auto')
-  expect(backgroundSize('')).toBe('contain')
 })
 
-test('filters add up, and one at rest drops out', () => {
-  const { element, style } = bare()
-  filter(element, '0.5', 'brightness')
-  filter(element, 'gaussian( 3px )', 'blur')
-  filter(element, '0', 'saturate')
-  expect(style.filter).toBe('brightness(0.5) blur(3px) saturate(0)')
+test("the game's image paths are the page's", () => {
+  expect(imagePath('s2r://panorama/images/hud/soul.vsvg')).toBe(
+    '/images/hud/soul.vsvg',
+  )
+  expect(imagePath('file://{images}/hud/soul.svg')).toBe('/images/hud/soul.svg')
+  expect(imageUrl(`url('file://{resources}/images/arena/a.png')`)).toBe(
+    'url("/images/arena/a.png")',
+  )
 
-  // One, nothing and no blur leave the picture as it is.
+  // A web address stays, and none is no image.
+  expect(imagePath('https://example.com/a.png')).toBe(
+    'https://example.com/a.png',
+  )
+  expect([imageUrl('none'), imageUrl('')]).toEqual(['', ''])
+})
+
+test('filters add up in the order the game applies them', () => {
+  // The game doubles the light, which is less than twice its encoding.
+  const { element, style } = bare()
+  filter(element, 'gaussian( 3, 3, 1 )', 'blur')
+  filter(element, '90deg', 'hueRotation')
+  filter(element, '2', 'brightness')
+  expect(style.filter).toBe('blur(3px) brightness(1.3704) hue-rotate(90deg)')
+
+  // One, nothing and no blur leave the picture as it is, and the game draws
+  // no blur from one number alone.
   filter(element, '1', 'brightness')
-  filter(element, 'none', 'blur')
-  expect(style.filter).toBe('saturate(0)')
-  filter(element, '', 'saturate')
+  filter(element, 'gaussian( 3 )', 'blur')
+  expect(style.filter).toBe('hue-rotate(90deg)')
+  filter(element, 'none', 'hueRotation')
   expect(style.filter).toBe('')
 
   // Another element's filters are its own.
   const other = bare()
-  filter(other.element, '2', 'contrast')
-  expect([style.filter, other.style.filter]).toEqual(['', 'contrast(2)'])
+  filter(other.element, '0.5', 'brightness')
+  expect([style.filter, other.style.filter]).toEqual(['', 'brightness(0.7297)'])
 })
 
 test('a clip replaces the one before it', () => {
@@ -43,41 +61,15 @@ test('a clip replaces the one before it', () => {
   clip(element, 'rect( 10%, 75%, 80%, 5% )')
   expect(style.clipPath).toBe('inset(10% 25% 20% 5%)')
 
-  clip(element, 'radial( 50% 40%, -90deg, 120.5deg )')
-  expect(style.clipPath).toBe('')
-  expect(style.maskImage).toBe(
-    'conic-gradient(from -90deg at 50% 40%, #000 120.5deg, transparent 0)',
-  )
+  // A slice starts at its center, and its angles stretch with the panel.
+  clip(element, 'radial( 50% 40%, 0deg, 90deg )')
+  expect(style.clipPath).toStartWith('polygon(50% 40%, 50.00% -260.00%, ')
+  expect(style.clipPath).toEndWith(', 350.00% 40.00%)')
 
   // A shape with a number missing is no clip.
   for (const none of ['radial( 50% 50%, 0deg )', 'rect( 1% )', 'none', '']) {
     clip(element, 'rect( 0%, 50%, 100%, 0% )')
     clip(element, none)
-    expect([style.clipPath, style.maskImage]).toEqual(['', ''])
+    expect(style.clipPath).toBe('')
   }
-})
-
-test('a wash takes the background only where there is an image', () => {
-  // A color with no image leaves the panel's own background alone.
-  const plain = bare({ backgroundColor: 'black', backgroundImage: '' })
-  plain.dataset.wash = '#ff0000'
-  wash(plain.element)
-  expect(plain.style.backgroundColor).toBe('black')
-  expect(plain.style.maskImage).toBe('')
-
-  // An image is multiplied by the color inside its own shape.
-  const { element, style, dataset } = bare({ backgroundImage: 'url("a.png")' })
-  dataset.wash = '#ff0000'
-  wash(element)
-  expect(style).toMatchObject({
-    backgroundColor: '#ff0000',
-    backgroundBlendMode: 'multiply',
-    maskImage: 'url("a.png")',
-    maskSize: '100% 100%',
-  })
-
-  // Taking the image away takes the tint with it.
-  style.backgroundImage = ''
-  wash(element)
-  expect([style.backgroundBlendMode, style.maskImage]).toEqual(['', ''])
 })

@@ -230,6 +230,10 @@ function setAttribute(
     case 'heroid':
       panel.SetHeroID(Number(value))
       break
+    case 'scaling':
+    case 'heroimagestyle':
+      panel[name] = value
+      break
     case 'heroname':
       panel.heroname = value
       break

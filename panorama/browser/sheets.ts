@@ -11,6 +11,11 @@ export interface Rule {
   readonly selector: string
   /** specificity ranks the rule: ids, then classes, then panel types. */
   readonly specificity: number
+  /**
+   * needs are the classes and ids an element or those above it must have for
+   * the rule to match, each as the stand-in's elements hold it.
+   */
+  readonly needs: readonly string[]
   /** declarations are the rule's properties, in kebab case, and values. */
   readonly declarations: readonly (readonly [string, string])[]
 }
@@ -63,12 +68,14 @@ export function parseSheet(source: string): Rule[] {
     })
     for (const selector of prelude.split(',')) {
       const trimmed = selector.trim()
-      if (trimmed)
-        rules.push({
-          selector: translate(trimmed),
-          specificity: specificity(trimmed),
-          declarations,
-        })
+      if (!trimmed) continue
+      const translated = translate(trimmed)
+      rules.push({
+        selector: translated,
+        specificity: specificity(trimmed),
+        needs: needs(translated),
+        declarations,
+      })
     }
   }
   return rules
@@ -106,6 +113,15 @@ export function translate(selector: string): string {
     .replace(/:selected\b/g, '[aria-pressed="true"]')
 }
 
+/** needs returns the classes and ids a translated selector asks for. */
+function needs(selector: string): string[] {
+  return [
+    ...selector
+      .replace(/:not\([^)]*\)/g, '')
+      .matchAll(/\.([\w-]+)|data-id="([\w-]+)"/g),
+  ].map(([, name, id]) => name ?? `#${id}`)
+}
+
 /** specificity counts a selector's ids, classes and pseudo-classes, and types. */
 export function specificity(selector: string): number {
   const ids = selector.match(/#[\w-]+/g)?.length ?? 0
@@ -134,12 +150,24 @@ export interface Scope {
 export function cascade(
   scopes: Iterable<Scope>,
 ): Map<Element, Map<string, string>> {
+  // Take the classes and ids on the page once, since most of a large sheet's
+  // rules, such as those of the game's own, name one no panel has.
+  const present = new Set<string>()
+  for (const { classList, dataset } of document.querySelectorAll<HTMLElement>(
+    '[class]',
+  )) {
+    for (const name of classList) present.add(name)
+    if (dataset.id) present.add(`#${dataset.id}`)
+  }
+
+  // Match the rest, scope by scope.
   const winners = new Map<Element, Map<string, Declared>>()
   let order = 0
   for (const { element, rules } of scopes) {
     for (const rule of rules) {
       // Rank by specificity, then by position across every scope.
       const rank = rule.specificity * 1e6 + order++
+      if (!rule.needs.every((name) => present.has(name))) continue
       let matched: Element[]
       try {
         matched = [...element.querySelectorAll(rule.selector)]

@@ -13,7 +13,6 @@ import {
   mountContextMenu,
 } from './popup/context-menu.js'
 import { tooltipEvents, Tooltips } from './popup/tooltips.js'
-import { backgroundSize } from './style/image.js'
 
 export { DomPanel }
 
@@ -72,8 +71,9 @@ export const domPanorama = {
     if (properties?.allowtextselection === 'true') {
       panel.element.style.userSelect = 'text'
     }
-    if (properties?.scaling) {
-      panel.element.style.backgroundSize = backgroundSize(properties.scaling)
+    if (properties?.scaling) panel.scaling = properties.scaling
+    if (properties?.heroimagestyle) {
+      panel.heroimagestyle = properties.heroimagestyle
     }
     if (properties?.heroid) {
       panel.SetHeroID(Number(properties.heroid))
