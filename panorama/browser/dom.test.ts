@@ -1,5 +1,5 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { afterAll, describe, expect, spyOn, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 
 import type { DomPanel } from './dom.js'
 
@@ -352,6 +352,88 @@ test('a wash color tints all a panel draws', () => {
   expect(style.backgroundImage).toContain('star.png')
 })
 
+test('a filter stays on the page while a panel uses it', () => {
+  // A panel off the page keeps its filter too, since a script may add it later.
+  const kept = new Panel('Panel', 'kept')
+  kept.style.washColor = '#123456'
+  const id = /#(panorama-filter-\d+)/.exec(kept.element.style.filter)?.[1]
+
+  // A fading wash makes more filters than the page keeps.
+  const fading = new Panel('Panel', 'fading')
+  for (let i = 0; i < 600; i++) {
+    fading.style.washColor = `rgba( 255, 0, 0, ${i / 1000} )`
+  }
+  expect(document.getElementById(id ?? '')).not.toBeNull()
+  expect(document.querySelectorAll('filter').length).toBeLessThan(512)
+})
+
+describe('a picture', () => {
+  // Stand in for the browser's images, which load when the test says so.
+  const images: (EventTarget & { src: string })[] = []
+  const load = (width: number, height: number) => {
+    const image = images.at(-1)!
+    Object.assign(image, { naturalWidth: width, naturalHeight: height })
+    image.dispatchEvent(new Event('load'))
+  }
+  const real = globalThis.Image
+  beforeAll(() => {
+    globalThis.Image = class extends EventTarget {
+      src = ''
+      constructor() {
+        super()
+        images.push(this)
+      }
+    } as unknown as typeof Image
+  })
+  afterAll(() => {
+    globalThis.Image = real
+  })
+
+  test('keeps the place of the name that stood in for it', () => {
+    // The name shows until the portrait loads.
+    const panel = new Panel('CitadelHeroImage', 'hero')
+    const { dataset } = panel.element
+    panel.SetHeroID(13)
+    expect(dataset.hero).toBe('hero 13')
+    load(64, 64)
+    expect(dataset.hero).toBeUndefined()
+
+    // The same hero, and its name, leave the portrait showing.
+    panel.SetHeroID(13)
+    panel.heroname = 'Haze'
+    expect(dataset.hero).toBeUndefined()
+
+    // Another hero has no picture yet.
+    panel.SetHeroID(14)
+    expect(dataset.hero).toBe('Haze')
+  })
+
+  test('gives its panel its own shape', () => {
+    // The next picture's shape replaces the first's, and no picture has none.
+    const panel = new Panel('Image', 'image')
+    const shape = () => panel.element.style.getPropertyValue('--picture-ratio')
+    panel.SetImage('file://{images}/wide.png')
+    load(200, 100)
+    expect(shape()).toBe('200 / 100')
+    panel.SetImage('file://{images}/tall.png')
+    load(50, 100)
+    expect(shape()).toBe('50 / 100')
+    panel.SetImage('')
+    expect(shape()).toBe('')
+  })
+})
+
+test('text that leaves a gradient for a plain color has no box', () => {
+  const label = new Panel('Label', 'label')
+  const { style } = label.element
+  label.style.color =
+    'gradient( linear, 0% 0%, 100% 0%, from( #ff0000 ), to( #0000ff ) )'
+  expect(style.backgroundImage).toContain('gradient')
+  label.style.color = '#ffffff'
+  expect(style.backgroundImage).toBe('')
+  expect(style.color).toBe('#ffffff')
+})
+
 test('a translucent panel is painted for what is behind it', async () => {
   // The panel is styled before the one behind it, as sheets may style them.
   document.body.replaceChildren()
@@ -472,6 +554,13 @@ describe('style', () => {
     const shaped = drawn({ height: 'width-percentage( 50% )' })
     expect(shaped.style.aspectRatio).toStartWith('2')
     expect(shaped.classList.contains('sized-height')).toBe(false)
+
+    // The shape goes with the size that gave it, and not with the other side's.
+    const share = { height: 'width-percentage( 50% )' }
+    expect(drawn(share, { height: '40px' }).style.aspectRatio).toBe('')
+    expect(drawn(share, { height: '' }).style.aspectRatio).toBe('')
+    const wide = drawn(share, { width: '40px' })
+    expect(wide.style.aspectRatio).toStartWith('2')
   })
 
   test("Panorama's own values become the browser's", () => {
@@ -480,7 +569,8 @@ describe('style', () => {
       horizontalAlign: 'center',
       'font-weight': 'semi-bold',
       textShadow: '1px 2px 3px 2.0 #000000',
-      transitionProperty: 'opacity, pre-transform-rotate2d',
+      transitionProperty:
+        'position, background-color, opacity, pre-transform-rotate2d',
       visibility: 'collapse',
       soundOut: 'Click',
     })
@@ -489,7 +579,10 @@ describe('style', () => {
     expect(dataset.ha).toBe('center')
     expect(style.fontWeight).toBe('600')
     expect(style.textShadow).toBe('1px 2px 3px #000000, 1px 2px 3px #000000')
-    expect(style.transitionProperty).toBe('opacity, rotate')
+    // Each stays one property, so the durations keep their places.
+    expect(style.transitionProperty).toBe(
+      'inset, background-color, opacity, rotate',
+    )
     expect(style.display).toBe('none')
     expect(style.cssText).not.toContain('sound')
   })

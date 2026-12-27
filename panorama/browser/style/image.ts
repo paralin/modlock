@@ -52,6 +52,12 @@ export function imageUrl(value: string): string {
  */
 const filters = new WeakMap<HTMLElement, Map<string, string>>()
 
+/**
+ * filtered holds the elements given a filter since the last sweep, or kept by
+ * it, on the page or not.
+ */
+let filtered = new Set<WeakRef<HTMLElement>>()
+
 /** filterOrder is the order the game applies a panel's filters in. */
 const filterOrder = [
   'blur',
@@ -74,6 +80,7 @@ export function filter(
 ): void {
   // Keep the filter as CSS, dropping one that changes nothing.
   const each = filters.get(element) ?? new Map<string, string>()
+  if (!filters.has(element)) filtered.add(new WeakRef(element))
   filters.set(element, each)
   const css = value && value !== 'none' ? filterCss(name, value) : ''
   if (css) each.set(name, css)
@@ -185,6 +192,9 @@ function contrast(amount: number): string {
 /** vectorFilters holds the ids of the SVG filters on the page, by content. */
 const vectorFilters = new Map<string, string>()
 
+/** room is how many filters the page may hold before a sweep. */
+let room = 512
+
 /** filterCount numbers the filters made so far, so each has its own id. */
 let filterCount = 0
 
@@ -197,13 +207,8 @@ function vectorFilter(steps: string): string {
   const known = vectorFilters.get(steps)
   if (known) return `url("#${known}")`
 
-  // A script that fades a wash makes a filter each frame, so let the oldest
-  // go once there are many.
-  const [oldest] = vectorFilters
-  if (oldest && vectorFilters.size >= 512) {
-    vectorFilters.delete(oldest[0])
-    document.getElementById(oldest[1])?.closest('div')?.remove()
-  }
+  // A script that fades a wash makes a filter each frame.
+  if (vectorFilters.size >= room) sweepFilters()
 
   // Add it, reaching past the panel for children that do.
   const id = `panorama-filter-${filterCount++}`
@@ -213,6 +218,33 @@ function vectorFilter(steps: string): string {
   document.body.append(holder)
   vectorFilters.set(steps, id)
   return `url("#${id}")`
+}
+
+/**
+ * sweepFilters removes the SVG filters no element uses, then leaves room for as
+ * many again as are left, so sweeps stay rare however many are in use.
+ */
+function sweepFilters(): void {
+  // Find the filters in use, forgetting elements that are gone.
+  const used = new Set<string>()
+  filtered = new Set(
+    [...filtered].filter((each) => {
+      const element = each.deref()
+      for (const [, id = ''] of element?.style.filter.matchAll(
+        /#(panorama-filter-\d+)/g,
+      ) ?? [])
+        used.add(id)
+      return !!element
+    }),
+  )
+
+  // Remove the others.
+  for (const [steps, id] of vectorFilters) {
+    if (used.has(id)) continue
+    vectorFilters.delete(steps)
+    document.getElementById(id)?.closest('div')?.remove()
+  }
+  room = Math.max(512, vectorFilters.size * 2)
 }
 
 /**

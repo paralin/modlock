@@ -143,7 +143,10 @@ function write(element: HTMLElement, paint: Paint): void {
     css.textShadow = textShadow(paint.textShadow, under)
 }
 
-/** writeBackground paints a panel's color or gradient, and its image over it. */
+/**
+ * writeBackground paints a panel's color or gradient, and its image over it. It
+ * also clears the gradient that writeText leaves there, so it runs first.
+ */
 function writeBackground(
   element: HTMLElement,
   paint: Paint,
@@ -157,7 +160,8 @@ function writeBackground(
   if (
     backgroundColor === undefined &&
     backgroundImage === undefined &&
-    paint.boxShadow === undefined
+    paint.boxShadow === undefined &&
+    paint.color === undefined
   )
     return
   const under = shadow

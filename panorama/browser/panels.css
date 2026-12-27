@@ -11,6 +11,8 @@
   --margin-y: 0px;
   --max-width: 100000px;
   --max-height: 100000px;
+  --picture-width: initial;
+  --picture-ratio: initial;
 
   box-sizing: border-box;
   min-width: 0;
@@ -325,8 +327,14 @@
   translate: -50% -50%;
 }
 
-/* An image with no size of its own takes its picture's, which panel.ts sets
-   once the picture loads. */
+/* An image has its picture's shape, which panel.ts sets once the picture loads,
+   unless a side of it is a share of the other. */
+.p-Image,
+.p-CitadelHeroImage {
+  aspect-ratio: var(--picture-ratio, auto);
+}
+
+/* An image with no size of its own takes its picture's. */
 .p-Image:not(.sized-width, .sized-height, .grow-width, .grow-height),
 .p-CitadelHeroImage:not(
   .sized-width,

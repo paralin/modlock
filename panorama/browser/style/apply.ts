@@ -134,25 +134,32 @@ function align(key: 'ha' | 'va'): Writer {
 
 /** size writes a width or height, a share of the parent's flow by growing. */
 function size(element: HTMLElement, value: string, name: string): void {
+  // A share of the panel's own other side is a shape, until this side's size is
+  // something else.
+  const { style, dataset } = element
+  const share = /^(?:width|height)-percentage\(\s*([\d.]+)%?\s*\)$/.exec(value)
+  if (share) {
+    const part = Number(share[1]) / 100
+    style.aspectRatio = String(name === 'width' ? part : 1 / part)
+    dataset.shaped = name
+  } else if (dataset.shaped === name) {
+    style.aspectRatio = ''
+    delete dataset.shaped
+  }
+
   // A share grows into the space the flow leaves.
   const grow = /^fill-parent-flow\(\s*([\d.]+)\s*\)$/.exec(value)
   element.classList.toggle(`grow-${name}`, !!grow)
   if (grow) {
-    element.style.setProperty('--grow', grow[1] ?? '1')
-    element.style.removeProperty(name)
+    style.setProperty('--grow', grow[1] ?? '1')
+    style.removeProperty(name)
+    element.classList.remove(`sized-${name}`)
     return
-  }
-
-  // A share of the panel's own other side is a shape.
-  const share = /^(?:width|height)-percentage\(\s*([\d.]+)%?\s*\)$/.exec(value)
-  if (share) {
-    const part = Number(share[1]) / 100
-    element.style.aspectRatio = String(name === 'width' ? part : 1 / part)
   }
 
   // Any other size is CSS's, and one that fits the children is its default.
   const own = share || value === 'fit-children' ? '' : value
-  element.style.setProperty(name, own)
+  style.setProperty(name, own)
   element.classList.toggle(`sized-${name}`, own !== '')
 }
 
@@ -300,19 +307,22 @@ function visibility(element: HTMLElement, value: string): void {
   element.style.removeProperty('visibility')
 }
 
-/** transitions names the CSS property that draws each Panorama one. */
+/**
+ * transitions names the CSS property that draws each Panorama one. Each is a
+ * single property, since a duration goes with a property by its place in the
+ * list.
+ */
 const transitions: Record<string, string> = {
   'pre-transform-rotate2d': 'rotate',
   'pre-transform-scale2d': 'scale',
   x: 'left',
   y: 'top',
-  position: 'left, top',
+  position: 'inset',
   brightness: 'filter',
   saturation: 'filter',
   contrast: 'filter',
   blur: 'filter',
   'wash-color': 'filter',
-  'background-color': 'background-color, background-image',
 }
 
 /** transitionProperty names the CSS property that eases for each named one. */
