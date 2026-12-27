@@ -137,7 +137,7 @@ void WasmPlugin::PostToWorker(const std::string& script, std::string payload, Wa
     // copy, and QuickJS for a compiled mod, whose module runs no other
     // script. The worker reads the script and the interpreter on its thread.
     wasm::Worker::ModuleSource module;
-    if (manifest_.runtime() == wasm::Manifest::RUNTIME_WASM) {
+    if (shipped_.manifest.runtime() == wasm::Manifest::RUNTIME_WASM) {
       module = [interpreters = host_.interpreters] {
         return wasm::ReadInterpreter(wasm::Manifest::RUNTIME_QUICKJS, interpreters);
       };
@@ -157,7 +157,7 @@ void WasmPlugin::PostToWorker(const std::string& script, std::string payload, Wa
 
 std::expected<std::string, std::string> WasmPlugin::PlayerSetting(int32_t slot,
                                                                   std::string_view key) {
-  const auto* setting = wasm::FindSetting(manifest_, key);
+  const auto* setting = wasm::FindSetting(shipped_.manifest, key);
   if (!setting) {
     return std::unexpected("mod.json declares no setting " + std::string(key));
   }
@@ -174,7 +174,7 @@ std::expected<std::string, std::string> WasmPlugin::PlayerSetting(int32_t slot,
 std::expected<void, std::string> WasmPlugin::SetPlayerSetting(int32_t slot, std::string_view key,
                                                               std::string_view value) {
   // Keep only a value the manifest declares, for a player with an account.
-  const auto* setting = wasm::FindSetting(manifest_, key);
+  const auto* setting = wasm::FindSetting(shipped_.manifest, key);
   if (!setting) {
     return std::unexpected("mod.json declares no setting " + std::string(key));
   }
@@ -191,7 +191,7 @@ std::expected<void, std::string> WasmPlugin::SetPlayerSetting(int32_t slot, std:
 std::expected<void, std::string> WasmPlugin::AddMetric(int32_t slot, std::string_view name,
                                                        double value, std::string_view label) {
   // Count only a declared metric and label, for a player with an account.
-  const auto* metric = wasm::FindMetric(manifest_, name);
+  const auto* metric = wasm::FindMetric(shipped_.manifest, name);
   if (!metric) {
     return std::unexpected("mod.json declares no metric " + std::string(name));
   }

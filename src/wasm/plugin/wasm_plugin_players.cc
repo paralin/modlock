@@ -234,7 +234,7 @@ bool WasmPlugin::Ping(const gameinterop::NativePingFilter::Ping& ping, uint64_t&
 
 void WasmPlugin::SettingChanged(uint64_t steam_id, std::string_view key, std::string_view value) {
   // Deliver only a declared value to a running mod.
-  const auto* setting = wasm::FindSetting(manifest_, key);
+  const auto* setting = wasm::FindSetting(shipped_.manifest, key);
   if (!instance_ || !setting || steam_id == 0) {
     return;
   }
