@@ -42,6 +42,7 @@ func newContent(t *testing.T) *Project {
 		"content/layout/.panel.xml.swp": "swap",
 		"content/layout/.cache/old.xml": "<root />",
 		"content/models/pawn.vmdl_c":    "compiled",
+		"content/particles/glow.vpcf_c": "effect",
 		"content/maps/board.vpk":        string(vpktest.Archive("maps/scene-parry/board.vmap_c", "maps/scene-parry/board/world.vwrld_c")),
 		"content/maps/pieces/hotel.vpk": string(vpktest.Archive("maps/scene-parry/pieces/hotel.vmap_c")),
 		BuildDir + "/maps/hl_arena.vpk": played,
@@ -108,13 +109,17 @@ func TestContentFiles(t *testing.T) {
 		t.Error(err)
 	}
 
-	// A model ships as written. A scene panel's map archives go under the
+	// Models and particles ship as written, under the addon's name and the
+	// mod's asset name. A scene panel's map archives go under the
 	// slug's scene maps, beside the played map, which stays.
 	for name, want := range map[string]string{
-		"models/" + addon + "/pawn.vmdl_c":  "compiled",
-		"maps/scene-parry/board.vpk":        string(vpktest.Archive("maps/scene-parry/board.vmap_c", "maps/scene-parry/board/world.vwrld_c")),
-		"maps/scene-parry/pieces/hotel.vpk": string(vpktest.Archive("maps/scene-parry/pieces/hotel.vmap_c")),
-		"maps/hl_arena.vpk":                 played,
+		"models/" + addon + "/pawn.vmdl_c":    "compiled",
+		"models/parry-assets/pawn.vmdl_c":     "compiled",
+		"particles/" + addon + "/glow.vpcf_c": "effect",
+		"particles/parry-assets/glow.vpcf_c":  "effect",
+		"maps/scene-parry/board.vpk":          string(vpktest.Archive("maps/scene-parry/board.vmap_c", "maps/scene-parry/board/world.vwrld_c")),
+		"maps/scene-parry/pieces/hotel.vpk":   string(vpktest.Archive("maps/scene-parry/pieces/hotel.vmap_c")),
+		"maps/hl_arena.vpk":                   played,
 	} {
 		if got, err := os.ReadFile(filepath.Join(p.Output(), filepath.FromSlash(name))); err != nil || string(got) != want {
 			t.Errorf("%s %d bytes, %v; want %d bytes", name, len(got), err, len(want))

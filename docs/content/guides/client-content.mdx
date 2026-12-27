@@ -34,9 +34,9 @@ For example, `content/layout/scoreboard.xml` builds to
 `content/models/` builds to `models/SLUG-DIGEST/`. Scripts, style sheets, images
 and particles follow the same pattern.
 
-A compiled material embeds the paths of the files it uses, so the names of
-materials and shaders do not change with the digest. They use the mod's asset
-name:
+A compiled resource embeds the paths of the files it uses, so those paths cannot
+change with the digest. Materials and shaders use the mod's asset name instead,
+and models and particles build to a second directory with that name:
 
 - If the slug has a hyphen, the asset name is the slug. The materials of
   `stone-arena` build to `materials/stone-arena/`.
@@ -45,7 +45,11 @@ name:
   `shaders/vfx/arena-assets_sky_pc_50_ps.vcs`.
 - If the slug already ends in `-assets`, add `-assets` again.
 
-Compile your materials at that path, so that the paths inside them match.
+Compile your materials, models and particles at that path, so that the paths
+inside them match. For example, a particle system of `stone-arena` finds its
+child at `particles/stone-arena/glow_sparks.vpcf`. In your mod's code, write
+`particles/{addon}/glow.vpcf`, which also lets a running game load a file you
+changed.
 
 Code-only updates keep the addon name and paths. Clients can still use resources from the previous release.
 
@@ -56,7 +60,7 @@ Code-only updates keep the addon name and paths. Clients can still use resources
   formats the engine cannot load directly (such as `.vmdl` or `.vmap`). The publishing
   check also rejects client files outside the addon's directories.
 - The build does not rewrite paths inside compiled resources. Point those paths
-  at the game's built-in resources or at the built addon name.
+  at the game's built-in resources or at the mod's asset name.
 
 ## Draw a map in a scene panel
 

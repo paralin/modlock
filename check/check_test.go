@@ -271,15 +271,16 @@ func TestContentPathPassesContentName(t *testing.T) {
 		addon := AddonName(slug, []byte{1, 2, 3, 4})
 		dist := fstest.MapFS{}
 		for kind, rest := range kinds {
-			place := ContentPath(kind, slug, addon, rest)
-			if _, err := ContentName(place); err != nil {
-				t.Errorf("ContentName refuses the %s of the mod %s: %v", kind, slug, err)
+			for _, place := range ContentPaths(kind, slug, addon, rest) {
+				if _, err := ContentName(place); err != nil {
+					t.Errorf("ContentName refuses the %s of the mod %s: %v", kind, slug, err)
+				}
+				if other, taken := owners[place]; taken {
+					t.Errorf("the mods %s and %s both build %s", other, slug, place)
+				}
+				owners[place] = slug
+				dist[place] = &fstest.MapFile{Data: []byte("ok")}
 			}
-			if other, taken := owners[place]; taken {
-				t.Errorf("the mods %s and %s both build %s", other, slug, place)
-			}
-			owners[place] = slug
-			dist[place] = &fstest.MapFile{Data: []byte("ok")}
 		}
 		if err := Content(dist, addon); err != nil {
 			t.Errorf("Content refuses the mod %s: %v", slug, err)
