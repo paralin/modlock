@@ -57,9 +57,10 @@ class MODLOCK_API WorldEffect {
   virtual ~WorldEffect() = default;
 
   // Move places the effect at origin and turns it to angles, keeping either
-  // one that is absent.
-  virtual void Move(const std::optional<modlock::geometry::Vec3>& origin,
-                    const std::optional<std::array<float, 3>>& angles) = 0;
+  // one that is absent. An effect that is gone stays gone, which is no error.
+  virtual std::expected<void, std::string> Move(
+      const std::optional<modlock::geometry::Vec3>& origin,
+      const std::optional<std::array<float, 3>>& angles) = 0;
 
   // Handle returns the entity's packed handle while it is live.
   virtual std::optional<std::uint32_t> Handle() const = 0;

@@ -52,22 +52,23 @@ std::string_view IdentityString(void* entity, size_t offset, size_t limit, Accep
 }
 
 // Teleport calls CBaseEntity::Teleport. Null pose pointers preserve placement.
-// An unresolved slot leaves the entity in place.
-void Teleport(void* entity, const float* position, const float* angles, const float* velocity) {
+std::expected<void, std::string> Teleport(void* entity, const float* position, const float* angles,
+                                          const float* velocity) {
   // Find the entity's Teleport slot, resolved once: the resolver's answer,
   // a failure included, holds for the game build.
   if (entity == nullptr) {
-    return;
+    return std::unexpected("there is no entity to move");
   }
   static const auto slot = ResolveVirtualSlot("entity.teleport");
   if (!slot) {
-    return;
+    return std::unexpected(slot.error());
   }
 
   // Call it through the entity's vtable.
   using TeleportFn = void (*)(void*, const float*, const float*, const float*);
   auto** table = *static_cast<void***>(entity);
   reinterpret_cast<TeleportFn>(table[*slot])(entity, position, angles, velocity);
+  return {};
 }
 
 // NetworkStateNotificationOf resolves the shared replication entry for preflight
@@ -105,22 +106,24 @@ bool InteropTraceEnabled() {
   return value != nullptr && value[0] == '1';
 }
 
-void TeleportEntity(void* entity, const std::array<float, 3>& position,
-                    const std::array<float, 3>& angles, const std::array<float, 3>& velocity) {
-  Teleport(entity, position.data(), angles.data(), velocity.data());
+std::expected<void, std::string> TeleportEntity(void* entity, const std::array<float, 3>& position,
+                                                const std::array<float, 3>& angles,
+                                                const std::array<float, 3>& velocity) {
+  return Teleport(entity, position.data(), angles.data(), velocity.data());
 }
 
-void TeleportEntity(void* entity, float x, float y, float z) {
-  TeleportEntity(entity, {x, y, z}, {}, {});
+std::expected<void, std::string> TeleportEntity(void* entity, float x, float y, float z) {
+  return TeleportEntity(entity, {x, y, z}, {}, {});
 }
 
-void TeleportEntity(void* entity, const float* position, const float* angles,
-                    const float* velocity) {
-  Teleport(entity, position, angles, velocity);
+std::expected<void, std::string> TeleportEntity(void* entity, const float* position,
+                                                const float* angles, const float* velocity) {
+  return Teleport(entity, position, angles, velocity);
 }
 
-void SetEntityVelocity(void* entity, const std::array<float, 3>& velocity) {
-  Teleport(entity, nullptr, nullptr, velocity.data());
+std::expected<void, std::string> SetEntityVelocity(void* entity,
+                                                   const std::array<float, 3>& velocity) {
+  return Teleport(entity, nullptr, nullptr, velocity.data());
 }
 
 void* IdentityOf(void* entity) {

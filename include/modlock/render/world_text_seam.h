@@ -4,6 +4,7 @@
 #include <expected>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "modlock/export.h"
@@ -42,9 +43,11 @@ class MODLOCK_API WorldTextEntity {
   virtual void SetMessage(std::string_view message) = 0;
 
   // SetOrigin moves the entity to world-space position with Euler degrees in
-  // the game's pitch/yaw/roll order, keeping either one that is absent.
-  virtual void SetOrigin(const std::optional<modlock::geometry::Vec3>& position,
-                         const std::optional<modlock::geometry::EulerAngles>& angles) = 0;
+  // the game's pitch/yaw/roll order, keeping either one that is absent. A text
+  // that is gone stays gone, which is no error.
+  virtual std::expected<void, std::string> SetOrigin(
+      const std::optional<modlock::geometry::Vec3>& position,
+      const std::optional<modlock::geometry::EulerAngles>& angles) = 0;
 
   // Handle returns the entity's packed handle while it is live. SetMessage
   // may replace the entity, so callers read it again after each change.

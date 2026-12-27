@@ -1607,7 +1607,8 @@ func (p Player) GiveModifier(modifier string, seconds float32) error {
 
 // Teleport moves the player's hero and turns it and the camera. With a
 // velocity it also sets the hero's motion, as a launch, and the camera
-// follows the hero.
+// follows the hero. A number that is not finite fails the call, and nothing
+// moves.
 func (p Player) Teleport(position *Vector, facing *Angles, velocity *Vector) error {
 	return invoke("Teleport", &movementpb.TeleportRequest{Player: p.Slot(), Position: position, Facing: facing, Velocity: velocity}, nil)
 }
@@ -1624,7 +1625,8 @@ func (p Player) Zipline(lane Lane, facing *Angles, near *Vector, extraIntro *flo
 
 // Move carries the player's hero to a position as continuous motion,
 // as a recording plays back. Unlike Teleport it keeps the hero's animated
-// model drawn when repeated every tick, and leaves the camera alone.
+// model drawn when repeated every tick, and leaves the camera alone. A number
+// that is not finite fails the call, and nothing moves.
 func (p Player) Move(position *Vector, facing *Angles, velocity *Vector) error {
 	return invoke("MovePlayer", &movementpb.MovePlayerRequest{Player: p.Slot(), Position: position, Facing: facing, Velocity: velocity}, nil)
 }
@@ -2374,7 +2376,8 @@ func MoveEntities(entities []uint32, positions, facings, velocities []float32) (
 
 // Push adds a velocity and an angular velocity to any entity. On a
 // body the physics simulates, such as a prop_physics, it acts like an
-// impulse that the simulation carries on.
+// impulse that the simulation carries on. A number that is not finite fails
+// the call, and nothing moves.
 func (e Entity) Push(velocity, spin *Vector) error {
 	return invoke("PushEntity", &entitiespb.PushEntityRequest{Entity: e.Handle, Velocity: velocity, Spin: spin}, nil)
 }
@@ -2414,7 +2417,8 @@ func (p Player) Kill() error {
 	return invoke("Kill", &playerspb.PlayerRequest{Player: p.Slot()}, nil)
 }
 
-// SetVelocity replaces the motion of a player's hero without moving it.
+// SetVelocity replaces the motion of a player's hero without moving it. A
+// number that is not finite fails the call, and the motion stays.
 func (p Player) SetVelocity(velocity *Vector) error {
 	return invoke("SetVelocity", &movementpb.SetVelocityRequest{Player: p.Slot(), Velocity: velocity}, nil)
 }

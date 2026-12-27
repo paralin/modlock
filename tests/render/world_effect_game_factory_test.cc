@@ -150,7 +150,7 @@ TEST_F(EffectTest, CreatesMovesAndRemovesOneNativeEffect) {
   // Move it, then remove it: the end cap plays and the entity stays until
   // the end cap has had time to run.
   at.set_x(8);
-  effect->get()->Move(at, std::nullopt);
+  ASSERT_TRUE(effect->get()->Move(at, std::nullopt));
   EXPECT_EQ(steps.back(), "teleport:8");
   effect->get()->Remove();
   effect->reset();
@@ -320,7 +320,7 @@ TEST_F(EffectTest, VisualModelDisablesCollisionAndOwnsItsLifetime) {
   // Moving it sets its origin without a warp.
   modlock::geometry::Vec3 origin;
   origin.set_x(42);
-  model->get()->Move(origin, std::nullopt);
+  ASSERT_TRUE(model->get()->Move(origin, std::nullopt));
   EXPECT_EQ(steps.back(), "move:42");
 
   // Destruction removes it once; invalidation forgets it.
@@ -336,7 +336,7 @@ TEST_F(EffectTest, VisualModelDisablesCollisionAndOwnsItsLifetime) {
   model = factory->CreateModel(settings);
   ASSERT_TRUE(model);
   entity_list.Delete();
-  model->get()->Move(origin, std::nullopt);
+  ASSERT_TRUE(model->get()->Move(origin, std::nullopt));
   EXPECT_EQ(steps.back(), "execute");
   EXPECT_FALSE(model->get()->Handle());
   model->reset();

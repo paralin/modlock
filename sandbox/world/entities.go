@@ -385,7 +385,7 @@ func (m *modWorld) create(options *entities.EntityOptions) (uint32, error) {
 	if designer == "" {
 		return 0, errors.New("an entity needs a designer name")
 	}
-	if !finitePlacement(options.GetPosition(), options.GetFacing()) {
+	if !hostcall.Finite(options.GetPosition(), options.GetFacing()) {
 		return 0, errNonfinite
 	}
 
@@ -450,7 +450,7 @@ func (m *modWorld) moveEntities(request *entities.MoveEntitiesRequest) (hostcall
 			move.Velocity = &geometry.Vec3{X: float64(at[0]), Y: float64(at[1]), Z: float64(at[2])}
 		}
 		err := errNonfiniteMove
-		if finitePlacement(move.Position, move.Facing) && finitePlacement(move.Velocity, nil) {
+		if hostcall.Finite(move.Position, move.Facing) && hostcall.Finite(move.Velocity, nil) {
 			_, err = m.moveEntity(move)
 		}
 		if err != nil {

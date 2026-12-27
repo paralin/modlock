@@ -47,7 +47,7 @@ TEST(TeleportEntity, DispatchesTheExactFloatTripletOnTheTeleportSlot) {
 
   // Teleport to a position alone.
   FakeEntity entity{table.data(), {}};
-  modlock::gameinterop::TeleportEntity(&entity, 12.5f, -3.25f, 1024.0f);
+  ASSERT_TRUE(modlock::gameinterop::TeleportEntity(&entity, 12.5f, -3.25f, 1024.0f));
 
   // The position arrives exactly, with zero angles.
   ASSERT_EQ(entity.teleport.calls, 1);
@@ -64,8 +64,9 @@ TEST(TeleportEntity, DispatchesTheExactFloatTripletOnTheTeleportSlot) {
   EXPECT_FLOAT_EQ(entity.teleport.velocity[2], 0.0f);
 }
 
-TEST(TeleportEntity, IgnoresANullEntity) {
-  modlock::gameinterop::TeleportEntity(nullptr, 1.0f, 2.0f, 3.0f);
+TEST(TeleportEntity, SaysThatANullEntityDidNotMove) {
+  EXPECT_FALSE(modlock::gameinterop::TeleportEntity(nullptr, 1.0f, 2.0f, 3.0f));
+  EXPECT_FALSE(modlock::gameinterop::SetEntityVelocity(nullptr, {}));
 }
 
 TEST(TeleportEntity, PreservesReplayOrientationAndVelocity) {
@@ -76,7 +77,7 @@ TEST(TeleportEntity, PreservesReplayOrientationAndVelocity) {
   const std::array<float, 3> position{10.5f, -20.25f, 704.0f};
   const std::array<float, 3> angles{7.5f, 120.0f, -3.0f};
   const std::array<float, 3> velocity{250.0f, -110.0f, 80.0f};
-  modlock::gameinterop::TeleportEntity(&entity, position, angles, velocity);
+  ASSERT_TRUE(modlock::gameinterop::TeleportEntity(&entity, position, angles, velocity));
 
   // Every component arrives exactly.
   ASSERT_EQ(entity.teleport.calls, 1);
@@ -97,8 +98,8 @@ TEST(TeleportEntity, EmptyVelocityStopsAMovingPawn) {
   entity.teleport.velocity[2] = 200.0f;
 
   // Teleport with no velocity.
-  modlock::gameinterop::TeleportEntity(&entity, {7612.0f, 240.0f, 120.0f}, {0.0f, 270.0f, 0.0f},
-                                       {});
+  ASSERT_TRUE(modlock::gameinterop::TeleportEntity(&entity, {7612.0f, 240.0f, 120.0f},
+                                                   {0.0f, 270.0f, 0.0f}, {}));
 
   // The entity stops.
   ASSERT_EQ(entity.teleport.calls, 1);

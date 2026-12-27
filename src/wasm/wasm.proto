@@ -375,7 +375,8 @@ service Host {
 
   // Teleport moves the player's hero and turns it and the camera. With a
   // velocity it also sets the hero's motion, as a launch, and the camera
-  // follows the hero.
+  // follows the hero. A number that is not finite fails the call, and nothing
+  // moves.
   rpc Teleport(modlock.wasm.movement.TeleportRequest) returns (Empty);
 
   // Zipline puts the player's hero on a lane's zipline near the hero, or near
@@ -388,7 +389,8 @@ service Host {
 
   // MovePlayer carries the player's hero to a position as continuous motion,
   // as a recording plays back. Unlike Teleport it keeps the hero's animated
-  // model drawn when repeated every tick, and leaves the camera alone.
+  // model drawn when repeated every tick, and leaves the camera alone. A number
+  // that is not finite fails the call, and nothing moves.
   rpc MovePlayer(modlock.wasm.movement.MovePlayerRequest) returns (Empty);
 
   // Steer replays a recorded movement command on the player's hero, usually a
@@ -892,7 +894,8 @@ service Host {
 
   // PushEntity adds a velocity and an angular velocity to any entity. On a
   // body the physics simulates, such as a prop_physics, it acts like an
-  // impulse that the simulation carries on.
+  // impulse that the simulation carries on. A number that is not finite fails
+  // the call, and nothing moves.
   rpc PushEntity(modlock.wasm.entities.PushEntityRequest) returns (Empty);
 
   // EmitSound plays one game sound on any entity, such as a projectile, and
@@ -915,7 +918,8 @@ service Host {
   // Kill kills a player's hero, crediting no one.
   rpc Kill(modlock.wasm.players.PlayerRequest) returns (Empty);
 
-  // SetVelocity replaces the motion of a player's hero without moving it.
+  // SetVelocity replaces the motion of a player's hero without moving it. A
+  // number that is not finite fails the call, and the motion stays.
   rpc SetVelocity(modlock.wasm.movement.SetVelocityRequest) returns (Empty);
 
   // Buttons returns the buttons a player holds, as Buttons bits, while the

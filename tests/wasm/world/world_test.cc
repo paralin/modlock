@@ -211,6 +211,17 @@ TEST_F(WorldTest, ABatchNamesAnEntityWithANonfiniteNumber) {
   }
 }
 
+TEST_F(WorldTest, APushThatIsNotFiniteIsRefused) {
+  constexpr auto kNaN = std::numeric_limits<float>::quiet_NaN();
+  entities::PushEntityRequest push;
+  push.set_entity(Model());
+  push.mutable_velocity()->set_x(kNaN);
+  EXPECT_EQ(Ask("PushEntity", push), "a move needs finite numbers");
+  push.mutable_velocity()->set_x(5);
+  push.mutable_spin()->set_z(kNaN);
+  EXPECT_EQ(Ask("PushEntity", push), "a move needs finite numbers");
+}
+
 TEST_F(WorldTest, OnlyTheModsOwnEntitiesAreHiddenOrRemoved) {
   // Any live entity moves, as a projectile or a hero does.
   const auto hero = Game::Of(Game::Create(nullptr, "player", -1)).handle;

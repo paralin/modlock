@@ -389,7 +389,8 @@ class WorldCalls {
 
   // PushEntity adds a velocity and an angular velocity to any entity. On a
   // body the physics simulates, such as a prop_physics, it acts like an
-  // impulse that the simulation carries on.
+  // impulse that the simulation carries on. A number that is not finite fails
+  // the call, and nothing moves.
   virtual std::expected<void, std::string> PushEntity(
       const entities::PushEntityRequest& request) = 0;
 
@@ -770,7 +771,8 @@ class MovementCalls {
  public:
   // Teleport moves the player's hero and turns it and the camera. With a
   // velocity it also sets the hero's motion, as a launch, and the camera
-  // follows the hero.
+  // follows the hero. A number that is not finite fails the call, and nothing
+  // moves.
   virtual std::expected<void, std::string> Teleport(const movement::TeleportRequest& request) = 0;
 
   // Zipline puts the player's hero on a lane's zipline near the hero, or near
@@ -783,7 +785,8 @@ class MovementCalls {
 
   // MovePlayer carries the player's hero to a position as continuous motion,
   // as a recording plays back. Unlike Teleport it keeps the hero's animated
-  // model drawn when repeated every tick, and leaves the camera alone.
+  // model drawn when repeated every tick, and leaves the camera alone. A number
+  // that is not finite fails the call, and nothing moves.
   virtual std::expected<void, std::string> MovePlayer(
       const movement::MovePlayerRequest& request) = 0;
 
@@ -804,7 +807,8 @@ class MovementCalls {
   // count once. A Drive without a command returns the bot to its brain.
   virtual std::expected<void, std::string> Drive(const movement::DriveRequest& request) = 0;
 
-  // SetVelocity replaces the motion of a player's hero without moving it.
+  // SetVelocity replaces the motion of a player's hero without moving it. A
+  // number that is not finite fails the call, and the motion stays.
   virtual std::expected<void, std::string> SetVelocity(
       const movement::SetVelocityRequest& request) = 0;
 

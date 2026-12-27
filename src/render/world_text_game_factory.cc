@@ -19,8 +19,9 @@ constexpr size_t kMaxTraceFailures = 32;
 
 // PlaceEntity teleports a world-text entity to origin with angles and no
 // motion, keeping either one that is absent.
-void PlaceEntity(void* entity, const std::optional<modlock::geometry::Vec3>& origin,
-                 const std::optional<modlock::geometry::EulerAngles>& angles) {
+std::expected<void, std::string> PlaceEntity(
+    void* entity, const std::optional<modlock::geometry::Vec3>& origin,
+    const std::optional<modlock::geometry::EulerAngles>& angles) {
   std::array<float, 3> position{};
   if (origin) {
     position = {static_cast<float>(origin->x()), static_cast<float>(origin->y()),
@@ -32,8 +33,8 @@ void PlaceEntity(void* entity, const std::optional<modlock::geometry::Vec3>& ori
                 static_cast<float>(angles->roll())};
   }
   constexpr std::array<float, 3> still{};
-  gameinterop::TeleportEntity(entity, origin ? position.data() : nullptr,
-                              angles ? rotation.data() : nullptr, still.data());
+  return gameinterop::TeleportEntity(entity, origin ? position.data() : nullptr,
+                                     angles ? rotation.data() : nullptr, still.data());
 }
 
 using CreateEntityByNameFn = void* (*)(void*, const char*, int);
@@ -151,15 +152,21 @@ class GameWorldTextEntity final : public WorldTextEntity {
     message_ = std::string(message);
   }
 
-  void SetOrigin(const std::optional<modlock::geometry::Vec3>& position,
-                 const std::optional<modlock::geometry::EulerAngles>& angles) override {
+  std::expected<void, std::string> SetOrigin(
+      const std::optional<modlock::geometry::Vec3>& position,
+      const std::optional<modlock::geometry::EulerAngles>& angles) override {
     void* entity = entity_.Get();
     if (entity == nullptr || (!position && !angles)) {
-      return;
+      return {};
     }
-    PlaceEntity(entity, position, angles ? std::optional(Placed(*angles)) : std::nullopt);
+    if (auto placed =
+            PlaceEntity(entity, position, angles ? std::optional(Placed(*angles)) : std::nullopt);
+        !placed) {
+      return placed;
+    }
     origin_ = position.value_or(origin_);
     angles_ = angles.value_or(angles_);
+    return {};
   }
 
   std::optional<std::uint32_t> Handle() const override { return entity_.Handle(); }
@@ -220,7 +227,10 @@ class GameWorldTextEntity final : public WorldTextEntity {
     }
 
     // Place it.
-    PlaceEntity(entity, origin_, Placed(angles_));
+    if (auto placed = PlaceEntity(entity, origin_, Placed(angles_)); !placed) {
+      Remove();
+      return placed;
+    }
 
     // Spawn it.
     factory_.calls_.queue_spawn_entity(factory_.calls_.entity_system, IdentityOf(entity),

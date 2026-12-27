@@ -8,6 +8,7 @@
 #include <variant>
 #include <vector>
 
+#include "gameinterop/finite.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/keyvalues.h"
 #include "wasm/batch.h"
@@ -25,9 +26,6 @@ namespace {
 
 // kNotLive refuses a move of an entity that is gone.
 constexpr char kNotLive[] = "no live entity has that handle";
-
-// kNonfinite is why MoveEntities leaves an entity with a bad number in place.
-constexpr char kNonfinite[] = "a move needs finite numbers";
 
 // Value converts an entity value to the world's form, or nothing when it has
 // none. The result borrows value's text.
@@ -322,6 +320,13 @@ std::expected<entities::MoveEntitiesResponse, std::string> World::MoveEntities(
 }
 
 std::expected<void, std::string> World::PushEntity(const entities::PushEntityRequest& request) {
+  // Refuse a push that is not finite before either part of it moves the entity.
+  const auto velocity = Floats(request.velocity());
+  const auto spin = Floats(request.spin());
+  if (!gameinterop::AllFinite(velocity) || !gameinterop::AllFinite(spin)) {
+    return std::unexpected(kNonfinite);
+  }
+
   // Add the motion through the engine's impulse calls.
   auto dynamics = services_.Dynamics();
   if (!dynamics) {
@@ -331,10 +336,8 @@ std::expected<void, std::string> World::PushEntity(const entities::PushEntityReq
   if (!entity) {
     return std::unexpected(entity.error());
   }
-  const auto velocity = Floats(request.velocity());
   (*dynamics)->push(*entity, velocity.data());
   if (request.has_spin()) {
-    const auto spin = Floats(request.spin());
     (*dynamics)->spin(*entity, spin.data());
   }
   return {};

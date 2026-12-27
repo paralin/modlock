@@ -1,8 +1,11 @@
 package roster
 
 import (
+	"math"
+	"strings"
 	"testing"
 
+	"github.com/paralin/modlock/sandbox/hostcall"
 	"github.com/paralin/modlock/src/geometry"
 	"github.com/paralin/modlock/src/wasm/movement"
 	"github.com/paralin/modlock/src/wasm/players"
@@ -154,4 +157,30 @@ func slotsOfSamples(samples []*movement.MovementSample) []int32 {
 		slots[i] = sample.GetPlayer()
 	}
 	return slots
+}
+
+// TestMoveRefusesNonfinite leaves a hero where it is when a call moves it by
+// NaN, or by a number past float32's range.
+func TestMoveRefusesNonfinite(t *testing.T) {
+	r := New(human)
+	at := &geometry.Vec3{X: 10, Y: 20, Z: 30}
+	if err := call(r, mod, "Teleport", &movement.TeleportRequest{Position: at}).GetError(); err != "" {
+		t.Fatalf("Teleport: %s", err)
+	}
+	bad := &geometry.Vec3{X: math.NaN()}
+	for name, request := range map[string]hostcall.Message{
+		"Teleport position":   &movement.TeleportRequest{Position: bad},
+		"Teleport facing":     &movement.TeleportRequest{Facing: &geometry.EulerAngles{Yaw: math.Inf(1)}},
+		"Teleport velocity":   &movement.TeleportRequest{Velocity: &geometry.Vec3{Z: 1e300}},
+		"MovePlayer position": &movement.MovePlayerRequest{Position: bad},
+		"MovePlayer velocity": &movement.MovePlayerRequest{Velocity: bad},
+	} {
+		method, _, _ := strings.Cut(name, " ")
+		if err := call(r, mod, method, request).GetError(); err != errNonfinite.Error() {
+			t.Errorf("%s: error %q, want %q", name, err, errNonfinite)
+		}
+	}
+	if got := mustPawn(t, r, mod, 0).GetPosition(); got.GetX() != at.X || got.GetY() != at.Y || got.GetZ() != at.Z {
+		t.Fatalf("the hero moved to %+v, want %+v", got, at)
+	}
 }

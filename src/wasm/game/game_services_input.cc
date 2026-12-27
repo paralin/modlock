@@ -276,7 +276,10 @@ void GameServices::Impact(void* entity, const gameinterop::TraceResult& contact,
   }
   native();
   for (const auto& motion : motions) {
-    gameinterop::SetEntityVelocity(motion.pawn, motion.velocity);
+    if (auto kept = gameinterop::SetEntityVelocity(motion.pawn, motion.velocity); !kept) {
+      Report("momentum through explosions", kept.error());
+      break;
+    }
   }
 
   // Tell each watching mod, if it is still loaded.
