@@ -94,6 +94,33 @@ describe('parseSheet', () => {
     ])
   })
 
+  test('reads a quote after a backslash as part of its string', () => {
+    const rules = parseSheet(String.raw`
+      .a { font-family: "x\"y"; width: 5px; }
+      .b { width: 6px; }
+      .c { font-family: "z"; height: 7px; }
+    `)
+    expect(rules.map(({ declarations }) => declarations)).toEqual([
+      [
+        ['font-family', String.raw`"x\"y"`],
+        ['width', '5px'],
+      ],
+      [['width', '6px']],
+      [
+        ['font-family', '"z"'],
+        ['height', '7px'],
+      ],
+    ])
+  })
+
+  test('keeps the text a selector quotes', () => {
+    const rules = parseSheet(`Label[text="Hi, B"], .b { width: 6px; }`)
+    expect(rules.map(({ selector }) => selector)).toEqual([
+      '.p-Label[text="Hi, B"]',
+      '.b',
+    ])
+  })
+
   test("gives every sheet the game's base defines, under its own", () => {
     const rules = parseSheet(`
       @import url("s2r://panorama/styles/citadel_base_styles.vcss_c");

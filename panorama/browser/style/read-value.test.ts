@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { readValue } from './read-value.js'
+import { readValue, split } from './read-value.js'
 
 /** Read is a property, a value written for it, and what the game reads. */
 type Read = readonly [string, string, string | null]
@@ -106,5 +106,17 @@ test('a whole value stays as it is written', () => {
     kept('margin', '0px 4px 0px 8px'),
     kept('color', 'rgba (1, 2, 3, 0.5)'),
     kept('sound', 'a b c'),
+  ])
+})
+
+test('a quote or a bracket holds a separator only when it closes', () => {
+  expect(split(String.raw`a: "x\";y"; b: c`, ';')).toEqual([
+    String.raw`a: "x\";y"`,
+    'b: c',
+  ])
+  expect(split("a: 'x; b: y( 1; c: d", ';')).toEqual([
+    "a: 'x",
+    'b: y( 1',
+    'c: d',
   ])
 })

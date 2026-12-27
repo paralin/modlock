@@ -480,14 +480,18 @@
 
 /* A browser draws a border's picture in nine pieces, and hairlines between them
    on a stage scaled down. A layer of its own is drawn whole, then scaled. */
-.pictured:not(:has(.cuts-blend)) {
+.pictured:not(
+  :has(.cuts-blend:not(:is(.collapsed, .hidden), :is(.collapsed, .hidden) *))
+) {
   will-change: transform;
 }
 
 /* The game orders a panel among the others in its parent alone, whatever the
-   z-index of what it holds. A panel that holds a blended one stays open, since
-   that one blends with what is behind its parents too. */
-.p:not(:has(.cuts-blend)) {
+   z-index of what it holds. A panel that holds a blended one in sight stays
+   open, since that one blends with what is behind its parents too. */
+.p:not(
+  :has(.cuts-blend:not(:is(.collapsed, .hidden), :is(.collapsed, .hidden) *))
+) {
   isolation: isolate;
 }
 
