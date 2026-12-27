@@ -106,6 +106,11 @@ interface Seat<M> {
   joinedAt: number
   /** askedAt is when Cast last asked the game for the want. */
   askedAt: number
+  /**
+   * refused is the member's hero that the game last would not seat on the team
+   * they want, or 0.
+   */
+  refused: number
 }
 
 /** Cast keeps one member of type M per human player. */
@@ -194,6 +199,7 @@ export class Cast<M> {
         heroLostAt: -Infinity,
         joinedAt: now,
         askedAt: -Infinity,
+        refused: 0,
       })
     }
   }
@@ -295,18 +301,23 @@ export class Cast<M> {
     hero: string | number,
     now: number,
   ): void {
-    // Any hero keeps the one the member has, or else takes a random one.
-    const { pawn } = seat
+    // Any hero keeps the one the member has, unless the game refused to seat
+    // it, or else takes a random one.
+    const had = seat.pawn?.hero ?? 0
     let pick: string | number | undefined = hero
     if (hero === 'any') {
       pick =
-        pawn !== undefined && pawn.hero !== 0
-          ? pawn.hero
+        had !== 0 && had !== seat.refused
+          ? had
           : heroes[anyHero(seat.connection.player.slot, now, heroes.length)]
               ?.name
     }
-    if (pick !== undefined) {
-      seat.connection.player.selectHero(pick, want.team ?? this.side(seat))
+    if (pick === undefined) return
+    const { player } = seat.connection
+    if (player.selectHero(pick, want.team ?? this.side(seat)) !== undefined) {
+      seat.refused = 0
+    } else if (pick === had) {
+      seat.refused = had
     }
   }
 

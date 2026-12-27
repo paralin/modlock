@@ -34,6 +34,9 @@ interface Hero {
 /** heroes holds each slot's hero in the stand-in game. */
 const heroes = new Map<number, Hero>()
 
+/** refusedHero is a hero the stand-in game gives to nobody, or 0. */
+let refusedHero = 0
+
 /** named lists the hero names Cast picked, in order. */
 const named: string[] = []
 
@@ -66,6 +69,9 @@ bind((bytes) => {
       } = SelectHeroRequest.fromBinary(request)
       const id = hero?.case === 'heroId' ? hero.value : 6
       if (hero?.case === 'heroName') named.push(hero.value)
+      if (hero?.case === 'heroId' && id === refusedHero) {
+        return Reply.toBinary({ error: 'the game refused that hero' })
+      }
       sent.push(`SelectHero ${player} ${id} ${team}`)
       asks.set(player, (asks.get(player) ?? 0) + 1)
       if (asks.get(player) === 1) return Reply.toBinary({})
@@ -191,6 +197,18 @@ test('a cast keeps one member per human and gets them the hero they want', () =>
   // The pick comes from the slot and the clock rather than Math.random, so
   // the QuickJS and WebAssembly builds of a mod pick the same hero.
   expect(named).toEqual(['hero_ratking'])
+
+  // The game refuses to move her hero to the other team, as when another
+  // player has the same one, so any hero then means another.
+  heroes.set(1, { hero: 9, team: 2, health: 600 })
+  refusedHero = 9
+  member!.want = { hero: 'any', team: 3 }
+  named.length = 0
+  expect(frame(22)).toEqual([])
+  expect(named).toEqual([])
+  expect(frame(23)).toEqual(['SelectHero 1 6 3'])
+  expect(named).toHaveLength(1)
+  refusedHero = 0
 
   // A reconnect is a leave and a join. She comes back with her hero free,
   // and the game's own spawn on joining leaves her on a team without one,

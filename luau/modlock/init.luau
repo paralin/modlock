@@ -8459,6 +8459,9 @@ type Seat<M> = {
 	joinedAt: number,
 	-- askedAt is when Cast last asked the game for the want.
 	askedAt: number,
+	-- refused is the member's hero that the game last would not seat on the
+	-- team they want, or 0.
+	refused: number,
 }
 
 -- CastState is a Cast with the state its methods keep.
@@ -8587,6 +8590,7 @@ local function settle<M>(cast: CastState<M>, players: { Connection }, now: numbe
 			heroLostAt = -math.huge,
 			joinedAt = now,
 			askedAt = -math.huge,
+			refused = 0,
 		}
 		cast.seats[slot] = seat
 		table.insert(cast.order, seat)
@@ -8668,13 +8672,19 @@ end
 
 -- seatHero assigns the member to the given hero and team.
 local function seatHero<M>(cast: CastState<M>, seat: Seat<M>, want: Want, hero: string | number)
-	-- Any hero keeps the one the member has, or else takes a random one.
-	local pawn = seat.pawn
+	-- Any hero keeps the one the member has, unless the game refused to seat
+	-- it, or else takes a random one.
+	local had = if seat.pawn ~= nil then seat.pawn.hero else 0
 	local pick: string | number = hero
 	if hero == "any" then
-		pick = if pawn ~= nil and pawn.hero ~= 0 then pawn.hero else heroes[math.random(#heroes)].name
+		pick = if had ~= 0 and had ~= seat.refused then had else heroes[math.random(#heroes)].name
 	end
-	seat.connection.player:selectHero(pick, if want.team ~= nil then want.team else side(cast, seat))
+	local given = seat.connection.player:selectHero(pick, if want.team ~= nil then want.team else side(cast, seat))
+	if given ~= nil then
+		seat.refused = 0
+	elseif pick == had then
+		seat.refused = had
+	end
 end
 
 -- reconcile reads a member's hero and asks for the part of the want it lacks.
