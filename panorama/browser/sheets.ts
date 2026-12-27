@@ -74,7 +74,7 @@ export function parseSheet(source: string): Rule[] {
       if (!trimmed) continue
       const translated = translate(trimmed)
       rules.push({
-        selector: translated,
+        selector: restore(translated),
         specificity: specificity(trimmed),
         needs: needs(translated),
         declarations,
@@ -94,8 +94,9 @@ function holdStrings(source: string): {
   readonly restore: (value: string) => string
 } {
   const strings: string[] = []
-  const text = source.replace(/\/\*[\s\S]*?\*\/|"[^"]*"|'[^']*'/g, (found) =>
-    found.startsWith('/') ? '' : `"${strings.push(found) - 1}"`,
+  const text = source.replace(
+    /\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g,
+    (found) => (found.startsWith('/') ? '' : `"${strings.push(found) - 1}"`),
   )
   const restore = (value: string) =>
     value.replace(/"(\d+)"/g, (kept, at: string) => strings[Number(at)] ?? kept)

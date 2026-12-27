@@ -174,33 +174,38 @@ export function readValue(property: string, value: string): string | null {
   return kept.length ? kept.join(', ') : null
 }
 
+/** quoted matches a string, in which a backslash may stand before a quote. */
+const quoted = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/y
+
 /**
  * split cuts text at each separator outside quotes and brackets, dropping empty
- * parts. A space stands for any run of white space, except one before a
- * bracket, which belongs to the word it follows.
+ * parts. A quote or bracket that nothing closes is a letter like any other. A
+ * space stands for any run of white space, except one before a bracket, which
+ * belongs to the word it follows.
  */
 export function split(text: string, separator: ';' | ',' | ' '): string[] {
-  // Keep the part so far, and what is open around the next letter.
+  // Keep the part so far, and how many brackets are open around it.
   const parts: string[] = []
   let part = ''
   let depth = 0
-  let quote = ''
 
   // Collect the letters of each part.
   for (let i = 0; i < text.length; i++) {
-    // Follow the quotes and brackets.
-    const each = text.charAt(i)
-    if (quote) quote = each === quote ? '' : quote
-    else if (each === '"' || each === "'") quote = each
-    else if (each === '(') depth++
-    else if (each === ')') depth--
+    // Take a string whole.
+    quoted.lastIndex = i
+    const each = quoted.exec(text)?.[0] ?? text.charAt(i)
+    i += each.length - 1
+
+    // Follow the brackets.
+    if (each === '(' && text.includes(')', i)) depth++
+    else if (each === ')') depth = Math.max(0, depth - 1)
 
     // Cut here, or go on.
     const at =
       separator === ' '
-        ? /\s/.test(each) && !/^\s*\(/.test(text.slice(i))
+        ? /^\s$/.test(each) && !/^\s*\(/.test(text.slice(i))
         : each === separator
-    if (at && !quote && depth <= 0) {
+    if (at && !depth) {
       if (part.trim()) parts.push(part.trim())
       part = ''
     } else part += each

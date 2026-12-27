@@ -395,6 +395,7 @@ function fontWeight(element: HTMLElement, value: string): void {
 function visibility(element: HTMLElement, value: string): void {
   if (value === 'collapse') element.style.display = 'none'
   else element.style.removeProperty('display')
+  element.classList.toggle('collapsed', value === 'collapse')
   element.style.removeProperty('visibility')
 }
 

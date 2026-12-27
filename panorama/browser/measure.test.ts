@@ -183,6 +183,24 @@ test.skipIf(!chrome && !process.env.CI)(
         ),
       ),
 
+      // One that is collapsed blends with nothing.
+      collapsed: panel(
+        'o',
+        size('200px', '100px'),
+        panel(
+          'a',
+          size('100px', '60px'),
+          panel(
+            'b',
+            { ...size('80px', '40px'), visibility: 'collapse' },
+            panel('c', {
+              ...size('40px', '40px'),
+              '-s2-mix-blend-mode': 'additive',
+            }),
+          ),
+        ),
+      ),
+
       // A mask whose picture does not load leaves its panel in sight.
       masked: panel('o', {
         ...size('80px', '40px'),
@@ -271,6 +289,7 @@ test.skipIf(!chrome && !process.env.CI)(
     expect([at.order?.['c top'], at.order?.['b top']]).toEqual(['b', 'b'])
     expect(at.blended?.['a layer']).toBe('auto auto')
     expect(at.order?.['a layer']).toBe('isolate auto')
+    expect(at.collapsed?.['a layer']).toBe('isolate auto')
 
     // The label is taller than the button and shows whole.
     const [, , , height = 0] = (at.button?.label ?? '').split(' ').map(Number)
