@@ -113,6 +113,9 @@ export class DomPanel implements Panel {
     // Mount the element with its panel classes and a back reference.
     this.element = host ?? document.createElement('div')
     this.element.classList.add('p', `p-${paneltype}`, 'flow-none')
+
+    // A sheet's rule for images styles the pictures in a label too.
+    if (paneltype === 'InlineImage') this.element.classList.add('p-Image')
     if (id) this.element.dataset.id = id
     ;(this.element as HTMLElement & { panel?: DomPanel }).panel = this
     this.style = new PanelStyle(this.element).written

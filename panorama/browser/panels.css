@@ -486,12 +486,12 @@
 
 /* An image has its picture's shape, which panel.ts sets once the picture loads,
    unless a side of it is a share of the other. */
-:is(.p-Image, .p-InlineImage, .p-CitadelHeroImage) {
+:is(.p-Image, .p-CitadelHeroImage) {
   aspect-ratio: var(--picture-ratio, auto);
 }
 
 /* An image with no size of its own takes its picture's. */
-:is(.p-Image, .p-InlineImage, .p-CitadelHeroImage):not(
+:is(.p-Image, .p-CitadelHeroImage):not(
   .sized-width,
   .sized-height,
   .grow-width,
@@ -502,7 +502,7 @@
 
 /* One given only a height takes its picture's shape, but grows no wider than
    the picture. */
-:is(.p-Image, .p-InlineImage, .p-CitadelHeroImage):not(
+:is(.p-Image, .p-CitadelHeroImage):not(
   .sized-width,
   .grow-width,
   .bounded-width
