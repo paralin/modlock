@@ -266,8 +266,9 @@ struct TeamViews::Impl {
 
   // The pawns of the last pass and the player each belonged to.
   std::unordered_map<uint32_t, uint8_t> pawns;
-  // The classes seen without an owner, and whether each is a team entity's.
-  std::unordered_map<const void*, bool> team_classes;
+  // The kind of each class seen, by its vtable.
+  enum class Kind : uint8_t { kOther, kController, kTeam };
+  std::unordered_map<const void*, Kind> kinds;
   // The clients that are due a full update.
   uint64_t due = 0;
 
@@ -284,8 +285,8 @@ struct TeamViews::Impl {
 
   std::expected<void, std::string> Install(const ModuleImage& engine);
   void Pass(std::span<TransmitSet> sets);
-  uint8_t FindOwner(void* entities, void* entity) const;
-  bool IsTeamList(void* entity);
+  uint8_t FindOwner(void* entities, void* entity);
+  Kind KindOf(void* entity);
 };
 
 std::expected<void, std::string> TeamViews::Impl::Install(const ModuleImage& engine) {
@@ -349,7 +350,7 @@ std::expected<void, std::string> TeamViews::Impl::Install(const ModuleImage& eng
   return {};
 }
 
-uint8_t TeamViews::Impl::FindOwner(void* entities, void* entity) const {
+uint8_t TeamViews::Impl::FindOwner(void* entities, void* entity) {
   // An ability's projectile is three owners from its player, and a summon's is
   // four. The bound also ends a loop of owners.
   constexpr int kMostOwners = 6;
@@ -358,23 +359,31 @@ uint8_t TeamViews::Impl::FindOwner(void* entities, void* entity) const {
     if (handle == kInvalidEHandleIndex) {
       return kNobodys;
     }
-    const auto index = static_cast<int32_t>(EntityIndexOf(handle));
-    if (IsPlayerSlot(index - 1)) {
-      return OwnerOf(index - 1);
-    }
     if (const auto pawn = pawns.find(handle); pawn != pawns.end()) {
       return pawn->second;
     }
     entity = EntityInstance(entities, handle);
+    const auto slot = static_cast<int32_t>(EntityIndexOf(handle)) - 1;
+    if (entity && IsPlayerSlot(slot) && KindOf(entity) == Kind::kController) {
+      return OwnerOf(slot);
+    }
   }
   return kNobodys;
 }
 
-bool TeamViews::Impl::IsTeamList(void* entity) {
-  const auto [known, added] = team_classes.try_emplace(ReadAt<const void*>(entity), false);
+// KindOf reads an entity's class. An index does not tell a controller: a server
+// for fewer than kMaxPlayerSlots players gives the indexes after its last
+// player to other entities, the team entities first.
+TeamViews::Impl::Kind TeamViews::Impl::KindOf(void* entity) {
+  const auto [known, added] = kinds.try_emplace(ReadAt<const void*>(entity), Kind::kOther);
   if (added) {
     const auto info = SchemaClassOfEntity(entity, ReadLive);
-    known->second = info && SchemaClassNameOf(*info) == "CCitadelTeam";
+    const auto name = info ? SchemaClassNameOf(*info) : std::string_view();
+    if (name == "CCitadelPlayerController") {
+      known->second = Kind::kController;
+    } else if (name == "CCitadelTeam") {
+      known->second = Kind::kTeam;
+    }
   }
   return known->second;
 }
@@ -399,8 +408,11 @@ void TeamViews::Impl::Pass(std::span<TransmitSet> sets) {
   std::unordered_map<uint32_t, uint8_t> found;
   const auto* players = chunk_at(0);
   for (int32_t slot = 0; players && slot < kMaxPlayerSlots; ++slot) {
-    const auto* controller = ReadAt<const void*>(
+    auto* controller = ReadAt<void*>(
         players, static_cast<size_t>(slot + 1) * kIdentitySize + kIdentityInstanceOffset);
+    if (controller && KindOf(controller) != Kind::kController) {
+      controller = nullptr;
+    }
     const auto team = controller ? ReadAt<uint8_t>(controller, offsets.team) : uint8_t{0};
     const auto before = g_teams[slot].exchange(team, std::memory_order_relaxed);
     if (!controller) {
@@ -435,15 +447,15 @@ void TeamViews::Impl::Pass(std::span<TransmitSet> sets) {
       if (entity && IsPlayingTeam(ReadAt<uint8_t>(entity, offsets.team))) {
         const auto handle = ReferenceHandleOf(entity);
         const auto pawn = handle ? pawns.find(*handle) : pawns.end();
-        if (const auto slot = static_cast<int32_t>(index + at) - 1; IsPlayerSlot(slot)) {
-          owner = OwnerOf(slot);
+        const auto kind = KindOf(entity);
+        if (kind == Kind::kTeam) {
+          owner = kTeamList;
+        } else if (kind == Kind::kController) {
+          owner = OwnerOf(static_cast<int32_t>(index + at) - 1);
         } else if (pawn != pawns.end()) {
           owner = pawn->second;
         } else {
           owner = FindOwner(*entities, entity);
-          if (owner == kNobodys && IsTeamList(entity)) {
-            owner = kTeamList;
-          }
         }
       }
       g_owners[index + at].store(owner, std::memory_order_relaxed);
