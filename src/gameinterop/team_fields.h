@@ -130,6 +130,10 @@ class MODLOCK_API ListedFields {
   // of, or every one when the client is about to create the entity, and chooses
   // all of the list. The size a client receives then always matches the entries,
   // whatever the client held before.
+  //
+  // It returns false when chosen has a path that is not among the encoded
+  // fields. The client then receives what the engine chose, with nothing left
+  // out.
   bool Replace(const SerializedFields& fields, std::span<const uint32_t> chosen,
                std::span<const HandleList> lists, bool entering);
 

@@ -186,7 +186,8 @@ bool ListedFields::Replace(const SerializedFields& fields, std::span<const uint3
       chosen_.push_back(packed);
     }
   }
-  return true;
+  // The walk stops choosing at a path that is not among the encoded fields.
+  return next == chosen.size();
 }
 
 void ListedFields::Install(void* entity) {
