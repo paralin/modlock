@@ -59,12 +59,13 @@ export function layoutFile(path: string): string {
 }
 
 /**
- * sheetPath returns the page path, <addon>/<path>.css, of a sheet a layout
- * includes by its game path, or '' for one the page does not serve.
+ * sheetPath returns the page path of a sheet a layout includes by its game
+ * path: <addon>/<path>.css for a mod's, or the name alone for one of the
+ * game's own. It returns '' for a sheet the page does not serve.
  */
 export function sheetPath(src: string): string {
   const match =
-    /^(?:s2r:\/\/panorama|file:\/\/\{resources\})\/styles\/([^/]+\/.+)\.v?css$/.exec(
+    /^(?:s2r:\/\/panorama|file:\/\/\{resources\})\/styles\/(.+)\.v?css$/.exec(
       src,
     )
   return match ? `${match[1]}.css` : ''

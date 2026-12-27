@@ -1,7 +1,8 @@
 import type { Panel } from '../../src/draw.js'
-import { wash } from '../style/image.js'
+import { backgroundSize, imagePath } from '../style/image.js'
 import { keepSheets } from '../style/loaded-sheets.js'
 import { camel } from '../style/names.js'
+import { setPaint } from '../style/paint.js'
 import { PanelStyle } from '../style/panel-style.js'
 import { bubble } from './bubble.js'
 import {
@@ -92,8 +93,12 @@ export class DomPanel implements Panel {
   /** label is this panel's text and dialog variables. */
   private readonly label: LabelText
   private steam = ''
-  /** hero holds the hero id and name a hero image stands in for. */
-  private readonly hero: { id?: number; name?: string } = {}
+  /** hero holds the hero a hero image shows, and the look of its picture. */
+  private readonly hero: { id?: number; name?: string; look?: string } = {}
+  /** picture is the page path of the image the panel shows, or empty. */
+  private picture = ''
+  /** fill is the scaling the panel's image was given, if any. */
+  private fill?: string
   /** caption is a text button's inner label, which holds its text. */
   private readonly caption?: DomPanel
 
@@ -278,8 +283,8 @@ export class DomPanel implements Panel {
   }
 
   /**
-   * SetHeroID sets the hero a hero image shows, which the page stands in for
-   * with text, since it has no hero portraits.
+   * SetHeroID sets the hero a hero image shows, by the picture the game has of
+   * it, or by its name or id where the page has no install to read one from.
    */
   SetHeroID(id: number) {
     this.hero.id = Math.trunc(Number(id) || 0)
@@ -302,12 +307,24 @@ export class DomPanel implements Panel {
     this.showHero()
   }
 
-  /** showHero writes the hero stand-in's text: the hero's name, else its id. */
+  get heroimagestyle(): string {
+    return this.hero.look ?? 'icon'
+  }
+  set heroimagestyle(value: string) {
+    this.hero.look = value
+    this.showHero()
+  }
+
+  /**
+   * showHero shows the hero's picture, and until one loads the hero's name,
+   * else its id.
+   */
   private showHero() {
     const { id, name } = this.hero
     const label = name || (id === undefined ? '' : `hero ${id}`)
     if (label) this.element.dataset.hero = label
     else delete this.element.dataset.hero
+    if (id !== undefined) this.SetImage(`/heroes/${id}/${this.heroimagestyle}`)
   }
 
   // A number entry's field is the input inside its wrapper.
@@ -373,8 +390,8 @@ export class DomPanel implements Panel {
 
   /**
    * localize returns what the page shows for a localization token on this
-   * panel. The page has no game text, so a token shows itself with its places
-   * filled, or with the panel's values when it has none.
+   * panel: the game's text where the page has it, with its places filled, or
+   * else the token.
    */
   localize(token: string): string {
     return this.label.localize(token)
@@ -650,10 +667,42 @@ export class DomPanel implements Panel {
   SetURL(_url: string) {}
 
   SetImage(path: string) {
-    this.element.style.backgroundImage = path
-      ? `url(${JSON.stringify(path)})`
-      : ''
-    wash(this.element)
+    // Show the picture once it loads, scaled to the panel unless told how.
+    const picture = imagePath(path)
+    if (picture === this.picture) return
+    this.picture = picture
+    if (!picture) {
+      setPaint(this.element, 'backgroundImage', '')
+      return
+    }
+    this.scaling ??=
+      this.paneltype === 'CitadelHeroImage'
+        ? 'stretch-to-fit-preserve-aspect'
+        : 'stretch'
+
+    // Give a panel with no size of its own the picture's.
+    const image = new Image()
+    image.addEventListener('load', () => {
+      // A picture asked for since then has replaced this one.
+      if (this.picture !== picture) return
+      const { style, dataset } = this.element
+      delete dataset.hero
+      style.setProperty('--picture-width', `${image.naturalWidth}px`)
+      style.aspectRatio ||= `${image.naturalWidth} / ${image.naturalHeight}`
+    })
+    image.src = picture
+    setPaint(this.element, 'backgroundImage', picture)
+  }
+
+  /** scaling is how an image fills its panel, as its attribute names it. */
+  get scaling(): string | undefined {
+    return this.fill
+  }
+  set scaling(value: string | undefined) {
+    this.fill = value
+    setPaint(this.element, 'backgroundSize', backgroundSize(value ?? ''))
+    setPaint(this.element, 'backgroundPosition', '50% 50%')
+    setPaint(this.element, 'backgroundRepeat', 'no-repeat')
   }
 
   /**
@@ -701,12 +750,13 @@ export class DomPanel implements Panel {
   }
 
   /**
-   * keepSheets keeps the style sheets of the layout this panel is in styling
-   * it after it moves out of that layout's subtree, as a drag's display panel
-   * does when it rides at the top.
+   * lift moves this panel to the top of the page, over every other, as a
+   * drag's display panel rides, still styled as where it was.
    */
-  keepSheets() {
-    keepSheets(this.element)
+  lift() {
+    const top = this.top().element
+    keepSheets(this.element, top)
+    top.append(this.element)
   }
 }
 

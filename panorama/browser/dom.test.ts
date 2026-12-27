@@ -330,21 +330,77 @@ test('a child already in place is not moved', () => {
   observer.disconnect()
 })
 
-test('a wash color tints the image and keeps its shape', () => {
+test('a wash color tints all a panel draws', () => {
+  // The tint is a filter over the panel, so it takes in an image that comes
+  // after it, in the image's own shape.
   const image = new Panel('Image', 'image')
-  image.style.washColor = '#6dffc0'
-  expect(image.element.style.maskImage).toBe('')
-
-  // The image may come after the color, and the tint covers only the image.
-  image.SetImage('/images/star.png')
   const { style } = image.element
-  expect(style.backgroundBlendMode).toBe('multiply')
-  expect(style.maskImage).toContain('star.png')
+  image.style.washColor = '#6dffc0'
+  image.SetImage('file://{images}/star.png')
+  expect(style.backgroundImage).toContain('/images/star.png')
+  const id = /#(panorama-filter-\d+)/.exec(style.filter)?.[1]
+  expect(document.getElementById(id ?? '')).not.toBeNull()
+
+  // Two panels washed alike share one filter.
+  const other = new Panel('Panel', 'other')
+  other.style.washColor = '#6dffc0'
+  expect(other.element.style.filter).toBe(style.filter)
 
   // The renderer clears a color by writing none, and the image stays.
   image.style.washColor = 'none'
-  expect([style.maskImage, style.backgroundColor]).toEqual(['', ''])
+  expect(style.filter).toBe('')
   expect(style.backgroundImage).toContain('star.png')
+})
+
+test('a translucent panel is painted for what is behind it', async () => {
+  // The panel is styled before the one behind it, as sheets may style them.
+  document.body.replaceChildren()
+  const [back, front] = [new Panel('Panel', 'a'), new Panel('Panel', 'b')]
+  front.SetParent(back)
+  document.body.append(back.element)
+  front.style.backgroundColor = '#ffffff80'
+  const { style } = front.element
+  const unknown = style.backgroundColor
+  back.style.backgroundColor = '#000000'
+  await Promise.resolve()
+  expect(style.backgroundColor).not.toBe(unknown)
+
+  // An image and a color share the panel, each in its own place.
+  front.style.backgroundImage = 'url("file://{images}/a.png")'
+  front.style.backgroundSize = '32px'
+  expect(style.backgroundImage).toBe('url("/images/a.png")')
+  expect(style.backgroundSize).toBe('32px 32px')
+  expect(style.backgroundColor).toStartWith('rgba(')
+})
+
+test("a label with no text is still a line, and shows the game's text", async () => {
+  // Only text that was set and is empty leaves a line.
+  const label = new Panel('Label', '')
+  expect(label.BHasClass('blank')).toBe(false)
+  label.text = ''
+  expect(label.BHasClass('blank')).toBe(true)
+
+  // A token of the game's shows as its text once the page answers, its places
+  // filled, and one the game lacks stays.
+  const answer = () =>
+    Promise.resolve(Response.json({ game_souls: 'Souls: {s:count}' }))
+  const fetching = spyOn(globalThis, 'fetch').mockImplementation(
+    answer as unknown as typeof fetch,
+  )
+  const mine = new Panel('Label', '')
+  label.SetDialogVariable('count', '12')
+  label.text = '#Game_Souls'
+  mine.text = '#my_token'
+  expect(label.text).toBe('#Game_Souls')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect([label.text, mine.text]).toEqual(['Souls: 12', '#my_token'])
+  expect(label.element.textContent).toBe('Souls: 12')
+
+  // The two tokens went in one request.
+  expect(fetching.mock.calls.map(([path]) => path)).toEqual([
+    '/text.json?token=game_souls&token=my_token',
+  ])
+  fetching.mockRestore()
 })
 
 test('a callback for the next frame waits for a paint', async () => {
@@ -383,29 +439,39 @@ describe('style', () => {
     expect(drawn({ height: 'fit-children' }).style.height).toBe('')
   })
 
-  test('an offset takes a panel out of the flow until it is cleared', () => {
+  test('an offset moves a panel from its alignment', () => {
+    // panels.css reads the offsets, and only where the parent does not flow.
+    const offsets = (...patches: Record<string, string>[]) => {
+      const { style } = drawn(...patches)
+      return [style.getPropertyValue('--x'), style.getPropertyValue('--y')]
+    }
     const offset = { x: '5px', y: '7px' }
-    expect(drawn(offset).style).toMatchObject({
-      position: 'absolute',
-      left: '5px',
-      top: '7px',
-    })
-    expect(drawn(offset, { x: '' }).style.position).toBe('absolute')
-    expect(drawn(offset, { x: '', y: '' }).style.position).toBe('')
+    expect(offsets(offset)).toEqual(['5px', '7px'])
+    expect(offsets(offset, { x: '' })).toEqual(['', '7px'])
+    expect(offsets({ position: '3px 4% 0px' })).toEqual(['3px', '4%'])
 
-    // One that ignores its parent's flow stays out of it.
-    const ignoring = drawn({ ignoreParentFlow: 'true', x: '5px' }, { x: '' })
-    expect(ignoring.style.position).toBe('absolute')
+    const ignoring = drawn({ ignoreParentFlow: 'true' })
+    expect(ignoring.classList.contains('ignore-parent-flow')).toBe(true)
   })
 
   test('each axis has its own overflow', () => {
+    // An axis that names nothing else cuts its children to the room left.
     const axes = (value: string) => {
-      const { overflowX, overflowY } = drawn({ overflow: value }).style
-      return [overflowX, overflowY]
+      const { style, classList } = drawn({ overflow: value })
+      const free = ['free-x', 'free-y'].map((each) => classList.contains(each))
+      return [style.overflowX, style.overflowY, ...free]
     }
-    expect(axes('squish scroll')).toEqual(['hidden', 'auto'])
-    expect(axes('noclip')).toEqual(['visible', 'visible'])
-    expect(axes('')).toEqual(['', ''])
+    expect(axes('squish scroll')).toEqual(['', 'auto', false, true])
+    expect(axes('noclip')).toEqual(['visible', 'visible', true, true])
+    expect(axes('clip squish')).toEqual(['', '', true, false])
+    expect(axes('')).toEqual(['', '', false, false])
+  })
+
+  test('text sizes take a bare number, and one side may shape the other', () => {
+    expect(drawn({ fontSize: '30' }).style.fontSize).toBe('30px')
+    const shaped = drawn({ height: 'width-percentage( 50% )' })
+    expect(shaped.style.aspectRatio).toStartWith('2')
+    expect(shaped.classList.contains('sized-height')).toBe(false)
   })
 
   test("Panorama's own values become the browser's", () => {
@@ -413,7 +479,7 @@ describe('style', () => {
       flowChildren: 'right-wrap',
       horizontalAlign: 'center',
       'font-weight': 'semi-bold',
-      textShadow: '1px 2px 3px 4.0 #000000',
+      textShadow: '1px 2px 3px 2.0 #000000',
       transitionProperty: 'opacity, pre-transform-rotate2d',
       visibility: 'collapse',
       soundOut: 'Click',
@@ -422,7 +488,7 @@ describe('style', () => {
     expect(classList.contains('flow-none')).toBe(false)
     expect(dataset.ha).toBe('center')
     expect(style.fontWeight).toBe('600')
-    expect(style.textShadow).toBe('1px 2px 3px #000000')
+    expect(style.textShadow).toBe('1px 2px 3px #000000, 1px 2px 3px #000000')
     expect(style.transitionProperty).toBe('opacity, rotate')
     expect(style.display).toBe('none')
     expect(style.cssText).not.toContain('sound')
@@ -601,9 +667,9 @@ describe('layouts', () => {
       </root>`,
       '/styles/c/card.css': `
         #name { color: blue; }
-        .Name.Lit { opacity: 1; }
-        .Name { color: red; opacity: 0.4; }
-        .Name { opacity: 0.5; }
+        .Name.Lit { z-index: 3; }
+        .Name { color: red; z-index: 1; }
+        .Name { z-index: 2; }
         .Name:nonsense( { color: green; }`,
     }
     await serve(files, async () => {
@@ -612,24 +678,60 @@ describe('layouts', () => {
       await loaded()
       const name = panel.FindChildTraverse('name')!
       const { style } = name.element
-      expect([style.color, style.opacity]).toEqual(['blue', '0.5'])
+      expect([style.color, style.zIndex]).toEqual(['blue', '2'])
 
       // A class that comes and goes runs the cascade again.
       name.AddClass('Lit')
       await loaded()
-      expect(style.opacity).toBe('1')
+      expect(style.zIndex).toBe('3')
       name.RemoveClass('Lit')
       await loaded()
-      expect(style.opacity).toBe('0.5')
+      expect(style.zIndex).toBe('2')
 
       // What code writes wins over the sheet's next value too, and clearing it
       // gives that value back.
-      name.style.opacity = '0.7'
+      name.style.zIndex = '7'
       name.AddClass('Lit')
       await loaded()
-      expect(style.opacity).toBe('0.7')
-      name.ClearPropertyFromCode('opacity')
-      expect(style.opacity).toBe('1')
+      expect(style.zIndex).toBe('7')
+      name.ClearPropertyFromCode('zIndex')
+      expect(style.zIndex).toBe('3')
+    })
+  })
+
+  test('a panel lifted out of its layout keeps its look', async () => {
+    const files = {
+      '/layout/d/bag.xml': `<root>
+        <styles><include src="file://{resources}/styles/d/bag.css"/></styles>
+        <Panel class="Bag"><Panel id="item" class="Item"/></Panel>
+      </root>`,
+      '/styles/d/bag.css': `
+        .Bag .Item { width: 40px; z-index: 1; }
+        .Item.Held { z-index: 2; }`,
+    }
+    await serve(files, async () => {
+      // The page's top panel holds the layout, and the item rides on it.
+      const top = host()
+      const panel = new Panel('Panel', 'bag')
+      panel.SetParent(top)
+      panel.BLoadLayout('/layout/d/bag.xml')
+      await loaded()
+      const item = panel.FindChildTraverse('item')!
+      const { style } = item.element
+      expect([style.width, style.zIndex]).toEqual(['40px', '1'])
+
+      // A rule that names the bag still holds, under those that match now.
+      item.lift()
+      item.AddClass('Held')
+      await loaded()
+      expect([style.width, style.zIndex]).toEqual(['40px', '2'])
+
+      // Once it moves on, only the rules that match it count.
+      const other = new Panel('Panel', 'other')
+      other.SetParent(top)
+      item.SetParent(other)
+      await loaded()
+      expect([style.width, style.zIndex]).toEqual(['', '2'])
     })
   })
 })

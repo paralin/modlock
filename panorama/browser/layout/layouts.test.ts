@@ -67,6 +67,10 @@ test('a layout and its sheets load from the paths the page serves', () => {
     'arena/board.css',
   )
 
+  expect(sheetPath('s2r://panorama/styles/citadel_base_styles.vcss')).toBe(
+    'citadel_base_styles.css',
+  )
+
   // The page serves nothing else.
   expect(layoutPath('https://example.com/board.xml')).toBe('')
   expect(sheetPath('file://{resources}/scripts/arena/board.js')).toBe('')

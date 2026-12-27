@@ -75,11 +75,24 @@ export function applyMargin(
   if (!vertical.top && !vertical.bottom) {
     verticalMargins.delete(element)
     marginBasis.unobserve(element)
+    keepRoom(element)
     return
   }
   verticalMargins.set(element, vertical)
   marginBasis.observe(element)
   writeVerticalMargins(element)
+}
+
+/**
+ * keepRoom gives panels.css the room a panel's margins take of its parent on
+ * each axis, which the panel itself must leave.
+ */
+function keepRoom(element: HTMLElement): void {
+  const { marginLeft, marginRight, marginTop, marginBottom } = element.style
+  const sum = (a: string, b: string) =>
+    a || b ? `calc(${a || '0px'} + ${b || '0px'})` : ''
+  element.style.setProperty('--margin-x', sum(marginLeft, marginRight))
+  element.style.setProperty('--margin-y', sum(marginTop, marginBottom))
 }
 
 /**
@@ -90,6 +103,7 @@ export function applyMargin(
  * stays there.
  */
 function writeVerticalMargins(element: HTMLElement): void {
+  // Leave a panel with no vertical percentage margin.
   const vertical = verticalMargins.get(element)
   if (!vertical) return
   const basis = verticalMarginBasis(element)
@@ -106,6 +120,7 @@ function writeVerticalMargins(element: HTMLElement): void {
           ),
     )
   }
+  keepRoom(element)
 }
 
 /**

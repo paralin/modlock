@@ -1,4 +1,5 @@
-import { shrink } from '../style/font.js'
+import { fit } from '../style/font.js'
+import { gameText } from './game-text.js'
 import { fillPlaces, localize } from './places.js'
 
 /** texts holds the text of each panel, by its element. */
@@ -28,7 +29,7 @@ export class LabelText {
     for (const { element } of from) {
       for (const each of [element, ...element.querySelectorAll('.p')]) {
         const label = texts.get(each)
-        if (!label?.source?.includes('{') || filled.has(label)) continue
+        if (!label?.places || filled.has(label)) continue
         filled.add(label)
         label.write()
       }
@@ -46,6 +47,11 @@ export class LabelText {
 
   constructor(private readonly element: HTMLElement) {
     texts.set(element, this)
+  }
+
+  /** places is whether the label's text may have places to fill. */
+  get places(): boolean {
+    return !!this.source && /[{#]/.test(this.source)
   }
 
   /** text is what the label shows, with its places filled. */
@@ -80,7 +86,11 @@ export class LabelText {
 
   /** localize returns what the page shows for a localization token here. */
   localize(token: string): string {
-    return localize(token, this.variables, (name) => this.variable(name))
+    const lookup = (name: string) => this.variable(name)
+    const text = gameText(token)
+    return text === undefined
+      ? localize(token, this.variables, lookup)
+      : fillPlaces(text, lookup)
   }
 
   /**
@@ -94,9 +104,13 @@ export class LabelText {
     return above ? texts.get(above)?.variable(name) : undefined
   }
 
-  /** fill fills text's places from the dialog variables. */
+  /**
+   * fill fills the places of text, or of the game's own text when it is a
+   * token, from the dialog variables.
+   */
   private fill(text: string): string {
-    return fillPlaces(text, (name) => this.variable(name))
+    const words = gameText(text, () => this.write()) ?? text
+    return fillPlaces(words, (name) => this.variable(name))
   }
 
   /**
@@ -105,10 +119,12 @@ export class LabelText {
    * parent's variables cannot drop its children.
    */
   private write(): void {
+    // Write the text, then let its new length fit the label.
     if (this.source === null) return
     const filled = this.fill(this.source)
     if (this.markup) this.element.innerHTML = filled
     else this.element.textContent = filled
-    shrink(this.element)
+    this.element.classList.toggle('blank', filled === '')
+    fit(this.element)
   }
 }

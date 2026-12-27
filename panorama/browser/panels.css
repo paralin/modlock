@@ -2,22 +2,84 @@
    game panels. A page that draws DomPanels links this sheet. */
 
 .p {
+  /* Each panel's own offsets, margins and greatest size, which a style writer
+     sets on the panel. They start again here, since a custom property would
+     otherwise pass to its children. */
+  --x: 0px;
+  --y: 0px;
+  --margin-x: 0px;
+  --margin-y: 0px;
+  --max-width: 100000px;
+  --max-height: 100000px;
+
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
+  /* Panorama cuts a panel to the room its parent has, margins included. */
+  max-width: min(var(--max-width), calc(100% - var(--margin-x)));
+  max-height: min(var(--max-height), calc(100% - var(--margin-y)));
   position: relative;
   flex-shrink: 0;
+  overflow: clip;
   /* A panel that ignores hits still passes them to its children, as in
      Panorama, so each panel sets its own instead of inheriting its parent's. */
   pointer-events: auto;
 }
 
+/* A panel with its own greatest size keeps to that alone, since a percentage
+   beside it would leave the size out of how wide its parent fits it. */
+.bounded-width {
+  max-width: var(--max-width);
+}
+.bounded-height {
+  max-height: var(--max-height);
+}
+
+/* A parent that scrolls or lets its children out leaves them their size, but
+   a label still ends at the parent's side unless it has a width. */
+.free-x > .p:not(.p-Label:not(.sized-width, .spill)) {
+  max-width: var(--max-width);
+}
+.free-y > .p {
+  max-height: var(--max-height);
+}
+
 .p-Label {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  /* Panorama sets a line from the font's metrics, floored to whole pixels;
-     dom.ts sets the ratio for each font family. */
-  line-height: round(down, calc(var(--line-ratio, 1.2) * 1em), 1px);
+  white-space: pre-wrap;
+  text-overflow: ellipsis;
+  /* Panorama sets a line from the font's metrics, floored to whole pixels, and
+     a mod's own line height can only raise it; font.ts sets the ratio for each
+     family. Each line after the first adds half a pixel less. */
+  line-height: calc(
+    max(
+        var(--line-height, 0px),
+        round(down, calc(var(--line-ratio, 1.2) * 1em), 1px)
+      ) -
+      0.5px
+  );
+  padding-bottom: 0.5px;
+  letter-spacing: calc(var(--spacing, 0px) + var(--tracking, -0.37px));
+  /* It blends the edges of letters in linear light, which draws small ones
+     heavier than a browser does, by about this much. */
+  -webkit-text-stroke-width: max(0px, 0.36px - 0.0125em);
+}
+.p-Label.cut,
+.p-Label.shrink {
+  text-overflow: clip;
+}
+.p-Label.spill {
+  overflow: visible;
+}
+
+/* An empty label is still one line high. */
+.p-Label.blank::before {
+  content: '\200b';
+}
+
+/* The game reads a label's font tags, and not its b or i. */
+.p-Label b,
+.p-Label i {
+  font: inherit;
 }
 
 .p-Button {
@@ -27,14 +89,6 @@
 
 .hidden {
   display: none !important;
-}
-
-/* A panel that ignores its parent's flow sits on top of it, at its x/y
-   offsets and margins, and does not take a slot in flow-children. */
-.ignore-parent-flow {
-  position: absolute;
-  left: 0;
-  top: 0;
 }
 
 .no-hit,
@@ -51,16 +105,6 @@
   display: block;
 }
 
-.ellipsis {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.shrink {
-  overflow: hidden;
-}
-
 /* Without a flow direction, children overlap at their alignment. */
 .flow-none {
   display: grid;
@@ -71,6 +115,9 @@
   grid-area: 1 / 1;
   justify-self: start;
   align-self: start;
+  /* Only here does a panel move by its x and y. */
+  left: var(--x);
+  top: var(--y);
 }
 .flow-none > [data-ha='center'] {
   justify-self: center;
@@ -105,8 +152,10 @@
   display: flex;
   flex-direction: row;
 }
-.flow-right-wrap {
+.flow-right-wrap,
+.flow-down-wrap {
   flex-wrap: wrap;
+  align-content: flex-start;
 }
 .flow-right > .p,
 .flow-right-wrap > .p {
@@ -129,6 +178,7 @@
 }
 .flow-up-wrap {
   flex-wrap: wrap;
+  align-content: flex-start;
 }
 .flow-up > .p,
 .flow-up-wrap > .p {
@@ -151,6 +201,7 @@
 }
 .flow-left-wrap {
   flex-wrap: wrap;
+  align-content: flex-start;
 }
 .flow-left > .p,
 .flow-left-wrap > .p {
@@ -165,11 +216,68 @@
   align-self: flex-end;
 }
 
+/* A flow gives each child the room the ones before it leave, so the last give
+   up theirs first: each shrinks far more readily than the one before it. */
+:is(.flow-right, .flow-left):not(.free-x) > .p,
+:is(.flow-down, .flow-up):not(.free-y) > .p {
+  flex-shrink: 1;
+}
+:is(.flow-right, .flow-left):not(.free-x) > .p:nth-last-child(8),
+:is(.flow-down, .flow-up):not(.free-y) > .p:nth-last-child(8) {
+  flex-shrink: 1e4;
+}
+:is(.flow-right, .flow-left):not(.free-x) > .p:nth-last-child(7),
+:is(.flow-down, .flow-up):not(.free-y) > .p:nth-last-child(7) {
+  flex-shrink: 1e8;
+}
+:is(.flow-right, .flow-left):not(.free-x) > .p:nth-last-child(6),
+:is(.flow-down, .flow-up):not(.free-y) > .p:nth-last-child(6) {
+  flex-shrink: 1e12;
+}
+:is(.flow-right, .flow-left):not(.free-x) > .p:nth-last-child(5),
+:is(.flow-down, .flow-up):not(.free-y) > .p:nth-last-child(5) {
+  flex-shrink: 1e16;
+}
+:is(.flow-right, .flow-left):not(.free-x) > .p:nth-last-child(4),
+:is(.flow-down, .flow-up):not(.free-y) > .p:nth-last-child(4) {
+  flex-shrink: 1e20;
+}
+:is(.flow-right, .flow-left):not(.free-x) > .p:nth-last-child(3),
+:is(.flow-down, .flow-up):not(.free-y) > .p:nth-last-child(3) {
+  flex-shrink: 1e24;
+}
+:is(.flow-right, .flow-left):not(.free-x) > .p:nth-last-child(2),
+:is(.flow-down, .flow-up):not(.free-y) > .p:nth-last-child(2) {
+  flex-shrink: 1e28;
+}
+:is(.flow-right, .flow-left):not(.free-x) > .p:nth-last-child(1),
+:is(.flow-down, .flow-up):not(.free-y) > .p:nth-last-child(1) {
+  flex-shrink: 1e32;
+}
+
+/* A child aligned along the flow goes to that place in the room left over when
+   no other follows it. */
+.flow-right > [data-ha='right']:last-child,
+.flow-right > [data-ha='center']:last-child {
+  margin-left: auto !important;
+}
+.flow-right > [data-ha='center']:last-child {
+  margin-right: auto !important;
+}
+.flow-down > [data-va='bottom']:last-child,
+.flow-down > [data-va='center']:last-child {
+  margin-top: auto !important;
+}
+.flow-down > [data-va='center']:last-child {
+  margin-bottom: auto !important;
+}
+
 .flow-right > .grow-width,
 .flow-left > .grow-width,
 .flow-down > .grow-height,
 .flow-up > .grow-height {
-  flex: var(--grow) 1 0;
+  flex-grow: var(--grow);
+  flex-basis: 0;
 }
 .flow-right > .grow-height,
 .flow-left > .grow-height,
@@ -177,7 +285,7 @@
 .flow-up > .grow-width,
 .flow-none > .grow-width,
 .flow-none > .grow-height {
-  flex: none;
+  flex-grow: 0;
 }
 .flow-down > .grow-width,
 .flow-up > .grow-width,
@@ -190,23 +298,61 @@
   height: 100%;
 }
 
-/* An image fills its box the way Panorama scales an Image panel by default. */
-.p-Image {
-  background-size: contain;
-  background-repeat: no-repeat;
-  background-position: center;
+/* A panel that ignores its parent's flow sits on top of it at its alignment,
+   moved by its offsets, and takes no slot in flow-children. */
+.p.ignore-parent-flow {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+}
+.p.ignore-parent-flow[data-ha='right'] {
+  left: auto;
+  right: calc(0px - var(--x));
+}
+.p.ignore-parent-flow[data-va='bottom'] {
+  top: auto;
+  bottom: calc(0px - var(--y));
+}
+.p.ignore-parent-flow[data-ha='center'] {
+  left: calc(50% + var(--x));
+  translate: -50% 0;
+}
+.p.ignore-parent-flow[data-va='center'] {
+  top: calc(50% + var(--y));
+  translate: 0 -50%;
+}
+.p.ignore-parent-flow[data-ha='center'][data-va='center'] {
+  translate: -50% -50%;
 }
 
-/* A hero image stands in as a framed box with the hero's id, since the
-   preview has no hero portraits. */
-.p-CitadelHeroImage {
+/* An image with no size of its own takes its picture's, which panel.ts sets
+   once the picture loads. */
+.p-Image:not(.sized-width, .sized-height, .grow-width, .grow-height),
+.p-CitadelHeroImage:not(
+  .sized-width,
+  .sized-height,
+  .grow-width,
+  .grow-height
+) {
+  width: var(--picture-width, auto);
+}
+
+/* One given only a height takes its picture's shape, but grows no wider than
+   the picture. */
+.p-Image:not(.sized-width, .grow-width, .bounded-width),
+.p-CitadelHeroImage:not(.sized-width, .grow-width, .bounded-width) {
+  --max-width: var(--picture-width, 100000px);
+}
+
+/* A hero with no picture stands in as a framed box with the hero's id. */
+.p-CitadelHeroImage[data-hero] {
   display: grid;
   place-items: center;
   background: #2a2f36;
   color: #9aa3ad;
   font-size: 11px;
 }
-.p-CitadelHeroImage::after {
+.p-CitadelHeroImage[data-hero]::after {
   content: attr(data-hero);
 }
 
@@ -228,8 +374,7 @@
 /* Inputs draw on the page's own form controls, in the game's dark look. */
 .p-TextEntry,
 .p-NumberEntry,
-.p-DropDown,
-.p-ToggleButton {
+.p-DropDown {
   box-sizing: border-box;
   min-height: 28px;
   padding: 4px 8px;
@@ -239,8 +384,13 @@
   color: #ffffff;
   font: inherit;
 }
-.p-ToggleButton[aria-pressed='true'] {
-  background: #3a7a4f;
+.p-ToggleButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
 }
 
 /* A number entry is a text field beside stacked + and - buttons, as the

@@ -16,6 +16,7 @@ describe('parseSheet', () => {
       {
         selector: '.p-Label[data-id="Title"]:hover',
         specificity: 10101,
+        needs: ['p-Label', '#Title'],
         declarations: [
           ['color', '#f2e6c9'],
           ['margin', '0px 4px'],
@@ -24,6 +25,7 @@ describe('parseSheet', () => {
       {
         selector: '.Bag > .slot',
         specificity: 200,
+        needs: ['Bag', 'slot'],
         declarations: [
           ['color', '#f2e6c9'],
           ['margin', '0px 4px'],
@@ -32,11 +34,13 @@ describe('parseSheet', () => {
       {
         selector: '.p-Panel.disabled',
         specificity: 101,
+        needs: ['p-Panel', 'disabled'],
         declarations: [['opacity', '0.5']],
       },
       {
         selector: '.p-Button[aria-pressed="true"] .mark',
         specificity: 201,
+        needs: ['p-Button', 'mark'],
         declarations: [['wash-color', '#f2e6c9']],
       },
     ])

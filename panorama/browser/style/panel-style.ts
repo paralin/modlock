@@ -45,6 +45,11 @@ export class PanelStyle {
     )
   }
 
+  /** sheets returns a copy of the values the style sheets give the panel. */
+  sheets(): Map<string, string> {
+    return new Map(this.sheeted)
+  }
+
   /** applySheets writes the values the style sheets now give the panel. */
   applySheets(values: ReadonlyMap<string, string>): void {
     for (const [name, value] of values) {
