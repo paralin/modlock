@@ -51,18 +51,66 @@ std::string_view MovementPawn(const std::string& class_name) {
   return {};
 }
 
-// MovementServices returns the address of the field at offset in the
-// movement services of entity, a pawn that must derive pawn_class. actual
-// is the entity's schema class.
-std::expected<unsigned char*, std::string> MovementServices(GameServices& services, void* entity,
-                                                            const void* actual,
-                                                            const std::string& pawn_class,
-                                                            size_t offset) {
-  if (!services.Derives(actual, pawn_class)) {
+// CheckHolds refuses an entity of the schema class actual that has no fields
+// of class_name, in itself or in a part FieldAddress reaches through it.
+std::expected<void, std::string> CheckHolds(GameServices& services, const void* actual,
+                                            const std::string& class_name) {
+  const auto refuse = [&](const std::string& why) {
     return std::unexpected("the entity is a " +
-                           std::string(gameinterop::SchemaClassNameOf(actual)) + ", not a " +
-                           pawn_class);
+                           std::string(gameinterop::SchemaClassNameOf(actual)) + ", " + why);
+  };
+
+  // The game rules' proxy entity holds their fields.
+  if (IsRulesClass(class_name) && services.Derives(actual, "CGameRulesProxy")) {
+    return {};
   }
+
+  // An animated model owns the legacy controller, and only a model entity's
+  // scene node is a skeleton instance holding a model state. Any entity has a
+  // scene node.
+  if (IsModelClass(class_name)) {
+    if (class_name == "CBaseAnimGraphController" && !services.Derives(actual, "CBaseAnimGraph")) {
+      return std::unexpected("the entity has no animation controller");
+    }
+    if (class_name != "CGameSceneNode" && !services.Derives(actual, "CBaseModelEntity")) {
+      return refuse("which has no " + class_name);
+    }
+    return {};
+  }
+
+  // A pawn holds its movement services, and any other class its own fields.
+  const std::string pawn(MovementPawn(class_name));
+  const auto& holder = pawn.empty() ? class_name : pawn;
+  if (!services.Derives(actual, holder)) {
+    return refuse("not a " + holder);
+  }
+  return {};
+}
+
+// CheckField finds a schema field whose storage holds a value of type, or a
+// list of them when list is set, on an entity of the schema class actual.
+std::expected<gameinterop::SchemaField, std::string> CheckField(GameServices& services,
+                                                                const void* actual,
+                                                                const std::string& class_name,
+                                                                const std::string& field,
+                                                                fields::FieldType type, bool list) {
+  auto found = services.Field(class_name, field);
+  if (!found) {
+    return std::unexpected(found.error());
+  }
+  if (auto holds = Holds(*found, type, list, class_name, field); !holds) {
+    return std::unexpected(holds.error());
+  }
+  if (auto holds = CheckHolds(services, actual, class_name); !holds) {
+    return std::unexpected(holds.error());
+  }
+  return *found;
+}
+
+// MovementServices returns the address of the field at offset in the
+// movement services of entity, a pawn.
+std::expected<unsigned char*, std::string> MovementServices(GameServices& services, void* entity,
+                                                            size_t offset) {
   auto field = services.Field("CBasePlayerPawn", "m_pMovementServices");
   if (!field) {
     return std::unexpected(field.error());
@@ -76,24 +124,10 @@ std::expected<unsigned char*, std::string> MovementServices(GameServices& servic
 }
 
 // ModelPart returns the address of the part of entity's model that
-// class_name names, as IsModelClass lists, through its body component,
-// including CBaseAnimGraphController for animated model entities.
-// actual is the entity's schema class.
+// class_name names, as IsModelClass lists, through its body component. The
+// entity's class must pass CheckHolds.
 std::expected<unsigned char*, std::string> ModelPart(GameServices& services, void* entity,
-                                                     const void* actual,
                                                      const std::string& class_name) {
-  // An animated model owns the legacy controller in its specialized body component.
-  if (class_name == "CBaseAnimGraphController" && !services.Derives(actual, "CBaseAnimGraph")) {
-    return std::unexpected("the entity has no animation controller");
-  }
-
-  // Only a model entity's scene node is a skeleton instance holding a model
-  // state; any entity has a scene node.
-  if (class_name != "CGameSceneNode" && !services.Derives(actual, "CBaseModelEntity")) {
-    return std::unexpected("the entity is a " +
-                           std::string(gameinterop::SchemaClassNameOf(actual)) + ", which has no " +
-                           class_name);
-  }
   auto body = services.Field("CBaseEntity", "m_CBodyComponent");
   if (!body) {
     return std::unexpected(body.error());
@@ -135,6 +169,33 @@ std::expected<unsigned char*, std::string> ModelPart(GameServices& services, voi
   return scene + state->offset;
 }
 
+// Locate returns the address of the field at offset in class_name, on an entity
+// of the schema class actual, which must pass CheckHolds.
+std::expected<unsigned char*, std::string> Locate(GameServices& services, void* entity,
+                                                  const void* actual, const std::string& class_name,
+                                                  size_t offset) {
+  // The game rules are not an entity: their proxy entity points to them and
+  // sends their fields, so a rules field is read and written through it.
+  if (IsRulesClass(class_name) && services.Derives(actual, "CGameRulesProxy")) {
+    auto rules = services.Rules();
+    if (!rules) {
+      return std::unexpected(rules.error());
+    }
+    return static_cast<unsigned char*>(*rules) + offset;
+  }
+  if (IsModelClass(class_name)) {
+    auto part = ModelPart(services, entity, class_name);
+    if (!part) {
+      return std::unexpected(part.error());
+    }
+    return *part + offset;
+  }
+  if (!MovementPawn(class_name).empty()) {
+    return MovementServices(services, entity, offset);
+  }
+  return static_cast<unsigned char*>(entity) + offset;
+}
+
 }  // namespace
 
 std::expected<fields::FieldResponse, std::string> ReadValue(const unsigned char* address,
@@ -157,96 +218,80 @@ std::expected<unsigned char*, std::string> FieldAddress(GameServices& services, 
                                                         const std::string& class_name,
                                                         const std::string& field,
                                                         fields::FieldType type, bool list) {
-  // Resolve the field's offset and check it holds the requested type.
-  auto found = services.Field(class_name, field);
-  if (!found) {
-    return std::unexpected(found.error());
-  }
-  if (auto holds = Holds(*found, type, list, class_name, field); !holds) {
-    return std::unexpected(holds.error());
-  }
-
-  // The offset belongs to class_name, so the entity must be one.
+  // Resolve the field's offset and check that the entity's class holds it.
   auto actual = gameinterop::SchemaClassOfEntity(entity, gameinterop::ReadNative);
   if (!actual) {
     return std::unexpected(actual.error());
   }
+  auto found = CheckField(services, *actual, class_name, field, type, list);
+  if (!found) {
+    return std::unexpected(found.error());
+  }
+  return Locate(services, entity, *actual, class_name, found->offset);
+}
 
-  // The game rules are not an entity: their proxy entity points to them and
-  // sends their fields, so a rules field is read and written through it.
-  if (IsRulesClass(class_name) && services.Derives(*actual, "CGameRulesProxy")) {
-    auto rules = services.Rules();
-    if (!rules) {
-      return std::unexpected(rules.error());
+std::expected<FieldStore, std::string> CheckStore(GameServices& services, const void* schema,
+                                                  const std::string& class_name,
+                                                  const std::string& field, fields::FieldType type,
+                                                  const fields::FieldValue& value,
+                                                  std::string_view mod, std::string_view addon) {
+  // Refuse a field that names a console line or a script, then find the
+  // field the value goes to.
+  if (auto refused = RefuseField(field); !refused.empty()) {
+    return std::unexpected(std::move(refused));
+  }
+  auto found = CheckField(services, schema, class_name, field, type, false);
+  if (!found) {
+    return std::unexpected(found.error());
+  }
+  if (type != fields::FIELD_TYPE_STRING) {
+    auto bytes = Encode(type, value);
+    if (!bytes) {
+      return std::unexpected(bytes.error());
     }
-    return static_cast<unsigned char*>(*rules) + found->offset;
+    return FieldStore{.offset = found->offset, .bytes = *bytes};
   }
-  if (IsModelClass(class_name)) {
-    auto part = ModelPart(services, entity, *actual, class_name);
-    if (!part) {
-      return std::unexpected(part.error());
-    }
-    return *part + found->offset;
+
+  // Text goes only to a symbol field, as a pointer to an interned copy with
+  // the mod's content addon in place of {addon}. A CUtlString owns its
+  // characters, and the game would free a pointer it did not allocate.
+  if (found->type == nullptr || std::string_view(found->type) != "CUtlSymbolLarge") {
+    return std::unexpected(class_name + "." + field +
+                           " owns its text, so only the game can write it");
   }
-  if (const auto pawn = MovementPawn(class_name); !pawn.empty()) {
-    return MovementServices(services, entity, *actual, std::string(pawn), found->offset);
+  if (value.value_case() != fields::FieldValue::kText) {
+    return std::unexpected("the value does not fit the field type");
   }
-  if (!services.Derives(*actual, class_name)) {
-    return std::unexpected("the entity is a " +
-                           std::string(gameinterop::SchemaClassNameOf(*actual)) + ", not a " +
-                           class_name);
+  const auto interned = Interned(value.text(), mod, addon);
+  if (!interned) {
+    return std::unexpected(class_name + "." + field + ": " + interned.error());
   }
-  return static_cast<unsigned char*>(entity) + found->offset;
+  FieldStore store{.offset = found->offset, .bytes = {}};
+  const char* text = interned->data();
+  std::memcpy(store.bytes.data(), &text, sizeof(text));
+  return store;
 }
 
 std::expected<void, std::string> StoreField(GameServices& services, void* entity,
                                             const std::string& class_name, const std::string& field,
                                             fields::FieldType type, const fields::FieldValue& value,
                                             std::string_view mod, std::string_view addon) {
-  // Refuse a field that names a console line or a script, then find the
-  // field the value goes to.
-  if (auto refused = RefuseField(field); !refused.empty()) {
-    return std::unexpected(std::move(refused));
+  // Check the write by the entity's class and find where the field lies.
+  auto schema = gameinterop::SchemaClassOfEntity(entity, gameinterop::ReadNative);
+  if (!schema) {
+    return std::unexpected(schema.error());
   }
-  auto address = FieldAddress(services, entity, class_name, field, type, false);
+  auto store = CheckStore(services, *schema, class_name, field, type, value, mod, addon);
+  if (!store) {
+    return std::unexpected(store.error());
+  }
+  auto address = Locate(services, entity, *schema, class_name, store->offset);
   if (!address) {
     return std::unexpected(address.error());
   }
 
-  // Text goes only to a symbol field, as a pointer to an interned copy with
-  // the mod's content addon in place of {addon}. A CUtlString owns its
-  // characters, and the game would free a pointer it did not allocate.
-  if (type == fields::FIELD_TYPE_STRING) {
-    auto found = services.Field(class_name, field);
-    if (!found) {
-      return std::unexpected(found.error());
-    }
-    if (found->type == nullptr || std::string_view(found->type) != "CUtlSymbolLarge") {
-      return std::unexpected(class_name + "." + field +
-                             " owns its text, so only the game can write it");
-    }
-    if (value.value_case() != fields::FieldValue::kText) {
-      return std::unexpected("the value does not fit the field type");
-    }
-    const auto interned = Interned(value.text(), mod, addon);
-    if (!interned) {
-      return std::unexpected(class_name + "." + field + ": " + interned.error());
-    }
-    const char* text = interned->data();
-    if (!gameinterop::WriteNative(*address, &text, sizeof(text))) {
-      return std::unexpected("cannot write " + class_name + "." + field);
-    }
-    return {};
-  }
-
-  // Encode the value.
-  auto bytes = Encode(type, value);
-  if (!bytes) {
-    return std::unexpected(bytes.error());
-  }
-
   // Write the bytes into the entity.
-  if (!gameinterop::WriteNative(*address, bytes->data(), Size(type))) {
+  if (!gameinterop::WriteNative(*address, store->bytes.data(), Size(type))) {
     return std::unexpected("cannot write " + class_name + "." + field);
   }
   return {};

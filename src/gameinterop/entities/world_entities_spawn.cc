@@ -135,12 +135,12 @@ uint32_t WorldEntities::SubclassId(std::string_view vdata_name) {
 }
 
 std::expected<uint32_t, std::string> WorldEntities::Spawn(const Target& target,
-                                                          const Prepare& prepare) {
+                                                          const Preparation& preparation) {
   // Create the NPC with valid health.
   if (target.health < 0 || target.max_health < target.health) {
     return std::unexpected("NPC health is invalid");
   }
-  auto handle = CreateEntity(target, {}, prepare);
+  auto handle = CreateEntity(target, {}, preparation);
   if (!handle) {
     return std::unexpected(handle.error());
   }
@@ -162,7 +162,8 @@ std::expected<uint32_t, std::string> WorldEntities::Spawn(const Target& target,
   return *handle;
 }
 
-std::expected<void, std::string> WorldEntities::CheckClass(const std::string& designer_name) const {
+std::expected<const void*, std::string> WorldEntities::ClassOf(
+    const std::string& designer_name) const {
   // Find the schema class of the entities with this name.
   const auto system = calls_.entity_system();
   if (!system) {
@@ -184,11 +185,12 @@ std::expected<void, std::string> WorldEntities::CheckClass(const std::string& de
                            " is an ability, which only a hero holds: give it with GiveItem or "
                            "ReplaceAbility");
   }
-  return {};
+  return *schema;
 }
 
 std::expected<uint32_t, std::string> WorldEntities::CreateEntity(
-    const Target& target, std::span<const EntityKeyValue> key_values, const Prepare& prepare) {
+    const Target& target, std::span<const EntityKeyValue> key_values,
+    const Preparation& preparation) {
   // Refuse an unnamed or misplaced entity, one whose text cannot be networked,
   // and one that crashes the server when created alone, before it exists.
   if (target.designer_name.empty()) {
@@ -206,12 +208,9 @@ std::expected<uint32_t, std::string> WorldEntities::CreateEntity(
     return std::unexpected(target.designer_name +
                            " crashes the server when created alone: it needs " + std::string(need));
   }
-  if (auto checked = CheckClass(target.designer_name); !checked) {
-    return std::unexpected(checked.error());
-  }
 
   // Create it and read its handle.
-  auto created = Create(target, key_values, prepare);
+  auto created = Create(target, key_values, preparation);
   if (!created) {
     return std::unexpected(created.error());
   }

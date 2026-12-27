@@ -38,7 +38,7 @@ std::expected<fields::FieldValue, std::string> Decode(fields::FieldType type,
 // Encode converts a value to the bytes of one field of type. A number field
 // takes a number or an integer, and refuses a number too large for its 64-bit
 // integer; any other field takes only the form it reads as. Text is not
-// encoded here, since its field points to the characters; StoreField writes a
+// encoded here, since its field points to the characters; CheckStore encodes a
 // symbol field itself.
 std::expected<FieldBytes, std::string> Encode(fields::FieldType type,
                                               const fields::FieldValue& value);

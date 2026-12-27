@@ -248,7 +248,7 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // WriteBeforeSpawn returns the preparation that stores fields on an entity
   // the world creates, before it spawns and is networked. fields must outlive
   // the creation.
-  gameinterop::WorldEntities::Prepare WriteBeforeSpawn(
+  gameinterop::WorldEntities::Preparation WriteBeforeSpawn(
       const google::protobuf::RepeatedPtrField<fields::FieldWrite>& fields);
 
   // RecordScale notes the scale of an entity the mod did not create before
