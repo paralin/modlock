@@ -58,7 +58,14 @@ func Encode(value any) ([]byte, error) {
 		stored{size: len(first), packed: len(packedFirst)},
 		stored{size: len(second), packed: len(packedSecond)},
 	)
-	return slices.Concat(header, packedFirst, packedSecond), nil
+	out := slices.Concat(header, packedFirst, packedSecond)
+
+	// The bytes of the blobs come last, with an end marker of their own that
+	// the engine requires even when there are none.
+	if len(e.blobs) != 0 {
+		out = binary.LittleEndian.AppendUint32(out, end)
+	}
+	return out, nil
 }
 
 // encoder accumulates the lanes of one value walk.
