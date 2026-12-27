@@ -478,6 +478,12 @@
   translate: -50% -50%;
 }
 
+/* A browser draws a border's picture in nine pieces, and hairlines between them
+   on a stage scaled down. A layer of its own is drawn whole, then scaled. */
+.pictured {
+  will-change: transform;
+}
+
 /* An image has its picture's shape, which panel.ts sets once the picture loads,
    unless a side of it is a share of the other. */
 :is(.p-Image, .p-InlineImage, .p-CitadelHeroImage) {

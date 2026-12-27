@@ -24,6 +24,53 @@ interface Served {
  * the JSON the script posts to /report.
  */
 export async function reported<T>(entry: string, served: Served): Promise<T> {
+  // Serve the page, and wait for its report.
+  const { promise, resolve } = Promise.withResolvers<T>()
+  await using page = await serve(entry, served, (report) => {
+    resolve(report as T)
+  })
+
+  // Close the browser once the report has come. A browser with no debugging
+  // port leaves as soon as the page loads.
+  await using run = await launch(page.url, '--remote-debugging-port=0')
+  const left = run.exited.then((code) => {
+    throw new Error(`the browser left with ${code} before the page reported`)
+  })
+  return await Promise.race([promise, left])
+}
+
+/**
+ * pictured opens the script at entry in Chrome, with panels.css, and returns a
+ * PNG of the window once the page has loaded.
+ */
+export async function pictured(
+  entry: string,
+  served: Served,
+  [width, height]: readonly [number, number],
+): Promise<Uint8Array> {
+  // Chrome leaves by itself once it has written the picture.
+  const directory = await mkdtemp(join(tmpdir(), 'modlock-picture-'))
+  const path = join(directory, 'page.png')
+  try {
+    await using page = await serve(entry, served)
+    await using run = await launch(
+      page.url,
+      `--screenshot=${path}`,
+      `--window-size=${width},${height}`,
+    )
+    await run.exited
+    return await Bun.file(path).bytes()
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+}
+
+/** serve serves the page of a script from this computer alone, on a free port. */
+async function serve(
+  entry: string,
+  served: Served,
+  report?: (value: unknown) => void,
+): Promise<{ readonly url: string } & AsyncDisposable> {
   // Write the page with its script and styles inside.
   const built = await Bun.build({
     entrypoints: [join(import.meta.dir, entry)],
@@ -37,9 +84,7 @@ export async function reported<T>(entry: string, served: Served): Promise<T> {
     `<script>globalThis.input = ${input.replaceAll('<', '\\u003c')}</script>` +
     `<script>${script.replaceAll('</script', '<\\/script')}</script>`
 
-  // Serve it from this computer alone, on any free port, and wait for its
-  // report.
-  const { promise, resolve } = Promise.withResolvers<T>()
+  // Answer with it, and take its report.
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
@@ -48,15 +93,23 @@ export async function reported<T>(entry: string, served: Served): Promise<T> {
       if (pathname === '/')
         return new Response(page, { headers: { 'content-type': 'text/html' } })
       if (pathname === '/report') {
-        resolve((await request.json()) as T)
+        report?.(await request.json())
         return new Response()
       }
       return served.answer?.(pathname) ?? new Response('', { status: 404 })
     },
   })
+  return {
+    url: server.url.href,
+    [Symbol.asyncDispose]: () => server.stop(true),
+  }
+}
 
-  // Open the page, and close the browser once the report has come. A browser
-  // with no debugging port leaves as soon as the page loads.
+/** launch opens url in a Chrome with a profile of its own. */
+async function launch(
+  url: string,
+  ...options: string[]
+): Promise<{ readonly exited: Promise<number> } & AsyncDisposable> {
   const profile = await mkdtemp(join(tmpdir(), 'modlock-chrome-'))
   const run = Bun.spawn(
     [
@@ -65,21 +118,18 @@ export async function reported<T>(entry: string, served: Served): Promise<T> {
       '--no-sandbox',
       '--disable-gpu',
       '--no-first-run',
-      '--remote-debugging-port=0',
+      ...options,
       `--user-data-dir=${profile}`,
-      server.url.href,
+      url,
     ],
     { stdout: 'ignore', stderr: 'ignore' },
   )
-  const left = run.exited.then((code) => {
-    throw new Error(`the browser left with ${code} before the page reported`)
-  })
-  try {
-    return await Promise.race([promise, left])
-  } finally {
-    run.kill()
-    await run.exited
-    await server.stop(true)
-    await rm(profile, { recursive: true, force: true, maxRetries: 5 })
+  return {
+    exited: run.exited,
+    async [Symbol.asyncDispose]() {
+      run.kill()
+      await run.exited
+      await rm(profile, { recursive: true, force: true, maxRetries: 5 })
+    },
   }
 }
