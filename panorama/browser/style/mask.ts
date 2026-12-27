@@ -29,7 +29,10 @@ export interface Cut {
 /** masks holds each panel's mask, by its element. */
 const masks = new WeakMap<Element, Mask>()
 
-/** levels holds each picture as the opacity of its points, by its path. */
+/**
+ * levels holds each picture as the opacity of its points, by its path and the
+ * most points a side has.
+ */
 const levels = new Map<string, Promise<ImageData | null>>()
 
 /** cuts holds the pictures cut last, by their path and opacities. */
@@ -38,16 +41,58 @@ const cuts = new Map<string, Promise<string>>()
 /** kept is how many cut pictures the page holds, since a script may fade one. */
 const kept = 64
 
+/** sharp is the most points a side of a cut picture has. */
+const sharp = 1024
+
+/** quick is the most it has while the mask changes, to keep up with a fade. */
+const quick = 512
+
+/** rest is how long a mask stays the same, in milliseconds, to turn sharp. */
+const rest = 100
+
+/** waiting holds the panels whose masks the end of the current task cuts. */
+const waiting = new Set<HTMLElement>()
+
+/** cutAt holds when each panel's mask was last cut, by its element. */
+const cutAt = new WeakMap<Element, number>()
+
+/**
+ * forgetPictures reads every mask's picture again, since a new build may have
+ * changed or added its file.
+ */
+export function forgetPictures(): void {
+  levels.clear()
+  cuts.clear()
+  for (const each of document.querySelectorAll<HTMLElement>('.cuts-mask'))
+    recut(each)
+}
+
+/**
+ * recut cuts a panel's mask once the current task has written its styles,
+ * quickly when it was cut a moment ago.
+ */
+function recut(element: HTMLElement): void {
+  if (!waiting.size)
+    queueMicrotask(() => {
+      const panels = [...waiting]
+      waiting.clear()
+      for (const each of panels) {
+        const last = cutAt.get(each) ?? -Infinity
+        const now = performance.now()
+        cutAt.set(each, now)
+        apply(each, now - last < rest ? quick : sharp)
+      }
+    })
+  waiting.add(element)
+}
+
 /** mask sets one of a panel's opacity-mask properties, named in camel case. */
 export function mask(element: HTMLElement, value: string, name: string): void {
   // Keep the property with the panel's others.
   const own: Mask = { ...masks.get(element), [name]: value }
   masks.set(element, own)
   const css = element.style
-  const words = /^(url\([^)]*\))\s*(-?[\d.]+)?/.exec(
-    own.opacityMask?.trim() ?? '',
-  )
-  const image = imageUrl(words?.[1] ?? '')
+  const { image } = readMask(own)
   element.classList.toggle('cuts-mask', !!image)
   if (!image) {
     css.maskImage = ''
@@ -61,25 +106,55 @@ export function mask(element: HTMLElement, value: string, name: string): void {
   css.maskSize = x ? (x.startsWith('c') ? x : `${x} ${y}`) : '100% 100%'
   css.maskPosition = `calc(50% + ${left}) calc(50% + ${top})`
   css.maskRepeat = 'no-repeat'
+  recut(element)
+}
 
-  // Cut the picture, and show the panel through it unless its mask has changed
-  // by the time it loads.
-  const cut = readCut(Number(words?.[2] ?? 1), own.opacityMaskThreshold ?? '')
+/** readMask reads the picture a mask names, as CSS, and its strength. */
+function readMask(own: Mask): { image: string; amount: number } {
+  const words = /^(url\([^)]*\))\s*(-?[\d.]+)?/.exec(
+    own.opacityMask?.trim() ?? '',
+  )
+  return { image: imageUrl(words?.[1] ?? ''), amount: Number(words?.[2] ?? 1) }
+}
+
+/**
+ * apply shows a panel through its mask, cut with at most widest points a side.
+ */
+function apply(element: HTMLElement, widest: number): void {
+  // Leave a panel that has lost its mask.
+  const own = masks.get(element)
+  const { image, amount } = readMask(own ?? {})
+  if (!own || !image) return
+
+  // Cut the picture, or take one already cut alike.
+  const cut = readCut(amount, own.opacityMaskThreshold ?? '')
   const shown = Array.from({ length: 256 }, (_, level) =>
     shownOpacity(element, maskOpacity(level / 255, cut)),
   )
-  const key = [image, ...shown.map((each) => Math.round(each * 255))].join(' ')
+  const key = [
+    image,
+    widest,
+    ...shown.map((each) => Math.round(each * 255)),
+  ].join(' ')
   let picture = cuts.get(key)
   if (!picture) {
-    cuts.set(key, (picture = cutPicture(image, shown)))
+    cuts.set(key, (picture = cutPicture(image, shown, widest)))
     for (const oldest of cuts.keys()) {
       if (cuts.size <= kept) break
       cuts.delete(oldest)
     }
   }
+
+  // Show it unless the mask has changed by the time it loads, and sharpen a
+  // quick one if the mask then rests.
+  const current = () => masks.get(element) === own
   void picture.then((url) => {
-    if (masks.get(element) === own) css.maskImage = url
+    if (current()) element.style.maskImage = url
   })
+  if (widest < sharp)
+    setTimeout(() => {
+      if (current() && element.isConnected) apply(element, sharp)
+    }, rest)
 }
 
 /** readCut reads a threshold and its softness, each a percent. */
@@ -116,10 +191,12 @@ export function maskOpacity(level: number, cut: Cut): number {
 async function cutPicture(
   image: string,
   shown: readonly number[],
+  widest: number,
 ): Promise<string> {
   // Read the picture once however many panels it masks.
-  let read = levels.get(image)
-  if (!read) levels.set(image, (read = readLevels(image)))
+  const name = `${widest} ${image}`
+  let read = levels.get(name)
+  if (!read) levels.set(name, (read = readLevels(image, widest)))
   const data = await read
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')
@@ -135,22 +212,37 @@ async function cutPicture(
   return `url("${canvas.toDataURL()}")`
 }
 
-/** widest is the most points a side of a cut picture has. */
-const widest = 1024
-
 /**
- * readLevels loads a picture and returns its level at each point as its
- * opacity, or null when it does not load. The level is the picture's own
- * opacity, or its brightness when it is opaque throughout.
+ * readLevels loads a picture, at most widest points a side, and returns its
+ * level at each point as its opacity, or null when it does not load. The level
+ * is the picture's own opacity, or its brightness when it is opaque throughout.
  */
-async function readLevels(image: string): Promise<ImageData | null> {
-  // Load the picture.
+async function readLevels(
+  image: string,
+  widest: number,
+): Promise<ImageData | null> {
+  // Ask for the file itself, since a browser shows the picture it has for a
+  // path it has loaded before, whatever the file is now.
+  const path = /^url\((".*")\)$/.exec(image)?.[1]
+  const file = await fetch(String(JSON.parse(path ?? '""')))
+    .then(async (answer) => {
+      // Read a refusal too, or its connection stays open.
+      const body = await answer.blob()
+      return answer.ok ? body : null
+    })
+    .catch(() => null)
+  if (!file) return null
+
+  // Load the picture from it.
   const picture = new Image()
-  picture.src = /^url\("(.*)"\)$/.exec(image)?.[1] ?? ''
+  const url = URL.createObjectURL(file)
+  picture.src = url
   try {
     await picture.decode()
   } catch {
     return null
+  } finally {
+    URL.revokeObjectURL(url)
   }
 
   // Make a canvas no larger than a panel needs.
