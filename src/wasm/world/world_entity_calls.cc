@@ -92,18 +92,30 @@ entities::EntitiesResponse Listed(const std::vector<uint32_t>& found) {
 
 }  // namespace
 
-gameinterop::WorldEntities::Prepare World::WriteBeforeSpawn(
+gameinterop::WorldEntities::Preparation World::WriteBeforeSpawn(
     const google::protobuf::RepeatedPtrField<fields::FieldWrite>& fields) {
   // The entity is not networked yet, so its fields need no change notice.
-  return [this, &fields](void* created) -> std::expected<void, std::string> {
-    for (const auto& write : fields) {
-      auto stored = StoreField(services_, created, write.class_name(), write.field(), write.type(),
-                               write.value(), mod_, addon_);
-      if (!stored) {
-        return stored;
-      }
-    }
-    return {};
+  return {
+      .check = [this, &fields](const void* schema) -> std::expected<void, std::string> {
+        for (const auto& write : fields) {
+          auto checked = CheckStore(services_, schema, write.class_name(), write.field(),
+                                    write.type(), write.value(), mod_, addon_);
+          if (!checked) {
+            return std::unexpected(checked.error());
+          }
+        }
+        return {};
+      },
+      .write = [this, &fields](void* created) -> std::expected<void, std::string> {
+        for (const auto& write : fields) {
+          auto stored = StoreField(services_, created, write.class_name(), write.field(),
+                                   write.type(), write.value(), mod_, addon_);
+          if (!stored) {
+            return stored;
+          }
+        }
+        return {};
+      },
   };
 }
 

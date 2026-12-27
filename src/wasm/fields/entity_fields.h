@@ -38,10 +38,27 @@ std::expected<unsigned char*, std::string> FieldAddress(GameServices& services, 
                                                         const std::string& field,
                                                         fields::FieldType type, bool list);
 
-// StoreField writes a schema field of entity without telling the network
-// it changed. Text goes to a symbol field with addon, the mod's content addon,
-// in place of {addon}, and fails when Interned refuses to keep it for mod, the
-// mod's slug.
+// FieldStore is a checked write to a schema field.
+struct FieldStore {
+  // offset is where the field lies in its class.
+  size_t offset;
+  // bytes hold the value as the field stores it.
+  FieldBytes bytes;
+};
+
+// CheckStore returns what StoreField writes to a schema field of an entity of
+// the schema class schema, or why it would refuse to, so a caller can tell
+// before the entity exists. Text goes to a symbol field with addon, the mod's
+// content addon, in place of {addon}, and is refused when Interned refuses to
+// keep it for mod, the mod's slug.
+std::expected<FieldStore, std::string> CheckStore(GameServices& services, const void* schema,
+                                                  const std::string& class_name,
+                                                  const std::string& field, fields::FieldType type,
+                                                  const fields::FieldValue& value,
+                                                  std::string_view mod, std::string_view addon);
+
+// StoreField makes the write CheckStore returns to a schema field of entity,
+// without telling the network that it changed.
 std::expected<void, std::string> StoreField(GameServices& services, void* entity,
                                             const std::string& class_name, const std::string& field,
                                             fields::FieldType type, const fields::FieldValue& value,

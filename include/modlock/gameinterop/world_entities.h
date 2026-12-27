@@ -119,24 +119,33 @@ class MODLOCK_API WorldEntities {
   // returns its handle. A health of zero keeps the subclass default. Call
   // FinishSpawns on the next engine frame; it reapplies placement and health
   // to spawns that are still alive.
-  // Prepare, when set, runs on the created entity before it spawns, for
-  // fields the game reads only while spawning; its failure cancels the spawn.
-  using Prepare = std::function<std::expected<void, std::string>(void* entity)>;
-  std::expected<uint32_t, std::string> Spawn(const Target& target, const Prepare& prepare = {});
+  // Preparation is what a caller adds to an entity before it spawns, for
+  // fields the game reads only while spawning. Either call may be empty.
+  struct Preparation {
+    // check refuses, by the schema class the entity will have, what write
+    // could not add. It runs before the entity exists, since the engine stops
+    // the server when it sends clients one that was removed unspawned.
+    std::function<std::expected<void, std::string>(const void* schema)> check;
+    // write runs on the created entity, and its failure cancels the spawn.
+    std::function<std::expected<void, std::string>(void* entity)> write;
+  };
+
+  std::expected<uint32_t, std::string> Spawn(const Target& target,
+                                             const Preparation& preparation = {});
   void FinishSpawns();
   // CreateEntity creates any designer name the server knows, applies
   // key_values as its spawn key values, and returns its handle. A
   // point_clientui_world_text_panel receives the client's stock layout and
   // geometry for each key it does not set. The target's subclass, team and
   // placement apply as for Spawn; its health and velocity are ignored.
-  // Prepare runs as for Spawn. It refuses an ability, item or weapon, which
+  // The preparation runs as for Spawn. It refuses an ability, item or weapon, which
   // only a hero holds. It refuses a text value longer than kMaxKeyValueText:
   // the engine fails to encode a networked string of 100000 characters and
   // stops the server at the next network pack, while 65500 encodes.
   static constexpr size_t kMaxKeyValueText = 65500;
   std::expected<uint32_t, std::string> CreateEntity(const Target& target,
                                                     std::span<const EntityKeyValue> key_values,
-                                                    const Prepare& prepare = {});
+                                                    const Preparation& preparation = {});
   // FireInput sends input to one live entity, as a map's output would, with
   // value as its parameter, absent for an input that takes none. The value
   // must have the type the input reads; the game does not convert it. The
@@ -194,12 +203,13 @@ class MODLOCK_API WorldEntities {
   std::optional<uint32_t> OwnerOf(const void* node) const;
   // CheckRestored refuses a target Restore cannot place.
   std::expected<void, std::string> CheckRestored(const Target& target) const;
-  // CheckClass refuses a designer name the server does not know, or one that
-  // names an ability, which crashes the server when created alone.
-  std::expected<void, std::string> CheckClass(const std::string& designer_name) const;
-  // LaneOffset returns where an entity whose class walks a lane, such as a
-  // trooper, stores it, or nullopt for one that walks none.
-  std::optional<size_t> LaneOffset(void* entity) const;
+  // ClassOf returns the schema class of the entities with this designer name.
+  // It refuses a name the server does not know, or one that names an ability,
+  // which crashes the server when created alone.
+  std::expected<const void*, std::string> ClassOf(const std::string& designer_name) const;
+  // LaneOffset returns where an entity of a schema class that walks a lane,
+  // such as a trooper's, stores it, or nullopt for a class that walks none.
+  std::optional<size_t> LaneOffset(const void* schema) const;
 
   // Subclass is an entity's game data entry; id 0 is none.
   struct Subclass {
@@ -210,14 +220,16 @@ class MODLOCK_API WorldEntities {
   // SubclassOf returns the entry target names, or the one named for its class.
   std::expected<Subclass, std::string> SubclassOf(const Target& target) const;
   // Outfit gives an entity that has not spawned its subclass, team, lane and
-  // placement, and what prepare adds, and returns its handle.
+  // placement, and what preparation writes, and returns its handle. lane is
+  // where its class stores target's lane, when target has one.
   std::expected<uint32_t, std::string> Outfit(void* entity, const Target& target,
-                                              const Subclass& subclass,
-                                              const Prepare& prepare) const;
-  // Create creates one entity, spawns it and returns it.
+                                              const Subclass& subclass, std::optional<size_t> lane,
+                                              const Preparation& preparation) const;
+  // Create creates one entity, spawns it and returns it. It checks all it can
+  // before the entity exists.
   std::expected<void*, std::string> Create(const Target& target,
                                            std::span<const EntityKeyValue> key_values = {},
-                                           const Prepare& prepare = {});
+                                           const Preparation& preparation = {});
   std::expected<void, std::string> Apply(void* entity, const Target& target) const;
   Calls calls_;
   std::vector<Sample> pending_;

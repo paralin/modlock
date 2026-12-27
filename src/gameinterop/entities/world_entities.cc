@@ -156,30 +156,28 @@ std::expected<WorldEntities::Sample, std::string> WorldEntities::ReadEntity(
   // Read its health and lane.
   state.health = ReadAt<int32_t>(entity, calls_.offsets.health);
   state.max_health = ReadAt<int32_t>(entity, calls_.offsets.max_health);
-  if (const auto lane = LaneOffset(entity)) {
-    state.lane = ReadAt<uint32_t>(entity, *lane);
+  if (const auto schema = SchemaClassOfEntity(entity, ReadLive)) {
+    if (const auto lane = LaneOffset(*schema)) {
+      state.lane = ReadAt<uint32_t>(entity, *lane);
+    }
   }
   return Sample{*handle, std::move(state)};
 }
 
-std::optional<size_t> WorldEntities::LaneOffset(void* entity) const {
-  // Read the entity's class; each class's lane field resolves once.
-  auto schema = SchemaClassOfEntity(entity, ReadLive);
-  if (!schema) {
-    return std::nullopt;
-  }
-  if (auto found = lanes_.find(*schema); found != lanes_.end()) {
+std::optional<size_t> WorldEntities::LaneOffset(const void* schema) const {
+  // Each class's lane field resolves once.
+  if (auto found = lanes_.find(schema); found != lanes_.end()) {
     return found->second;
   }
 
   // Resolve the class's lane field and remember it.
-  const std::string name(SchemaClassNameOf(*schema));
+  const std::string name(SchemaClassNameOf(schema));
   auto lane = SchemaFieldOf(calls_.schema, "server.dll", name.c_str(), "m_iLane");
   std::optional<size_t> offset;
   if (lane && lane->size >= sizeof(uint32_t)) {
     offset = lane->offset;
   }
-  lanes_.emplace(*schema, offset);
+  lanes_.emplace(schema, offset);
   return offset;
 }
 
@@ -241,7 +239,8 @@ std::expected<WorldEntities::Subclass, std::string> WorldEntities::SubclassOf(
 
 std::expected<uint32_t, std::string> WorldEntities::Outfit(void* entity, const Target& target,
                                                            const Subclass& subclass,
-                                                           const Prepare& prepare) const {
+                                                           std::optional<size_t> lane,
+                                                           const Preparation& preparation) const {
   // Native CBaseEntity::CreateByDesignerName installs this subclass pair before
   // Spawn. The VData pointer follows the four-byte schema token without padding.
   if (subclass.id) {
@@ -251,15 +250,11 @@ std::expected<uint32_t, std::string> WorldEntities::Outfit(void* entity, const T
 
   // Set its team, its lane and the caller's preparation.
   WriteAt(entity, calls_.offsets.team, static_cast<uint8_t>(target.team));
-  if (target.lane) {
-    const auto lane = LaneOffset(entity);
-    if (!lane) {
-      return std::unexpected(target.designer_name + " walks no lane");
-    }
+  if (target.lane && lane) {
     WriteAt(entity, *lane, *target.lane);
   }
-  if (prepare) {
-    if (auto prepared = prepare(entity); !prepared) {
+  if (preparation.write) {
+    if (auto prepared = preparation.write(entity); !prepared) {
       return std::unexpected(prepared.error());
     }
   }
@@ -275,28 +270,33 @@ std::expected<uint32_t, std::string> WorldEntities::Outfit(void* entity, const T
 
 std::expected<void*, std::string> WorldEntities::Create(const Target& target,
                                                         std::span<const EntityKeyValue> key_values,
-                                                        const Prepare& prepare) {
-  // Create the entity.
+                                                        const Preparation& preparation) {
+  // Check the class, subclass, lane and preparation. An entity removed before
+  // it spawns has no class to send to clients, and the engine stops the server
+  // when it finds one, so whatever can be refused is refused here.
   const auto system = calls_.entity_system();
   if (!system) {
     return std::unexpected(system.error());
+  }
+  const auto schema = ClassOf(target.designer_name);
+  if (!schema) {
+    return std::unexpected(schema.error());
   }
   const auto subclass = SubclassOf(target);
   if (!subclass) {
     return std::unexpected(subclass.error());
   }
-  void* entity = calls_.create(nullptr, target.designer_name.c_str(), -1);
-  if (!entity) {
-    return std::unexpected("the server cannot create " + target.designer_name);
+  const auto lane = target.lane ? LaneOffset(*schema) : std::nullopt;
+  if (target.lane && !lane) {
+    return std::unexpected(target.designer_name + " walks no lane");
+  }
+  if (preparation.check) {
+    if (auto checked = preparation.check(*schema); !checked) {
+      return std::unexpected(checked.error());
+    }
   }
 
-  // Outfit it and build its key values, with a world text panel's defaults. One
-  // that fails here never spawns.
-  const auto handle = Outfit(entity, target, *subclass, prepare);
-  if (!handle) {
-    calls_.remove(entity);
-    return std::unexpected(handle.error());
-  }
+  // Build its key values, with a world text panel's defaults.
   std::vector<EntityKeyValue> panel_values;
   if (target.designer_name == kWorldTextPanel) {
     panel_values = WithWorldTextPanelDefaults(key_values);
@@ -304,8 +304,18 @@ std::expected<void*, std::string> WorldEntities::Create(const Target& target,
   }
   const auto built = BuildEntityKeyValues(calls_.key_values, key_values);
   if (!built) {
-    calls_.remove(entity);
     return std::unexpected(target.designer_name + " key values: " + built.error());
+  }
+
+  // Create and outfit it. Only a native failure removes it here.
+  void* entity = calls_.create(nullptr, target.designer_name.c_str(), -1);
+  if (!entity) {
+    return std::unexpected("the server cannot create " + target.designer_name);
+  }
+  const auto handle = Outfit(entity, target, *subclass, lane, preparation);
+  if (!handle) {
+    calls_.remove(entity);
+    return std::unexpected(handle.error());
   }
 
   // Queued creation retains and consumes a native object even without properties.

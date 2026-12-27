@@ -23,6 +23,19 @@ TEST_F(WorldTest, AnObjectsNumberIsItsEntityHandle) {
   EXPECT_EQ(Now().Find(text).name, "point_worldtext");
 }
 
+TEST_F(WorldTest, ARefusedFieldCreatesNoEntity) {
+  // This game has no schema, so it knows no field.
+  entities::EntityOptions options;
+  options.set_designer_name("prop_dynamic");
+  auto* write = options.add_fields();
+  write->set_class_name("CBaseEntity");
+  write->set_field("m_iHealht");
+  write->set_type(modlock::wasm::fields::FIELD_TYPE_INT32);
+  write->mutable_value()->set_number(5);
+  EXPECT_NE(Ask("CreateEntity", options), "");
+  EXPECT_TRUE(Now().entities.empty());
+}
+
 TEST_F(WorldTest, MoveEntityKeepsEachKindsWay) {
   // Turn one of each kind in place.
   const std::vector<std::pair<uint32_t, std::string>> placed{

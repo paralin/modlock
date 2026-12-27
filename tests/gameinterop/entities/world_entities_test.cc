@@ -302,26 +302,55 @@ TEST_F(NativeWorld, SpawnPreparesTheUnitBeforeNativeSpawn) {
   WorldEntities::Target target{.designer_name = "npc_trooper",
                                .subclass_id = WorldEntities::SubclassId("trooper_melee"),
                                .team = 2};
-  const auto npc = world.Spawn(target, [](void* unit) -> std::expected<void, std::string> {
-    Write(static_cast<std::byte*>(unit) + kPreparedOffset, uint32_t{3});
-    return {};
-  });
+  const auto npc =
+      world.Spawn(target, {.write = [](void* unit) -> std::expected<void, std::string> {
+                    Write(static_cast<std::byte*>(unit) + kPreparedOffset, uint32_t{3});
+                    return {};
+                  }});
   ASSERT_TRUE(npc) << npc.error();
   EXPECT_EQ(prepared, 3u);
   EXPECT_EQ(spawned, 1);
 }
 
-TEST_F(NativeWorld, FailedPreparationRemovesTheUnitUnspawned) {
-  // A failed preparation removes the unit before it spawns.
+TEST_F(NativeWorld, ARefusedPreparationCreatesNothing) {
+  // The check gets the unit's class and refuses it before the unit exists.
   auto world = World();
   WorldEntities::Target target{.designer_name = "npc_trooper",
                                .subclass_id = WorldEntities::SubclassId("trooper_melee"),
                                .team = 2};
-  const auto npc = world.Spawn(target, [](void*) -> std::expected<void, std::string> {
-    return std::unexpected("the entity is a CNPC_Trooper, not a CCitadelPlayerPawn");
-  });
+  const WorldEntities::Preparation preparation{
+      .check = [](const void* checked) -> std::expected<void, std::string> {
+        EXPECT_EQ(checked, schema.data());
+        return std::unexpected("the entity is a CNPC_Trooper, not a CCitadelPlayerPawn");
+      }};
+  const auto npc = world.Spawn(target, preparation);
   ASSERT_FALSE(npc);
   EXPECT_EQ(npc.error(), "the entity is a CNPC_Trooper, not a CCitadelPlayerPawn");
+  EXPECT_EQ(created, 0);
+  EXPECT_EQ(removed, 0);
+}
+
+TEST_F(NativeWorld, AKeyValueTheGameCannotTakeCreatesNothing) {
+  // This game has no call that sets a color.
+  auto world = World();
+  const EntityKeyValue color[] = {{"rendercolor", modlock::gameinterop::KeyValueColor{}}};
+  const auto model = world.CreateEntity({.designer_name = "prop_dynamic"}, color);
+  ASSERT_FALSE(model);
+  EXPECT_EQ(created, 0);
+  EXPECT_EQ(removed, 0);
+}
+
+TEST_F(NativeWorld, AFailedWriteRemovesTheUnitUnspawned) {
+  // A failed write removes the unit before it spawns.
+  auto world = World();
+  WorldEntities::Target target{.designer_name = "npc_trooper",
+                               .subclass_id = WorldEntities::SubclassId("trooper_melee"),
+                               .team = 2};
+  const auto npc = world.Spawn(target, {.write = [](void*) -> std::expected<void, std::string> {
+                                 return std::unexpected("the pawn has no movement services");
+                               }});
+  ASSERT_FALSE(npc);
+  EXPECT_EQ(npc.error(), "the pawn has no movement services");
   EXPECT_EQ(created, 1);
   EXPECT_EQ(removed, 1);
   EXPECT_EQ(spawned, 0);
