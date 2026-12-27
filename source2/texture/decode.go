@@ -56,7 +56,7 @@ func (t *Texture) Image() (*image.NRGBA, error) {
 			return nil, errors.Errorf("%s textures cannot be decoded to an image", t.Format)
 		}
 		decodeBlocks(img, src, decode, t.Format.BlockBytes())
-		if t.Format == FormatDXT5 && t.convertedToYCoCg() {
+		if t.YCoCg() {
 			colorsOfYCoCg(img)
 		}
 	}

@@ -99,6 +99,9 @@ func TestYCoCgPNG(t *testing.T) {
 		t.Fatal(err)
 	}
 	read.Format = FormatPNGDXT5
+	if read.YCoCg() {
+		t.Error("a PNG reports YCoCg blocks")
+	}
 	stored, err := read.Image()
 	if err != nil {
 		t.Fatal(err)

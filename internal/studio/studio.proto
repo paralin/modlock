@@ -212,6 +212,11 @@ message Texture {
 
   // Volume reports a volume, whose depth halves with each mip.
   bool volume = 9;
+
+  // Ycocg reports a DXT5 texture that holds scaled YCoCg in place of colors: the
+  // brightness in alpha, two color differences in red and green, and how far a
+  // block's differences were scaled up in blue.
+  bool ycocg = 10;
 }
 
 // Resource is any compiled resource's blocks.

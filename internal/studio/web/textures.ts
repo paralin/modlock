@@ -1,11 +1,11 @@
 // Loads game textures into three.js as stored: block-compressed formats go
 // to the GPU unchanged with their whole mip chain. Only a GPU without a
 // format's extension, such as BC7 on many Macs, gets them decoded in the
-// page.
+// page, as does a texture that holds YCoCg in place of colors.
 import * as THREE from 'three'
 import { Texture } from '../studio.pb.js'
 import { fetchBytes, fetchMessage, route } from './api.js'
-import { canDecode, decode } from './bc.js'
+import { canDecode, colorsOfYCoCg, decode } from './bc.js'
 
 // texel returns a one-texel texture, bound until a stored one loads so that
 // swapping it in needs no recompile.
@@ -140,14 +140,18 @@ function splitMips(
 }
 
 // plainTexture makes a texture of RGBA texels from levels, decoding block
-// formats and swapping the red and blue of BGRA ones in place.
-function plainTexture(format: number, levels: Levels): THREE.DataTexture {
+// formats, turning YCoCg into colors, and swapping the red and blue of BGRA
+// ones in place.
+function plainTexture(header: Texture, levels: Levels): THREE.DataTexture {
   // Turn each level's texels into RGBA.
+  const format = header.format ?? 0
   for (const level of levels) {
     const data = level.data as Uint8Array
-    if (compressed[format])
-      level.data = decode(format, data, level.width, level.height)
-    else if (format === bgra8888)
+    if (compressed[format]) {
+      const texels = decode(format, data, level.width, level.height)
+      if (header.ycocg) colorsOfYCoCg(texels)
+      level.data = texels
+    } else if (format === bgra8888)
       for (let i = 0; i < data.length; i += 4)
         [data[i], data[i + 2]] = [data[i + 2]!, data[i]!]
   }
@@ -219,8 +223,11 @@ export async function loadTexture(
   if (!header.served)
     throw new Unavailable(`${formatName(format)} textures are not served yet`)
 
-  // A GPU without the format's extension gets the texels decoded here.
-  const native = !block || !!renderer.getContext().getExtension(block[1])
+  // A GPU without the format's extension gets the texels decoded here, and so
+  // does any GPU when they hold YCoCg, which blends and filters as colors only
+  // once converted.
+  const native =
+    !block || (!header.ycocg && !!renderer.getContext().getExtension(block[1]))
   if (!native && !canDecode(format))
     throw new Unavailable(
       `This browser's GPU cannot draw ${formatName(format)} textures`,
@@ -244,7 +251,7 @@ export async function loadTexture(
   const texture =
     block && native
       ? new THREE.CompressedTexture(levels, width, height, block[0])
-      : plainTexture(format, levels)
+      : plainTexture(header, levels)
 
   // Sample between mips when the chain reaches one texel, as WebGL needs.
   const last = levels[levels.length - 1]!

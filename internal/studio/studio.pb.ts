@@ -978,6 +978,12 @@ export interface Texture {
    * Volume reports a volume, whose depth halves with each mip.
    */
   volume?: boolean
+  /**
+   * Ycocg reports a DXT5 texture that holds scaled YCoCg in place of colors: the
+   * brightness in alpha, two color differences in red and green, and how far a
+   * block's differences were scaled up in blue.
+   */
+  ycocg?: boolean
 }
 
 export const Texture: MessageType<Texture> =
@@ -993,6 +999,7 @@ export const Texture: MessageType<Texture> =
       [7, 'served', 8],
       [8, 'average_color', 2, 3],
       [9, 'volume', 8],
+      [10, 'ycocg', 8],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Texture): Texture => {
@@ -1027,6 +1034,9 @@ export const Texture: MessageType<Texture> =
               break
             case 9:
               m.volume = r.bool()
+              break
+            case 10:
+              m.ycocg = r.bool()
               break
             default:
               r.skip(t)
@@ -1074,6 +1084,10 @@ export const Texture: MessageType<Texture> =
         {
           const v = m.volume
           if (v) w.uint32(72).bool(v)
+        }
+        {
+          const v = m.ycocg
+          if (v) w.uint32(80).bool(v)
         }
       },
     },

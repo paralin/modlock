@@ -47,6 +47,28 @@ export function decode(
   return out
 }
 
+// colorsOfYCoCg turns scaled YCoCg texels into opaque colors in place. Alpha
+// holds the brightness, red and green hold the two color differences around 128,
+// and blue holds how far a block's differences were scaled up to fill their
+// range: 8 for each step past one. The array clamps and rounds what it stores.
+export function colorsOfYCoCg(texels: Uint8Array) {
+  const out = new Uint8ClampedArray(
+    texels.buffer,
+    texels.byteOffset,
+    texels.length,
+  )
+  for (let i = 0; i < out.length; i += 4) {
+    const scale = out[i + 2]! / 8 + 1
+    const orange = (out[i]! - 128) / scale
+    const green = (out[i + 1]! - 128) / scale
+    const light = out[i + 3]!
+    out[i] = light + orange - green
+    out[i + 1] = light + green
+    out[i + 2] = light - orange - green
+    out[i + 3] = 255
+  }
+}
+
 // colorBlock decodes the 8 byte color half of a BC1 or BC3 block. Only BC1
 // has the three color mode with transparent black, picked by the endpoints'
 // order.

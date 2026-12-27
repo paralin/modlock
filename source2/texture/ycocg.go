@@ -12,9 +12,13 @@ import (
 // game converts as it loads them.
 const ycocgConversion = "Texture Compiler Version Image YCoCg Conversion"
 
-// convertedToYCoCg reports whether the compiler's record says that it stored
-// the image as YCoCg. A texture without a record it can read has plain colors.
-func (t *Texture) convertedToYCoCg() bool {
+// YCoCg reports whether the stored blocks hold scaled YCoCg in place of colors,
+// as the compiler's record says of a DXT5 texture it converted. A texture
+// without a record YCoCg can read has plain colors.
+func (t *Texture) YCoCg() bool {
+	if t.Format != FormatDXT5 {
+		return false
+	}
 	decoded, err := kv3.Decode(t.record)
 	if err != nil {
 		return false

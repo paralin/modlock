@@ -639,6 +639,10 @@ type Texture struct {
 	AverageColor []float32 `protobuf:"fixed32,8,rep,packed,name=average_color,json=averageColor,proto3" json:"averageColor,omitempty"`
 	// Volume reports a volume, whose depth halves with each mip.
 	Volume bool `protobuf:"varint,9,opt,name=volume,proto3" json:"volume,omitempty"`
+	// Ycocg reports a DXT5 texture that holds scaled YCoCg in place of colors: the
+	// brightness in alpha, two color differences in red and green, and how far a
+	// block's differences were scaled up in blue.
+	Ycocg bool `protobuf:"varint,10,opt,name=ycocg,proto3" json:"ycocg,omitempty"`
 }
 
 func (x *Texture) Reset() {
@@ -706,6 +710,13 @@ func (x *Texture) GetAverageColor() []float32 {
 func (x *Texture) GetVolume() bool {
 	if x != nil {
 		return x.Volume
+	}
+	return false
+}
+
+func (x *Texture) GetYcocg() bool {
+	if x != nil {
+		return x.Ycocg
 	}
 	return false
 }
@@ -2621,6 +2632,7 @@ func (m *Texture) CloneVT() *Texture {
 	r.Cube = m.Cube
 	r.Served = m.Served
 	r.Volume = m.Volume
+	r.Ycocg = m.Ycocg
 	r.AverageColor = protobuf_go_lite.CloneSlice(m.AverageColor)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
@@ -3455,6 +3467,9 @@ func (this *Texture) EqualVT(that *Texture) bool {
 		return false
 	}
 	if this.Volume != that.Volume {
+		return false
+	}
+	if this.Ycocg != that.Ycocg {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -5507,6 +5522,11 @@ func (x *Texture) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("volume")
 		s.WriteBool(x.Volume)
 	}
+	if x.Ycocg || s.HasField("ycocg") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("ycocg")
+		s.WriteBool(x.Ycocg)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -5555,6 +5575,9 @@ func (x *Texture) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "volume":
 			s.AddField("volume")
 			x.Volume = s.ReadBool()
+		case "ycocg":
+			s.AddField("ycocg")
+			x.Ycocg = s.ReadBool()
 		}
 	})
 }
@@ -8576,6 +8599,11 @@ func (m *Texture) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.Ycocg {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Ycocg)
+		i--
+		dAtA[i] = 0x50
+	}
 	if m.Volume {
 		i = protobuf_go_lite.EncodeBool(dAtA, i, m.Volume)
 		i--
@@ -10480,6 +10508,7 @@ func (m *Texture) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeBoolNonZero(1, m.Served)
 	n += protobuf_go_lite.SizeFixed32Packed(1, m.AverageColor)
 	n += protobuf_go_lite.SizeBoolNonZero(1, m.Volume)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.Ycocg)
 	n += len(m.unknownFields)
 	return n
 }
@@ -11493,6 +11522,10 @@ func (x *Texture) MarshalProtoText() string {
 	if x.Volume != false {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "volume")
 		protobuf_go_lite.TextWriteBool(&sb, x.Volume)
+	}
+	if x.Ycocg != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "ycocg")
+		protobuf_go_lite.TextWriteBool(&sb, x.Ycocg)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -13795,6 +13828,16 @@ func (m *Texture) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Volume = bool(v)
+		case 10:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Ycocg", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Ycocg = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
