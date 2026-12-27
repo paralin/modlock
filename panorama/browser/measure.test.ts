@@ -33,6 +33,11 @@ const padded = { ...size('200px', '100px'), padding: '10px 18px 12px 34px' }
 /** lines is how many lines the game gives each of these markups. */
 const lines: Readonly<Record<string, number>> = {
   a: 1,
+
+  // Names that would hide what the page calls on a form or a document.
+  '<form><input name="matches"><input id="childNodes">a</form>': 1,
+  '<form><input name="replaceWith">a</form><br>b': 2,
+  '<form name="body">a<br>b</form>': 2,
   'a<br>b<br/>c': 3,
   '<p>a</p>': 3,
   '<p>a</p>b': 3,
