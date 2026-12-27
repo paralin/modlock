@@ -1,7 +1,7 @@
 // Every style a mod's code, layouts and sheets set passes through applyStyle,
 // which writes Panorama's properties as the CSS that draws them alike.
 
-import { border, borderImage, borderImageSlice } from './border.js'
+import { border, borderColor, borderImage, borderImageSlice } from './border.js'
 import { face, fit, tracking } from './font.js'
 import { clip, filter } from './image.js'
 import { applyMargin } from './margin.js'
@@ -102,6 +102,7 @@ const writers = new Map<string, Writer>([
   ['borderRight', border],
   ['borderBottom', border],
   ['borderLeft', border],
+  ['borderColor', borderColor],
   ['borderImage', borderImage],
   ['borderImageSource', borderImage],
   ['borderImageSlice', borderImageSlice],
@@ -114,9 +115,9 @@ const writers = new Map<string, Writer>([
   ['borderTopRightRadius', rounded],
   ['borderBottomLeftRadius', rounded],
   ['borderBottomRightRadius', rounded],
-  ['transform', turned('transform', /[1-9]/)],
-  ['preTransformRotate2d', turned('rotate', /[1-9]/)],
-  ['preTransformScale2d', turned('scale', /[^1.,\s]|\.\d*[1-9]/)],
+  ['transform', turned('transform', moves)],
+  ['preTransformRotate2d', turned('rotate', (value) => differs(value, 0))],
+  ['preTransformScale2d', turned('scale', (value) => differs(value, 1))],
   [camel('-s2-mix-blend-mode'), blendMode],
   ['transitionProperty', transitionProperty],
   // A panel leaves without a sound here.
@@ -272,21 +273,47 @@ function backgroundSize(element: HTMLElement, value: string): void {
   setPaint(element, 'backgroundSize', both)
 }
 
-/** rounded writes the radius of a panel's corners, which also cut its children. */
+/**
+ * rounded writes the radius of one or all of a panel's corners. A panel with
+ * any radius written, even of nothing, cuts its children.
+ */
 function rounded(element: HTMLElement, value: string, name: string): void {
   element.style.setProperty(kebab(name), value)
-  element.classList.toggle('cuts-round', /[1-9]/.test(value))
+  const { style } = element
+  const corners = [
+    style.borderTopLeftRadius,
+    style.borderTopRightRadius,
+    style.borderBottomLeftRadius,
+    style.borderBottomRightRadius,
+  ]
+  element.classList.toggle(
+    'cuts-round',
+    corners.some((corner) => corner !== ''),
+  )
+}
+
+/** differs reports whether any number in value is other than rest. */
+function differs(value: string, rest: number): boolean {
+  const numbers = value.match(/-?[\d.]+/g) ?? []
+  return numbers.some((number) => Number(number) !== rest)
+}
+
+/** moves reports whether any function of a transform changes the panel. */
+function moves(value: string): boolean {
+  const steps = [...value.matchAll(/([\w-]+)\(([^)]*)\)/g)]
+  return steps.some(([, name = '', numbers = '']) =>
+    differs(numbers, name.startsWith('scale') ? 1 : 0),
+  )
 }
 
 /**
  * turned writes a turn, move or scale as the CSS property called name. A value
- * that matches some changes the panel, which then cuts its children and is cut
- * by its parent.
+ * that changes the panel has it cut its children and be cut by its parent.
  */
-function turned(name: string, some: RegExp): Writer {
+function turned(name: string, changes: (value: string) => boolean): Writer {
   return (element, value) => {
     element.style.setProperty(name, value)
-    element.classList.toggle(`cuts-${name}`, some.test(value))
+    element.classList.toggle(`cuts-${name}`, changes(value))
   }
 }
 

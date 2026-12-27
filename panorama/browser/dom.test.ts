@@ -549,6 +549,77 @@ describe('style', () => {
     expect(axes('')).toEqual(['', '', false, false])
   })
 
+  test('a panel cuts its children when a style of its own changes it', () => {
+    const cuts = (...styles: Record<string, string>[]) =>
+      [...drawn(...styles).classList].filter((name) => name.startsWith('cuts-'))
+
+    // Values that change nothing leave the panel as it was.
+    expect(cuts({ preTransformScale2d: '1.0' })).toEqual([])
+    expect(cuts({ preTransformScale2d: '1, 1.00' })).toEqual([])
+    expect(cuts({ preTransformRotate2d: '0deg' })).toEqual([])
+    expect(cuts({ transform: 'translate3d( 0px, 0px, 0px )' })).toEqual([])
+    expect(cuts({ transform: 'scale3d( 1, 1, 1 ) rotateZ( 0deg )' })).toEqual(
+      [],
+    )
+    expect(cuts({ preTransformScale2d: '10' })).toEqual(['cuts-scale'])
+    expect(cuts({ preTransformScale2d: '0' })).toEqual(['cuts-scale'])
+    expect(cuts({ preTransformRotate2d: '-0.5deg' })).toEqual(['cuts-rotate'])
+    expect(cuts({ transform: 'translateX( 0.5px )' })).toEqual([
+      'cuts-transform',
+    ])
+
+    // Any corner written cuts, whichever comes last, until all are cleared.
+    const [round, flat] = [
+      { borderTopLeftRadius: '8px' },
+      { borderTopRightRadius: '0px' },
+    ]
+    expect(cuts(round, flat)).toEqual(['cuts-round'])
+    expect(cuts(flat, round)).toEqual(['cuts-round'])
+    expect(cuts({ borderRadius: '0px' })).toEqual(['cuts-round'])
+    expect(cuts({ borderRadius: '8px' }, { borderRadius: '' })).toEqual([])
+  })
+
+  test('a border picture may name its slice with it, and always stretches', () => {
+    const { style } = drawn({
+      borderImage: 'url("s2r://panorama/images/edge.png") 25px fill repeat',
+    })
+    const written = (name: string) => style.getPropertyValue(name)
+    expect(written('border-image-source')).toBe('url("/images/edge.png")')
+    expect(written('border-image-slice')).toBe('25 fill')
+    expect(written('border-image-repeat')).toBe('')
+
+    // The game ignores widths after a slash, and a bare picture sets no slice.
+    const wide = drawn({
+      borderImageSlice: '5px',
+      borderImage: "url('s2r://panorama/images/a.png')",
+    })
+    const own = (name: string) => wide.style.getPropertyValue(name)
+    expect(own('border-image-source')).toBe('url("/images/a.png")')
+    expect(own('border-image-slice')).toBe('5')
+
+    // It cuts nothing by a number without a unit.
+    const bare = drawn({ borderImage: 'url("/images/a.png") 25 repeat' }).style
+    expect(bare.getPropertyValue('border-image-slice')).toBe('')
+  })
+
+  test("a border's color hides its picture unless it lets some through", () => {
+    const shown = (...styles: Record<string, string>[]) =>
+      drawn(...styles).style.getPropertyValue('border-image-source')
+    const borderImage = 'url("s2r://panorama/images/a.png")'
+    const picture = 'url("/images/a.png")'
+    expect(shown({ border: '4px solid #ff0000', borderImage })).toBe('none')
+    expect(shown({ border: '4px solid transparent', borderImage })).toBe(
+      picture,
+    )
+    expect(shown({ border: '4px solid #ff000080', borderImage })).toBe(picture)
+
+    // The color may come after the picture, and go again.
+    const clear = { border: '4px solid transparent', borderImage }
+    expect(shown(clear, { borderColor: '#ff0000' })).toBe('none')
+    const back = { borderColor: 'transparent' }
+    expect(shown(clear, { borderColor: '#ff0000' }, back)).toBe(picture)
+  })
+
   test('text sizes take a bare number, and one side may shape the other', () => {
     expect(drawn({ fontSize: '30' }).style.fontSize).toBe('30px')
     const shaped = drawn({ height: 'width-percentage( 50% )' })
