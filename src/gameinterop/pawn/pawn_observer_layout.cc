@@ -200,6 +200,8 @@ std::expected<EntityLayout, std::string> ResolveEntityLayout(bool movement_enabl
        &layout.pregame_hero_id},
       {"CCitadelPlayerPawn", "m_CCitadelHeroComponent.m_loadingHero.m_nHeroID", sizeof(uint32_t),
        &layout.loading_hero_id},
+      {"CCitadelPlayerPawn", "m_CCitadelHeroComponent.m_nNoSpawnHeroID", sizeof(uint32_t),
+       &layout.no_spawn_hero_id},
       {"CBaseModelEntity", "m_vecViewOffset", kViewOffsetSize, &layout.view_offset},
       {"CCitadelPlayerPawn", "m_nCurrencies", sizeof(int32_t) * 3, &layout.currencies},
       {"CCitadelPlayerPawn", "m_nSpentCurrencies", sizeof(int32_t), &layout.spent_souls},

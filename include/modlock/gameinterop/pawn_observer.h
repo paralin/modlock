@@ -88,6 +88,11 @@ class MODLOCK_API PawnObserver {
     // pawn ends where the shared pawn base does, so those fields lie past
     // it. Without this seam no pawn is a hero.
     std::function<bool(void*)> hero_pawn;
+    // PlayerController reports whether a live entity is a player's controller.
+    // A slot's entity index alone does not tell: a server for fewer than
+    // kMaxPlayerSlots players gives the indexes after its last player to other
+    // entities. Without this seam no entity is a controller.
+    std::function<bool(void*)> player_controller;
   };
 
   // LiveSeams builds the production seams against the mapped game modules;

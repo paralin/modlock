@@ -278,16 +278,25 @@ uint32_t PawnObserver::PlayerJoin::HeldHero(void* pawn) const {
 }
 
 bool PawnObserver::PlayerJoin::OthersHold(uint32_t hero_id) const {
+  // The game looks at every controller, also that of a player who dropped or
+  // left, which keeps its hero.
+  const auto& layout = observer_.layout_;
+  const auto& is_controller = observer_.seams_.player_controller;
   for (int32_t slot = 0; slot < kMaxPlayerSlots; ++slot) {
-    if (slot == slot_ || !observer_.seams_.slot_state(slot).occupied) {
+    void* controller = slot != slot_ ? EntityOfIndex(entity_list_, slot + 1) : nullptr;
+    if (!controller || !is_controller || !is_controller(controller)) {
       continue;
     }
-    const void* controller = EntityOfIndex(entity_list_, slot + 1);
-    void* pawn = controller ? EntityOfHandle(
-                                  entity_list_,
-                                  ReadAt<uint32_t>(controller, *observer_.layout_.hero_pawn_handle))
-                            : nullptr;
-    if (pawn && HeldHero(pawn) == hero_id) {
+    void* pawn =
+        EntityOfHandle(entity_list_, ReadAt<uint32_t>(controller, *layout.hero_pawn_handle));
+    if (!pawn) {
+      continue;
+    }
+    auto held = HeldHero(pawn);
+    if (!held && layout.no_spawn_hero_id) {
+      held = ReadAt<uint32_t>(pawn, *layout.no_spawn_hero_id);
+    }
+    if (held == hero_id) {
       return true;
     }
   }

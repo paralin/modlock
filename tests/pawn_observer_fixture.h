@@ -200,6 +200,9 @@ inline PawnObserver::Seams SeamsFor(Fixture& fixture) {
   seams.hero_pawn = [&fixture](void* pawn) {
     return pawn != fixture.observer_pawn;
   };
+  seams.player_controller = [](void*) {
+    return true;
+  };
   return seams;
 }
 
