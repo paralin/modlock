@@ -3272,7 +3272,10 @@ export interface ModelOptions {
    * translucent.
    */
   color?: number
-  /** glow outlines the model through walls. */
+  /**
+   * glow asks for an outline through walls. The game client currently draws
+   * nothing for it.
+   */
   glow?: boolean
   /**
    * solid makes heroes and traces collide with the model's physics shape,

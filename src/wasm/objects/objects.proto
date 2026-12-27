@@ -25,7 +25,8 @@ message ModelOptions {
   // translucent.
   optional fixed32 color = 5;
 
-  // Glow outlines the model through walls.
+  // Glow asks for an outline through walls. The game client currently draws
+  // nothing for it.
   optional bool glow = 6;
 
   // Solid makes heroes and traces collide with the model's physics shape,
