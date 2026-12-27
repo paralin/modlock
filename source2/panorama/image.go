@@ -102,7 +102,8 @@ func describeImage(name string, compiled []byte) (imageEntry, error) {
 	return imageEntry{}, errors.Errorf("%s names no source file", name)
 }
 
-// vectorImage compiles an SVG to its .vsvg_c resource, which stores the text.
+// vectorImage compiles an SVG to its .vsvg_c resource, which stores the text
+// behind the header the game reads.
 func vectorImage(addon, path string, source []byte) ([]byte, error) {
 	// The game draws nothing for a malformed image, so refuse one here.
 	if err := checkSVG(source); err != nil {
@@ -116,7 +117,7 @@ func vectorImage(addon, path string, source []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return resource.Write(2, []resource.Block{{Tag: "RED2", Data: red2}, {Tag: "DATA", Data: source}})
+	return resource.Write(2, []resource.Block{{Tag: "RED2", Data: red2}, {Tag: "DATA", Data: vectorData(source)}})
 }
 
 // checkSVG reports source that is not well-formed XML with an svg root.

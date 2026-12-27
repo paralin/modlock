@@ -40,9 +40,9 @@ func PanoramaCommand(out *output.Printer) *cli.Command {
 			},
 			{
 				Name:      "decompile",
-				Usage:     "print a compiled layout as XML, a compiled style sheet as CSS, or a compiled script as its source",
+				Usage:     "print a compiled layout as XML, a style sheet as CSS, or a script or vector image as its source",
 				ArgsUsage: "FILE",
-				Description: "FILE is a .vxml_c, .vcss_c or .vjs_c resource. With --archive, FILE names it inside the\n" +
+				Description: "FILE is a .vxml_c, .vcss_c, .vjs_c or .vsvg_c resource. With --archive, FILE names it inside the\n" +
 					"archive, as in: modlock panorama decompile --archive pak01_dir.vpk panorama/layout/hud.vxml_c",
 				Flags: []cli.Flag{archiveFlag},
 				Action: func(c *cli.Context) error {

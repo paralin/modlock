@@ -58,7 +58,7 @@ func TestCompileImages(t *testing.T) {
 	if star == nil {
 		t.Fatalf("the tree holds no vector image: %v", tree)
 	}
-	if text, err := resource.ReadBlock(star.Data, "DATA"); err != nil || !bytes.Equal(text, vector) {
+	if text, err := DecompileFile("star.vsvg_c", star.Data); err != nil || !bytes.Equal(text, vector) {
 		t.Fatalf("the vector image holds %q, %v", text, err)
 	}
 
@@ -89,6 +89,32 @@ func TestCompileImageErrors(t *testing.T) {
 	} {
 		if _, err := Compile("mymod", name, []byte(source), nil); err == nil {
 			t.Errorf("%s compiled from %q", name, source)
+		}
+	}
+}
+
+// TestVectorData compiles a vector image to the block the game's compiler
+// writes: the text's CRC-32, two zero bytes and the text. A block without
+// that header still gives its text.
+func TestVectorData(t *testing.T) {
+	// The expected checksum is written out, not computed by the code.
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`)
+	compiled, err := Compile("mymod", "panorama/images/mymod/empty.svg", svg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := resource.ReadBlock(compiled, "DATA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := append([]byte{0xc4, 0xf7, 0x91, 0x93, 0, 0}, svg...); !bytes.Equal(data, want) {
+		t.Fatalf("DATA is %q, not %q", data, want)
+	}
+
+	// Both forms of the block hold the same text.
+	for _, block := range [][]byte{data, svg} {
+		if got := VectorSource(block); !bytes.Equal(got, svg) {
+			t.Fatalf("VectorSource returns %q for %q", got, block)
 		}
 	}
 }
