@@ -25,6 +25,10 @@ namespace modlock::gameinterop {
 // is out of sight and has no position, so the client never learns from the
 // minimap where a rival is.
 //
+// Both team entities list their players and the players' pawns to match: a rival
+// leaves the list of the client's own team and joins the other one. The game's
+// top bar and scoreboard compare those lists with the teams of the players.
+//
 // A client on no playing team receives every real team, as do SourceTV and
 // recordings the server makes.
 //
@@ -48,8 +52,9 @@ class MODLOCK_API TeamViews {
 
   // Frame requests the full updates that became due since the last call: one
   // for a client whose player changed teams, one for a player who changed squads
-  // and for each member of both squads, and one for every client when a hero
-  // passed to another player.
+  // and for each member of both squads, one for each client on a team that a
+  // player joined or left, and one for every client when a hero passed to another
+  // player.
   void Frame();
 
  private:

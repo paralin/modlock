@@ -231,6 +231,172 @@ TEST(TeamFieldsTest, AListThatGrewKeepsItsSize) {
   EXPECT_EQ(Seen(team, view, {7, 1, 0}), 0u);
 }
 
+// kPlayers and kPawns are the lists of a team entity between its team and its
+// score.
+constexpr int kPlayers = 4;
+constexpr int kPawns = 5;
+
+// Players is a team entity with two players, whose handles take three bytes and
+// four. Its score starts between bytes.
+Encoded Players() {
+  Encoded team;
+  team.Bits({3}, 2, 8)
+      .Bits({kPlayers}, 2, 8)
+      .Bits({kPlayers, 0}, 0x018081, 24)
+      .Bits({kPlayers, 1}, 0x03a88082, 32)
+      .Bits({kPawns}, 1, 8)
+      .Bits({kPawns, 0}, 0x018081, 24)
+      .Bits({6}, 1, 1)
+      .Bits({8}, 0x2a, 8);
+  return team;
+}
+
+// Handle is the server's handle of an entity.
+constexpr uint32_t Handle(uint32_t index, uint32_t serial) {
+  return index | serial << 15;
+}
+
+// Received is an entity as a client reads it, by the engine's own layout.
+class Received {
+ public:
+  explicit Received(ListedFields& listed) {
+    listed.Install(block_);
+    fields_.emplace(block_);
+  }
+
+  const SerializedFields& Fields() const { return *fields_; }
+
+  std::optional<uint32_t> At(FieldPath path) const {
+    const auto paths = fields_->Paths();
+    const auto at = std::ranges::find(paths, PackPath(path));
+    return at == paths.end()
+               ? std::nullopt
+               : ReadFieldNumber(fields_->Data(),
+                                 fields_->At(static_cast<size_t>(at - paths.begin())));
+  }
+
+  // List returns the entries of a list, or nothing when the size it is sent
+  // with is not the number of its entries.
+  std::optional<std::vector<uint32_t>> List(int root) const {
+    std::vector<uint32_t> entries;
+    for (int entry = 0; const auto value = At({root, entry}); ++entry) {
+      entries.push_back(*value);
+    }
+    if (At({root}) != entries.size()) {
+      return std::nullopt;
+    }
+    return entries;
+  }
+
+ private:
+  alignas(8) uint8_t block_[0x40] = {};
+  std::optional<SerializedFields> fields_;
+};
+
+using Handles = std::vector<uint32_t>;
+
+TEST(TeamFieldsTest, AListIsSentWithOtherPlayers) {
+  auto team = Players();
+  const SerializedFields fields(team.Entity());
+  const std::vector<uint8_t> shared(fields.Data().begin(), fields.Data().end());
+  const Handles fewer = {Handle(2, 0x1d)};
+  const Handles more = {Handle(1, 1), Handle(9, 0x3ff), Handle(0x3fff, 0)};
+  const HandleList lists[] = {{kPlayers, fewer}, {kPawns, more}};
+  ListedFields listed;
+  ASSERT_TRUE(listed.Replace(fields, team.Paths(), lists, false));
+
+  const Received received(listed);
+  EXPECT_EQ(received.List(kPlayers), (Handles{SentHandle(fewer[0])}));
+  EXPECT_EQ(received.List(kPawns),
+            (Handles{SentHandle(more[0]), SentHandle(more[1]), SentHandle(more[2])}));
+  EXPECT_TRUE(std::ranges::equal(listed.Chosen(), received.Fields().Paths()));
+  EXPECT_TRUE(std::ranges::is_sorted(received.Fields().Paths()));
+
+  // The fields around the lists keep their values, and so do the shared bits.
+  EXPECT_EQ(received.At({3}), 2u);
+  EXPECT_EQ(received.At({6}), 1u);
+  EXPECT_EQ(received.At({8}), 0x2au);
+  EXPECT_TRUE(std::ranges::equal(fields.Data(), shared));
+}
+
+TEST(TeamFieldsTest, AChangeToOneEntrySendsTheWholeList) {
+  auto team = Players();
+  const SerializedFields fields(team.Entity());
+  const std::vector<uint32_t> chosen = {PackPath({kPlayers, 1}), PackPath({8})};
+  const Handles players = {Handle(2, 5), Handle(3, 6)};
+  const HandleList lists[] = {{kPlayers, players}, {kPawns, {}}};
+  ListedFields listed;
+  ASSERT_TRUE(listed.Replace(fields, chosen, lists, false));
+  EXPECT_TRUE(std::ranges::equal(
+      listed.Chosen(), std::vector<uint32_t>{PackPath({kPlayers}), PackPath({kPlayers, 0}),
+                                             PackPath({kPlayers, 1}), PackPath({8})}));
+
+  // The engine chose nothing of the other list, so the client keeps its own.
+  EXPECT_EQ(Received(listed).List(kPawns), (Handles{SentHandle(Handle(1, 1))}));
+}
+
+TEST(TeamFieldsTest, AnEnteringTeamSendsAListTheBaselineHeld) {
+  Encoded team;
+  team.Bits({3}, 3, 8).Bits({kPlayers}, 0, 8).Bits({kPawns}, 0, 8).Bits({8}, 0x2a, 8);
+  const SerializedFields fields(team.Entity());
+  const std::vector<uint32_t> chosen = {PackPath({3})};
+  const Handles players = {Handle(1, 6)};
+  const HandleList lists[] = {{kPlayers, players}, {kPawns, {}}};
+  ListedFields listed;
+  ASSERT_TRUE(listed.Replace(fields, chosen, lists, true));
+  EXPECT_TRUE(std::ranges::equal(
+      listed.Chosen(), std::vector<uint32_t>{PackPath({3}), PackPath({kPlayers}),
+                                             PackPath({kPlayers, 0}), PackPath({kPawns})}));
+  const Received received(listed);
+  EXPECT_EQ(received.List(kPlayers), (Handles{SentHandle(players[0])}));
+  EXPECT_EQ(received.List(kPawns), Handles());
+}
+
+TEST(TeamFieldsTest, AListTheEngineDidNotChooseStaysAsItIs) {
+  auto team = Players();
+  const HandleList lists[] = {{kPlayers, {}}, {-1, {}}};
+  ListedFields listed;
+  EXPECT_FALSE(listed.Replace(SerializedFields(team.Entity()), {{PackPath({8})}}, lists, false));
+}
+
+TEST(TeamFieldsTest, AMinimapStillHidesARivalBesideOtherPlayers) {
+  // The minimap stands before the players here, as the engine sends it.
+  Encoded team;
+  team.Bits({0}, 1, 8)
+      .Bits({0, 0, 0}, 0x51, 8)
+      .Bits({0, 0, 2}, 0x018e, 16)
+      .Bits({0, 0, 4}, 1, 1)
+      .Bits({1}, 2, 8)
+      .Bits({2}, 1, 8)
+      .Bits({2, 0}, 0x018081, 24);
+  constexpr TeamLayout kLayout{.team = 1,
+                               .minimap = 0,
+                               .entity = 2,
+                               .entity_team = 3,
+                               .visible = 4,
+                               .health = 5,
+                               .x = 0,
+                               .y = 1,
+                               .controllers = 2};
+  const HandleList lists[] = {{kLayout.controllers, {}}};
+  ListedFields listed;
+  ASSERT_TRUE(listed.Replace(SerializedFields(team.Entity()), team.Paths(), lists, false));
+  const Received received(listed);
+  ViewedFields view;
+  ASSERT_TRUE(ViewTeams(
+      received.Fields(), listed.Chosen(), kLayout, 2, false, false,
+      [](uint32_t index) { return index == 71; }, view));
+  const auto at = [&](FieldPath path) {
+    const auto paths = received.Fields().Paths();
+    return ReadFieldNumber(view.data,
+                           received.Fields().At(static_cast<size_t>(
+                               std::ranges::find(paths, PackPath(path)) - paths.begin())));
+  };
+  EXPECT_EQ(at({0, 0, 0}), 0u);
+  EXPECT_EQ(at({0, 0, 4}), 0u);
+  EXPECT_EQ(at({2}), 0u);
+}
+
 TEST(TeamFieldsTest, ANumberKeepsTheLengthItTook) {
   std::vector<uint8_t> data(4);
   const SerializedFields::Range range{3, 16};

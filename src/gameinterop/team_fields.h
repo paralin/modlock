@@ -98,6 +98,59 @@ struct TeamLayout {
   int32_t health = -1;
   int32_t x = -1;
   int32_t y = -1;
+  // The lists of a team entity's players and of their pawns.
+  int32_t controllers = -1;
+  int32_t pawns = -1;
+};
+
+// NamesList returns whether chosen, a sorted list of packed paths, has a path of
+// the list at root.
+MODLOCK_API bool NamesList(std::span<const uint32_t> chosen, int32_t root);
+
+// SentHandle packs an entity's handle as the engine sends it: the low 14 bits
+// of its index below the low 10 of its serial number.
+constexpr uint32_t SentHandle(uint32_t handle) {
+  return (handle & 0x3fff) | ((handle >> 15) & 0x3ff) << 14;
+}
+
+// HandleList is a list of entities and the handles a client receives in it.
+struct HandleList {
+  int32_t root = -1;
+  std::span<const uint32_t> handles;
+};
+
+// ListedFields is a private encoding of one entity that holds other handles in
+// some of its lists. A number's length depends on its value, so a list with
+// other entries moves every field after it, and the shared bits cannot be
+// changed in place.
+class MODLOCK_API ListedFields {
+ public:
+  // Replace encodes the entity again with lists in place of its own, and returns
+  // whether a client needs that. It replaces each list the engine chose a field
+  // of, or every one when the client is about to create the entity, and chooses
+  // all of the list. The size a client receives then always matches the entries,
+  // whatever the client held before.
+  bool Replace(const SerializedFields& fields, std::span<const uint32_t> chosen,
+               std::span<const HandleList> lists, bool entering);
+
+  // Chosen returns the paths to write.
+  std::span<const uint32_t> Chosen() const { return chosen_; }
+
+  // Install points entity, a copy of the engine's, at this encoding, which must
+  // outlive it.
+  void Install(void* entity);
+
+ private:
+  void Append(uint32_t path);
+  void AppendBits(uint32_t value, int32_t count);
+  void AppendNumber(uint32_t value);
+
+  // Both lists start with the words that stand before the engine's entries.
+  std::vector<uint32_t> paths_;
+  std::vector<int32_t> starts_;
+  std::vector<uint8_t> data_;
+  int32_t bits_ = 0;
+  std::vector<uint32_t> chosen_;
 };
 
 // ViewedFields is what one client receives of an entity in place of what the

@@ -10,6 +10,11 @@ namespace {
 // kLongestNumber is the most bytes a 32 bit number takes at seven bits a byte.
 constexpr int32_t kLongestNumber = 5;
 
+// kPathWords and kStartWords are what stands before the first path and the
+// first start in the engine's lists.
+constexpr size_t kPathWords = SerializedFields::kPathListOffset / sizeof(uint32_t);
+constexpr size_t kStartWords = SerializedFields::kStartListOffset / sizeof(int32_t);
+
 uint32_t ReadBits(std::span<const uint8_t> data, int32_t start, int32_t count) {
   uint32_t value = 0;
   for (int32_t bit = 0; bit < count; ++bit) {
@@ -122,6 +127,98 @@ bool WriteFieldNumber(std::span<uint8_t> data, SerializedFields::Range range, ui
   return true;
 }
 
+bool NamesList(std::span<const uint32_t> chosen, int32_t root) {
+  if (root < 0) {
+    return false;
+  }
+  const auto first = std::ranges::lower_bound(chosen, PackPath({root}));
+  return first != chosen.end() && UnpackPath(*first).root == root;
+}
+
+bool ListedFields::Replace(const SerializedFields& fields, std::span<const uint32_t> chosen,
+                           std::span<const HandleList> lists, bool entering) {
+  const auto replaced = [&](const HandleList& list) {
+    return list.root >= 0 && (entering || NamesList(chosen, list.root));
+  };
+  if (std::ranges::none_of(lists, replaced)) {
+    return false;
+  }
+  paths_.assign(kPathWords, 0);
+  starts_.assign(kStartWords, 0);
+  data_.clear();
+  bits_ = 0;
+  chosen_.clear();
+
+  const auto paths = fields.Paths();
+  size_t next = 0;
+  for (size_t field = 0; field < paths.size(); ++field) {
+    const bool sent = next < chosen.size() && chosen[next] == paths[field];
+    next += sent ? 1 : 0;
+
+    const auto path = UnpackPath(paths[field]);
+    const auto list = std::ranges::find_if(
+        lists, [&](const HandleList& each) { return path.root == each.root && replaced(each); });
+    if (list == lists.end()) {
+      // Copy any other field as it is.
+      Append(paths[field]);
+      const auto range = fields.At(field);
+      for (int32_t bit = 0; bit < range.length; bit += 32) {
+        const auto count = std::min(range.length - bit, 32);
+        AppendBits(ReadBits(fields.Data(), range.start + bit, count), count);
+      }
+      if (sent) {
+        chosen_.push_back(paths[field]);
+      }
+      continue;
+    }
+    if (path.entry >= 0) {
+      continue;
+    }
+
+    // The list's size stands before its entries.
+    Append(paths[field]);
+    AppendNumber(static_cast<uint32_t>(list->handles.size()));
+    chosen_.push_back(paths[field]);
+    for (size_t entry = 0; entry < list->handles.size(); ++entry) {
+      const auto packed = PackPath({path.root, static_cast<int32_t>(entry)});
+      Append(packed);
+      AppendNumber(SentHandle(list->handles[entry]));
+      chosen_.push_back(packed);
+    }
+  }
+  return true;
+}
+
+void ListedFields::Install(void* entity) {
+  const auto count = static_cast<uint32_t>(paths_.size() - kPathWords);
+  WriteAt(paths_.data(), SerializedFields::kPathCountOffset, count);
+  // The writer copies whole words, which can reach past the last field.
+  data_.resize((static_cast<size_t>(bits_) + 7) / 8 + sizeof(uint64_t));
+  WriteAt(entity, SerializedFields::kPathsOffset, paths_.data());
+  WriteAt(entity, SerializedFields::kStartsOffset, starts_.data());
+  WriteAt(entity, SerializedFields::kDataOffset, data_.data());
+  WriteAt(entity, SerializedFields::kCountOffset, count);
+  WriteAt(entity, SerializedFields::kBitsOffset, bits_);
+}
+
+void ListedFields::Append(uint32_t path) {
+  paths_.push_back(path);
+  starts_.push_back(bits_);
+}
+
+void ListedFields::AppendBits(uint32_t value, int32_t count) {
+  data_.resize((static_cast<size_t>(bits_ + count) + 7) / 8);
+  WriteBits(data_, bits_, count, value);
+  bits_ += count;
+}
+
+void ListedFields::AppendNumber(uint32_t value) {
+  for (; value >= 0x80; value >>= 7) {
+    AppendBits((value & 0x7f) | 0x80, 8);
+  }
+  AppendBits(value, 8);
+}
+
 bool ViewTeams(const SerializedFields& fields, std::span<const uint32_t> chosen,
                const TeamLayout& layout, int viewer_team, bool entity_is_rivals, bool entering,
                const RivalQuestion& is_rival, ViewedFields& out) {
@@ -145,11 +242,7 @@ bool ViewTeams(const SerializedFields& fields, std::span<const uint32_t> chosen,
 
   // The engine keeps the other team's list from a client and then chose no
   // field of it. An entry sent anyway would arrive without the list's size.
-  bool list_sent = false;
-  if (entering && layout.minimap >= 0) {
-    const auto first = std::ranges::lower_bound(chosen, PackPath({layout.minimap}));
-    list_sent = first != chosen.end() && UnpackPath(*first).root == layout.minimap;
-  }
+  const bool list_sent = entering && NamesList(chosen, layout.minimap);
 
   // The entry of a list the walk is inside, or the field when it has none.
   uint32_t part = 0;
