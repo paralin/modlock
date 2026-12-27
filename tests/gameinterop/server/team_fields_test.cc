@@ -359,6 +359,18 @@ TEST(TeamFieldsTest, AListTheEngineDidNotChooseStaysAsItIs) {
   EXPECT_FALSE(listed.Replace(SerializedFields(team.Entity()), {{PackPath({8})}}, lists, false));
 }
 
+TEST(TeamFieldsTest, AChoiceOutsideTheEncodedFieldsReplacesNoList) {
+  auto team = Players();
+  const SerializedFields fields(team.Entity());
+  const HandleList lists[] = {{kPlayers, {}}, {kPawns, {}}};
+  ListedFields listed;
+
+  // Path 7 is not encoded, and the score after it must not be lost.
+  const std::vector<uint32_t> chosen = {PackPath({kPlayers}), PackPath({7}), PackPath({8})};
+  EXPECT_FALSE(listed.Replace(fields, chosen, lists, false));
+  EXPECT_FALSE(listed.Replace(fields, chosen, lists, true));
+}
+
 TEST(TeamFieldsTest, AMinimapStillHidesARivalBesideOtherPlayers) {
   // The minimap stands before the players here, as the engine sends it.
   Encoded team;
