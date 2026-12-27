@@ -37,6 +37,11 @@ bool Reserve(ListHeader& list, int32_t count, size_t stride) {
   return true;
 }
 
+// kMaxValues bounds the values one ReadFields call reads. The mod's time budget
+// is not checked while the host reads, so the bound keeps a call within a few
+// tens of milliseconds.
+constexpr int64_t kMaxValues = 10000;
+
 // List is a list field of an entity: its address and the header read there.
 struct List {
   unsigned char* address;
@@ -68,6 +73,14 @@ std::expected<fields::FieldResponse, std::string> Fields::ReadField(
 
 std::expected<fields::ReadFieldsResponse, std::string> Fields::ReadFields(
     const fields::ReadFieldsRequest& request) {
+  // Refuse a call that would hold up the frame.
+  const auto values =
+      int64_t{std::max(request.entities_size(), 1)} * std::max(request.fields_size(), 1);
+  if (values > kMaxValues) {
+    return std::unexpected("a call reads at most " + std::to_string(kMaxValues) +
+                           " values, and this one asks for " + std::to_string(values));
+  }
+
   // Give each field a column and a reader.
   fields::ReadFieldsResponse response;
   auto* read = response.mutable_read();
@@ -84,19 +97,20 @@ std::expected<fields::ReadFieldsResponse, std::string> Fields::ReadFields(
   for (const auto handle : request.entities()) {
     // Note an entity that is gone.
     const auto entity = LiveEntity(handle);
-    const auto schema = entity ? gameinterop::SchemaClassOfEntity(*entity, gameinterop::ReadNative)
-                               : std::unexpected(entity.error());
-    if (!schema) {
+    if (!entity) {
       read->add_gone(handle);
       continue;
     }
     read->add_entities(handle);
 
-    // Read each field into its column. A field that can't be read keeps its
-    // place, so the columns stay in step.
+    // Read each field into its column. A field that can't be read, as when the
+    // entity's class can't, keeps its place, so the columns stay in step.
+    const auto schema = gameinterop::SchemaClassOfEntity(*entity, gameinterop::ReadNative);
     for (size_t at = 0; at < readers.size(); ++at) {
       auto& column = *read->mutable_columns(static_cast<int>(at));
-      const auto value = readers[at].Read(*entity, *schema);
+      const auto value =
+          schema ? readers[at].Read(*entity, *schema)
+                 : std::expected<fields::FieldValue, std::string>(std::unexpected(schema.error()));
       AddValue(request.fields(static_cast<int>(at)).type(), value ? &*value : nullptr, column);
       if (value) {
         continue;

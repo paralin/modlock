@@ -14,6 +14,9 @@ import (
 // sandbox seats.
 const hostPlayerSlots = 64
 
+// maxValues bounds the values one ReadFields call reads, as the host does.
+const maxValues = 10000
+
 // The host words a call on an entity it refuses this way.
 var (
 	// errNotLive refuses a handle with no entity.
@@ -138,6 +141,11 @@ func (m *modWorld) readField(request *fields.ReadFieldRequest) (hostcall.Message
 // readFields answers with several schema fields of many entities, naming the
 // entities that are gone and those that refuse a field.
 func (m *modWorld) readFields(request *fields.ReadFieldsRequest) (hostcall.Message, error) {
+	// Refuse a call the host would refuse.
+	if values := max(len(request.GetEntities()), 1) * max(len(request.GetFields()), 1); values > maxValues {
+		return nil, errors.Errorf("a call reads at most %d values, and this one asks for %d", maxValues, values)
+	}
+
 	// Give each field a column.
 	read := &fields.FieldColumns{}
 	for _, name := range request.GetFields() {

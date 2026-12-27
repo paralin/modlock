@@ -53,7 +53,7 @@ bool VisitNumber(fields::FieldType type, Visit visit) {
 }
 
 // ReadText copies the text a string field points to, at most kMaxString bytes
-// of it.
+// of it, and never part of a character.
 std::string ReadText(const char* text) {
   std::string copy;
   char next = 0;
@@ -61,6 +61,7 @@ std::string ReadText(const char* text) {
          gameinterop::ReadNative(text + copy.size(), &next, 1) && next != '\0') {
     copy.push_back(next);
   }
+  TrimPartialCharacter(copy);
   return copy;
 }
 
@@ -228,6 +229,25 @@ std::expected<FieldBytes, std::string> Encode(fields::FieldType type,
     return std::unexpected("the value does not fit the field type");
   }
   return bytes;
+}
+
+void TrimPartialCharacter(std::string& text) {
+  // Step back over at most three continuation bytes to the character's first.
+  size_t first = text.size();
+  while (first > 0 && text.size() - first < 4) {
+    --first;
+    const auto lead = static_cast<unsigned char>(text[first]);
+    if ((lead & 0xC0) == 0x80) {
+      continue;
+    }
+
+    // The first byte says how many the character has.
+    const size_t length = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : lead >= 0xC0 ? 2 : 1;
+    if (text.size() - first < length) {
+      text.resize(first);
+    }
+    return;
+  }
 }
 
 void AddValue(fields::FieldType type, const fields::FieldValue* value,

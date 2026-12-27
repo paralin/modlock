@@ -431,7 +431,8 @@ class FieldsCalls {
   // ReadFields reads several schema fields of many entities, each as ReadField
   // reads one. An entity that is gone or refuses a field doesn't stop the
   // others: the answer names both. Reading many entities this way costs far less
-  // than a ReadField call for each value.
+  // than a ReadField call for each value. One call reads at most 10,000 values,
+  // counted as entities times fields, and fails when asked for more.
   virtual std::expected<fields::ReadFieldsResponse, std::string> ReadFields(
       const fields::ReadFieldsRequest& request) = 0;
 

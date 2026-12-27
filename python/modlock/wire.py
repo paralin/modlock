@@ -156,7 +156,8 @@ def _read(schema: Schema, field: Field, data: bytes, i: int, kind: int) -> tuple
         raise ValueError("a message ends inside a field")
     body = data[start:after]
     if field.kind == "string":
-        return body.decode(), after
+        # A text that is not UTF-8 must not cost the mod the rest of the answer.
+        return body.decode(errors="replace"), after
     if field.kind != "message":
         return body, after
     message = decode(schema, field.message or "", body)

@@ -170,6 +170,21 @@ TEST(FieldStorage, ASingleValueIsBoundedByItsFieldsSpan) {
   EXPECT_EQ(single.error(), "CBaseEntity.m_iHealth is a int32, which reads as a number");
 }
 
+TEST(FieldStorage, ACutTextKeepsOnlyWholeCharacters) {
+  // Each text ends in a character of one to four bytes. Whole, it stays; cut
+  // short, the rest of its last character goes.
+  for (const std::string last : {"a", "\xC3\xA9", "\xE2\x82\xAC", "\xF0\x9F\x8E\xB2"}) {
+    for (size_t kept = 0; kept <= last.size(); ++kept) {
+      std::string text = "caf\xC3\xA9" + last.substr(0, kept);
+      TrimPartialCharacter(text);
+      EXPECT_EQ(text, kept == last.size() ? "caf\xC3\xA9" + last : "caf\xC3\xA9");
+    }
+  }
+  std::string empty;
+  TrimPartialCharacter(empty);
+  EXPECT_EQ(empty, "");
+}
+
 // Listed copies a message's repeated field for a comparison.
 template <typename Repeated>
 auto Listed(const Repeated& values) {
