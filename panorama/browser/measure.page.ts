@@ -1,5 +1,5 @@
 // The page measure.test.ts opens in a browser. It lays out the panels the test
-// describes and replaces itself with a report of their boxes.
+// describes and reports their boxes.
 
 import { DomPanel } from './dom.js'
 import { PanelStyle } from './style/panel-style.js'
@@ -56,11 +56,11 @@ function report(root: HTMLElement): Record<string, string> {
   return found
 }
 
-/** main lays out every page the test gave and prints the reports. */
+/** main lays out every page the test gave and sends the reports. */
 async function main(): Promise<void> {
   // Give each page a room of its own.
-  const { pages } = globalThis as unknown as {
-    pages: Record<string, Described>
+  const { input: pages } = globalThis as unknown as {
+    input: Record<string, Described>
   }
   const rooms = Object.entries(pages).map(([name, described]) => {
     // A page's percentages measure the room.
@@ -74,9 +74,10 @@ async function main(): Promise<void> {
   // Let the pictures load, then report.
   await new Promise((resolve) => setTimeout(resolve, 500))
   const reports = rooms.map(([name, room]) => [name, report(room)])
-  const out = document.createElement('pre')
-  out.textContent = JSON.stringify(Object.fromEntries(reports))
-  document.body.replaceChildren(out)
+  await fetch('/report', {
+    method: 'POST',
+    body: JSON.stringify(Object.fromEntries(reports)),
+  })
 }
 
 void main()

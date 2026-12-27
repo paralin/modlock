@@ -6,6 +6,7 @@ import { type Built, Input, Preview, type Stopped } from '../../cli/cli.pb.js'
 import { Drawing, type Layouts } from '../src/draw.js'
 import { DomPanel, domPanorama, onCommand } from './dom.js'
 import { layoutPress } from './layout/layouts.js'
+import { forgetPictures } from './style/mask.js'
 
 /** View is what the page shows, derived from modlock dev's latest state. */
 type View =
@@ -252,9 +253,11 @@ function connect() {
     socket = next
   }
   next.onmessage = (message) => {
-    // A new build names the layouts anew, then the page draws the state.
+    // A new build names the layouts anew and may bring new pictures, then the
+    // page draws the state.
     const preview = Preview.fromJsonString(String(message.data))
     if (preview.state?.case === 'building' && !building) build++
+    if (building && preview.state?.case !== 'building') forgetPictures()
     building = preview.state?.case === 'building'
     drawing.draw(preview.screen ?? {})
     note.textContent = preview.note ?? ''

@@ -2,66 +2,9 @@
 // their document lays nothing out. Each expected box is one the game gave the
 // same panels.
 import { expect, test } from 'bun:test'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 
+import { chrome, reported } from './chrome.js'
 import type { Described } from './measure.page.js'
-
-/** browser is a Chrome to measure in: CHROME, or one on the path. */
-const browser =
-  process.env.CHROME ??
-  ['google-chrome', 'chromium', 'chrome-headless-shell']
-    .map((name) => Bun.which(name))
-    .find((path) => path)
-
-/**
- * measured lays each described panel out on a page of its own in the browser
- * and returns what the page reports, by the ids of the panels.
- */
-async function measured(
-  pages: Record<string, Described>,
-): Promise<Record<string, Record<string, string>>> {
-  // Write the page with its script and styles inside, so it loads nothing.
-  const built = await Bun.build({
-    entrypoints: [join(import.meta.dir, 'measure.page.ts')],
-    format: 'iife',
-  })
-  const script = (await built.outputs[0]?.text()) ?? ''
-  const styles = await Bun.file(join(import.meta.dir, 'panels.css')).text()
-  const folder = await mkdtemp(join(tmpdir(), 'modlock-measure-'))
-  try {
-    const path = join(folder, 'page.html')
-    const input = JSON.stringify(pages).replaceAll('<', '\\u003c')
-    await Bun.write(
-      path,
-      `<!doctype html><style>${styles}</style><body>` +
-        `<script>globalThis.pages = ${input}</script>` +
-        `<script>${script.replaceAll('</script', '<\\/script')}</script>`,
-    )
-
-    // Print the page once its script has replaced it with the report.
-    const chrome = Bun.spawn(
-      [
-        browser ?? '',
-        '--headless',
-        '--no-sandbox',
-        '--disable-gpu',
-        `--user-data-dir=${join(folder, 'profile')}`,
-        '--virtual-time-budget=3000',
-        '--dump-dom',
-        `file://${path}`,
-      ],
-      { stderr: 'ignore' },
-    )
-    const html = await new Response(chrome.stdout).text()
-    const report = /<pre>(.*?)<\/pre>/s.exec(html)?.[1]
-    if (!report) throw new Error(`the page did not report: ${html}`)
-    return JSON.parse(report) as Record<string, Record<string, string>>
-  } finally {
-    await rm(folder, { recursive: true, force: true })
-  }
-}
 
 /** panel describes a panel by its id, styles and children. */
 function panel(
@@ -197,7 +140,10 @@ test.skipIf(!browser && !process.env.CI)(
         verticalAlign: 'bottom',
       }),
     } satisfies Record<string, Described>
-    const at = await measured(pages)
+    const at = await reported<Record<string, Record<string, string>>>(
+      'measure.page.ts',
+      { input: pages },
+    )
 
     // Each box is a panel's left, top, width and height in its page.
     expect(at.share).toMatchObject({
