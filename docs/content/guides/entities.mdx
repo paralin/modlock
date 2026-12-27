@@ -341,6 +341,11 @@ Before creating an entity, the host checks its class. Abilities, items, and
 weapons require a hero owner and would crash the server if spawned standalone,
 so the host refuses them and directs you to `giveItem` and `replaceAbility`.
 
+If you load a map into a game that's already running, leave linked pairs of
+`citadel_doorway_portal` out of it. The first doorway to spawn connects to the
+second before the second is ready, and the server crashes. Create both doorways
+with `createEntity` once the map has loaded instead.
+
 Both `spawnNpc` and `createPickup` use `createEntity` internally. You can
 pass any supported unit class to `spawnNpc`, but you can set `lane` only if
 the class has an `m_iLane` field.
