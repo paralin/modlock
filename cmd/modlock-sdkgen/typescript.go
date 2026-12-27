@@ -13,9 +13,12 @@ import (
 
 // typeScriptPreamble opens the generated module with the vector types and
 // their readers.
-const typeScriptPreamble = `import { heroNamed } from './heroes.js'
+const typeScriptPreamble = `import type { Seating } from './cast.js'
+import { seat } from './events/seating.js'
+import { heroNamed } from './heroes.js'
 import { call, callRead } from './host.js'
 import { pawnOf } from './pawns.js'
+import { connection } from './players.js'
 
 /** Vector is a position or direction in the world, in game units. */
 export interface Vector {
@@ -145,6 +148,38 @@ func writeTypeScript(s *bindings) ([]byte, error) {
 	return module.Bytes(), nil
 }
 
+// playerMethods are the methods of Player that the library answers itself. They
+// stand in the class because scriptc compiles no method added to a prototype.
+const playerMethods = `
+  /**
+   * connection returns the player's connection: their name, Steam ID,
+   * whether they are a bot and whether they finished joining. It returns
+   * undefined when nobody holds the slot.
+   */
+  connection(): Connection | undefined {
+    return connection(this)
+  }
+
+  /**
+   * seat gives the player a hero on a team, skipping the game's team and
+   * hero screens. Call it as the player joins:
+   *
+   *     onPlayerJoin(({ connection }) =>
+   *       connection.player.seat({ hero: 'haze', team: 2 }),
+   *     )
+   *
+   * The hero spawns on a later frame and triggers onSpawn. The library
+   * retries the assignment until the player is seated, and reapplies it if
+   * the player changes hero, so a call made before the game is ready is not
+   * lost. Calling seat again replaces the previous assignment, and the
+   * assignment clears when the player leaves. Returns false if the player
+   * slot is empty.
+   */
+  seat(seating: Seating = {}): boolean {
+    return seat(this, seating)
+  }
+`
+
 // writeClass writes one class with its calls as methods.
 func (w *tsWriter) writeClass(c *class) error {
 	// An interned class keeps its objects in a table by number.
@@ -195,6 +230,9 @@ func (w *tsWriter) writeClass(c *class) error {
 		w.out.WriteString("    return object\n  }\n\n")
 		writeDoc(&w.out, "  ", fmt.Sprintf("release forgets the %s for %s, so the next %s.of makes a new one.", c.name, c.key, c.name))
 		fmt.Fprintf(&w.out, "  static release(%s: number): void {\n    %s.delete(%s)\n  }\n", c.key, table, c.key)
+	}
+	if c.name == "Player" {
+		w.out.WriteString(playerMethods)
 	}
 	first := c.parent != nil && c.alias == "" && !c.scenery
 	for _, call := range w.calls {

@@ -252,3 +252,20 @@ test("a free hero stays the player's to pick", () => {
   report([])
   frame(126)
 })
+
+test('a player answers their connection and takes a seat', () => {
+  // Joan joins. The game loses her first seat, so she is asked for again.
+  report([{ player: 7, name: 'Joan', ready: true, generation: 1 }])
+  const { player } = players()[0]!
+  expect(player.connection()?.name).toBe('Joan')
+  expect(player.seat({ hero: 7, team: 3 })).toBe(true)
+  expect(frame(200)).toEqual(['SelectHero 7 7 3'])
+  expect(frame(201.1)).toEqual(['SelectHero 7 7 3'])
+  expect(frame(210)).toEqual([])
+
+  // Once she leaves, her slot has no connection to seat.
+  report([])
+  expect(player.connection()).toBe(undefined)
+  expect(player.seat()).toBe(false)
+  frame(211)
+})
