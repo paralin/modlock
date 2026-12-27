@@ -64,6 +64,36 @@ async function main(): Promise<void> {
   found.push(await seen(panel))
   await wait(300)
   found.push(await seen(panel))
+
+  // Take the panel off the page in a fade, and put it back once it rests.
+  panel.style.opacityMaskThreshold = '10% 50%'
+  await wait(16)
+  panel.style.opacityMaskThreshold = '11% 50%'
+  await wait(16)
+  panel.element.remove()
+  await wait(300)
+  document.body.append(panel.element)
+  found.push(await seen(panel))
+
+  // Forbid the page to ask for a file, as an editor's view does, and mask a
+  // panel with a picture its style holds.
+  const policy = document.createElement('meta')
+  policy.httpEquiv = 'Content-Security-Policy'
+  policy.content = "img-src data:; connect-src 'self'"
+  document.head.append(policy)
+
+  // Draw the picture, which is clear, and see the panel through it.
+  const held = new DomPanel('Panel', 'held')
+  const source = document.createElement('canvas')
+  source.width = source.height = 8
+  held.applyStyle({
+    width: '80px',
+    height: '40px',
+    opacityMask: `url("${source.toDataURL()}")`,
+  })
+  document.body.append(held.element)
+  await wait(300)
+  found.push(await seen(held))
   await fetch('/report', { method: 'POST', body: JSON.stringify(found) })
 }
 
