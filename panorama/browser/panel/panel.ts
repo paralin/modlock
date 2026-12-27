@@ -2,6 +2,7 @@ import type { Panel } from '../../src/draw.js'
 import { backgroundSize, imagePath } from '../style/image.js'
 import { keepSheets } from '../style/loaded-sheets.js'
 import { camel } from '../style/names.js'
+import { takePadding } from '../style/padding.js'
 import { setPaint } from '../style/paint.js'
 import { PanelStyle } from '../style/panel-style.js'
 import { bubble } from './bubble.js'
@@ -115,7 +116,11 @@ export class DomPanel implements Panel {
     if (id) this.element.dataset.id = id
     ;(this.element as HTMLElement & { panel?: DomPanel }).panel = this
     this.style = new PanelStyle(this.element).written
-    this.label = new LabelText(this.element)
+    this.label = new LabelText(this.element, (source) => {
+      const image = new DomPanel('InlineImage', '')
+      image.SetImage(source)
+      return image.element
+    })
     page.watch()
     this.listen()
 
@@ -384,12 +389,12 @@ export class DomPanel implements Panel {
 
   /** SetDialogVariableInt keeps an integer for {d:name} places. */
   SetDialogVariableInt(name: string, value: number) {
-    this.label.setVariable(name, String(Math.trunc(value)))
+    this.label.setVariable(name, Math.trunc(value))
   }
 
   /** SetDialogVariableFloat keeps a number for {f:name} places. */
   SetDialogVariableFloat(name: string, value: number) {
-    this.label.setVariable(name, String(value))
+    this.label.setVariable(name, value)
   }
 
   /**
@@ -488,7 +493,8 @@ export class DomPanel implements Panel {
   }
 
   GetParent(): DomPanel | null {
-    return DomPanel.of(this.element.parentElement)
+    // A picture in a label's text may lie in an element of the label's markup.
+    return DomPanel.of(this.element.parentElement?.closest('.p'))
   }
 
   GetChildCount() {
@@ -539,6 +545,7 @@ export class DomPanel implements Panel {
 
   SetParent(parent: DomPanel) {
     parent.element.append(this.element)
+    takePadding(this.element)
   }
 
   // Moving an element ends its running transitions, even to where it already
@@ -546,11 +553,13 @@ export class DomPanel implements Panel {
   MoveChildBefore(child: DomPanel, before: DomPanel) {
     if (child.element.nextSibling === before.element) return
     this.element.insertBefore(child.element, before.element)
+    takePadding(child.element)
   }
 
   MoveChildAfter(child: DomPanel, after: DomPanel) {
     if (after.element.nextSibling === child.element) return
     after.element.after(child.element)
+    takePadding(child.element)
   }
 
   AddClass(name: string) {
@@ -683,7 +692,7 @@ export class DomPanel implements Panel {
       return
     }
     this.scaling ??=
-      this.paneltype === 'CitadelHeroImage'
+      this.paneltype === 'CitadelHeroImage' || this.paneltype === 'InlineImage'
         ? 'stretch-to-fit-preserve-aspect'
         : 'stretch'
 
@@ -766,6 +775,7 @@ export class DomPanel implements Panel {
     const top = this.top().element
     keepSheets(this.element, top)
     top.append(this.element)
+    takePadding(this.element)
   }
 }
 

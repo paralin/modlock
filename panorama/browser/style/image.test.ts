@@ -5,7 +5,8 @@ import { backgroundSize, clip, filter, imagePath, imageUrl } from './image.js'
 /** bare is an element as far as a picture's styles go. */
 function bare() {
   const style: Record<string, string> = {}
-  return { style, element: { style } as unknown as HTMLElement }
+  const classList = { toggle: () => true }
+  return { style, element: { style, classList } as unknown as HTMLElement }
 }
 
 test('an image that names no scaling stretches to its panel', () => {

@@ -1,6 +1,8 @@
 import { fit } from '../style/font.js'
+import { format } from './formats.js'
 import { gameText } from './game-text.js'
-import { fillPlaces, localize } from './places.js'
+import { type AddPicture, markupNodes } from './markup.js'
+import { fillPlaces, localize, type Value } from './places.js'
 
 /** texts holds the text of each panel, by its element. */
 const texts = new WeakMap<Element, LabelText>()
@@ -36,7 +38,7 @@ export class LabelText {
     }
   }
 
-  private readonly variables: Record<string, string> = {}
+  private readonly variables: Record<string, Value> = {}
   /**
    * source is the text last assigned, before dialog variables fill its places,
    * or null when none has been.
@@ -45,7 +47,14 @@ export class LabelText {
   /** markup is whether the text is HTML, as a label's html attribute. */
   private markup = false
 
-  constructor(private readonly element: HTMLElement) {
+  /** changed writes the text again once words it waited for have come. */
+  private readonly changed = () => this.write()
+
+  /** addPicture makes the panel of each image in the label's markup. */
+  constructor(
+    private readonly element: HTMLElement,
+    private readonly addPicture: AddPicture,
+  ) {
     texts.set(element, this)
   }
 
@@ -77,7 +86,7 @@ export class LabelText {
    * setVariable keeps a dialog variable's value, then fills the labels in this
    * panel's subtree once the current task has set all of its variables.
    */
-  setVariable(name: string, value: string): void {
+  setVariable(name: string, value: Value): void {
     if (this.variables[name] === value) return
     this.variables[name] = value
     if (changed.size === 0) queueMicrotask(() => LabelText.refill())
@@ -89,15 +98,15 @@ export class LabelText {
     const lookup = (name: string) => this.variable(name)
     const text = gameText(token)
     return text === undefined
-      ? localize(token, this.variables, lookup)
-      : fillPlaces(text, lookup)
+      ? localize(token, this.variables, lookup, format)
+      : fillPlaces(text, lookup, format)
   }
 
   /**
    * variable returns the value of name held by this panel or the nearest one
    * above it.
    */
-  private variable(name: string): string | undefined {
+  private variable(name: string): Value | undefined {
     const value = this.variables[name]
     if (value !== undefined) return value
     const above = this.element.parentElement
@@ -106,11 +115,16 @@ export class LabelText {
 
   /**
    * fill fills the places of text, or of the game's own text when it is a
-   * token, from the dialog variables.
+   * token, from the dialog variables. One with no value shows nothing.
    */
   private fill(text: string): string {
-    const words = gameText(text, () => this.write()) ?? text
-    return fillPlaces(words, (name) => this.variable(name))
+    const words = gameText(text, this.changed) ?? text
+    return fillPlaces(
+      words,
+      (name) => this.variable(name),
+      (kind, value) => format(kind, value, this.changed),
+      () => '',
+    )
   }
 
   /**
@@ -122,7 +136,8 @@ export class LabelText {
     // Write the text, then let its new length fit the label.
     if (this.source === null) return
     const filled = this.fill(this.source)
-    if (this.markup) this.element.innerHTML = filled
+    if (this.markup)
+      this.element.replaceChildren(...markupNodes(filled, this.addPicture))
     else this.element.textContent = filled
     this.element.classList.toggle('blank', filled === '')
     fit(this.element)

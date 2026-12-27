@@ -90,12 +90,19 @@ for (const [name, value] of baseDefines) base.set(name, define(base, value))
 
 /**
  * define substitutes defines' values for the names value uses as words. A
- * quoted string, a url() and a hex color are not names.
+ * quoted string, a url() and a hex color are not names. A name may give the
+ * color it stands for an opacity in hex, such as gold&90, which no other way
+ * to write a color takes.
  */
 function define(defines: ReadonlyMap<string, string>, value: string): string {
   return value.replace(
-    /("[^"]*"|'[^']*'|url\([^)]*\)|#\w+)|[\w-]+/g,
-    (word, kept?: string) => kept ?? defines.get(word) ?? word,
+    /("[^"]*"|'[^']*'|url\([^)]*\)|#\w+)|([\w-]+)(&[\da-f]{2}\b)?/gi,
+    (word, kept: string | undefined, name: string, opacity: string = '') => {
+      if (kept) return kept
+      const own = defines.get(name)
+      if (own === undefined) return word
+      return /^#[\da-f]{6}$/i.test(own) ? own + opacity.slice(1) : own + opacity
+    },
   )
 }
 

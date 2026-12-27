@@ -543,9 +543,9 @@ describe('style', () => {
       const free = ['free-x', 'free-y'].map((each) => classList.contains(each))
       return [style.overflowX, style.overflowY, ...free]
     }
-    expect(axes('squish scroll')).toEqual(['', 'auto', false, true])
+    expect(axes('squish scroll')).toEqual(['clip', 'auto', false, true])
     expect(axes('noclip')).toEqual(['visible', 'visible', true, true])
-    expect(axes('clip squish')).toEqual(['', '', true, false])
+    expect(axes('clip squish')).toEqual(['clip', '', true, false])
     expect(axes('')).toEqual(['', '', false, false])
   })
 
@@ -635,19 +635,63 @@ test('a label fills its places from the nearest panel that has them', async () =
   root.SetDialogVariableInt('souls', 12.9)
 
   // The label waits for the task to set all of its variables.
-  expect(label.element.textContent).toBe('{s:name} has {d:souls}{s:unset}')
+  expect(label.element.textContent).toBe(' has ')
   await settle()
-  expect(label.element.textContent).toBe('Ana has 12{s:unset}')
+  expect(label.element.textContent).toBe('Ana has 12')
 
   card.SetDialogVariable('name', '<b>Bo</b>')
   await settle()
-  expect(label.element.textContent).toBe('<b>Bo</b> has 12{s:unset}')
+  expect(label.element.textContent).toBe('<b>Bo</b> has 12')
   label.html = true
   expect(label.element.querySelector('b')?.textContent).toBe('Bo')
 
   // A panel that was never given text keeps its children.
   card.html = true
   expect(card.Children()).toEqual([label])
+})
+
+test("a hero's place shows the name the game has for the hero", async () => {
+  // The page answers for one hero, and has no name for the other.
+  const answer = () => Promise.resolve(Response.json({ 'hero/13': 'Tester' }))
+  const fetching = spyOn(globalThis, 'fetch').mockImplementation(
+    answer as unknown as typeof fetch,
+  )
+  const label = new Panel('Label', 'label')
+  label.text = '[{g:citadel_hero_name:hero}] [{g:citadel_hero_name:other}]'
+  label.SetDialogVariableInt('hero', 13)
+  label.SetDialogVariableInt('other', 99)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(label.element.textContent).toBe('[Tester] [hero 99]')
+  expect(fetching.mock.calls.map(([path]) => path)).toEqual([
+    '/text.json?hero=13&hero=99',
+  ])
+  fetching.mockRestore()
+
+  // The game reads a number alone, and names no hero 0.
+  label.SetDialogVariable('hero', '13')
+  label.SetDialogVariableInt('other', 0)
+  await settle()
+  expect(label.element.textContent).toBe('[] []')
+})
+
+test("a label's markup shows its pictures as panels", () => {
+  // The picture takes the page's path for its source and the sheets' classes,
+  // but not a style written in the markup.
+  const label = new Panel('Label', 'label')
+  label.html = true
+  const source = 's2r://panorama/images/hud/icon.vsvg'
+  label.text = `Bid <img class="coin" style="width: 9px" src="${source}"> 10`
+  const picture = label.element.querySelector<HTMLElement>('.p-InlineImage')
+  expect(label.element.querySelector('img')).toBeNull()
+  expect(picture?.classList.contains('coin')).toBe(true)
+  expect(picture?.style.width).toBe('')
+  expect(picture?.style.backgroundImage).toContain('/images/hud/icon.vsvg')
+  expect(picture?.style.backgroundSize).toBe('contain')
+
+  // It stays on the line of the word before it.
+  expect(picture?.parentElement?.className).toBe('unbroken')
+  expect(picture?.parentElement?.textContent).toBe('Bid ')
+  expect(label.element.textContent).toBe('Bid  10')
 })
 
 describe('layouts', () => {

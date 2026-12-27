@@ -1,45 +1,60 @@
 // A label's text holds places its panel's dialog variables fill.
 
+/** Value is what a dialog variable holds: text, or a number for the game. */
+export type Value = string | number
+
+/** Lookup returns the value a dialog variable has, if any. */
+type Lookup = (name: string) => Value | undefined
+
+/**
+ * Format returns what the game shows for a value in a {g:kind:name} place, or
+ * undefined for a kind the page has no words for.
+ */
+export type Format = (kind: string, value: Value) => string | undefined
+
 /**
  * placePattern matches a dialog variable place in a label's text: {s:name},
- * {d:name} and {f:name} for a string, integer and float, and {g:kind:name}
- * for a value the game formats as kind, such as a hero's name.
+ * {d:name}, {i:name} and {f:name} for a string, integer and float, and
+ * {g:kind:name} for a value the game formats as kind, such as a hero's name.
  */
-const placePattern = /\{([sdf]|g:[^:}]+):([^}]+)\}/g
+const placePattern = /\{([sdif]|g:[^:}]+):([^}]+)\}/g
 
 /**
  * fillPlaces returns source with each dialog variable place filled from the
- * value lookup gives its name. A {g:kind:name} place shows kind and the value,
- * since the page has no game text, and a place whose name has no value stays
- * as written.
+ * value lookup gives its name, or by missing, given the place, where the name
+ * has none. A {g:kind:name} place shows what format makes of its value, or
+ * else the kind and the value.
  */
 export function fillPlaces(
   source: string,
-  lookup: (name: string) => string | undefined,
+  lookup: Lookup,
+  format: Format = () => undefined,
+  missing: (place: string) => string = (place) => place,
 ): string {
   return source.replace(placePattern, (place, kind: string, name: string) => {
-    // Fill the place by its kind, or keep it when its name has no value.
+    // Fill the place by its kind.
     const value = lookup(name)
-    if (value === undefined) return place
-    if (kind === 'g:citadel_hero_name') return `hero ${value}`
-    if (kind.startsWith('g:')) return `${kind.slice(2)} ${value}`
-    return value
+    if (value === undefined) return missing(place)
+    if (!kind.startsWith('g:')) return String(value)
+    const formatter = kind.slice(2)
+    return format(formatter, value) ?? `${formatter} ${value}`
   })
 }
 
 /**
- * localize returns what the page shows for a localization token, since it has
- * no game text: the token with its places filled, or, for a token with no
+ * localize returns what the page shows for a localization token the game has
+ * no text for: the token with its places filled, or, for a token with no
  * places such as #hud_score, the token followed by the panel's own values, so
  * the preview still shows the score.
  */
 export function localize(
   token: string,
-  own: Readonly<Record<string, string>>,
-  lookup: (name: string) => string | undefined,
+  own: Readonly<Record<string, Value>>,
+  lookup: Lookup,
+  format?: Format,
 ): string {
   if (new RegExp(placePattern.source).test(token)) {
-    return fillPlaces(token, lookup)
+    return fillPlaces(token, lookup, format)
   }
   const values = Object.values(own)
   return values.length ? `${token} ${values.join(' ')}` : token
