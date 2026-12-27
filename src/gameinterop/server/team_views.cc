@@ -499,11 +499,12 @@ void TeamViews::SetEnabled(bool enabled) {
 
 void TeamViews::Frame() {
 #if defined(_WIN32)
-  // A player who changed squads looks different to the members of both.
+  // A player who changed squads looks different to the members of both. While
+  // the views are off, nobody was sent a squad.
   for (int32_t slot = 0; slot < kMaxPlayerSlots; ++slot) {
     const auto squad = SquadOf(slot);
     const auto before = std::exchange(impl_->squads[slot], squad);
-    if (before == squad) {
+    if (before == squad || !g_enabled) {
       continue;
     }
     impl_->due |= uint64_t{1} << slot;
