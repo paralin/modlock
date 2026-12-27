@@ -35,7 +35,11 @@ export function border(
 ): void {
   // Take a percent out of the border, which then takes no room of its own.
   const width = /(?:^|\s)([\d.]+(?:px|%)?)(?=\s|$)/.exec(value)?.[1] ?? ''
-  const css = width.endsWith('%') ? value.replace(width, '0px') : value
+  let css = width.endsWith('%') ? value.replace(width, '0px') : value
+
+  // A border that names no color has its room and shows nothing.
+  if (/^\S+(?: solid| dashed)?$/.test(css) && width)
+    css = `${css.split(' ')[0]} solid transparent`
   element.style.setProperty(kebab(name), value === '0px none' ? '' : css)
 
   // Give the picture the widths, a bare number in pixels.

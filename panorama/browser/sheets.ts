@@ -4,6 +4,7 @@
 // through the same mapping inline styles use.
 
 import { baseDefines } from './style/base-styles.js'
+import { readValue } from './style/read-value.js'
 
 /** Rule is one selector of a sheet's rule, with its declarations. */
 export interface Rule {
@@ -24,7 +25,7 @@ export interface Rule {
  * parseSheet reads a sheet's rules in order. It substitutes each @define, the
  * sheet's own over the game's base defines, skips @import and @keyframes and
  * other at-rules, which the stand-in does not run, and drops !important, which
- * Panorama ignores.
+ * Panorama ignores. It keeps of each value what the game reads.
  */
 export function parseSheet(source: string): Rule[] {
   // Take the defines out first, so a rule may use one defined below it; a
@@ -59,11 +60,13 @@ export function parseSheet(source: string): Rule[] {
 
     // Read the declarations, then give each selector of the list a rule.
     const declarations = body.split(';').flatMap((declaration) => {
+      // Keep of each value what the game reads, or drop the declaration.
       const colon = declaration.indexOf(':')
       const name = declaration.slice(0, colon).trim().toLowerCase()
-      const value = define(defines, declaration.slice(colon + 1))
+      const written = define(defines, declaration.slice(colon + 1))
         .replace(/!important/i, '')
         .trim()
+      const value = written && readValue(name, written)
       return colon > 0 && name && value ? [[name, value] as const] : []
     })
     for (const selector of prelude.split(',')) {

@@ -3,7 +3,8 @@ import { DomPanel } from '../panel/panel.js'
 import { tooltipEvents } from '../popup/tooltips.js'
 import { parseSheet, type Rule } from '../sheets.js'
 import { addSheet } from '../style/loaded-sheets.js'
-import { camel } from '../style/names.js'
+import { camel, kebab } from '../style/names.js'
+import { readValue } from '../style/read-value.js'
 import {
   type Compile,
   layoutFile,
@@ -215,7 +216,8 @@ function setAttribute(
       for (const declaration of value.split(';')) {
         const [property = '', ...rest] = declaration.split(':')
         const key = camel(property.trim())
-        if (key && !kept.has(key)) panel.style[key] = rest.join(':').trim()
+        const read = readValue(kebab(key), rest.join(':').trim())
+        if (key && !kept.has(key) && read !== null) panel.style[key] = read
       }
       break
     case 'text':

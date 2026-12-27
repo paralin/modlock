@@ -58,6 +58,21 @@ describe('parseSheet', () => {
     ])
   })
 
+  test('keeps what the game reads of a line without its semicolon', () => {
+    const [rule] = parseSheet(`
+      .a {
+        color: offWhite&aa overflow: noclip;
+        flow-children: right
+        margin: 4px;
+        width: 60px;
+      }
+    `)
+    expect(rule?.declarations).toEqual([
+      ['color', '#FFEFD7aa'],
+      ['width', '60px'],
+    ])
+  })
+
   test("gives every sheet the game's base defines, under its own", () => {
     const rules = parseSheet(`
       @import url("s2r://panorama/styles/citadel_base_styles.vcss_c");
