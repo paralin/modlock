@@ -24,6 +24,9 @@ type face struct {
 	family string
 	weight uint16
 	italic bool
+	// ranges is the CSS unicode-range of the characters the face draws, or
+	// empty when its table of them has no form this package reads.
+	ranges string
 }
 
 // readFaceFile reads the family, weight and style of the face file name in
@@ -52,8 +55,8 @@ func readFaceFile(dir fs.FS, name string) (face, error) {
 }
 
 // readFace reads an OpenType face's family from its name table, preferring
-// the typographic family that groups its weights, and its weight and italic
-// style from its OS/2 table.
+// the typographic family that groups its weights, its weight and italic style
+// from its OS/2 table and the characters it draws from its cmap table.
 func readFace(r io.ReaderAt) (face, error) {
 	// Find the name and OS/2 tables in the table directory.
 	var header [12]byte
@@ -98,7 +101,56 @@ func readFace(r io.ReaderAt) (face, error) {
 		}
 		each.italic = binary.BigEndian.Uint16(os2[62:])&1 != 0
 	}
+
+	// The characters come from cmap.
+	if cmap, err := table("cmap"); err == nil {
+		each.ranges = faceRanges(cmap)
+	}
 	return each, nil
+}
+
+// faceRanges returns the CSS unicode-range of the characters in a cmap table's
+// segment mapping (format 4), which every face the game ships carries, or
+// empty when the table has none.
+func faceRanges(cmap []byte) string {
+	// Find the Windows Unicode subtable.
+	if len(cmap) < 4 {
+		return ""
+	}
+	var segments []byte
+	for i := range int(binary.BigEndian.Uint16(cmap[2:])) {
+		record := cmap[min(4+8*i, len(cmap)):]
+		if len(record) < 8 {
+			return ""
+		}
+		offset := int(binary.BigEndian.Uint32(record[4:]))
+		if binary.BigEndian.Uint16(record) != 3 || offset+14 > len(cmap) {
+			continue
+		}
+		if binary.BigEndian.Uint16(cmap[offset:]) == 4 {
+			segments = cmap[offset:]
+			break
+		}
+	}
+	if segments == nil {
+		return ""
+	}
+
+	// Write each segment as a range. The last, 0xFFFF, ends the table. A face
+	// that maps a character inside a segment to no glyph still claims it.
+	size := int(binary.BigEndian.Uint16(segments[6:]))
+	if len(segments) < 16+2*size {
+		return ""
+	}
+	var ranges []string
+	for i := 0; i < size; i += 2 {
+		last := binary.BigEndian.Uint16(segments[14+i:])
+		first := binary.BigEndian.Uint16(segments[16+size+i:])
+		if first != 0xFFFF {
+			ranges = append(ranges, fmt.Sprintf("U+%X-%X", first, last))
+		}
+	}
+	return strings.Join(ranges, ", ")
 }
 
 // faceName returns the Windows Unicode name with id in a name table, in US

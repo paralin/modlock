@@ -11,14 +11,12 @@ import (
 	"slices"
 	"strings"
 	"sync"
-
-	"github.com/paralin/modlock/session"
 )
 
-// fontsDir is where a Deadlock install keeps the faces Panorama draws text
-// with, beside the fonts.conf that maps the families the style sheets name
+// fontsDir is where an install's game/citadel keeps the faces Panorama draws
+// text with, beside the fonts.conf that maps the families the style sheets name
 // to the faces each language uses.
-const fontsDir = "game/citadel/panorama/fonts"
+const fontsDir = "panorama/fonts"
 
 // fonts serves the game's own faces from the local install to the page, so
 // text measures and wraps as it does in the game, or, without an install,
@@ -31,10 +29,14 @@ type fonts struct {
 	css func() []byte
 }
 
-// newFonts returns the fonts of the local Deadlock install, or the stand-in
-// faces when this computer has none.
-func newFonts() *fonts {
-	return fontsIn(installFonts())
+// newFonts returns the fonts of the install whose game/citadel directory is
+// install, or the stand-in faces when it is empty or holds none.
+func newFonts(install string) *fonts {
+	dir := filepath.Join(install, filepath.FromSlash(fontsDir))
+	if info, err := os.Stat(dir); install == "" || err != nil || !info.IsDir() {
+		return fontsIn(nil)
+	}
+	return fontsIn(os.DirFS(dir))
 }
 
 // fontsIn returns the fonts that serve the faces in dir, or the stand-in
@@ -48,26 +50,6 @@ func fontsIn(dir fs.FS) *fonts {
 		return fontFaces(dir)
 	})
 	return f
-}
-
-// installFonts returns the font directory of the local Deadlock install, or
-// nil when there is none.
-func installFonts() fs.FS {
-	// DEADLOCK_DIR names an install without Steam; otherwise Steam's
-	// libraries hold it.
-	steam, _ := session.FindSteam()
-	if steam == nil {
-		steam = &session.Steam{}
-	}
-	game, err := steam.Deadlock()
-	if err != nil {
-		return nil
-	}
-	dir := filepath.Join(game, filepath.FromSlash(fontsDir))
-	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
-		return nil
-	}
-	return os.DirFS(dir)
 }
 
 // serve answers GET /fonts/<name>: fonts.css holds the page's @font-face
@@ -91,7 +73,9 @@ func (f *fonts) serve(w http.ResponseWriter, request *http.Request, name string)
 
 // fontFaces returns an @font-face rule for each face file in dir, then, for
 // each family that fonts.conf assigns another in English, the same faces
-// under that family's name, as Panorama draws text in English.
+// under that family's name, as Panorama draws text in English. A character
+// those faces lack, such as the percent sign in Retail Demo, draws in the
+// family's own face nearest in weight.
 func fontFaces(dir fs.FS) []byte {
 	// Read each face's family, weight and style.
 	entries, _ := fs.ReadDir(dir, ".")
@@ -116,24 +100,52 @@ func fontFaces(dir fs.FS) []byte {
 	css.WriteString("/* The faces of the local Deadlock install. */\n")
 	for _, each := range faces {
 		if !replaced(each.family) {
-			writeFace(&css, each, each.family)
+			writeFace(&css, each, each.family, "")
 		}
 	}
+
+	// A browser takes a character from the last rule of a family and weight
+	// whose range holds it, so the face that fills the gaps comes first.
 	for _, alias := range aliases {
 		for _, each := range faces {
-			if sameFamily(each.family, alias.to) {
-				writeFace(&css, each, alias.from)
+			if !sameFamily(each.family, alias.to) {
+				continue
 			}
+			if own, ok := nearestFace(faces, alias.from, each); ok && each.ranges != "" {
+				own.weight = each.weight
+				writeFace(&css, own, alias.from, "")
+			}
+			writeFace(&css, each, alias.from, each.ranges)
 		}
 	}
 	return css.Bytes()
 }
 
-// writeFace writes the @font-face rules that draw each in family. Panorama
+// nearestFace returns the face of family in like's style whose weight is
+// nearest to like's, and whether the family has one.
+func nearestFace(faces []face, family string, like face) (face, bool) {
+	var nearest face
+	var found bool
+	distance := func(each face) int {
+		return max(int(each.weight), int(like.weight)) - min(int(each.weight), int(like.weight))
+	}
+	for _, each := range faces {
+		if !sameFamily(each.family, family) || each.italic != like.italic {
+			continue
+		}
+		if !found || distance(each) < distance(nearest) {
+			nearest, found = each, true
+		}
+	}
+	return nearest, found
+}
+
+// writeFace writes the @font-face rules that draw each in family, for the
+// characters in ranges, a CSS unicode-range, or all of them. Panorama
 // finds a family as fontconfig does, ignoring case and spaces, so a sheet's
 // VALVEPulp draws in the face named VALVE Pulp; a browser ignores only case,
 // so a family with spaces is written again without them.
-func writeFace(css *bytes.Buffer, each face, family string) {
+func writeFace(css *bytes.Buffer, each face, family, ranges string) {
 	// Spell the family both ways.
 	names := []string{family}
 	if joined := strings.ReplaceAll(family, " ", ""); joined != family {
@@ -145,10 +157,13 @@ func writeFace(css *bytes.Buffer, each face, family string) {
 	if each.italic {
 		style = "italic"
 	}
+	if ranges != "" {
+		ranges = " unicode-range: " + ranges + ";"
+	}
 	for _, name := range names {
 		if cssName(name) {
-			fmt.Fprintf(css, "@font-face { font-family: %q; src: url(%q); font-weight: %d; font-style: %s; }\n",
-				name, each.file, each.weight, style)
+			fmt.Fprintf(css, "@font-face { font-family: %q; src: url(%q); font-weight: %d; font-style: %s;%s }\n",
+				name, each.file, each.weight, style, ranges)
 		}
 	}
 }
