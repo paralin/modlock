@@ -159,12 +159,20 @@ test('a pawn read keeps what its event read until the game may change', () => {
   let inside: () => void = () => {}
   onFrame(() => inside())
   const event = (body: () => void) => {
+    // The library catches what a handler throws, so a failed check is thrown
+    // again out here.
+    let failed: { error: unknown } | undefined
     inside = () => {
       sent.length = 0
-      body()
+      try {
+        body()
+      } catch (error) {
+        failed = { error }
+      }
     }
     deliver(Call.toBinary({ method: 'Frame' }))
     inside = () => {}
+    if (failed) throw failed.error
   }
   sent.length = 0
 
@@ -194,6 +202,12 @@ test('a pawn read keeps what its event read until the game may change', () => {
     expect(one.pawn()).toBe(first)
     expect(two.pawn()?.health).toBe(200)
     expect(methods()).toEqual(['Log', 'CenterText', 'BlockInput'])
+
+    // Driving a bot tells it what to do in the next step, and moves nothing yet.
+    three.drive({ forward: 1 })
+    expect(one.pawn()).toBe(first)
+    expect(two.pawn()?.health).toBe(200)
+    expect(methods()).toEqual(['Drive'])
 
     // A text or model is no player's hero, so moving one keeps them too.
     const sign = new WorldObject(50)

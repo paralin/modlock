@@ -85,6 +85,9 @@ const keepsPawns = new Set([
   'WatchMovement',
   'WatchControllers',
   'WatchProjectiles',
+  // A driven or steered hero changes in the next movement step.
+  'Drive',
+  'Steer',
   'HoldReload',
   'HoldMatchClock',
   'SetTeamSeating',
