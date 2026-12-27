@@ -41,6 +41,7 @@ var calls = map[string]hostcall.Handler[*modWorld]{
 	"EntityPositions":    hostcall.Handle((*modWorld).entityPositions),
 	"EntityName":         hostcall.Handle((*modWorld).entityName),
 	"EntityClass":        hostcall.Handle((*modWorld).entityClass),
+	"ReadFields":         hostcall.Handle((*modWorld).readFields),
 	"ReadField":          hostcall.Handle((*modWorld).readField),
 	"ReadFieldList":      hostcall.Handle((*modWorld).readFieldList),
 	"WriteField":         hostcall.Handle((*modWorld).writeField),

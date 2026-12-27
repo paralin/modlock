@@ -655,6 +655,17 @@ type ScreenTiming = effectspb.ScreenTiming
 // rule.
 type CueRule = effectspb.CueRule
 
+// FieldName names one schema field and how to read it.
+type FieldName = fieldspb.FieldName
+
+// FieldColumns holds the fields of many entities, one list for each field, which
+// a mod reads without an object for each value.
+type FieldColumns = fieldspb.FieldColumns
+
+// FieldColumn holds one field of many entities. The field's type says which list
+// holds the values; the others are empty.
+type FieldColumn = fieldspb.FieldColumn
+
 // FieldWrite writes one schema field of an entity the host creates.
 type FieldWrite = fieldspb.FieldWrite
 
@@ -1746,6 +1757,19 @@ func ReadField(entity uint32, className, field string, kind FieldType) (any, err
 		return nil, err
 	}
 	return fieldRead(kind, fromFieldValue(response.GetValue())), nil
+}
+
+// ReadFields reads several schema fields of many entities, each as ReadField
+// reads one. An entity that is gone or refuses a field doesn't stop the
+// others: the answer names both. Reading many entities this way costs far less
+// than a ReadField call for each value.
+func ReadFields(entities []uint32, fields []*FieldName) (*FieldColumns, error) {
+	request := &fieldspb.ReadFieldsRequest{Entities: entities, Fields: fields}
+	response := &fieldspb.ReadFieldsResponse{}
+	if err := invoke("ReadFields", request, response); err != nil {
+		return nil, err
+	}
+	return response.GetRead(), nil
 }
 
 // ReadModifierField reads one schema field of a modifier the entity holds,

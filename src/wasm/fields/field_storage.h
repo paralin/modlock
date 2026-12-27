@@ -43,4 +43,9 @@ std::expected<fields::FieldValue, std::string> Decode(fields::FieldType type,
 std::expected<FieldBytes, std::string> Encode(fields::FieldType type,
                                               const fields::FieldValue& value);
 
+// AddValue appends value, a field read as type, to the list of column that holds
+// the type. A null value appends zeros or an empty text, which keep the place of
+// an entity that has no value.
+void AddValue(fields::FieldType type, const fields::FieldValue* value, fields::FieldColumn& column);
+
 }  // namespace modlock::wasm

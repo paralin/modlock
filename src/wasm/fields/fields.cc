@@ -66,6 +66,50 @@ std::expected<fields::FieldResponse, std::string> Fields::ReadField(
   return ReadEntityField(services_, request);
 }
 
+std::expected<fields::ReadFieldsResponse, std::string> Fields::ReadFields(
+    const fields::ReadFieldsRequest& request) {
+  // Give each field a column and a reader.
+  fields::ReadFieldsResponse response;
+  auto* read = response.mutable_read();
+  std::vector<FieldReader> readers;
+  readers.reserve(request.fields_size());
+  for (const auto& name : request.fields()) {
+    if (Size(name.type()) == 0) {
+      return std::unexpected("the field type is unknown");
+    }
+    readers.emplace_back(services_, name);
+    read->add_columns();
+  }
+
+  for (const auto handle : request.entities()) {
+    // Note an entity that is gone.
+    const auto entity = LiveEntity(handle);
+    const auto schema = entity ? gameinterop::SchemaClassOfEntity(*entity, gameinterop::ReadNative)
+                               : std::unexpected(entity.error());
+    if (!schema) {
+      read->add_gone(handle);
+      continue;
+    }
+    read->add_entities(handle);
+
+    // Read each field into its column. A field that can't be read keeps its
+    // place, so the columns stay in step.
+    for (size_t at = 0; at < readers.size(); ++at) {
+      auto& column = *read->mutable_columns(static_cast<int>(at));
+      const auto value = readers[at].Read(*entity, *schema);
+      AddValue(request.fields(static_cast<int>(at)).type(), value ? &*value : nullptr, column);
+      if (value) {
+        continue;
+      }
+      if (column.refused().empty()) {
+        column.set_error(value.error());
+      }
+      column.add_refused(handle);
+    }
+  }
+  return response;
+}
+
 std::expected<void, std::string> Fields::WriteField(const fields::WriteFieldRequest& request) {
   // Find the entity and store the value in its field.
   auto entity = LiveEntity(request.entity());

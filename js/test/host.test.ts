@@ -10,6 +10,8 @@ import {
 } from '../../src/wasm/entities/entities.pb.js'
 import {
   FieldListResponse,
+  ReadFieldsRequest,
+  ReadFieldsResponse,
   FieldResponse,
 } from '../../src/wasm/fields/fields.pb.js'
 import { NpcResponse } from '../../src/wasm/npcs/npcs.pb.js'
@@ -34,6 +36,7 @@ import {
   Player,
   readField,
   readFieldList,
+  readFields,
   readModifierField,
   WorldObject,
 } from '../src/host.gen.js'
@@ -468,4 +471,48 @@ test('a handle that names no entity reads as undefined', () => {
     expect(readField(...victim, 'handle')).toBe(held)
     expect(new CCitadel_Ability_Hook(1).m_hHookVictim?.handle).toBe(held)
   }
+})
+
+test('readFields answers columns in step with the live entities', () => {
+  // The host reports one entity gone and one that refuses the second field.
+  bind((bytes) => {
+    const call = Call.fromBinary(bytes)
+    expect(call.method).toBe('ReadFields')
+    const request = ReadFieldsRequest.fromBinary(call.request!)
+    expect(request.entities).toEqual([7, 8, 9])
+    expect(request.fields?.map((f) => f.field)).toEqual(['m_flScale', 'm_id'])
+    return Reply.toBinary({
+      response: ReadFieldsResponse.toBinary({
+        read: {
+          entities: [7, 9],
+          gone: [8],
+          columns: [
+            { numbers: [1, 0.5] },
+            { integers: [0n, 5n], refused: [7], error: 'not a prop' },
+          ],
+        },
+      }),
+    })
+  })
+  const read = readFields(
+    [7, 8, 9],
+    [
+      { className: 'CGameSceneNode', field: 'm_flScale', type: 'float32' },
+      { className: 'CProp', field: 'm_id', type: 'uint64' },
+    ],
+  )
+  expect(read).toEqual({
+    entities: [7, 9],
+    gone: [8],
+    columns: [
+      { numbers: [1, 0.5], integers: [], texts: [], refused: [], error: '' },
+      {
+        numbers: [],
+        integers: [0n, 5n],
+        texts: [],
+        refused: [7],
+        error: 'not a prop',
+      },
+    ],
+  })
 })

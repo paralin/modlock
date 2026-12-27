@@ -107,6 +107,10 @@ handles to `entityPositions` instead of calling `entityPosition` for each. It
 returns the handles that are still live and one list with nine numbers for each
 of them: position, facing and velocity.
 
+To read schema fields from many entities, use
+[`readFields`](/guides/entities#read-many-entities) instead of calling
+`readField` for each value.
+
 ## Cache failed lookups
 
 If a modifier doesn't exist, trying again on the next frame just repeats the

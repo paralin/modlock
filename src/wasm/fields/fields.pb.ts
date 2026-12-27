@@ -170,6 +170,370 @@ export const ReadFieldRequest: MessageType<ReadFieldRequest> =
   )
 
 /**
+ * FieldName names one schema field and how to read it.
+ *
+ * @generated from message modlock.wasm.fields.FieldName
+ */
+export interface FieldName {
+  /**
+   * ClassName is the server class that declares the field, or a subclass.
+   */
+  className?: string
+  /**
+   * Field is the field's schema name, such as m_iHealth. A dotted path, such as
+   * m_Collision.m_CollisionGroup, names a field inside an embedded structure.
+   */
+  field?: string
+  /**
+   * Type is how to read the field.
+   */
+  type?: FieldType
+}
+
+export const FieldName: MessageType<FieldName> =
+  /* @__PURE__ */ createMessageType<FieldName>(
+    'modlock.wasm.fields.FieldName',
+    () => [
+      [1, 'class_name', 9],
+      [2, 'field', 9],
+      [3, 'type', 14, 0, FieldType_Enum],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: FieldName): FieldName => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.className = r.string()
+              break
+            case 2:
+              m.field = r.string()
+              break
+            case 3:
+              m.type = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: FieldName, w: Writer): void => {
+        {
+          const v = m.className
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.field
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.type
+          if (v) w.uint32(24).int32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * ReadFieldsRequest names schema fields to read from many entities.
+ *
+ * @generated from message modlock.wasm.fields.ReadFieldsRequest
+ */
+export interface ReadFieldsRequest {
+  /**
+   * Entities are the entities' handles.
+   */
+  entities?: number[]
+  /**
+   * Fields are the fields to read from each entity.
+   */
+  fields?: FieldName[]
+}
+
+export const ReadFieldsRequest: MessageType<ReadFieldsRequest> =
+  /* @__PURE__ */ createMessageType<ReadFieldsRequest>(
+    'modlock.wasm.fields.ReadFieldsRequest',
+    () => [
+      [1, 'entities', 13, 3],
+      [2, 'fields', 11, 1, FieldName.codec],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: ReadFieldsRequest,
+      ): ReadFieldsRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.entities ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            case 2:
+              ;(m.fields ??= []).push(FieldName.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: ReadFieldsRequest, w: Writer): void => {
+        {
+          const a = m.entities
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.fields
+          if (a != null) for (const e of a) FieldName.writeField(w, 2, e)
+        }
+      },
+    },
+  )
+
+/**
+ * ReadFieldsResponse holds the fields ReadFields read.
+ *
+ * @generated from message modlock.wasm.fields.ReadFieldsResponse
+ */
+export interface ReadFieldsResponse {
+  /**
+   * Read holds the values of the live entities.
+   */
+  read?: FieldColumns
+}
+
+export const ReadFieldsResponse: MessageType<ReadFieldsResponse> =
+  /* @__PURE__ */ createMessageType<ReadFieldsResponse>(
+    'modlock.wasm.fields.ReadFieldsResponse',
+    () => [[1, 'read', 11, 0, FieldColumns.codec]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: ReadFieldsResponse,
+      ): ReadFieldsResponse => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.read = FieldColumns.decode(r, r.delimited(), m.read ?? {})
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: ReadFieldsResponse, w: Writer): void => {
+        {
+          const v = m.read
+          if (v != null) FieldColumns.writeField(w, 1, v)
+        }
+      },
+    },
+  )
+
+/**
+ * FieldColumns holds the fields of many entities, one list for each field, which
+ * a mod reads without an object for each value.
+ *
+ * @generated from message modlock.wasm.fields.FieldColumns
+ */
+export interface FieldColumns {
+  /**
+   * Entities are the handles of the live entities, in the order the mod asked
+   * for them. The values at one place in every column are of the entity at that
+   * place here.
+   */
+  entities?: number[]
+  /**
+   * Gone are the handles that name no live entity, which have no values.
+   */
+  gone?: number[]
+  /**
+   * Columns are the fields' values, in the order the mod named the fields.
+   */
+  columns?: FieldColumn[]
+}
+
+export const FieldColumns: MessageType<FieldColumns> =
+  /* @__PURE__ */ createMessageType<FieldColumns>(
+    'modlock.wasm.fields.FieldColumns',
+    () => [
+      [1, 'entities', 13, 3],
+      [2, 'gone', 13, 3],
+      [3, 'columns', 11, 1, FieldColumn.codec],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: FieldColumns): FieldColumns => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.entities ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            case 2:
+              for (const e = r.run(t), a = (m.gone ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            case 3:
+              ;(m.columns ??= []).push(FieldColumn.decode(r, r.delimited(), {}))
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: FieldColumns, w: Writer): void => {
+        {
+          const a = m.entities
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.gone
+          if (a != null && a.length > 0) {
+            const s = w.uint32(18).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.columns
+          if (a != null) for (const e of a) FieldColumn.writeField(w, 3, e)
+        }
+      },
+    },
+  )
+
+/**
+ * FieldColumn holds one field of many entities. The field's type says which list
+ * holds the values; the others are empty.
+ *
+ * @generated from message modlock.wasm.fields.FieldColumn
+ */
+export interface FieldColumn {
+  /**
+   * Numbers are the values of a number, a handle, a boolean as 1 or 0, or a
+   * vector as three numbers for each entity. A handle that names no entity is
+   * 4294967295.
+   */
+  numbers?: number[]
+  /**
+   * Integers are the values of a 64-bit integer.
+   */
+  integers?: bigint[]
+  /**
+   * Texts are the values of a string.
+   */
+  texts?: string[]
+  /**
+   * Refused are the handles of the live entities the field could not be read
+   * from, such as those of another class. Each keeps its place in the list
+   * above with zeros or an empty text.
+   */
+  refused?: number[]
+  /**
+   * Error is why the first of the refused entities was refused. It is empty when
+   * there are none.
+   */
+  error?: string
+}
+
+export const FieldColumn: MessageType<FieldColumn> =
+  /* @__PURE__ */ createMessageType<FieldColumn>(
+    'modlock.wasm.fields.FieldColumn',
+    () => [
+      [1, 'numbers', 1, 3],
+      [2, 'integers', 3, 3],
+      [3, 'texts', 9, 1],
+      [4, 'refused', 13, 3],
+      [5, 'error', 9],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: FieldColumn): FieldColumn => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.numbers ??= []); r.pos < e;)
+                a.push(r.double())
+              break
+            case 2:
+              for (const e = r.run(t), a = (m.integers ??= []); r.pos < e;)
+                a.push(r.int64())
+              break
+            case 3:
+              ;(m.texts ??= []).push(r.string())
+              break
+            case 4:
+              for (const e = r.run(t), a = (m.refused ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            case 5:
+              m.error = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: FieldColumn, w: Writer): void => {
+        {
+          const a = m.numbers
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.double(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.integers
+          if (a != null && a.length > 0) {
+            const s = w.uint32(18).fork()
+            for (const e of a) w.int64(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.texts
+          if (a != null) for (const e of a) w.uint32(26).string(e)
+        }
+        {
+          const a = m.refused
+          if (a != null && a.length > 0) {
+            const s = w.uint32(34).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+        {
+          const v = m.error
+          if (v) w.uint32(42).string(v)
+        }
+      },
+    },
+  )
+
+/**
  * ReadModifierFieldRequest names one schema field of a modifier on a live
  * entity.
  *

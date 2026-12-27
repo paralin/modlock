@@ -27,6 +27,11 @@ def _call(request: bytes) -> bytes:
     name, value = ("FieldResponse", {"value": _held[0]})
     if call["method"] == "ReadFieldList":
         name, value = ("FieldListResponse", {"values": [_held[0]]})
+    if call["method"] == "ReadFields":
+        request = wire.decode(modlock._SCHEMA, "ReadFieldsRequest", call["request"])  # pyright: ignore[reportPrivateUsage]
+        live, column = request["entities"][1:], modlock.FieldColumn(numbers=[1.0, 0.5], refused=[9], error="not a prop")
+        read = modlock.FieldColumns(entities=live, gone=request["entities"][:1], columns=[column])
+        name, value = ("ReadFieldsResponse", {"read": read})
     response = wire.encode(modlock._SCHEMA, name, value)  # pyright: ignore[reportPrivateUsage]
     return wire.encode(modlock._SCHEMA, "Reply", {"response": response})  # pyright: ignore[reportPrivateUsage]
 
@@ -67,6 +72,15 @@ class FieldsTest(unittest.TestCase):
             self.assertTrue(modlock.write_field(1, "CBaseEntity", "m_field", field_type, value))
             self.assertIs(type(_written[-1]), bool if field_type == "bool" else float)
             self.assertEqual(_written[-1], value)
+
+    def test_read_fields_answers_columns(self) -> None:
+        """The live entities, the gone ones and the refused ones come back."""
+        scale = modlock.FieldName(class_name="CGameSceneNode", field="m_flScale", type="float32")
+        read = modlock.read_fields([7, 8, 9], [scale])
+        assert read is not None
+        self.assertEqual((read.entities, read.gone), ([8, 9], [7]))
+        self.assertEqual(read.columns[0].numbers, [1.0, 0.5])
+        self.assertEqual((read.columns[0].refused, read.columns[0].error), ([9], "not a prop"))
 
     def test_the_same_number_elsewhere_is_only_a_number(self) -> None:
         """A field of another type and a list keep the number."""

@@ -230,4 +230,28 @@ std::expected<FieldBytes, std::string> Encode(fields::FieldType type,
   return bytes;
 }
 
+void AddValue(fields::FieldType type, const fields::FieldValue* value,
+              fields::FieldColumn& column) {
+  const auto& held = value != nullptr ? *value : fields::FieldValue::default_instance();
+  switch (type) {
+    case fields::FIELD_TYPE_STRING:
+      column.add_texts(held.text());
+      break;
+    case fields::FIELD_TYPE_INT64:
+    case fields::FIELD_TYPE_UINT64:
+      column.add_integers(held.integer());
+      break;
+    case fields::FIELD_TYPE_VECTOR:
+      column.add_numbers(held.vector().x());
+      column.add_numbers(held.vector().y());
+      column.add_numbers(held.vector().z());
+      break;
+    case fields::FIELD_TYPE_BOOL:
+      column.add_numbers(held.boolean() ? 1 : 0);
+      break;
+    default:
+      column.add_numbers(held.number());
+  }
+}
+
 }  // namespace modlock::wasm
