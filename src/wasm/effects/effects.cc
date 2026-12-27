@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 #include <iostream>
 #include <optional>
 #include <utility>
@@ -270,8 +271,20 @@ uint64_t Effects::HumanSlots() {
   return slots;
 }
 
+void Effects::CheckSound(const std::string& sound) {
+  // A mod that makes up names without end logs only the first ones.
+  constexpr size_t kMaxUnknownSounds = 100;
+  if (services_.HasSound(sound) || unknown_sounds_.size() == kMaxUnknownSounds ||
+      !unknown_sounds_.insert(sound).second) {
+    return;
+  }
+  services_.Report(mod_(), std::format("the game has no sound event {}, so nothing plays", sound));
+}
+
 std::expected<effects::SoundResponse, std::string> Effects::PlaySound(
     const std::string& sound, int32_t source, const effects::SoundOptions& options) {
+  // Name an unknown sound, which still goes out: a player may have it.
+  CheckSound(sound);
   auto messages = services_.Messages();
   if (!messages) {
     return std::unexpected(messages.error());

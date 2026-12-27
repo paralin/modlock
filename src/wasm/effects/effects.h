@@ -4,6 +4,7 @@
 #include <expected>
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 
 #include "modlock/engine_host.h"
@@ -92,6 +93,10 @@ class Effects final : public EffectsCalls {
   // clients can hear a sound.
   static uint64_t HumanSlots();
 
+  // CheckSound logs the name of a sound event the game does not have, once for
+  // each name, since clients play nothing for it and report nothing.
+  void CheckSound(const std::string& sound);
+
   // PlaySound starts a sound on the source entity index, shaped and
   // addressed by options.
   std::expected<effects::SoundResponse, std::string> PlaySound(
@@ -126,6 +131,8 @@ class Effects final : public EffectsCalls {
   // unavailable_ is the reason the last trace was unavailable, empty once a
   // trace runs again, so each new reason logs once.
   std::string unavailable_;
+  // unknown_sounds_ holds the names CheckSound logged.
+  std::set<std::string> unknown_sounds_;
 };
 
 }  // namespace modlock::wasm

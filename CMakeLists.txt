@@ -165,6 +165,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/messages/native_ping_filter.cc
   src/gameinterop/messages/native_post_filter.cc
   src/gameinterop/messages/native_user_messages.cc
+  src/gameinterop/messages/sound_events.cc
   src/gameinterop/messages/voice_hook.cc
   src/gameinterop/modules/enumerators.cc
   src/gameinterop/modules/game_data.cc

@@ -243,6 +243,16 @@ std::expected<const gameinterop::BuyFunctions*, std::string> GameServices::Shop(
   return &*shop_;
 }
 
+bool GameServices::HasSound(std::string_view name) {
+  if (!sound_events_) {
+    sound_events_.emplace(gameinterop::SoundEvents::Resolve());
+    if (!*sound_events_) {
+      Report("sound names are not checked", sound_events_->error());
+    }
+  }
+  return !*sound_events_ || (*sound_events_)->Has(name);
+}
+
 std::expected<const gameinterop::ItemQualities*, std::string> GameServices::Qualities() {
   // Without a schema yet, a later call tries again.
   if (!qualities_) {
