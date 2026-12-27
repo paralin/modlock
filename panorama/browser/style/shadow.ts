@@ -12,7 +12,7 @@ import {
 /** Shadow is a box-shadow, its lengths in pixels. */
 export interface Shadow {
   readonly inset: boolean
-  readonly color: string
+  readonly color: Color
   readonly x: number
   readonly y: number
   readonly blur: number
@@ -21,18 +21,23 @@ export interface Shadow {
 
 /**
  * parseShadow reads a box-shadow, or returns null for none. Its fill word
- * changes nothing, since the game draws every outer shadow under its panel.
+ * changes nothing, since the game draws every outer shadow under its panel. It
+ * draws an outer one twice, so its color comes with the opacity both leave.
  */
 export function parseShadow(value: string): Shadow | null {
   // Tell the words of the value apart by their form, since they come in any
   // order.
   const words: string[] = value.match(/[\w-]+\([^)]*\)|\S+/g) ?? []
   const numbers = words.filter((word) => /^-?[\d.]/.test(word)).map(parseFloat)
-  const color = words.find((word) => parseColor(word))
+  const color = words.map(parseColor).find((each) => each)
   if (!color || numbers.length < 2) return null
   const [x = 0, y = 0, blur = 0, spread = 0] = numbers
   const inset = words.includes('inset')
-  return { inset, color, x, y, blur, spread }
+
+  // Count both draws of an outer shadow.
+  const [r, g, b, a] = color
+  const twice: Color = [r, g, b, 1 - (1 - a) ** 2]
+  return { inset, color: inset ? color : twice, x, y, blur, spread }
 }
 
 /**
@@ -43,12 +48,11 @@ export function parseShadow(value: string): Shadow | null {
 export function boxShadow(value: string, behind: Color): string {
   // Leave a value the stand-in cannot read to the browser.
   const shadow = parseShadow(value)
-  const color = shadow && parseColor(shadow.color)
-  if (!shadow || !color) return value === 'none' ? '' : value
+  if (!shadow) return value === 'none' ? '' : value
 
   // Reach as far as the shadow shows in the game.
-  const { inset, x, y, blur, spread } = shadow
-  const reach = inset ? 0.5 : light(color) > light(behind) ? 0.62 : 0.31
+  const { inset, color, x, y, blur, spread } = shadow
+  const reach = inset || light(color) > light(behind) ? 0.5 : 0.31
   const grown = +(spread + blur * reach).toFixed(2)
   const lengths = `${x}px ${y}px ${blur / 2}px ${grown}px`
   return `${inset ? 'inset ' : ''}${lengths} ${formatColor(matched(color, behind))}`
@@ -65,14 +69,14 @@ function light([r, g, b]: Color): number {
  * it around the letters.
  */
 export function textShadow(value: string, behind: Color): string {
-  // Leave a value in any other form to the browser.
+  // Leave a value in any other form to the browser, unless it names no color.
   const match =
     /^(-?[\d.]+)(?:px)? (-?[\d.]+)(?:px)? ([\d.]+)(?:px)?(?: ([\d.]+))? (\S.*)$/.exec(
       value.trim(),
     )
   const authored = match?.[5] ?? ''
   const color = parseColor(authored)
-  if (!match || !color) return value === 'none' ? '' : value
+  if (!match || !color) return /^(?:none|[-\d.px\s]*)$/.test(value) ? '' : value
 
   // Draw a strong one as many times as it asks, and a bright one once more,
   // since the game fades it in linear light.

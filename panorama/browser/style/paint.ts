@@ -176,7 +176,7 @@ function writeBackground(
   // is not opaque shows it.
   const { backgroundColor, backgroundImage } = paint
   const value = backgroundColor === 'none' ? '' : (backgroundColor ?? '')
-  const shadow = seeThrough(value || 'none') ? outerShadow(paint) : ''
+  const shadow = seeThrough(value || 'none') ? outerShadow(paint) : null
   if (
     backgroundColor === undefined &&
     backgroundImage === undefined &&
@@ -184,9 +184,7 @@ function writeBackground(
     paint.color === undefined
   )
     return
-  const under = shadow
-    ? blend(parseColor(shadow) ?? [0, 0, 0, 0], behind)
-    : behind
+  const under = shadow ? blend(shadow, behind) : behind
 
   // Paint each layer that is not the lowest color as an image, the panel's own
   // image over the rest.
@@ -198,7 +196,9 @@ function writeBackground(
     const color = shown(value, under)
     images.push(`linear-gradient(${color}, ${color})`)
   }
-  css.backgroundColor = shown(shadow || (gradient ? '' : value), behind)
+  css.backgroundColor = shadow
+    ? formatColor(matched(shadow, behind))
+    : shown(gradient ? '' : value, behind)
   const picture = imageUrl(backgroundImage ?? '')
   if (picture) images.unshift(picture)
 
@@ -221,10 +221,10 @@ function writeBackground(
   css.backgroundRepeat = place(paint.backgroundRepeat || 'repeat', 'no-repeat')
 }
 
-/** outerShadow is the color of a panel's outer shadow, or empty for none. */
-function outerShadow({ boxShadow: value }: Paint): string {
+/** outerShadow is the color of a panel's outer shadow, or null for none. */
+function outerShadow({ boxShadow: value }: Paint): Color | null {
   const shadow = value ? parseShadow(value) : null
-  return shadow && !shadow.inset ? shadow.color : ''
+  return shadow && !shadow.inset && shadow.color[3] ? shadow.color : null
 }
 
 /** writeText colors a panel's text, by a gradient across it too. */
