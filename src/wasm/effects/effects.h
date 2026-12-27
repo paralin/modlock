@@ -94,7 +94,8 @@ class Effects final : public EffectsCalls {
   static uint64_t HumanSlots();
 
   // CheckSound logs the name of a sound event the game does not have, once for
-  // each name, since clients play nothing for it and report nothing.
+  // each name. Only a player whose content adds the event hears it, and no
+  // client reports a name it does not know.
   void CheckSound(const std::string& sound);
 
   // PlaySound starts a sound on the source entity index, shaped and

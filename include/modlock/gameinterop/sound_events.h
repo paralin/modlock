@@ -11,8 +11,8 @@ namespace modlock::gameinterop {
 
 // SoundEvents looks up the sound events the server loaded from the game's
 // files. Clients play a sound by its event's hash, and a client that does not
-// know the hash plays nothing and tells nobody, so the server's own events are
-// how a host finds a name that was mistyped.
+// know the hash plays nothing and tells nobody. A name the server does not have
+// is mistyped, or an event that content mounted on a player's client adds.
 class MODLOCK_API SoundEvents {
  public:
   // Resolve finds the loaded sound system's event manager.
