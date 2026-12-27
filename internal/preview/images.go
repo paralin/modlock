@@ -30,15 +30,14 @@ func (p *Page) image(w http.ResponseWriter, name string) {
 		return
 	}
 
-	// Read the mod's, or else the game's, which the browser may keep, since it
-	// changes only when the game updates.
+	// Read the mod's, or else the game's. The browser keeps neither, so a file
+	// the mod adds at a game image's path shows at once.
 	data, err := p.builtImage(compiled)
 	if err != nil {
 		if data, err = p.game.read(path.Join(imagesDir, compiled)); err != nil {
 			http.Error(w, "no image "+name, http.StatusNotFound)
 			return
 		}
-		w.Header().Set("Cache-Control", "private, max-age=3600")
 	}
 
 	// Answer with a vector image's source.

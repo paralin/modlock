@@ -97,6 +97,8 @@ export class DomPanel implements Panel {
   private readonly hero: { id?: number; name?: string; look?: string } = {}
   /** picture is the page path of the image the panel shows, or empty. */
   private picture = ''
+  /** loaded is the picture whose size the panel has, or empty. */
+  private loaded = ''
   /** fill is the scaling the panel's image was given, if any. */
   private fill?: string
   /** caption is a text button's inner label, which holds its text. */
@@ -316,15 +318,17 @@ export class DomPanel implements Panel {
   }
 
   /**
-   * showHero shows the hero's picture, and until one loads the hero's name,
+   * showHero shows the hero's picture, and until it loads the hero's name,
    * else its id.
    */
   private showHero() {
+    // Ask for the picture first, which says whether it already shows.
     const { id, name } = this.hero
-    const label = name || (id === undefined ? '' : `hero ${id}`)
-    if (label) this.element.dataset.hero = label
-    else delete this.element.dataset.hero
     if (id !== undefined) this.SetImage(`/heroes/${id}/${this.heroimagestyle}`)
+    const label = name || (id === undefined ? '' : `hero ${id}`)
+    const shown = this.picture !== '' && this.picture === this.loaded
+    if (label && !shown) this.element.dataset.hero = label
+    else delete this.element.dataset.hero
   }
 
   // A number entry's field is the input inside its wrapper.
@@ -672,6 +676,9 @@ export class DomPanel implements Panel {
     if (picture === this.picture) return
     this.picture = picture
     if (!picture) {
+      this.loaded = ''
+      this.element.style.removeProperty('--picture-width')
+      this.element.style.removeProperty('--picture-ratio')
       setPaint(this.element, 'backgroundImage', '')
       return
     }
@@ -685,10 +692,12 @@ export class DomPanel implements Panel {
     image.addEventListener('load', () => {
       // A picture asked for since then has replaced this one.
       if (this.picture !== picture) return
+      this.loaded = picture
       const { style, dataset } = this.element
+      const { naturalWidth: width, naturalHeight: height } = image
       delete dataset.hero
-      style.setProperty('--picture-width', `${image.naturalWidth}px`)
-      style.aspectRatio ||= `${image.naturalWidth} / ${image.naturalHeight}`
+      style.setProperty('--picture-width', `${width}px`)
+      style.setProperty('--picture-ratio', `${width} / ${height}`)
     })
     image.src = picture
     setPaint(this.element, 'backgroundImage', picture)

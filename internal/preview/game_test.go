@@ -100,6 +100,11 @@ func TestPageServesTheGamesContent(t *testing.T) {
 		}
 	}
 
+	// The browser asks again for a game image, which the mod's own may replace.
+	if got := get("/images/icon.svg").Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("a game image is sent with Cache-Control %q", got)
+	}
+
 	// A page with no install, a missing picture and a path out of the images
 	// find nothing.
 	for _, path := range []string{"/images/none.png", "/heroes/13/vertical", "/heroes/99/small", "/images/../scripts/heroes.vdata"} {
