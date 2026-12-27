@@ -207,7 +207,13 @@ test('a pawn read keeps what its event read until the game may change', () => {
     expect(methods()).toEqual(['Log', 'CenterText', 'BlockInput'])
 
     // Driving a bot tells it what to do in the next step, and moves nothing yet.
-    three.drive({ forward: 1 })
+    three.drive({
+      facing: { pitch: 0, yaw: 0, roll: 0 },
+      forward: 1,
+      left: 0,
+      held: 0n,
+      pressed: 0n,
+    })
     expect(one.pawn()).toBe(first)
     expect(two.pawn()?.health).toBe(200)
     expect(methods()).toEqual(['Drive'])
