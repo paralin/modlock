@@ -152,7 +152,7 @@ std::expected<std::unique_ptr<Plugin>, std::string> WasmHost::Load(
 
   // Load the mod into a sandbox that answers through the plugin.
   auto plugin = std::make_unique<WasmPlugin>(*impl_, instance_name, build->name, context);
-  auto instance = plugin->Instantiate(build->module);
+  auto instance = plugin->Instantiate(build->module, build->manifest);
   if (!instance) {
     return std::unexpected(instance_name + ": " + instance.error());
   }

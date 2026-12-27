@@ -78,9 +78,16 @@ class WasmPlugin final : public Plugin {
     }
   }
 
-  // Instantiate loads module, answering its host calls through this plugin.
+  // Instantiate loads the module of the build manifest describes, answering its
+  // host calls through this plugin. A compiled mod's top-level code runs here,
+  // before the mod starts and, in a reload, while the old build still runs, so
+  // {addon} stands for the new build's content addon until the load ends.
   std::expected<std::unique_ptr<wasm::Instance>, std::string> Instantiate(
-      std::span<const uint8_t> module);
+      std::span<const uint8_t> module, const Manifest& manifest);
+
+  // WithAddon returns text with each {addon} as the mod's host calls read it
+  // now.
+  std::string WithAddon(std::string text) const { return game_.WithAddon(std::move(text)); }
 
   // Attach takes the first loaded instance and the build it runs.
   void Attach(std::unique_ptr<wasm::Instance> instance, Build build) {

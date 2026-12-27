@@ -40,16 +40,23 @@ constexpr auto kDepartWait = std::chrono::seconds(5);
 }  // namespace
 
 std::expected<std::unique_ptr<wasm::Instance>, std::string> WasmPlugin::Instantiate(
-    std::span<const uint8_t> module) {
+    std::span<const uint8_t> module, const Manifest& manifest) {
   // The module's initialization calls the host.
   const Working working(*this);
   wasm::Limits limits;
   limits.sample_after = kFrameAllowance;
-  return wasm::Instance::Load(
+
+  // Name the new build's content addon while its top-level code runs, then the
+  // running build's again: that one plays on when the load fails, and until it
+  // halts when the load succeeds. Begin names the new one for its run.
+  auto [mod, addon] = game_.StartContentAddon(manifest.slug(), ContentAddon(manifest));
+  auto instance = wasm::Instance::Load(
       host_.runtime, module, limits, [this](const wasm::Call& call) { return Call(call); },
       [this](bool error, std::string_view bytes) {
         log_->Print(name_, error ? std::cerr : std::cout, bytes);
       });
+  game_.StartContentAddon(std::move(mod), std::move(addon));
+  return instance;
 }
 
 bool WasmPlugin::Start() {
@@ -176,7 +183,7 @@ std::expected<void, std::string> WasmPlugin::Reload(Build build) {
   log_->Renew();
 
   // Load the new build first, so a broken one leaves the old one running.
-  auto instance = Instantiate(build.module);
+  auto instance = Instantiate(build.module, build.manifest);
   if (!instance) {
     return std::unexpected(instance.error());
   }

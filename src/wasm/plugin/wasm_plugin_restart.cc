@@ -136,7 +136,7 @@ void WasmPlugin::Restart() {
   if (waiting_) {
     auto build = std::move(*waiting_);
     waiting_.reset();
-    auto instance = Instantiate(build.module);
+    auto instance = Instantiate(build.module, build.manifest);
     if (instance) {
       if (auto started = Succeed(std::move(*instance), std::move(build)); !started) {
         Log("did not restart: " + started.error());
@@ -148,7 +148,7 @@ void WasmPlugin::Restart() {
 
   // A build that no longer instantiates stays stopped, still offered, and
   // clears what a running instance placed and shows, as a reload does.
-  auto instance = Instantiate(module_);
+  auto instance = Instantiate(module_, manifest_);
   if (!instance) {
     if (instance_) {
       Halt();

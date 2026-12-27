@@ -67,10 +67,10 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // addon, which CreateEntity writes in place of {addon} in a text key value,
   // and CreateModel and CreateParticle in a resource path, so a world panel
   // names its layout as file://{resources}/layout/{addon}/panel.xml and a model
-  // its resource as models/{addon}/pawn.vmdl.
-  void StartContentAddon(std::string mod, std::string addon) {
-    mod_ = std::move(mod);
-    addon_ = std::move(addon);
+  // its resource as models/{addon}/pawn.vmdl. It returns the slug and addon it
+  // replaces.
+  std::pair<std::string, std::string> StartContentAddon(std::string mod, std::string addon) {
+    return {std::exchange(mod_, std::move(mod)), std::exchange(addon_, std::move(addon))};
   }
 
   // OnWarning has warn hear each line for the mod's log about a call the world
