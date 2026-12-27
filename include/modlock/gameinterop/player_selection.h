@@ -21,6 +21,10 @@ struct HeroChoice {
 struct MODLOCK_API PlayerSelectionCalls {
   void* (*create_pawn)(void* controller, int team) = nullptr;
   void (*select_hero)(void* pawn, void* definition) = nullptr;
+  // duplicate_heroes_allowed reports whether two players may have one hero now.
+  // Without it a player who moves to the other team with a hero that another
+  // player has can lose it.
+  bool (*duplicate_heroes_allowed)() = nullptr;
   // change_pawn_team moves a hero pawn alone. The controller's own change
   // moves only the player's active pawn, which can be another one. Selection
   // works without it and leaves such a pawn on its team.

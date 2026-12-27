@@ -127,6 +127,53 @@ TEST(PawnObserver, RefusedHeroKeepsThePlayersHeroAndTeam) {
   EXPECT_EQ(change.Get(kHeroField), 1u);
 }
 
+TEST(PawnObserver, HeroAnotherPlayerHasStaysWithAPlayerWhoAsksToChangeTeams) {
+  // Two players stand on hero 13, which the game gives to only one player.
+  uint32_t definition = 13;
+  const auto calls = [](bool duplicates) {
+    auto calls = HeroChange::Calls();
+    calls.duplicate_heroes_allowed = duplicates ? +[] { return true; } : +[] { return false; };
+    return calls;
+  };
+  Instance other_controller{};
+  Instance other_hero{};
+  std::memcpy(other_hero.data() + kHeroField, &definition, sizeof(definition));
+  const auto handle = HandleOf(4, 9);
+  std::memcpy(other_controller.data() + kHeroHandleField, &handle, sizeof(handle));
+  const auto join = [&](HeroChange& change) {
+    change.fixture.image.SetIdentity(2, other_controller.data(), 1, 0);
+    change.fixture.image.SetIdentity(4, other_hero.data(), 9, 0);
+    auto seams = change.Seams();
+    seams.slot_state = [own = seams.slot_state](int32_t slot) {
+      auto state = own(slot);
+      state.occupied = state.occupied || slot == 1;
+      return state;
+    };
+    return seams;
+  };
+
+  // The team change would strip a hero the game then refuses, so neither a
+  // controller nor a pawn on the other team moves.
+  for (const int controller_team : {2, 3}) {
+    HeroChange change{controller_team, 2, 13};
+    PawnObserver observer{join(change)};
+    const auto refused =
+        observer.SelectPlayer(0, change.fixture.xuid, 3, 3, {&definition, 13}, calls(false));
+    ASSERT_FALSE(refused);
+    EXPECT_NE(refused.error().find("refused"), std::string::npos);
+    EXPECT_EQ(change.Get(kHeroField), 13u);
+    EXPECT_EQ(change.hero[kTeamField], 2);
+    EXPECT_TRUE(change.steps.empty());
+  }
+
+  // The player moves where duplicates are allowed.
+  HeroChange change{2, 2, 13};
+  PawnObserver observer{join(change)};
+  ASSERT_TRUE(observer.SelectPlayer(0, change.fixture.xuid, 3, 3, {&definition, 13}, calls(true)));
+  EXPECT_EQ(change.Get(HeroChange::kLoadingField), 13u);
+  EXPECT_EQ(change.steps, (std::vector<std::string>{"team:3", "hero:13"}));
+}
+
 TEST(PawnObserver, HeroSelectionLeavesAHeroOnTheWantedTeam) {
   // Another hero on the other team loads through the team change.
   uint32_t definition = 13;
@@ -146,7 +193,7 @@ TEST(PawnObserver, HeroSelectionLeavesAHeroOnTheWantedTeam) {
     ASSERT_TRUE(observer.SelectPlayer(0, change.fixture.xuid, 3, 3, {&definition, 13},
                                       HeroChange::Calls()));
     EXPECT_EQ(change.Get(HeroChange::kLoadingField), 13u);
-    EXPECT_EQ(change.steps, (std::vector<std::string>{"hero:13", "team:3", "hero:13"}));
+    EXPECT_EQ(change.steps, (std::vector<std::string>{"team:3", "hero:13"}));
   }
 
   // A pawn the controller's change missed joins the team before its hero.
