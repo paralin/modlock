@@ -390,12 +390,13 @@ function fontWeight(element: HTMLElement, value: string): void {
 /**
  * visibility hides a collapsed panel with every descendant and takes it out of
  * the flow, as Panorama does. CSS visibility is inherited and a child may
- * override it with visible, so the stand-in uses display: none.
+ * override it with visible, so the stand-in uses display: none. It marks the
+ * panel by an attribute, since its classes are the mod's.
  */
 function visibility(element: HTMLElement, value: string): void {
   if (value === 'collapse') element.style.display = 'none'
   else element.style.removeProperty('display')
-  element.classList.toggle('collapsed', value === 'collapse')
+  element.toggleAttribute('data-collapsed', value === 'collapse')
   element.style.removeProperty('visibility')
 }
 

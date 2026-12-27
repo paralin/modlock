@@ -437,10 +437,10 @@ export class DomPanel implements Panel {
   }
 
   get visible(): boolean {
-    return !this.element.classList.contains('hidden')
+    return !this.element.hasAttribute('data-hidden')
   }
   set visible(value: boolean) {
-    this.element.classList.toggle('hidden', !value)
+    this.element.toggleAttribute('data-hidden', !value)
   }
 
   get hittest(): boolean {

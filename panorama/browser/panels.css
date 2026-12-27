@@ -179,7 +179,7 @@
   outline: none;
 }
 
-.hidden {
+[data-hidden] {
   display: none !important;
 }
 
@@ -481,7 +481,12 @@
 /* A browser draws a border's picture in nine pieces, and hairlines between them
    on a stage scaled down. A layer of its own is drawn whole, then scaled. */
 .pictured:not(
-  :has(.cuts-blend:not(:is(.collapsed, .hidden), :is(.collapsed, .hidden) *))
+  :has(
+    .cuts-blend:not(
+      :is([data-collapsed], [data-hidden]),
+      :is([data-collapsed], [data-hidden]) *
+    )
+  )
 ) {
   will-change: transform;
 }
@@ -490,7 +495,12 @@
    z-index of what it holds. A panel that holds a blended one in sight stays
    open, since that one blends with what is behind its parents too. */
 .p:not(
-  :has(.cuts-blend:not(:is(.collapsed, .hidden), :is(.collapsed, .hidden) *))
+  :has(
+    .cuts-blend:not(
+      :is([data-collapsed], [data-hidden]),
+      :is([data-collapsed], [data-hidden]) *
+    )
+  )
 ) {
   isolation: isolate;
 }
