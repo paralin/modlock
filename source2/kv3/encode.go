@@ -191,7 +191,7 @@ func (e *encoder) walk(value any, depth int) error {
 	case float64:
 		e.double(v)
 	case Blob:
-		if v.Size != 0 {
+		if v.Size != 0 || len(v.Data) != 0 {
 			return errors.New("KeyValues3 cannot encode a blob that holds bytes")
 		}
 		e.types = append(e.types, kindBlob)

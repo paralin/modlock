@@ -76,7 +76,10 @@ func TestEncodeBlob(t *testing.T) {
 		t.Fatalf("the data ends with %x", tail)
 	}
 
-	if _, err := Encode(Blob{Size: 1, Data: []byte{1}}); err == nil {
-		t.Fatal("Encode accepted a blob that holds bytes")
+	// A blob holds bytes when either its size or its data says so.
+	for _, blob := range []Blob{{Size: 1, Data: []byte{1}}, {Size: 1}, {Data: []byte{1}}} {
+		if _, err := Encode(blob); err == nil {
+			t.Fatalf("Encode accepted %#v", blob)
+		}
 	}
 }
