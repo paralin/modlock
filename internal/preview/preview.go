@@ -150,7 +150,7 @@ func (p *Page) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/heroes/"):
 		p.hero(w, strings.TrimPrefix(request.URL.Path, "/heroes/"))
 	case request.Method == http.MethodGet && request.URL.Path == "/text.json":
-		p.text(w, request.URL.Query()["token"])
+		p.text(w, request.URL.Query())
 	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/scripts/"):
 		p.script(w, strings.TrimPrefix(request.URL.Path, "/scripts/"))
 	case request.Method == http.MethodGet:

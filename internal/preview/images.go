@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"path"
 	"strings"
 
@@ -138,11 +139,17 @@ func (p *Page) hero(w http.ResponseWriter, name string) {
 	p.image(w, picture)
 }
 
-// text answers with the game's English text for the tokens its query names, a
-// JSON object by lowercase token that leaves out one the game has no text for.
-func (p *Page) text(w http.ResponseWriter, tokens []string) {
-	found := make(map[string]string, len(tokens))
-	for _, token := range tokens {
+// text answers with the game's English text for each token its query names, by
+// the lowercase token, and the name of each hero, by hero/<id>. The JSON object
+// leaves out one the game has no text for.
+func (p *Page) text(w http.ResponseWriter, query url.Values) {
+	found := make(map[string]string, len(query["token"])+len(query["hero"]))
+	for _, id := range query["hero"] {
+		if name := p.game.heroName(id); name != "" {
+			found["hero/"+id] = name
+		}
+	}
+	for _, token := range query["token"] {
 		token = strings.ToLower(token)
 		if text, ok := p.game.text()[token]; ok {
 			found[token] = text

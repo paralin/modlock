@@ -51,7 +51,7 @@ func TestPageServesTheGamesContent(t *testing.T) {
 		"scripts/heroes.vdata_c":                    {Data: must(resource.Write(0, []resource.Block{{Tag: "DATA", Data: heroes}}))},
 	}
 	loose := fstest.MapFS{"resource/localization/hud/hud_english.txt": {
-		Data: []byte("\"lang\"\n{\n\t\"Tokens\"\n\t{\n\t\t\"Hud_Souls:n\"\t\"Souls \\\"now\\\"\"\n\t}\n}\n"),
+		Data: []byte("\"lang\"\n{\n\t\"Tokens\"\n\t{\n\t\t\"hero_test:n\"\t\"Tester\"\n\t\t\"Hud_Souls:n\"\t\"Souls \\\"now\\\"\"\n\t}\n}\n"),
 	}}
 
 	// Build a mod with one image of its own.
@@ -94,6 +94,7 @@ func TestPageServesTheGamesContent(t *testing.T) {
 		"/images/icon.svg":                         `<svg preserveAspectRatio="none" width="4"`,
 		"/styles/stock.css":                        "width",
 		"/text.json?token=hud_souls&token=missing": `{"hud_souls":"Souls \"now\""}`,
+		"/text.json?hero=13&hero=99&hero=x":        `{"hero/13":"Tester"}`,
 	} {
 		if answer := get(path); answer.Code != http.StatusOK || !strings.Contains(answer.Body.String(), want) {
 			t.Errorf("%s: %d %q", path, answer.Code, answer.Body.String())

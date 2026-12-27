@@ -25,10 +25,18 @@ var errNoGame = errors.New("Deadlock is not installed on this computer")
 type game struct {
 	// read returns a file from the game's archive by its path.
 	read func(name string) ([]byte, error)
-	// heroes returns each hero's pictures, read once.
-	heroes func() map[int64]map[string]string
+	// heroes returns each hero by its id, read once.
+	heroes func() map[int64]hero
 	// text returns the game's English text by its lowercase token, read once.
 	text func() map[string]string
+}
+
+// hero is what the page shows of one of the game's heroes.
+type hero struct {
+	// token is the localization token of the hero's name, such as hero_haze.
+	token string
+	// pictures holds the path of the hero's image in each look.
+	pictures map[string]string
 }
 
 // installDir returns the game/citadel directory of the local install, or empty
@@ -73,12 +81,12 @@ func newGame(dir string) *game {
 func gameOf(read func(name string) ([]byte, error), loose fs.FS) *game {
 	return &game{
 		read: read,
-		heroes: sync.OnceValue(func() map[int64]map[string]string {
+		heroes: sync.OnceValue(func() map[int64]hero {
 			data, err := read("scripts/heroes.vdata_c")
 			if err != nil {
 				return nil
 			}
-			return heroPictures(data)
+			return readHeroes(data)
 		}),
 		text: sync.OnceValue(func() map[string]string { return englishText(loose) }),
 	}
@@ -95,20 +103,19 @@ var heroLooks = map[string]string{
 	"minimap_icon": "m_strMinimapImage",
 }
 
-// heroPictures returns the image path of each look of each hero, by the hero's
-// id, from the compiled heroes.vdata.
-func heroPictures(compiled []byte) map[int64]map[string]string {
+// readHeroes returns each hero of the compiled heroes.vdata by its id.
+func readHeroes(compiled []byte) map[int64]hero {
 	// Read the table of heroes.
 	value, err := kv3.DecodeResource(compiled, "DATA")
 	if err != nil {
 		return nil
 	}
 	table, _ := value.(map[string]any)
-	heroes := make(map[int64]map[string]string, len(table))
-	for _, each := range table {
+	heroes := make(map[int64]hero, len(table))
+	for name, each := range table {
 		// A hero without an id is a template for others.
-		hero, _ := each.(map[string]any)
-		id, ok := hero["m_HeroID"].(int64)
+		data, _ := each.(map[string]any)
+		id, ok := data["m_HeroID"].(int64)
 		if !ok {
 			continue
 		}
@@ -116,11 +123,11 @@ func heroPictures(compiled []byte) map[int64]map[string]string {
 		// Keep the looks it has a picture for.
 		pictures := make(map[string]string, len(heroLooks))
 		for look, field := range heroLooks {
-			if picture, _ := hero[field].(string); picture != "" {
+			if picture, _ := data[field].(string); picture != "" {
 				pictures[look] = picture
 			}
 		}
-		heroes[id] = pictures
+		heroes[id] = hero{token: strings.ToLower(name), pictures: pictures}
 	}
 	return heroes
 }
@@ -164,5 +171,15 @@ func (g *game) heroPicture(id, look string) string {
 	if err != nil {
 		return ""
 	}
-	return g.heroes()[number][look]
+	return g.heroes()[number].pictures[look]
+}
+
+// heroName returns the English name of the hero with id, written as text, or
+// empty.
+func (g *game) heroName(id string) string {
+	number, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return ""
+	}
+	return g.text()[g.heroes()[number].token]
 }
