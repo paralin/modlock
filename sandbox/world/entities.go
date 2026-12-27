@@ -55,6 +55,10 @@ type modWorld struct {
 	// returned. Kill leaves a handle here, so a later RemoveEntity reports the
 	// entity already gone instead of refusing it.
 	placed map[uint32]placedKind
+	// warn writes a line to the mod's log.
+	warn func(text string)
+	// warned holds the lines warn wrote, since each is written once.
+	warned map[string]struct{}
 }
 
 // place indexes an entity the mod made and returns its handle.
@@ -407,11 +411,8 @@ func (m *modWorld) create(options *entities.EntityOptions) (uint32, error) {
 // moveEntity places an entity, and leaves a player's pawn, whose handle is not
 // one of the world's, where it stands.
 func (m *modWorld) moveEntity(request *entities.MoveEntityRequest) (hostcall.Message, error) {
-	if !finitePlacement(request.GetPosition(), request.GetFacing()) || !finitePlacement(request.GetVelocity(), nil) {
-		return nil, errNonfiniteMove
-	}
 	if moved := m.index.entity(request.GetEntity()); moved != nil {
-		moved.move(request.GetPosition(), request.GetFacing())
+		moved.move(m.finiteParts("MoveEntity", request.GetPosition(), request.GetFacing(), request.GetVelocity()))
 	} else if request.GetEntity() >= FirstEntity {
 		return nil, errNotLive
 	}
@@ -432,7 +433,7 @@ func (m *modWorld) moveEntities(request *entities.MoveEntitiesRequest) (hostcall
 		}
 	}
 
-	// Move each entity as moveEntity does.
+	// Move each entity as moveEntity does, but refuse a number that is not finite.
 	result := &entities.MoveEntitiesResult{}
 	for at, handle := range handles {
 		move := &entities.MoveEntityRequest{Entity: handle}
@@ -448,7 +449,11 @@ func (m *modWorld) moveEntities(request *entities.MoveEntitiesRequest) (hostcall
 			at := velocities[3*at:]
 			move.Velocity = &geometry.Vec3{X: float64(at[0]), Y: float64(at[1]), Z: float64(at[2])}
 		}
-		if _, err := m.moveEntity(move); err != nil {
+		err := errNonfiniteMove
+		if finitePlacement(move.Position, move.Facing) && finitePlacement(move.Velocity, nil) {
+			_, err = m.moveEntity(move)
+		}
+		if err != nil {
 			if len(result.Unmoved) == 0 {
 				result.Error = err.Error()
 			}
@@ -460,12 +465,9 @@ func (m *modWorld) moveEntities(request *entities.MoveEntitiesRequest) (hostcall
 
 // moveNpc places a unit and answers whether it is alive.
 func (m *modWorld) moveNpc(request *npcs.MoveNpcRequest) (hostcall.Message, error) {
-	if !finitePlacement(request.GetPosition(), request.GetFacing()) || !finitePlacement(request.GetVelocity(), nil) {
-		return nil, errNonfiniteMove
-	}
 	moved := m.index.entity(request.GetNpc())
 	if moved != nil {
-		moved.move(request.GetPosition(), request.GetFacing())
+		moved.move(m.finiteParts("MoveNpc", request.GetPosition(), request.GetFacing(), request.GetVelocity()))
 	}
 	return alive(moved != nil), nil
 }

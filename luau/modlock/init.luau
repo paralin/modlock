@@ -4776,12 +4776,13 @@ export type Entity = {
 	-- facing and motion when given. Without a position it leaves the entity
 	-- where it is, so a velocity alone steers a body the physics simulates, such
 	-- as a prop_physics, which carries the motion on against the world. It fails
-	-- once the entity is gone, or when a number is NaN or infinite. A unit from SpawnNpc moves without the teleport
-	-- that would reset its animation, and its velocity drives its walk, so a
-	-- mode can steer its units every frame. The physics step pulls a solid model
-	-- from CreateModel to its new place over one tick, so a model moved each
-	-- frame strikes physics props such as the Hideout ball with its speed
-	-- instead of passing through them.
+	-- once the entity is gone. It leaves out a position, facing or velocity that
+	-- holds NaN or infinity and applies the others. A unit from SpawnNpc moves
+	-- without the teleport that would reset its animation, and its velocity
+	-- drives its walk, so a mode can steer its units every frame. The physics
+	-- step pulls a solid model from CreateModel to its new place over one tick,
+	-- so a model moved each frame strikes physics props such as the Hideout ball
+	-- with its speed instead of passing through them.
 	move: (self: Entity, position: Vector?, facing: Angles?, velocity: Vector?) -> boolean,
 	-- push adds a velocity and an angular velocity to any entity. On a
 	-- body the physics simulates, such as a prop_physics, it acts like an
@@ -4837,12 +4838,13 @@ end
 -- facing and motion when given. Without a position it leaves the entity
 -- where it is, so a velocity alone steers a body the physics simulates, such
 -- as a prop_physics, which carries the motion on against the world. It fails
--- once the entity is gone, or when a number is NaN or infinite. A unit from SpawnNpc moves without the teleport
--- that would reset its animation, and its velocity drives its walk, so a
--- mode can steer its units every frame. The physics step pulls a solid model
--- from CreateModel to its new place over one tick, so a model moved each
--- frame strikes physics props such as the Hideout ball with its speed
--- instead of passing through them.
+-- once the entity is gone. It leaves out a position, facing or velocity that
+-- holds NaN or infinity and applies the others. A unit from SpawnNpc moves
+-- without the teleport that would reset its animation, and its velocity
+-- drives its walk, so a mode can steer its units every frame. The physics
+-- step pulls a solid model from CreateModel to its new place over one tick,
+-- so a model moved each frame strikes physics props such as the Hideout ball
+-- with its speed instead of passing through them.
 function Entity.move(self: Entity, position: Vector?, facing: Angles?, velocity: Vector?): boolean
 	return call("MoveEntity", "MoveEntityRequest", { entity = self.entity, position = position, facing = facing, velocity = velocity }) ~= nil
 end
@@ -4890,12 +4892,13 @@ export type WorldObject = {
 	-- facing and motion when given. Without a position it leaves the entity
 	-- where it is, so a velocity alone steers a body the physics simulates, such
 	-- as a prop_physics, which carries the motion on against the world. It fails
-	-- once the entity is gone, or when a number is NaN or infinite. A unit from SpawnNpc moves without the teleport
-	-- that would reset its animation, and its velocity drives its walk, so a
-	-- mode can steer its units every frame. The physics step pulls a solid model
-	-- from CreateModel to its new place over one tick, so a model moved each
-	-- frame strikes physics props such as the Hideout ball with its speed
-	-- instead of passing through them.
+	-- once the entity is gone. It leaves out a position, facing or velocity that
+	-- holds NaN or infinity and applies the others. A unit from SpawnNpc moves
+	-- without the teleport that would reset its animation, and its velocity
+	-- drives its walk, so a mode can steer its units every frame. The physics
+	-- step pulls a solid model from CreateModel to its new place over one tick,
+	-- so a model moved each frame strikes physics props such as the Hideout ball
+	-- with its speed instead of passing through them.
 	move: (self: Entity, position: Vector?, facing: Angles?, velocity: Vector?) -> boolean,
 	-- push adds a velocity and an angular velocity to any entity. On a
 	-- body the physics simulates, such as a prop_physics, it acts like an
@@ -4951,12 +4954,13 @@ export type Npc = {
 	-- facing and motion when given. Without a position it leaves the entity
 	-- where it is, so a velocity alone steers a body the physics simulates, such
 	-- as a prop_physics, which carries the motion on against the world. It fails
-	-- once the entity is gone, or when a number is NaN or infinite. A unit from SpawnNpc moves without the teleport
-	-- that would reset its animation, and its velocity drives its walk, so a
-	-- mode can steer its units every frame. The physics step pulls a solid model
-	-- from CreateModel to its new place over one tick, so a model moved each
-	-- frame strikes physics props such as the Hideout ball with its speed
-	-- instead of passing through them.
+	-- once the entity is gone. It leaves out a position, facing or velocity that
+	-- holds NaN or infinity and applies the others. A unit from SpawnNpc moves
+	-- without the teleport that would reset its animation, and its velocity
+	-- drives its walk, so a mode can steer its units every frame. The physics
+	-- step pulls a solid model from CreateModel to its new place over one tick,
+	-- so a model moved each frame strikes physics props such as the Hideout ball
+	-- with its speed instead of passing through them.
 	move: (self: Entity, position: Vector?, facing: Angles?, velocity: Vector?) -> boolean,
 	-- push adds a velocity and an angular velocity to any entity. On a
 	-- body the physics simulates, such as a prop_physics, it acts like an
@@ -5024,12 +5028,13 @@ export type Pickup = {
 	-- facing and motion when given. Without a position it leaves the entity
 	-- where it is, so a velocity alone steers a body the physics simulates, such
 	-- as a prop_physics, which carries the motion on against the world. It fails
-	-- once the entity is gone, or when a number is NaN or infinite. A unit from SpawnNpc moves without the teleport
-	-- that would reset its animation, and its velocity drives its walk, so a
-	-- mode can steer its units every frame. The physics step pulls a solid model
-	-- from CreateModel to its new place over one tick, so a model moved each
-	-- frame strikes physics props such as the Hideout ball with its speed
-	-- instead of passing through them.
+	-- once the entity is gone. It leaves out a position, facing or velocity that
+	-- holds NaN or infinity and applies the others. A unit from SpawnNpc moves
+	-- without the teleport that would reset its animation, and its velocity
+	-- drives its walk, so a mode can steer its units every frame. The physics
+	-- step pulls a solid model from CreateModel to its new place over one tick,
+	-- so a model moved each frame strikes physics props such as the Hideout ball
+	-- with its speed instead of passing through them.
 	move: (self: Entity, position: Vector?, facing: Angles?, velocity: Vector?) -> boolean,
 	-- push adds a velocity and an angular velocity to any entity. On a
 	-- body the physics simulates, such as a prop_physics, it acts like an

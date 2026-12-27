@@ -26,6 +26,9 @@ namespace {
 // kNotLive refuses a move of an entity that is gone.
 constexpr char kNotLive[] = "no live entity has that handle";
 
+// kNonfinite is why MoveEntities leaves an entity with a bad number in place.
+constexpr char kNonfinite[] = "a move needs finite numbers";
+
 // Value converts an entity value to the world's form, or nothing when it has
 // none. The result borrows value's text.
 std::optional<gameinterop::EntityValue> Value(const entities::EntityValue& value) {
@@ -250,6 +253,7 @@ std::expected<void, std::string> World::MoveEntity(const entities::MoveEntityReq
   if (request.has_velocity()) {
     pose.velocity = Floats(request.velocity());
   }
+  const auto dropped = DropNonfinite(pose);
   const auto moved = Move(request.entity(), pose);
   if (!moved) {
     return std::unexpected(moved.error());
@@ -257,6 +261,7 @@ std::expected<void, std::string> World::MoveEntity(const entities::MoveEntityReq
   if (!*moved) {
     return std::unexpected(kNotLive);
   }
+  WarnDropped("MoveEntity", dropped);
   return {};
 }
 
@@ -299,13 +304,17 @@ std::expected<entities::MoveEntitiesResponse, std::string> World::MoveEntities(
       pose.velocity = {velocities[first], velocities[first + 1], velocities[first + 2]};
     }
 
-    // Move it, and name it when it did not move.
-    const auto moved = Move(request.entities(at), pose);
-    if (moved && *moved) {
-      continue;
+    // Move it when every number is finite, and name it when it did not move.
+    std::string refused = kNonfinite;
+    if (DropNonfinite(pose).empty()) {
+      const auto moved = Move(request.entities(at), pose);
+      if (moved && *moved) {
+        continue;
+      }
+      refused = moved ? kNotLive : moved.error();
     }
     if (result->unmoved().empty()) {
-      result->set_error(moved ? kNotLive : moved.error());
+      result->set_error(refused);
     }
     result->add_unmoved(request.entities(at));
   }

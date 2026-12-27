@@ -10,6 +10,7 @@ import (
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/paralin/modlock/src/wasm/entities"
 	"github.com/paralin/modlock/src/wasm/fields"
+	"github.com/paralin/modlock/src/wasm/npcs"
 	objectspb "github.com/paralin/modlock/src/wasm/objects"
 )
 
@@ -42,7 +43,7 @@ func testMap() []map[string]any {
 // keep their own place.
 func TestFindMapEntities(t *testing.T) {
 	// Find the first panel by its name, which matches exactly, as in the game.
-	w := New(testMap())
+	w := New(testMap(), discard)
 	found := mustFindByName(t, w, board, "go")
 	if len(found) != 1 || found[0] != FirstEntity {
 		t.Fatalf("FindEntitiesByName(go) = %v, want [%d]", found, FirstEntity)
@@ -77,7 +78,7 @@ func TestFindMapEntities(t *testing.T) {
 // TestEntityPositions places many entities in one call, in the order asked, and
 // leaves out one that is gone.
 func TestEntityPositions(t *testing.T) {
-	w := New(testMap())
+	w := New(testMap(), discard)
 	panel := mustFindByName(t, w, board, "go")[0]
 	start := mustFind(t, w, board, "info_target")[0]
 	response := &entities.EntityPositionsResponse{}
@@ -103,7 +104,7 @@ func TestEntityPositions(t *testing.T) {
 // TestMoveEntities moves many entities in one call. One that is gone does not
 // stop the others, and a list of the wrong length moves nothing.
 func TestMoveEntities(t *testing.T) {
-	w := New(testMap())
+	w := New(testMap(), discard)
 	panel := mustFindByName(t, w, board, "go")[0]
 	start := mustFind(t, w, board, "info_target")[0]
 	const gone = FirstEntity + 99
@@ -133,11 +134,14 @@ func TestMoveEntities(t *testing.T) {
 	}
 }
 
-// TestMoveNonfinite refuses to move an entity by NaN or infinity, and moves the
-// others of a batch.
-func TestMoveNonfinite(t *testing.T) {
+// discard drops the lines a world logs.
+func discard(string, string) {}
+
+// TestMoveEntitiesNonfinite refuses to move an entity of a batch by NaN or
+// infinity, and moves the others.
+func TestMoveEntitiesNonfinite(t *testing.T) {
 	const refused = "a move needs finite numbers"
-	w := New(testMap())
+	w := New(testMap(), discard)
 	panel := mustFindByName(t, w, board, "go")[0]
 	start := mustFind(t, w, board, "info_target")[0]
 	nan, inf := float32(math.NaN()), float32(math.Inf(1))
@@ -160,9 +164,61 @@ func TestMoveNonfinite(t *testing.T) {
 			t.Errorf("%s: the other entity stands at %v", name, got)
 		}
 	}
-	one := &entities.MoveEntityRequest{Entity: start, Position: &geometry.Vec3{X: math.NaN()}}
-	if got := callMethod(w, board, "MoveEntity", one).GetError(); got != refused {
-		t.Errorf("MoveEntity answered %q, want %q", got, refused)
+}
+
+// TestMoveLeavesOutNonfinite moves one entity by the parts that are finite, says
+// once which part it left out, and still answers only whether the entity is
+// there.
+func TestMoveLeavesOutNonfinite(t *testing.T) {
+	var logged []string
+	w := New(testMap(), func(mod, text string) { logged = append(logged, mod+": "+text) })
+	nan, inf := math.NaN(), math.Inf(1)
+
+	// Make a unit and a model.
+	unit := &npcs.NpcResponse{}
+	mustAnswer(t, w, board, "SpawnNpc", &npcs.NpcOptions{ClassName: "npc_trooper", Position: &geometry.Vec3{}}, unit)
+	npc := unit.GetNpc()
+	object := &objectspb.ObjectResponse{}
+	mustAnswer(t, w, board, "CreateModel", &objectspb.ModelOptions{Resource: "models/a.vmdl"}, object)
+	model := object.GetObject()
+
+	// A bad velocity leaves the good position and facing, on every call.
+	for range 2 {
+		mustCallOK(t, w, board, "MoveEntity", &entities.MoveEntityRequest{
+			Entity: model, Position: &geometry.Vec3{X: 1}, Facing: &geometry.EulerAngles{Yaw: 30}, Velocity: &geometry.Vec3{Z: nan},
+		})
+	}
+	if got, want := entityPlace(t, w, model)[:6], []float32{1, 0, 0, 0, 30, 0}; !slices.Equal(got, want) {
+		t.Errorf("the model stands at %v, want %v", got, want)
+	}
+	there := &entities.AliveResponse{}
+	mustAnswer(t, w, board, "MoveNpc", &npcs.MoveNpcRequest{
+		Npc: npc, Position: &geometry.Vec3{X: 2}, Velocity: &geometry.Vec3{X: inf},
+	}, there)
+	if got := entityPlace(t, w, npc)[:3]; !there.GetAlive() || !slices.Equal(got, []float32{2, 0, 0}) {
+		t.Errorf("the unit is alive %v at %v", there.GetAlive(), got)
+	}
+
+	// A bad position leaves the entity where it is and turns it.
+	mustCallOK(t, w, board, "MoveObject", &objectspb.MoveObjectRequest{
+		Object: model, Position: &geometry.Vec3{Y: nan}, Facing: &geometry.EulerAngles{Yaw: 60},
+	})
+	if got, want := entityPlace(t, w, model)[:6], []float32{1, 0, 0, 0, 60, 0}; !slices.Equal(got, want) {
+		t.Errorf("the model stands at %v, want %v", got, want)
+	}
+
+	// An entity that is gone is gone, whatever its numbers.
+	gone := &entities.MoveEntityRequest{Entity: FirstEntity + 99, Facing: &geometry.EulerAngles{Yaw: nan}}
+	if got := callMethod(w, board, "MoveEntity", gone).GetError(); got != errNotLive.Error() {
+		t.Errorf("a gone entity answered %q", got)
+	}
+	want := []string{
+		board.GetSlug() + ": MoveEntity: left out a velocity that is not finite",
+		board.GetSlug() + ": MoveNpc: left out a velocity that is not finite",
+		board.GetSlug() + ": MoveObject: left out a position that is not finite",
+	}
+	if !slices.Equal(logged, want) {
+		t.Errorf("logged %q, want %q", logged, want)
 	}
 }
 
@@ -176,7 +232,7 @@ func entityPlace(t *testing.T, w *World, handle uint32) []float32 {
 
 // TestBatchLimits refuses a call that takes too many entities.
 func TestBatchLimits(t *testing.T) {
-	w := New(testMap())
+	w := New(testMap(), discard)
 	many := make([]uint32, maxEntities+1)
 	for method, call := range map[string]struct {
 		request hostcall.Message
@@ -194,7 +250,7 @@ func TestBatchLimits(t *testing.T) {
 // TestReadFields reads two fields of many entities in one call. An entity that
 // is gone and a field one entity lacks leave the other values in place.
 func TestReadFields(t *testing.T) {
-	w := New(testMap())
+	w := New(testMap(), discard)
 	panel := mustFindByName(t, w, board, "go")[0]
 	start := mustFind(t, w, board, "info_target")[0]
 	const gone = FirstEntity + 99
@@ -244,7 +300,7 @@ func TestReadFields(t *testing.T) {
 // TestReadMapField reads a map entity's width and height through the generic
 // schema table, which takes the keyvalue's name too.
 func TestReadMapField(t *testing.T) {
-	w := New(testMap())
+	w := New(testMap(), discard)
 	for field, want := range map[string]float64{"m_flWidth": 200, "m_flHeight": 200, "width": 200} {
 		if got := mustFloat(t, w, board, FirstEntity, field); got != want {
 			t.Fatalf("%s = %v, want %v", field, got, want)
@@ -255,7 +311,7 @@ func TestReadMapField(t *testing.T) {
 // TestRefusedReads answers a stale handle, an unknown type and a request that
 // does not decode as the host does, and leaves another part's method alone.
 func TestRefusedReads(t *testing.T) {
-	w := New(testMap())
+	w := New(testMap(), discard)
 	if reply := callMethod(w, board, "EntityName", &entities.EntityRequest{Entity: FirstEntity + 99}); reply.GetError() != "no live entity has that handle" {
 		t.Fatalf("stale EntityName answered %q", reply.GetError())
 	}
@@ -275,7 +331,7 @@ func TestRefusedReads(t *testing.T) {
 // a number.
 func TestPrefabEntity(t *testing.T) {
 	// Find it by the name without the prefix.
-	w := New(testMap())
+	w := New(testMap(), discard)
 	found := mustFindByName(t, w, board, "start")
 	if len(found) != 1 {
 		t.Fatalf("FindEntitiesByName(start) = %v, want 1", found)
@@ -301,7 +357,7 @@ func TestPrefabEntity(t *testing.T) {
 // instance's world out of the index, and a failed reload puts it back.
 func TestModWorlds(t *testing.T) {
 	// Each mod creates an entity and a model.
-	w := New(nil)
+	w := New(nil, discard)
 	hud := &wasm.Manifest{Slug: "hud", Version: "1"}
 	tile := mustCreate(t, w, board, &entities.EntityOptions{DesignerName: "prop_dynamic", KeyValues: named("tile")})
 	mustCreate(t, w, hud, &entities.EntityOptions{DesignerName: "prop_dynamic", KeyValues: named("marker")})

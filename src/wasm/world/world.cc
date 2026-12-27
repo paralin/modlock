@@ -5,8 +5,10 @@
 #include <cstdint>
 #include <cstring>
 #include <expected>
+#include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -27,9 +29,6 @@ constexpr char kNotCreated[] = "the mod did not create the entity";
 
 // kRemovedBot is the reason the server gives when it disconnects a mod's bot.
 constexpr char kRemovedBot[] = "removed by its mod";
-
-// kNonfinite refuses a move the engine would take to nowhere.
-constexpr char kNonfinite[] = "a move needs finite numbers";
 
 }  // namespace
 
@@ -102,6 +101,7 @@ void World::Clear() {
     }
   }
   scaled_.clear();
+  warned_.clear();
 }
 
 void World::Withhold(gameinterop::TransmitSet& set, const Sources<CameraSource>& /*cameras*/) {
@@ -127,20 +127,33 @@ std::expected<entities::AliveResponse, std::string> World::Alive(
   return response;
 }
 
-std::expected<void, std::string> World::CheckFinite(const Pose& pose) {
-  if (!gameinterop::AllFinite(Floats(pose.position.value_or(geometry::Vec3()))) ||
-      !gameinterop::AllFinite(Floats(pose.facing.value_or(geometry::EulerAngles()))) ||
-      (pose.velocity && !gameinterop::AllFinite(*pose.velocity))) {
-    return std::unexpected(kNonfinite);
+std::vector<std::string_view> World::DropNonfinite(Pose& pose) {
+  std::vector<std::string_view> dropped;
+  if (pose.position && !gameinterop::AllFinite(Floats(*pose.position))) {
+    pose.position.reset();
+    dropped.emplace_back("position");
   }
-  return {};
+  if (pose.facing && !gameinterop::AllFinite(Floats(*pose.facing))) {
+    pose.facing.reset();
+    dropped.emplace_back("facing");
+  }
+  if (pose.velocity && !gameinterop::AllFinite(*pose.velocity)) {
+    pose.velocity.reset();
+    dropped.emplace_back("velocity");
+  }
+  return dropped;
+}
+
+void World::WarnDropped(std::string_view call, const std::vector<std::string_view>& parts) {
+  for (const auto part : parts) {
+    auto line = std::format("{}: left out a {} that is not finite", call, part);
+    if (warned_.insert(line).second && warn_) {
+      warn_(line);
+    }
+  }
 }
 
 std::expected<bool, std::string> World::Move(uint32_t handle, const Pose& pose) {
-  if (auto finite = CheckFinite(pose); !finite) {
-    return std::unexpected(finite.error());
-  }
-
   // The world moves a unit, and the engine's teleport any entity without a
   // wrapper, including one the mod did not create.
   const auto found = placed_.find(handle);

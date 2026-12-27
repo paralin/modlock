@@ -5,12 +5,16 @@
 #include <array>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <variant>
+#include <vector>
 
 #include "modlock/engine_host.h"
 #include "modlock/gameinterop/transmit_hook.h"
@@ -68,6 +72,10 @@ class World final : public Module, public WorldSource, private TransmitSource, p
     mod_ = std::move(mod);
     addon_ = std::move(addon);
   }
+
+  // OnWarning has warn hear each line for the mod's log about a call the world
+  // answered only in part.
+  void OnWarning(std::function<void(std::string_view)> warn) { warn_ = std::move(warn); }
 
   // Mod returns the running mod's slug.
   const std::string& Mod() const { return mod_; }
@@ -192,9 +200,13 @@ class World final : public Module, public WorldSource, private TransmitSource, p
     std::optional<std::array<float, 3>> velocity;
   };
 
-  // CheckFinite refuses a pose that holds NaN or infinity, which the engine
-  // would take as a place.
-  static std::expected<void, std::string> CheckFinite(const Pose& pose);
+  // DropNonfinite takes out of pose each part that holds NaN or infinity, which
+  // the engine would take as a place, and returns the names of those parts.
+  static std::vector<std::string_view> DropNonfinite(Pose& pose);
+
+  // WarnDropped tells the mod which parts of a move call left out, once for
+  // each call and part while the mod runs, since a mod may move every frame.
+  void WarnDropped(std::string_view call, const std::vector<std::string_view>& parts);
 
   // kSetScale is the input that rescales an entity.
   static constexpr char kSetScale[] = "SetAbsScale";
@@ -272,6 +284,9 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // mod_ is the running mod's slug, and addon_ its content addon.
   std::string mod_;
   std::string addon_;
+  // warn_ writes a line to the mod's log, and warned_ holds the lines it wrote.
+  std::function<void(std::string_view)> warn_;
+  std::set<std::string> warned_;
   // entities_ creates and steers entities in the loaded world, built on first
   // use and dropped with the world.
   std::optional<gameinterop::WorldEntities> entities_;

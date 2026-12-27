@@ -20,12 +20,15 @@ type World struct {
 	index *index
 	// mods holds each mod's part of the world, by slug.
 	mods map[string]*modWorld
+	// log writes a line to a mod's log.
+	log func(mod, text string)
 }
 
 // New returns a world of the map's entities, each given as the keyvalues a
-// compiled entity lump stores. The world keeps the maps it is given.
-func New(mapEntities []map[string]any) *World {
-	w := &World{index: newIndex(), mods: map[string]*modWorld{}}
+// compiled entity lump stores. The world keeps the maps it is given. It calls
+// log with a mod's slug and a line for that mod's log.
+func New(mapEntities []map[string]any, log func(mod, text string)) *World {
+	w := &World{index: newIndex(), mods: map[string]*modWorld{}, log: log}
 	for _, keys := range mapEntities {
 		w.index.add(newMapEntity(keys))
 	}
@@ -104,7 +107,13 @@ func (w *World) Answer(manifest *wasm.Manifest, call *wasm.Call) *wasm.Reply {
 	slug := manifest.GetSlug()
 	mod := w.mods[slug]
 	if mod == nil {
-		mod = &modWorld{index: w.index, addon: manifest.AddonName(), placed: map[uint32]placedKind{}}
+		mod = &modWorld{
+			index:  w.index,
+			addon:  manifest.AddonName(),
+			placed: map[uint32]placedKind{},
+			warn:   func(text string) { w.log(slug, text) },
+			warned: map[string]struct{}{},
+		}
 		w.mods[slug] = mod
 	}
 	return handle(mod, call)

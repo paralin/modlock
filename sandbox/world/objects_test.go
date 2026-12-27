@@ -14,7 +14,7 @@ import (
 // it by that number and removes it with its entity.
 func TestModelObject(t *testing.T) {
 	// Place a model from the mod's content addon.
-	w := New(nil)
+	w := New(nil, discard)
 	manifest := &wasm.Manifest{Slug: "test", Version: "1"}
 	model := mustObject(t, w, manifest, "CreateModel", &objectspb.ModelOptions{
 		Resource: "models/{addon}/house.vmdl",
@@ -60,7 +60,7 @@ func TestModelObject(t *testing.T) {
 // to name.
 func TestTextObject(t *testing.T) {
 	// Place it beside a model.
-	w := New(nil)
+	w := New(nil, discard)
 	model := mustObject(t, w, board, "CreateModel", &objectspb.ModelOptions{Resource: "models/house.vmdl"})
 	text := mustObject(t, w, board, "CreateText", &objectspb.TextOptions{Text: "rent", Position: &geometry.Vec3{Z: 1}})
 	if found := mustFind(t, w, board, "point_worldtext"); len(found) != 1 || found[0] != text {
@@ -81,7 +81,7 @@ func TestTextObject(t *testing.T) {
 // entity leaves the object's number but not a live entity.
 func TestEffectObjects(t *testing.T) {
 	// Place both.
-	w := New(nil)
+	w := New(nil, discard)
 	particle := mustObject(t, w, board, "CreateParticle", &objectspb.ParticleOptions{
 		Resource: "particles/test/go-square.vpcf",
 		Position: &geometry.Vec3{X: 1},
@@ -108,7 +108,7 @@ func TestEffectObjects(t *testing.T) {
 // TestRefusedObjects refuses a resource of another kind, and one whose path
 // climbs.
 func TestRefusedObjects(t *testing.T) {
-	w := New(nil)
+	w := New(nil, discard)
 	if reply := callMethod(w, board, "CreateModel", &objectspb.ModelOptions{Resource: "scripts/house.vmdl"}); reply.GetError() == "" {
 		t.Fatal("CreateModel accepted a resource outside models/")
 	}
@@ -121,7 +121,7 @@ func TestRefusedObjects(t *testing.T) {
 // each kind through the entity calls alone.
 func TestEntityCallsServeEveryKind(t *testing.T) {
 	// Place one of each.
-	w := New(nil)
+	w := New(nil, discard)
 	manifest := &wasm.Manifest{Slug: "test", Version: "1"}
 	unit := &npcs.NpcResponse{}
 	mustAnswer(t, w, manifest, "SpawnNpc", &npcs.NpcOptions{ClassName: "npc_trooper"}, unit)
@@ -170,7 +170,7 @@ func TestEntityCallsServeEveryKind(t *testing.T) {
 // refuses an entity that is not an object and a slot the server cannot hold.
 func TestObjectVisibility(t *testing.T) {
 	// Hide and show a model.
-	w := New(nil)
+	w := New(nil, discard)
 	manifest := &wasm.Manifest{Slug: "test", Version: "1"}
 	model := mustObject(t, w, manifest, "CreateModel", &objectspb.ModelOptions{Resource: "models/house.vmdl"})
 	mustCallOK(t, w, manifest, "SetObjectHidden", &objectspb.SetObjectHiddenRequest{Object: model, Hidden: true})
@@ -191,7 +191,7 @@ func TestObjectVisibility(t *testing.T) {
 // when the mod has removed what they name.
 func TestUnitsAndPickups(t *testing.T) {
 	// Move a unit, then remove it.
-	w := New(nil)
+	w := New(nil, discard)
 	manifest := &wasm.Manifest{Slug: "test", Version: "1"}
 	unit := &npcs.NpcResponse{}
 	mustAnswer(t, w, manifest, "SpawnNpc", &npcs.NpcOptions{ClassName: "npc_trooper"}, unit)

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -125,27 +126,71 @@ TEST_F(WorldTest, MoveEntitiesKeepsEachKindsWay) {
   }
 }
 
-TEST_F(WorldTest, NoKindMovesByANonfiniteNumber) {
+TEST_F(WorldTest, AMoveLeavesOutOnlyWhatIsNotFinite) {
   constexpr auto kNaN = std::numeric_limits<float>::quiet_NaN();
   constexpr auto kInfinity = std::numeric_limits<float>::infinity();
+  Strings logged;
+  world_->OnWarning([&](std::string_view line) { logged.emplace_back(line); });
+  for (const auto handle : {Model(), Text("one"), Particle(), Unit()}) {
+    // A bad velocity leaves the good position and facing.
+    entities::MoveEntityRequest move;
+    move.set_entity(handle);
+    move.mutable_position()->set_x(8);
+    move.mutable_facing()->set_yaw(30);
+    move.mutable_velocity()->set_z(kNaN);
+    EXPECT_EQ(Ask("MoveEntity", move), "");
+    EXPECT_EQ(Now().Find(handle).position, (Vector{8, 0, 0}));
+    EXPECT_EQ(Now().Find(handle).facing, (Vector{0, 30, 0}));
+    EXPECT_EQ(Now().Find(handle).velocity, (Vector{0, 0, 0}));
+
+    // A bad position and facing leave it in place with the good velocity.
+    move.mutable_position()->set_x(kInfinity);
+    move.mutable_facing()->set_yaw(kNaN);
+    move.mutable_velocity()->set_z(9);
+    EXPECT_EQ(Ask("MoveEntity", move), "");
+    EXPECT_EQ(Now().Find(handle).position, (Vector{8, 0, 0}));
+    EXPECT_EQ(Now().Find(handle).facing, (Vector{0, 30, 0}));
+    EXPECT_EQ(Now().Find(handle).velocity, (Vector{0, 0, 9}));
+  }
+  EXPECT_EQ(logged, (Strings{"MoveEntity: left out a velocity that is not finite",
+                             "MoveEntity: left out a position that is not finite",
+                             "MoveEntity: left out a facing that is not finite"}));
+
+  // The older calls for a unit and an object do the same.
+  logged.clear();
+  const auto unit = Unit();
+  npcs::MoveNpcRequest walk;
+  walk.set_npc(unit);
+  walk.mutable_position()->set_x(4);
+  walk.mutable_velocity()->set_x(kNaN);
+  entities::AliveResponse there;
+  EXPECT_EQ(Ask("MoveNpc", walk, &there), "");
+  EXPECT_TRUE(there.alive());
+  EXPECT_EQ(Now().Find(unit).position, (Vector{4, 0, 0}));
+  const auto model = Model();
+  objects::MoveObjectRequest shift;
+  shift.set_object(model);
+  shift.mutable_position()->set_x(5);
+  shift.mutable_facing()->set_yaw(kNaN);
+  EXPECT_EQ(Ask("MoveObject", shift), "");
+  EXPECT_EQ(Now().Find(model).position, (Vector{5, 0, 0}));
+  EXPECT_EQ(logged, (Strings{"MoveNpc: left out a velocity that is not finite",
+                             "MoveObject: left out a facing that is not finite"}));
+
+  // A unit that is gone is gone, whatever its numbers, and logs nothing.
+  EXPECT_EQ(Ask("RemoveEntity", Named(unit)), "");
+  world_->Frame();
+  logged.clear();
+  world_->Clear();
+  EXPECT_EQ(Ask("MoveNpc", walk, &there), "");
+  EXPECT_FALSE(there.alive());
+  EXPECT_EQ(logged, Strings{});
+}
+
+TEST_F(WorldTest, ABatchNamesAnEntityWithANonfiniteNumber) {
+  constexpr auto kNaN = std::numeric_limits<float>::quiet_NaN();
   for (const auto handle : {Model(), Text("one"), Particle(), Unit()}) {
     const auto before = Now().Find(handle).position;
-
-    // The single call refuses each part.
-    entities::MoveEntityRequest position;
-    position.set_entity(handle);
-    position.mutable_position()->set_x(kNaN);
-    EXPECT_EQ(Ask("MoveEntity", position), "a move needs finite numbers");
-    entities::MoveEntityRequest facing;
-    facing.set_entity(handle);
-    facing.mutable_facing()->set_yaw(kInfinity);
-    EXPECT_EQ(Ask("MoveEntity", facing), "a move needs finite numbers");
-    entities::MoveEntityRequest velocity;
-    velocity.set_entity(handle);
-    velocity.mutable_velocity()->set_z(kNaN);
-    EXPECT_EQ(Ask("MoveEntity", velocity), "a move needs finite numbers");
-
-    // A batch names the entity and moves those around it.
     const auto first = Model();
     const auto last = Model();
     entities::MoveEntitiesRequest place;
