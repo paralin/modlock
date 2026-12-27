@@ -1319,3 +1319,14 @@ slots {
   pattern: "B0 01 C3"
   shape: "bool CServerSideClient::ProcessRespondCvarValue(const CNetMessagePB<clc_RespondCvarValue, CCLCMsg_RespondCvarValue>&)"
 }
+
+# CSoundOpSystem implements this manager's interface too, and its table keeps
+# the same order. Its own lookup differs only in where it holds the events.
+slots {
+  id: "sound-event-manager.event-by-hash"
+  module: "soundsystem.dll"
+  class_name: "CSoundEventManager"
+  index: 5
+  pattern: "48 89 5C 24 08 57 48 83 EC 30 48 83 C1 08 41 0F B6 D8 8B FA E8"
+  shape: "CSoundEvent* ISoundEventManager::GetSoundEvent(uint32 name_hash, bool warn)"
+}

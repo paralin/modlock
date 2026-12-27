@@ -40,6 +40,7 @@
 #include "modlock/gameinterop/pawn_observer.h"
 #include "modlock/gameinterop/projectile_impact_hook.h"
 #include "modlock/gameinterop/purchase_hook.h"
+#include "modlock/gameinterop/sound_events.h"
 #include "modlock/gameinterop/transmit_hook.h"
 #include "modlock/gameinterop/view_origin_hook.h"
 #include "modlock/gameinterop/voice_hook.h"
@@ -204,6 +205,9 @@ class GameServices {
   virtual std::expected<void*, std::string> EntitySystem();
   virtual std::expected<const gameinterop::WorldEntities::Calls*, std::string> EntityCalls();
   std::expected<const gameinterop::PlayerSelectionCalls*, std::string> Selection();
+  // HasSound reports whether the game has a sound event of this name. A host
+  // that cannot tell logs why once and answers true.
+  bool HasSound(std::string_view name);
   std::expected<const gameinterop::AbilityDefinitions*, std::string> Abilities();
   std::expected<const gameinterop::AbilityModifier::Calls*, std::string> ModifierCalls();
   std::expected<const gameinterop::ItemFunctions*, std::string> Items();
@@ -382,6 +386,7 @@ class GameServices {
   std::optional<gameinterop::EngineServer> server_;
   std::optional<gameinterop::NativeUserMessages> messages_;
   std::optional<gameinterop::FullUpdates> full_updates_;
+  std::optional<std::expected<gameinterop::SoundEvents, std::string>> sound_events_;
   std::optional<std::expected<gameinterop::ClientConvarQueries, std::string>> convar_queries_;
   std::optional<gameinterop::HeroDefinitions> heroes_;
   // world_calls_ are the entity calls every mod's world builds on; scanning
