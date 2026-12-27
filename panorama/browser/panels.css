@@ -60,12 +60,22 @@
   max-height: var(--max-height);
 }
 
-.p-Label,
-.p-Label .unbroken > :not(.p) {
+/* Text keeps its spaces and line breaks. In a label's markup any run of them is
+   one space, and none at the start of a line. */
+.p-Label {
   white-space: pre-wrap;
 }
-.p-Label .unbroken {
+.p-Label.one-line {
   white-space: pre;
+}
+.p-Label.html-text,
+.p-Label .unbroken > :not(.p, .unbroken) {
+  white-space: normal;
+}
+.p-Label.html-text.one-line,
+.p-Label .one-line,
+.p-Label .unbroken {
+  white-space: nowrap;
 }
 .p-Label {
   text-overflow: ellipsis;
@@ -116,10 +126,29 @@
 }
 
 /* The game reads a label's font tags for their color, and no other tag that
-   changes how text looks. */
-.p-Label :is(b, i, strong, em, u) {
+   changes how text looks. Headings, paragraphs and items start a line, and a
+   paragraph has an empty one on each side. */
+.p-Label :is(b, i, strong, em, u, h1, h2, h3, h4, h5, h6) {
+  margin: 0;
   font: inherit;
   text-decoration: none;
+}
+.p-Label p {
+  margin: 1lh 0;
+}
+.p-Label :is(ul, ol, li) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.p-Label li::before {
+  content: '';
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  margin: 0 0.3em 0.1em 0.1em;
+  border-radius: 50%;
+  background: currentcolor;
 }
 .p-Label font {
   font-size: inherit;

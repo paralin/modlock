@@ -79,6 +79,7 @@ export class LabelText {
   }
   set html(value: boolean) {
     this.markup = value
+    this.element.classList.toggle('html-text', value)
     this.write()
   }
 
