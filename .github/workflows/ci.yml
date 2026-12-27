@@ -22,6 +22,16 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Check TLA+ specs
         run: bun run check:tla
+  panorama:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install Bun dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      # One test measures panels in the runner's own Chrome.
+      - name: Test the Panorama library and the browser preview
+        run: bun test --timeout 30000 ./panorama/
   vscode:
     runs-on: ubuntu-24.04
     steps:
