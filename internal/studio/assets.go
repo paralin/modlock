@@ -335,6 +335,7 @@ func (a *Assets) texture(w http.ResponseWriter, r *http.Request) {
 		Volume:       t.Flags&texture.FlagVolume != 0,
 		Served:       served,
 		AverageColor: t.Reflectivity(),
+		Ycocg:        t.YCoCg(),
 	})
 }
 
