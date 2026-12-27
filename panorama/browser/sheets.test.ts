@@ -46,6 +46,18 @@ describe('parseSheet', () => {
     ])
   })
 
+  test('gives a color it defines an opacity, and no other color', () => {
+    const [rule] = parseSheet(`
+      @define ink: #102030;
+      .a { background-color: ink&90; color: #102030&90; border: 1px solid ink; }
+    `)
+    expect(rule?.declarations).toEqual([
+      ['background-color', '#10203090'],
+      ['color', '#102030&90'],
+      ['border', '1px solid #102030'],
+    ])
+  })
+
   test("gives every sheet the game's base defines, under its own", () => {
     const rules = parseSheet(`
       @import url("s2r://panorama/styles/citadel_base_styles.vcss_c");

@@ -88,6 +88,7 @@ export function filter(
   element.style.filter = filterOrder
     .flatMap((key) => each.get(key) ?? [])
     .join(' ')
+  element.classList.toggle('cuts-filter', each.size > 0)
 }
 
 /** filterCss writes one filter as CSS, or nothing for one that rests. */
@@ -245,25 +246,6 @@ function sweepFilters(): void {
     document.getElementById(id)?.closest('div')?.remove()
   }
   room = Math.max(512, vectorFilters.size * 2)
-}
-
-/**
- * mask shows a panel through an image, more where the image is brighter, as
- * opacity-mask does: a url() and how much of the mask applies.
- */
-export function mask(element: HTMLElement, value: string): void {
-  // Take the image and its amount.
-  const css = element.style
-  const match = /^(url\([^)]*\))\s*([\d.]+)?/.exec(value.trim())
-  const image = imageUrl(match?.[1] ?? '')
-  const amount = Number(match?.[2] ?? 1)
-
-  // A partial mask lets the rest of the panel through everywhere.
-  const rest = `rgba(0, 0, 0, ${+(1 - amount).toFixed(3)})`
-  css.maskImage =
-    image && amount < 1 ? `${image}, linear-gradient(${rest}, ${rest})` : image
-  css.maskSize = image ? '100% 100%' : ''
-  css.maskMode = image ? 'luminance, alpha' : ''
 }
 
 /**

@@ -1,10 +1,13 @@
 // Every style a mod's code, layouts and sheets set passes through applyStyle,
 // which writes Panorama's properties as the CSS that draws them alike.
 
+import { border, borderImage, borderImageSlice } from './border.js'
 import { face, fit, tracking } from './font.js'
-import { clip, filter, mask } from './image.js'
+import { clip, filter } from './image.js'
 import { applyMargin } from './margin.js'
+import { mask } from './mask.js'
 import { camel, kebab } from './names.js'
+import { padding, share as shareOf } from './padding.js'
 import { setPaint } from './paint.js'
 
 /** weights maps Panorama's font weights to CSS's. */
@@ -60,6 +63,11 @@ const writers = new Map<string, Writer>([
   ['marginRight', margin],
   ['marginBottom', margin],
   ['marginLeft', margin],
+  ['padding', padding],
+  ['paddingTop', padding],
+  ['paddingRight', padding],
+  ['paddingBottom', padding],
+  ['paddingLeft', padding],
   ['textOverflow', textOverflow],
   ['whiteSpace', whiteSpace],
   ['letterSpacing', letterSpacing],
@@ -85,12 +93,31 @@ const writers = new Map<string, Writer>([
   ['washColor', filter],
   ['imgShadow', filter],
   ['opacityMask', mask],
+  ['opacityMaskThreshold', mask],
+  ['opacityMaskScale', mask],
+  ['opacityMaskPosition', mask],
   ['clip', clip],
   ['border', border],
+  ['borderTop', border],
+  ['borderRight', border],
+  ['borderBottom', border],
+  ['borderLeft', border],
+  ['borderImage', borderImage],
+  ['borderImageSource', borderImage],
+  ['borderImageSlice', borderImageSlice],
+  // The game draws the picture as wide as the border, and no wider.
+  ['borderImageWidth', () => {}],
+  ['borderImageOutset', () => {}],
   ['visibility', visibility],
-  ['preTransformRotate2d', plain('rotate')],
-  ['preTransformScale2d', plain('scale')],
-  [camel('-s2-mix-blend-mode'), plain('mix-blend-mode')],
+  ['borderRadius', rounded],
+  ['borderTopLeftRadius', rounded],
+  ['borderTopRightRadius', rounded],
+  ['borderBottomLeftRadius', rounded],
+  ['borderBottomRightRadius', rounded],
+  ['transform', turned('transform', /[1-9]/)],
+  ['preTransformRotate2d', turned('rotate', /[1-9]/)],
+  ['preTransformScale2d', turned('scale', /[^1.,\s]|\.\d*[1-9]/)],
+  [camel('-s2-mix-blend-mode'), blendMode],
   ['transitionProperty', transitionProperty],
   // A panel leaves without a sound here.
   ['soundOut', () => {}],
@@ -124,10 +151,13 @@ function flowChildren(element: HTMLElement, value: string): void {
   element.classList.add(`flow-${value || 'none'}`)
 }
 
-/** align writes an alignment as the data attribute panels.css reads. */
+/**
+ * align writes an alignment as the data attribute panels.css reads. Panorama
+ * takes middle for center either way.
+ */
 function align(key: 'ha' | 'va'): Writer {
   return (element, value) => {
-    if (value) element.dataset[key] = value
+    if (value) element.dataset[key] = value === 'middle' ? 'center' : value
     else delete element.dataset[key]
   }
 }
@@ -153,13 +183,19 @@ function size(element: HTMLElement, value: string, name: string): void {
   if (grow) {
     style.setProperty('--grow', grow[1] ?? '1')
     style.removeProperty(name)
-    element.classList.remove(`sized-${name}`)
+    element.classList.remove(`sized-${name}`, `part-${name}`)
     return
   }
 
-  // Any other size is CSS's, and one that fits the children is its default.
+  // Any other size is CSS's, but for what a percentage measures, and one that
+  // fits the children is its default.
   const own = share || value === 'fit-children' ? '' : value
-  style.setProperty(name, own)
+  const part = /^([\d.]+)%$/.exec(own.trim())
+  element.classList.toggle(`part-${name}`, !!part)
+  style.setProperty(
+    name,
+    part ? shareOf(Number(part[1]), name === 'width' ? 'x' : 'y') : own,
+  )
   element.classList.toggle(`sized-${name}`, own !== '')
 }
 
@@ -183,12 +219,20 @@ function overflow(element: HTMLElement, value: string): void {
       ? 'auto'
       : part === 'noclip' || part === 'render'
         ? 'visible'
-        : ''
-  const free = (part: string) => !!map(part) || part === 'clip'
+        : part === 'clip' || value.includes('scroll')
+          ? 'clip'
+          : ''
+
+  // Cut or show what reaches past the panel.
   element.style.overflowX = map(x)
   element.style.overflowY = map(y)
+
+  // Tell panels.css which axes leave the children their size, and let them out.
+  const free = (part: string) => /scroll|clip|render/.test(part)
   element.classList.toggle('free-x', free(x))
   element.classList.toggle('free-y', free(y))
+  element.classList.toggle('out-x', map(x) === 'visible')
+  element.classList.toggle('out-y', map(y) === 'visible')
 }
 
 /**
@@ -228,9 +272,28 @@ function backgroundSize(element: HTMLElement, value: string): void {
   setPaint(element, 'backgroundSize', both)
 }
 
-/** plain writes a value as the CSS property called name. */
-function plain(name: string): Writer {
-  return (element, value) => element.style.setProperty(name, value)
+/** rounded writes the radius of a panel's corners, which also cut its children. */
+function rounded(element: HTMLElement, value: string, name: string): void {
+  element.style.setProperty(kebab(name), value)
+  element.classList.toggle('cuts-round', /[1-9]/.test(value))
+}
+
+/**
+ * turned writes a turn, move or scale as the CSS property called name. A value
+ * that matches some changes the panel, which then cuts its children and is cut
+ * by its parent.
+ */
+function turned(name: string, some: RegExp): Writer {
+  return (element, value) => {
+    element.style.setProperty(name, value)
+    element.classList.toggle(`cuts-${name}`, some.test(value))
+  }
+}
+
+/** blendMode writes how a panel blends with what is under it. */
+function blendMode(element: HTMLElement, value: string): void {
+  element.style.setProperty('mix-blend-mode', value)
+  element.classList.toggle('cuts-blend', !/^(normal)?$/.test(value))
 }
 
 /**
@@ -289,11 +352,6 @@ function minHeight(element: HTMLElement, value: string): void {
 /** fontWeight writes one of Panorama's named weights as CSS's number. */
 function fontWeight(element: HTMLElement, value: string): void {
   element.style.fontWeight = weights[value] ?? value
-}
-
-/** border writes a border, and clears the one Panorama rests at. */
-function border(element: HTMLElement, value: string): void {
-  element.style.border = value === '0px none' ? '' : value
 }
 
 /**

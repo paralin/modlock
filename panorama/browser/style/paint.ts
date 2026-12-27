@@ -107,6 +107,22 @@ function seeThrough(value: string | undefined): boolean {
   return !!value && parseColor(value)?.[3] !== 1
 }
 
+/**
+ * shownOpacity returns the opacity that blends a panel over behind, or over
+ * what is behind it now, as the game blends it at opacity.
+ */
+export function shownOpacity(
+  element: HTMLElement,
+  opacity: number,
+  behind = backdrop(element.parentElement),
+): number {
+  // The panel's opaque color is what its opacity shows. One without mostly
+  // holds light text.
+  const own = surface(paints.get(element)?.backgroundColor)
+  const content = own?.[3] === 1 ? own : ([0.8, 0.8, 0.8, 1] as const)
+  return matchedOpacity(opacity, content, behind)
+}
+
 /** write paints element as CSS, over what is behind it now. */
 function write(element: HTMLElement, paint: Paint): void {
   // Remember the panel when any of its paint depends on its backdrop.
@@ -119,18 +135,22 @@ function write(element: HTMLElement, paint: Paint): void {
   )
     blended.add(element)
 
-  // Paint the background, whose opaque color is what the panel's opacity
-  // shows against what is behind it. A panel with none mostly holds light text.
+  // A panel with a color or an opacity of its own cuts its children.
+  element.classList.toggle(
+    'cuts-paint',
+    !!surface(paint.backgroundColor)?.[3] ||
+      parseFloat(paint.opacity ?? '') < 1,
+  )
+
+  // Paint the background, then the panel's opacity over what is behind it.
   const css = element.style
   const behind = backdrop(element.parentElement)
   writeBackground(element, paint, behind)
   if (paint.opacity !== undefined) {
-    const own = surface(paint.backgroundColor)
-    const content = own?.[3] === 1 ? own : ([0.8, 0.8, 0.8, 1] as const)
     const opacity = parseFloat(paint.opacity)
     css.opacity = Number.isNaN(opacity)
       ? paint.opacity
-      : String(matchedOpacity(opacity, content, behind))
+      : String(shownOpacity(element, opacity, behind))
   }
 
   // Paint the shadows, then the text.

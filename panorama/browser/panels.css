@@ -2,8 +2,8 @@
    game panels. A page that draws DomPanels links this sheet. */
 
 .p {
-  /* Each panel's own offsets, margins and greatest size, which a style writer
-     sets on the panel. They start again here, since a custom property would
+  /* Each panel's own offsets, margins and greatest size, and the padding
+     around it, which a style writer sets on the panel. They start again here, since a custom property would
      otherwise pass to its children. */
   --x: 0px;
   --y: 0px;
@@ -11,6 +11,10 @@
   --margin-y: 0px;
   --max-width: 100000px;
   --max-height: 100000px;
+  --around-x: 0px;
+  --around-y: 0px;
+  --out-x: 0px;
+  --out-y: 0px;
   --picture-width: initial;
   --picture-ratio: initial;
 
@@ -22,10 +26,20 @@
   max-height: min(var(--max-height), calc(100% - var(--margin-y)));
   position: relative;
   flex-shrink: 0;
-  overflow: clip;
+  overflow: visible;
   /* A panel that ignores hits still passes them to its children, as in
      Panorama, so each panel sets its own instead of inheriting its parent's. */
   pointer-events: auto;
+}
+
+/* What reaches past a panel's box shows, unless the panel has a color, an
+   opacity, a mask, round corners or a filter of its own, or it or a child it
+   holds is turned, moved or scaled. A label also cuts its text, to end it in an
+   ellipsis. */
+.p-Label,
+[class*='cuts-'],
+.p:has(> :is(.cuts-transform, .cuts-rotate, .cuts-scale)) {
+  overflow: clip;
 }
 
 /* A panel with its own greatest size keeps to that alone, since a percentage
@@ -46,9 +60,19 @@
   max-height: var(--max-height);
 }
 
-.p-Label {
+.p-Label,
+.p-Label .unbroken > :not(.p) {
   white-space: pre-wrap;
+}
+.p-Label .unbroken {
+  white-space: pre;
+}
+.p-Label {
   text-overflow: ellipsis;
+}
+
+.p-Label,
+.p-Label .words {
   /* Panorama sets a line from the font's metrics, floored to whole pixels, and
      a mod's own line height can only raise it; font.ts sets the ratio for each
      family. Each line after the first adds half a pixel less. */
@@ -65,6 +89,9 @@
      heavier than a browser does, by about this much. */
   -webkit-text-stroke-width: max(0px, 0.36px - 0.0125em);
 }
+.p-Label .words {
+  padding-bottom: 0;
+}
 .p-Label.cut,
 .p-Label.shrink {
   text-overflow: clip;
@@ -73,15 +100,49 @@
   overflow: visible;
 }
 
+/* A label that lets its text out keeps the size of its text in a smaller
+   panel, which still cuts what reaches past its own edge. */
+.p-Label.free-x:not(.sized-width) {
+  min-width: min-content;
+}
+.p-Label.free-y:not(.sized-height) {
+  min-height: min-content;
+  max-height: var(--max-height);
+}
+
 /* An empty label is still one line high. */
 .p-Label.blank::before {
   content: '\200b';
 }
 
-/* The game reads a label's font tags, and not its b or i. */
-.p-Label b,
-.p-Label i {
+/* The game reads a label's font tags for their color, and no other tag that
+   changes how text looks. */
+.p-Label :is(b, i, strong, em, u) {
   font: inherit;
+  text-decoration: none;
+}
+.p-Label font {
+  font-size: inherit;
+}
+
+/* A picture in a label's markup sits on the lower edge of its line. One taller
+   than the line grows it downward, and its text stays at the top. */
+.p-Label .p-InlineImage {
+  display: inline-block;
+  vertical-align: top;
+  max-width: none;
+  translate: 0 max(0px, 1lh - 100% - var(--margin-y));
+}
+.p-Label .p-InlineImage[data-va='center'] {
+  translate: 0 max(0px, (1lh - 100% - var(--margin-y)) * 1.5);
+}
+.p-Label .p-InlineImage[data-va='bottom'] {
+  translate: 0 max(0px, (1lh - 100% - var(--margin-y)) * 2);
+}
+
+/* One with no height of its own leaves another line under it. */
+.p-Label .p-InlineImage:not(.sized-height) {
+  margin-bottom: 1lh;
 }
 
 .p-Button {
@@ -132,6 +193,10 @@
 }
 .flow-none > [data-va='bottom'] {
   align-self: end;
+}
+/* Where the parent lets its children out, a taller one starts at its top. */
+.flow-none.free-y > [data-va='center'] {
+  align-self: safe center;
 }
 
 .flow-down,
@@ -300,12 +365,69 @@
   height: 100%;
 }
 
+/* A panel with no size of its own takes all the room its parent has when a
+   child asks for a share of it, however deep in panels with no size. */
+.p:not(.sized-width, .grow-width):is(
+    :has(> .grow-width:not(.bounded-width)),
+    :has(> .p:not(.sized-width, .grow-width) > .grow-width:not(.bounded-width)),
+    :has(
+      > .p:not(.sized-width, .grow-width)
+        > .p:not(.sized-width, .grow-width)
+        > .grow-width:not(.bounded-width)
+    )
+  ) {
+  width: calc(100% - var(--margin-x));
+}
+.p:not(.sized-height, .grow-height):is(
+    :has(> .grow-height:not(.bounded-height)),
+    :has(
+      > .p:not(.sized-height, .grow-height) > .grow-height:not(.bounded-height)
+    ),
+    :has(
+      > .p:not(.sized-height, .grow-height)
+        > .p:not(.sized-height, .grow-height)
+        > .grow-height:not(.bounded-height)
+    )
+  ) {
+  height: calc(100% - var(--margin-y));
+}
+
+/* A child with a greatest size asks for no more room than that. */
+:is(.flow-right, .flow-left):not(.sized-width, .grow-width)
+  > .grow-width.bounded-width {
+  width: var(--max-width);
+  flex: 0 1 auto;
+}
+:is(.flow-down, .flow-up):not(.sized-height, .grow-height)
+  > .grow-height.bounded-height {
+  height: var(--max-height);
+  flex: 0 1 auto;
+}
+
+/* A share of the parent is not cut to the room inside the parent's padding when
+   the panel lets its own children out. */
+.p.out-x.part-width {
+  --out-x: 100000px;
+  max-width: var(--max-width);
+}
+.p.out-y.part-height {
+  --out-y: 100000px;
+  max-height: var(--max-height);
+}
+:is(.flow-right, .flow-left) > .out-x.part-width,
+:is(.flow-down, .flow-up) > .out-y.part-height {
+  flex-shrink: 0 !important;
+}
+
 /* A panel that ignores its parent's flow sits on top of it at its alignment,
    moved by its offsets, and takes no slot in flow-children. */
 .p.ignore-parent-flow {
   position: absolute;
   left: var(--x);
   top: var(--y);
+  /* CSS already measures it against the parent's padding too. */
+  --around-x: 0px !important;
+  --around-y: 0px !important;
 }
 .p.ignore-parent-flow[data-ha='right'] {
   left: auto;
@@ -329,14 +451,12 @@
 
 /* An image has its picture's shape, which panel.ts sets once the picture loads,
    unless a side of it is a share of the other. */
-.p-Image,
-.p-CitadelHeroImage {
+:is(.p-Image, .p-InlineImage, .p-CitadelHeroImage) {
   aspect-ratio: var(--picture-ratio, auto);
 }
 
 /* An image with no size of its own takes its picture's. */
-.p-Image:not(.sized-width, .sized-height, .grow-width, .grow-height),
-.p-CitadelHeroImage:not(
+:is(.p-Image, .p-InlineImage, .p-CitadelHeroImage):not(
   .sized-width,
   .sized-height,
   .grow-width,
@@ -347,8 +467,11 @@
 
 /* One given only a height takes its picture's shape, but grows no wider than
    the picture. */
-.p-Image:not(.sized-width, .grow-width, .bounded-width),
-.p-CitadelHeroImage:not(.sized-width, .grow-width, .bounded-width) {
+:is(.p-Image, .p-InlineImage, .p-CitadelHeroImage):not(
+  .sized-width,
+  .grow-width,
+  .bounded-width
+) {
   --max-width: var(--picture-width, 100000px);
 }
 
