@@ -554,9 +554,10 @@ type Definition struct {
 	// key's path; both must have the same type. A list, a map, a curve or a
 	// class that holds one of these or text cannot be copied.
 	CopyFields map[string]string `protobuf:"bytes,5,rep,name=copy_fields,json=copyFields,proto3" json:"copyFields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
-	// TextFields writes text, symbol, sound event and Panorama image schema
-	// fields, named as a path of Class.field steps from the entry's data. Each
-	// {addon} in a value becomes the mod's content addon.
+	// TextFields writes text, symbol, sound event, Panorama image and resource
+	// name schema fields, named as a path of Class.field steps from the entry's
+	// data. Each {addon} in a value becomes the mod's content addon. The mod
+	// precaches a model or particle system that it names here.
 	TextFields map[string]string `protobuf:"bytes,6,rep,name=text_fields,json=textFields,proto3" json:"textFields,omitempty" protobuf_key:"bytes,1,opt,name=key,proto3" protobuf_val:"bytes,2,opt,name=value,proto3"`
 }
 

@@ -492,7 +492,11 @@ tooltip.
 | `properties` | Ability properties and their new values, such as `AbilityCooldown`.                                                                                                                                            |
 | `fields`     | Float, range-float and modifier-level-float schema fields and their new values. Each key is a path of `Class.m_field` steps joined by `/`, such as `Class.m_field/Class.m_field`.                              |
 | `copyFields` | Each key is the path of the field to overwrite, and its value is the path of the field whose value is copied into it.                                                                                          |
-| `textFields` | Text, symbol, sound event and Panorama image schema fields by `Class.m_field/Class.m_field` path, with `{addon}` replaced by the mod's content addon.                                                          |
+| `textFields` | Text, symbol, sound event, Panorama image, model and particle schema fields by `Class.m_field/Class.m_field` path, with `{addon}` replaced by the mod's content addon.                                         |
+
+To give a unit another model, set `CAI_BaseNPCVData.m_sModelName` in
+`textFields`. Changing a name doesn't load the model or particle system, so
+[precache](/guides/world) it in `onStart` unless the map already uses it.
 
 Append `[key]` to select one map entry by name or enum value.
 

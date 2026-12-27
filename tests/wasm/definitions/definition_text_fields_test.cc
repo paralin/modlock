@@ -272,8 +272,8 @@ TEST(DefinitionTextFields, WritesTextFieldsExpandsAddonAndRestoresBytes) {
 }
 
 TEST(DefinitionTextFields, RefusesScriptFieldsAndNonTextTypes) {
-  // Script fields, numeric fields, resource handles and indexed map paths are
-  // reported without writing into storage.
+  // Script fields, numeric fields and indexed map paths are reported without
+  // writing into storage.
   FakeSchema schema;
   std::array<unsigned char, 328> storage{};
   storage.fill(0x5a);
@@ -286,12 +286,11 @@ TEST(DefinitionTextFields, RefusesScriptFieldsAndNonTextTypes) {
   text["CitadelAbilityVData.m_embedded/EmbeddedText_t.m_iszPrivateVScripts"] = "evil.lua";
   text["CitadelAbilityVData.m_embedded.m_iszPrivateVScripts"] = "evil2.lua";
   text["CitadelAbilityVData.m_flCooldown"] = "1.5";
-  text["CitadelAbilityVData.m_ExplosionParticle"] = "particles/boom.vpcf";
 
   DefinitionUndo undo;
   const auto problems = ChangeDefinition(change, {storage.data(), "CitadelAbilityVData"},
                                          &schema.system, "server.dll", undo);
-  EXPECT_EQ(problems.size(), 4u);
+  EXPECT_EQ(problems.size(), 3u);
   EXPECT_EQ(storage, snapshot);
 
   std::array<unsigned char, 32> hero_storage{};
@@ -319,6 +318,42 @@ TEST(DefinitionTextFields, RefusesScriptFieldsAndNonTextTypes) {
       ChangeDefinition(native_change, {storage.data(), "CitadelAbilityVData"}, &schema.system,
                        "server.dll", undo, kNoGame);
   EXPECT_EQ(native_problems.size(), 2u);
+  EXPECT_EQ(storage, snapshot);
+}
+
+// A resource name holds its characters inline in the game's data. The change
+// points the name at new characters, and undoing it brings the inline ones back.
+TEST(DefinitionTextFields, WritesResourceNames) {
+  FakeSchema schema;
+  constexpr size_t kParticle = 104;
+  constexpr std::string_view kOld = "particles/old.vpcf";
+  std::array<unsigned char, 328> storage{};
+  const auto old_length = static_cast<uint32_t>(kOld.size());
+  const uint32_t inline_allocated = 0xc0000000u | 208;
+  std::memcpy(storage.data() + kParticle, &old_length, sizeof(old_length));
+  std::memcpy(storage.data() + kParticle + 4, &inline_allocated, sizeof(inline_allocated));
+  std::memcpy(storage.data() + kParticle + 8, kOld.data(), kOld.size());
+  const auto snapshot = storage;
+
+  Definition change;
+  change.set_file(Definition::FILE_ABILITIES);
+  change.set_entry("gunslinger_rocket_launcher");
+  (*change.mutable_text_fields())["CitadelAbilityVData.m_ExplosionParticle"] =
+      "particles/{addon}/boom.vpcf";
+  DefinitionUndo undo;
+  const auto problems = ChangeDefinition(change, {storage.data(), "CitadelAbilityVData"},
+                                         &schema.system, "server.dll", undo, kGameText);
+  ASSERT_TRUE(problems.empty()) << problems.front();
+
+  constexpr std::string_view kNew = "particles/td-3f9a01c2/boom.vpcf";
+  BufferStringView name{};
+  std::memcpy(&name, storage.data() + kParticle, sizeof(name));
+  EXPECT_EQ(name.length, kNew.size());
+  EXPECT_EQ(name.allocated, 0x80000000u | static_cast<uint32_t>(kNew.size() + 1));
+  ASSERT_NE(name.chars, nullptr);
+  EXPECT_EQ(std::string_view(name.chars), kNew);
+
+  undo.Restore();
   EXPECT_EQ(storage, snapshot);
 }
 
