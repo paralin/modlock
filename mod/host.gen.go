@@ -661,6 +661,10 @@ type FieldWrite = fieldspb.FieldWrite
 // EntityClassName names one entity's class two ways.
 type EntityClassName = entitiespb.EntityClassName
 
+// EntityPlacements holds many entities' places as numbers in one list, which a
+// mod reads without an object for each entity.
+type EntityPlacements = entitiespb.EntityPlacements
+
 // EntityPlacement is an entity's place in the world.
 type EntityPlacement = entitiespb.EntityPlacement
 
@@ -1842,6 +1846,19 @@ func EntityPosition(entity uint32) (*EntityPlacement, error) {
 		return nil, err
 	}
 	return response.GetPlacement(), nil
+}
+
+// EntityPositions returns where many live entities stand, as EntityPosition
+// does for one. An entity that is gone or has no place in the world is left
+// out. Reading many entities each frame costs far less this way than with a
+// call for each.
+func EntityPositions(entities []uint32) (*EntityPlacements, error) {
+	request := &entitiespb.EntityPositionsRequest{Entities: entities}
+	response := &entitiespb.EntityPositionsResponse{}
+	if err := invoke("EntityPositions", request, response); err != nil {
+		return nil, err
+	}
+	return response.GetPlacements(), nil
 }
 
 // ModifierState reports whether an entity has a modifier state, such as

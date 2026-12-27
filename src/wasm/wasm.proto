@@ -539,6 +539,14 @@ service Host {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  // EntityPositions returns where many live entities stand, as EntityPosition
+  // does for one. An entity that is gone or has no place in the world is left
+  // out. Reading many entities each frame costs far less this way than with a
+  // call for each.
+  rpc EntityPositions(modlock.wasm.entities.EntityPositionsRequest) returns (modlock.wasm.entities.EntityPositionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // ModifierState reports whether an entity has a modifier state, such as
   // MODIFIER_STATE_PARRY_ACTIVE.
   rpc ModifierState(modlock.wasm.abilities.ModifierStateRequest) returns (modlock.wasm.abilities.ActiveResponse) {

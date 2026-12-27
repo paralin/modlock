@@ -1525,6 +1525,34 @@ modlock.EntityClassName = {
 	end,
 }
 
+-- EntityPlacements holds many entities' places as numbers in one list, which a
+-- mod reads without an object for each entity.
+export type EntityPlacements = {
+	-- entities are the handles of the entities that are live and have a place in
+	-- the world, in the order the mod asked for them.
+	entities: { number },
+	-- values holds nine numbers for each of the entities, in their order: the
+	-- x, y and z of its absolute origin, the pitch, yaw and roll of its absolute
+	-- angles, and the x, y and z of its velocity in units per second.
+	values: { number },
+}
+
+-- EntityPlacements holds the constructor of an EntityPlacements.
+modlock.EntityPlacements = {
+	-- of returns an EntityPlacements with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		entities: { number }?,
+		values: { number }?,
+	}?): EntityPlacements
+		local value = wire.decode(schema, "EntityPlacements", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- EntityPlacement is an entity's place in the world.
 export type EntityPlacement = {
 	-- position is the entity's absolute origin.
@@ -5620,6 +5648,16 @@ schema.EntityClassName = {
 schema.EntityPositionResponse = {
 	{ number = 1, name = "placement", kind = "message", optional = true, message = "EntityPlacement" },
 }
+schema.EntityPositionsRequest = {
+	{ number = 1, name = "entities", kind = "uint32", repeated = true },
+}
+schema.EntityPositionsResponse = {
+	{ number = 1, name = "placements", kind = "message", optional = true, message = "EntityPlacements" },
+}
+schema.EntityPlacements = {
+	{ number = 1, name = "entities", kind = "uint32", repeated = true },
+	{ number = 2, name = "values", kind = "float", repeated = true },
+}
 schema.EntityPlacement = {
 	{ number = 1, name = "position", kind = "message", message = "Vec3" },
 	{ number = 2, name = "facing", kind = "message", message = "EulerAngles" },
@@ -7123,6 +7161,18 @@ function modlock.entityPosition(entity: number): EntityPlacement?
 		return nil
 	end
 	return response.placement
+end
+
+-- entityPositions returns where many live entities stand, as EntityPosition
+-- does for one. An entity that is gone or has no place in the world is left
+-- out. Reading many entities each frame costs far less this way than with a
+-- call for each.
+function modlock.entityPositions(entities: { number }?): EntityPlacements?
+	local response = call("EntityPositions", "EntityPositionsRequest", { entities = entities }, "EntityPositionsResponse")
+	if response == nil then
+		return nil
+	end
+	return response.placements
 end
 
 -- modifierState reports whether an entity has a modifier state, such as

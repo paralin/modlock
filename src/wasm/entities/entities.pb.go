@@ -229,6 +229,79 @@ func (x *EntityPositionResponse) GetPlacement() *EntityPlacement {
 	return nil
 }
 
+// EntityPositionsRequest names the entities to place.
+type EntityPositionsRequest struct {
+	unknownFields []byte
+	// Entities are the entities' handles.
+	Entities []uint32 `protobuf:"varint,1,rep,packed,name=entities,proto3" json:"entities,omitempty"`
+}
+
+func (x *EntityPositionsRequest) Reset() {
+	*x = EntityPositionsRequest{}
+}
+
+func (*EntityPositionsRequest) ProtoMessage() {}
+
+func (x *EntityPositionsRequest) GetEntities() []uint32 {
+	if x != nil {
+		return x.Entities
+	}
+	return nil
+}
+
+// EntityPositionsResponse is where many entities stand.
+type EntityPositionsResponse struct {
+	unknownFields []byte
+	// Placements are the places of the entities that have one.
+	Placements *EntityPlacements `protobuf:"bytes,1,opt,name=placements,proto3" json:"placements,omitempty"`
+}
+
+func (x *EntityPositionsResponse) Reset() {
+	*x = EntityPositionsResponse{}
+}
+
+func (*EntityPositionsResponse) ProtoMessage() {}
+
+func (x *EntityPositionsResponse) GetPlacements() *EntityPlacements {
+	if x != nil {
+		return x.Placements
+	}
+	return nil
+}
+
+// EntityPlacements holds many entities' places as numbers in one list, which a
+// mod reads without an object for each entity.
+type EntityPlacements struct {
+	unknownFields []byte
+	// Entities are the handles of the entities that are live and have a place in
+	// the world, in the order the mod asked for them.
+	Entities []uint32 `protobuf:"varint,1,rep,packed,name=entities,proto3" json:"entities,omitempty"`
+	// Values holds nine numbers for each of the entities, in their order: the
+	// x, y and z of its absolute origin, the pitch, yaw and roll of its absolute
+	// angles, and the x, y and z of its velocity in units per second.
+	Values []float32 `protobuf:"fixed32,2,rep,packed,name=values,proto3" json:"values,omitempty"`
+}
+
+func (x *EntityPlacements) Reset() {
+	*x = EntityPlacements{}
+}
+
+func (*EntityPlacements) ProtoMessage() {}
+
+func (x *EntityPlacements) GetEntities() []uint32 {
+	if x != nil {
+		return x.Entities
+	}
+	return nil
+}
+
+func (x *EntityPlacements) GetValues() []float32 {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
 // EntityPlacement is an entity's place in the world.
 type EntityPlacement struct {
 	unknownFields []byte
@@ -952,6 +1025,55 @@ func (m *EntityPositionResponse) CloneMessageVT() protobuf_go_lite.CloneMessage 
 	return m.CloneVT()
 }
 
+func (m *EntityPositionsRequest) CloneVT() *EntityPositionsRequest {
+	if m == nil {
+		return (*EntityPositionsRequest)(nil)
+	}
+	r := new(EntityPositionsRequest)
+	r.Entities = protobuf_go_lite.CloneSlice(m.Entities)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *EntityPositionsRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *EntityPositionsResponse) CloneVT() *EntityPositionsResponse {
+	if m == nil {
+		return (*EntityPositionsResponse)(nil)
+	}
+	r := new(EntityPositionsResponse)
+	r.Placements = protobuf_go_lite.CloneVTValue(m.Placements)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *EntityPositionsResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *EntityPlacements) CloneVT() *EntityPlacements {
+	if m == nil {
+		return (*EntityPlacements)(nil)
+	}
+	r := new(EntityPlacements)
+	r.Entities = protobuf_go_lite.CloneSlice(m.Entities)
+	r.Values = protobuf_go_lite.CloneSlice(m.Values)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *EntityPlacements) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (m *EntityPlacement) CloneVT() *EntityPlacement {
 	if m == nil {
 		return (*EntityPlacement)(nil)
@@ -1469,6 +1591,69 @@ func (this *EntityPositionResponse) EqualVT(that *EntityPositionResponse) bool {
 
 func (this *EntityPositionResponse) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*EntityPositionResponse)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *EntityPositionsRequest) EqualVT(that *EntityPositionsRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Entities, that.Entities) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *EntityPositionsRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*EntityPositionsRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *EntityPositionsResponse) EqualVT(that *EntityPositionsResponse) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Placements, that.Placements) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *EntityPositionsResponse) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*EntityPositionsResponse)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *EntityPlacements) EqualVT(that *EntityPlacements) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Entities, that.Entities) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Values, that.Values) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *EntityPlacements) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*EntityPlacements)
 	if !ok {
 		return false
 	}
@@ -2362,6 +2547,156 @@ func (x *EntityPositionResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the EntityPositionResponse from JSON.
 func (x *EntityPositionResponse) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the EntityPositionsRequest message to JSON.
+func (x *EntityPositionsRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Entities) > 0 || s.HasField("entities") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("entities")
+		s.WriteUint32Array(x.Entities)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the EntityPositionsRequest to JSON.
+func (x *EntityPositionsRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the EntityPositionsRequest message from JSON.
+func (x *EntityPositionsRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "entities":
+			s.AddField("entities")
+			if s.ReadNil() {
+				x.Entities = nil
+				return
+			}
+			x.Entities = s.ReadUint32Array()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the EntityPositionsRequest from JSON.
+func (x *EntityPositionsRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the EntityPositionsResponse message to JSON.
+func (x *EntityPositionsResponse) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Placements != nil || s.HasField("placements") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("placements")
+		x.Placements.MarshalProtoJSON(s.WithField("placements"))
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the EntityPositionsResponse to JSON.
+func (x *EntityPositionsResponse) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the EntityPositionsResponse message from JSON.
+func (x *EntityPositionsResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "placements":
+			if s.ReadNil() {
+				x.Placements = nil
+				return
+			}
+			x.Placements = &EntityPlacements{}
+			x.Placements.UnmarshalProtoJSON(s.WithField("placements", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the EntityPositionsResponse from JSON.
+func (x *EntityPositionsResponse) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the EntityPlacements message to JSON.
+func (x *EntityPlacements) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Entities) > 0 || s.HasField("entities") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("entities")
+		s.WriteUint32Array(x.Entities)
+	}
+	if len(x.Values) > 0 || s.HasField("values") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("values")
+		s.WriteFloat32Array(x.Values)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the EntityPlacements to JSON.
+func (x *EntityPlacements) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the EntityPlacements message from JSON.
+func (x *EntityPlacements) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "entities":
+			s.AddField("entities")
+			if s.ReadNil() {
+				x.Entities = nil
+				return
+			}
+			x.Entities = s.ReadUint32Array()
+		case "values":
+			s.AddField("values")
+			if s.ReadNil() {
+				x.Values = nil
+				return
+			}
+			x.Values = s.ReadFloat32Array()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the EntityPlacements from JSON.
+func (x *EntityPlacements) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -3690,6 +4025,131 @@ func (m *EntityPositionResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error
 	return len(dAtA) - i, nil
 }
 
+func (m *EntityPositionsRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *EntityPositionsRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *EntityPositionsRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Entities) > 0 {
+		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Entities)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *EntityPositionsResponse) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *EntityPositionsResponse) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *EntityPositionsResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Placements != nil {
+		size, err := m.Placements.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *EntityPlacements) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *EntityPlacements) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *EntityPlacements) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Values) > 0 {
+		for iNdEx := len(m.Values) - 1; iNdEx >= 0; iNdEx-- {
+			f1 := math.Float32bits(float32(m.Values[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(f1))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Values)*4))
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Entities) > 0 {
+		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Entities)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *EntityPlacement) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -4681,6 +5141,43 @@ func (m *EntityPositionResponse) SizeVT() (n int) {
 	return n
 }
 
+func (m *EntityPositionsRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintPacked(1, m.Entities)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *EntityPositionsResponse) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Placements != nil {
+		l = m.Placements.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *EntityPlacements) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintPacked(1, m.Entities)
+	n += protobuf_go_lite.SizeFixed32Packed(1, m.Values)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *EntityPlacement) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -5120,6 +5617,73 @@ func (x *EntityPositionResponse) MarshalProtoText() string {
 }
 
 func (x *EntityPositionResponse) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *EntityPositionsRequest) MarshalProtoText() string {
+	if x == nil {
+		return "EntityPositionsRequest {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "EntityPositionsRequest")
+	if len(x.Entities) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "entities")
+		for i, v := range x.Entities {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteUint(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *EntityPositionsRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *EntityPositionsResponse) MarshalProtoText() string {
+	if x == nil {
+		return "EntityPositionsResponse {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "EntityPositionsResponse")
+	if x.Placements != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "placements")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Placements)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *EntityPositionsResponse) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *EntityPlacements) MarshalProtoText() string {
+	if x == nil {
+		return "EntityPlacements {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "EntityPlacements")
+	if len(x.Entities) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "entities")
+		for i, v := range x.Entities {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteUint(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Values) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "values")
+		for i, v := range x.Values {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat32(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *EntityPlacements) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -5928,6 +6492,246 @@ func (m *EntityPositionResponse) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *EntityPositionsRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: EntityPositionsRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: EntityPositionsRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType == 0 {
+				var v uint32
+				v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				m.Entities = append(m.Entities, v)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedVarintElementCount(dAtA[iNdEx:postIndex])
+				if elementCount != 0 && len(m.Entities) == 0 {
+					m.Entities = make([]uint32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					m.Entities = append(m.Entities, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entities", wireType)
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *EntityPositionsResponse) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: EntityPositionsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: EntityPositionsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Placements", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Placements == nil {
+				m.Placements = &EntityPlacements{}
+			}
+			if err := m.Placements.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *EntityPlacements) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: EntityPlacements: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: EntityPlacements: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType == 0 {
+				var v uint32
+				v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				m.Entities = append(m.Entities, v)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedVarintElementCount(dAtA[iNdEx:postIndex])
+				if elementCount != 0 && len(m.Entities) == 0 {
+					m.Entities = make([]uint32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					m.Entities = append(m.Entities, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entities", wireType)
+			}
+		case 2:
+			if wireType == 5 {
+				var v uint32
+				var _v32 uint32
+				_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint32(_v32)
+				v2 := float32(math.Float32frombits(v))
+				m.Values = append(m.Values, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 4)
+				if elementCount != 0 && len(m.Values) == 0 {
+					m.Values = make([]float32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					var _v32 uint32
+					_v32, iNdEx, err = protobuf_go_lite.DecodeFixed32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint32(_v32)
+					v2 := float32(math.Float32frombits(v))
+					m.Values = append(m.Values, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Values", wireType)
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

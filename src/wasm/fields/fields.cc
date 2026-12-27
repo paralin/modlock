@@ -220,10 +220,9 @@ std::expected<entities::EntityNameResponse, std::string> Fields::EntityName(
   return response;
 }
 
-std::expected<entities::EntityPositionResponse, std::string> Fields::EntityPosition(
-    const entities::EntityRequest& request) {
+std::expected<Fields::Placement, std::string> Fields::PlacementOf(uint32_t handle) {
   // Find the entity and read its scene node's origin and angles.
-  auto entity = LiveEntity(request.entity());
+  auto entity = LiveEntity(handle);
   if (!entity) {
     return std::unexpected(entity.error());
   }
@@ -233,15 +232,47 @@ std::expected<entities::EntityPositionResponse, std::string> Fields::EntityPosit
     return std::unexpected("the entity has no place in the world");
   }
 
-  // Answer them, with the velocity when the engine's call resolves.
+  // Add the velocity when the engine's call resolves.
+  Placement placement{.origin = *origin, .angles = *angles, .velocity = std::nullopt};
+  if (auto dynamics = services_.Dynamics()) {
+    (*dynamics)->velocity(*entity, placement.velocity.emplace().data());
+  }
+  return placement;
+}
+
+std::expected<entities::EntityPositionResponse, std::string> Fields::EntityPosition(
+    const entities::EntityRequest& request) {
+  const auto place = PlacementOf(request.entity());
+  if (!place) {
+    return std::unexpected(place.error());
+  }
   entities::EntityPositionResponse response;
   auto* placement = response.mutable_placement();
-  SetVector(placement->mutable_position(), *origin);
-  SetAngles(placement->mutable_facing(), *angles);
-  if (auto dynamics = services_.Dynamics()) {
-    std::array<float, 3> velocity{};
-    (*dynamics)->velocity(*entity, velocity.data());
-    SetVector(placement->mutable_velocity(), velocity);
+  SetVector(placement->mutable_position(), place->origin);
+  SetAngles(placement->mutable_facing(), place->angles);
+  if (place->velocity) {
+    SetVector(placement->mutable_velocity(), *place->velocity);
+  }
+  return response;
+}
+
+std::expected<entities::EntityPositionsResponse, std::string> Fields::EntityPositions(
+    const entities::EntityPositionsRequest& request) {
+  entities::EntityPositionsResponse response;
+  auto* placements = response.mutable_placements();
+  placements->mutable_entities()->Reserve(request.entities_size());
+  placements->mutable_values()->Reserve(request.entities_size() * 9);
+  for (const auto handle : request.entities()) {
+    // Leave out an entity that is gone.
+    const auto place = PlacementOf(handle);
+    if (!place) {
+      continue;
+    }
+    placements->add_entities(handle);
+    const auto velocity = place->velocity.value_or(std::array<float, 3>{});
+    for (const auto& part : {place->origin, place->angles, velocity}) {
+      placements->mutable_values()->Add(part.begin(), part.end());
+    }
   }
   return response;
 }

@@ -386,6 +386,175 @@ export const EntityPositionResponse: MessageType<EntityPositionResponse> =
   )
 
 /**
+ * EntityPositionsRequest names the entities to place.
+ *
+ * @generated from message modlock.wasm.entities.EntityPositionsRequest
+ */
+export interface EntityPositionsRequest {
+  /**
+   * Entities are the entities' handles.
+   */
+  entities?: number[]
+}
+
+export const EntityPositionsRequest: MessageType<EntityPositionsRequest> =
+  /* @__PURE__ */ createMessageType<EntityPositionsRequest>(
+    'modlock.wasm.entities.EntityPositionsRequest',
+    () => [[1, 'entities', 13, 3]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: EntityPositionsRequest,
+      ): EntityPositionsRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.entities ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: EntityPositionsRequest, w: Writer): void => {
+        {
+          const a = m.entities
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+      },
+    },
+  )
+
+/**
+ * EntityPositionsResponse is where many entities stand.
+ *
+ * @generated from message modlock.wasm.entities.EntityPositionsResponse
+ */
+export interface EntityPositionsResponse {
+  /**
+   * Placements are the places of the entities that have one.
+   */
+  placements?: EntityPlacements
+}
+
+export const EntityPositionsResponse: MessageType<EntityPositionsResponse> =
+  /* @__PURE__ */ createMessageType<EntityPositionsResponse>(
+    'modlock.wasm.entities.EntityPositionsResponse',
+    () => [[1, 'placements', 11, 0, EntityPlacements.codec]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: EntityPositionsResponse,
+      ): EntityPositionsResponse => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.placements = EntityPlacements.decode(
+                r,
+                r.delimited(),
+                m.placements ?? {},
+              )
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: EntityPositionsResponse, w: Writer): void => {
+        {
+          const v = m.placements
+          if (v != null) EntityPlacements.writeField(w, 1, v)
+        }
+      },
+    },
+  )
+
+/**
+ * EntityPlacements holds many entities' places as numbers in one list, which a
+ * mod reads without an object for each entity.
+ *
+ * @generated from message modlock.wasm.entities.EntityPlacements
+ */
+export interface EntityPlacements {
+  /**
+   * Entities are the handles of the entities that are live and have a place in
+   * the world, in the order the mod asked for them.
+   */
+  entities?: number[]
+  /**
+   * Values holds nine numbers for each of the entities, in their order: the
+   * x, y and z of its absolute origin, the pitch, yaw and roll of its absolute
+   * angles, and the x, y and z of its velocity in units per second.
+   */
+  values?: number[]
+}
+
+export const EntityPlacements: MessageType<EntityPlacements> =
+  /* @__PURE__ */ createMessageType<EntityPlacements>(
+    'modlock.wasm.entities.EntityPlacements',
+    () => [
+      [1, 'entities', 13, 3],
+      [2, 'values', 2, 3],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: EntityPlacements,
+      ): EntityPlacements => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.entities ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            case 2:
+              for (const e = r.run(t), a = (m.values ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: EntityPlacements, w: Writer): void => {
+        {
+          const a = m.entities
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.values
+          if (a != null && a.length > 0) {
+            const s = w.uint32(18).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+      },
+    },
+  )
+
+/**
  * EntityPlacement is an entity's place in the world.
  *
  * @generated from message modlock.wasm.entities.EntityPlacement

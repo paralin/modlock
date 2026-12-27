@@ -1,6 +1,9 @@
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <expected>
+#include <optional>
 #include <string>
 
 #include "src/wasm/entities/entities.pb.h"
@@ -37,6 +40,8 @@ class Fields final : public Module, public FieldsCalls {
       const entities::EntityRequest& request) override;
   std::expected<entities::EntityPositionResponse, std::string> EntityPosition(
       const entities::EntityRequest& request) override;
+  std::expected<entities::EntityPositionsResponse, std::string> EntityPositions(
+      const entities::EntityPositionsRequest& request) override;
 
   // Frame sends every client a full update when a layout changed since the
   // last frame, so each builds its client UI panels from their current
@@ -44,6 +49,17 @@ class Fields final : public Module, public FieldsCalls {
   void Frame() override;
 
  private:
+  // Placement is where one entity stands; it has no velocity when the engine's
+  // call for one did not resolve.
+  struct Placement {
+    std::array<float, 3> origin;
+    std::array<float, 3> angles;
+    std::optional<std::array<float, 3>> velocity;
+  };
+
+  // PlacementOf reads where a live entity stands.
+  std::expected<Placement, std::string> PlacementOf(uint32_t handle);
+
   GameServices& services_;
   // world_ gives the mod's content addon for a text field's {addon}.
   const World& world_;

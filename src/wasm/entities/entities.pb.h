@@ -98,10 +98,22 @@ class EntityPlacement;
 struct EntityPlacementDefaultTypeInternal;
 MODLOCK_API extern EntityPlacementDefaultTypeInternal _EntityPlacement_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityPlacement_class_data_;
+class EntityPlacements;
+struct EntityPlacementsDefaultTypeInternal;
+MODLOCK_API extern EntityPlacementsDefaultTypeInternal _EntityPlacements_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityPlacements_class_data_;
 class EntityPositionResponse;
 struct EntityPositionResponseDefaultTypeInternal;
 MODLOCK_API extern EntityPositionResponseDefaultTypeInternal _EntityPositionResponse_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityPositionResponse_class_data_;
+class EntityPositionsRequest;
+struct EntityPositionsRequestDefaultTypeInternal;
+MODLOCK_API extern EntityPositionsRequestDefaultTypeInternal _EntityPositionsRequest_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityPositionsRequest_class_data_;
+class EntityPositionsResponse;
+struct EntityPositionsResponseDefaultTypeInternal;
+MODLOCK_API extern EntityPositionsResponseDefaultTypeInternal _EntityPositionsResponse_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityPositionsResponse_class_data_;
 class EntityRequest;
 struct EntityRequestDefaultTypeInternal;
 MODLOCK_API extern EntityRequestDefaultTypeInternal _EntityRequest_default_instance_;
@@ -269,7 +281,7 @@ class MODLOCK_API ShowEntityOnlyToRequest final : public ::google::protobuf::Mes
     return *reinterpret_cast<const ShowEntityOnlyToRequest*>(
         &_ShowEntityOnlyToRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 12;
+  static constexpr int kIndexInFileMessages = 15;
   friend void swap(ShowEntityOnlyToRequest& a, ShowEntityOnlyToRequest& b) { a.Swap(&b); }
   inline void Swap(ShowEntityOnlyToRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -480,7 +492,7 @@ class MODLOCK_API SetEntityHiddenRequest final : public ::google::protobuf::Mess
     return *reinterpret_cast<const SetEntityHiddenRequest*>(
         &_SetEntityHiddenRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 11;
+  static constexpr int kIndexInFileMessages = 14;
   friend void swap(SetEntityHiddenRequest& a, SetEntityHiddenRequest& b) { a.Swap(&b); }
   inline void Swap(SetEntityHiddenRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -694,7 +706,7 @@ class MODLOCK_API RemoveEntitiesRequest final : public ::google::protobuf::Messa
     return *reinterpret_cast<const RemoveEntitiesRequest*>(
         &_RemoveEntitiesRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 21;
+  static constexpr int kIndexInFileMessages = 24;
   friend void swap(RemoveEntitiesRequest& a, RemoveEntitiesRequest& b) { a.Swap(&b); }
   inline void Swap(RemoveEntitiesRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -889,7 +901,7 @@ class MODLOCK_API PickupResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const PickupResponse*>(
         &_PickupResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 16;
+  static constexpr int kIndexInFileMessages = 19;
   friend void swap(PickupResponse& a, PickupResponse& b) { a.Swap(&b); }
   inline void Swap(PickupResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1079,7 +1091,7 @@ class MODLOCK_API PickupRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const PickupRequest*>(
         &_PickupRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 17;
+  static constexpr int kIndexInFileMessages = 20;
   friend void swap(PickupRequest& a, PickupRequest& b) { a.Swap(&b); }
   inline void Swap(PickupRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1269,7 +1281,7 @@ class MODLOCK_API FindEntitiesRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const FindEntitiesRequest*>(
         &_FindEntitiesRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 18;
+  static constexpr int kIndexInFileMessages = 21;
   friend void swap(FindEntitiesRequest& a, FindEntitiesRequest& b) { a.Swap(&b); }
   inline void Swap(FindEntitiesRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1464,7 +1476,7 @@ class MODLOCK_API FindEntitiesByNameRequest final : public ::google::protobuf::M
     return *reinterpret_cast<const FindEntitiesByNameRequest*>(
         &_FindEntitiesByNameRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 19;
+  static constexpr int kIndexInFileMessages = 22;
   friend void swap(FindEntitiesByNameRequest& a, FindEntitiesByNameRequest& b) { a.Swap(&b); }
   inline void Swap(FindEntitiesByNameRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1659,7 +1671,7 @@ class MODLOCK_API EntityResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const EntityResponse*>(
         &_EntityResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 7;
+  static constexpr int kIndexInFileMessages = 10;
   friend void swap(EntityResponse& a, EntityResponse& b) { a.Swap(&b); }
   inline void Swap(EntityResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1984,6 +1996,424 @@ class MODLOCK_API EntityRequest final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityRequest_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API EntityPositionsRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.entities.EntityPositionsRequest) */ {
+ public:
+  inline EntityPositionsRequest() : EntityPositionsRequest(nullptr) {}
+  ~EntityPositionsRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(EntityPositionsRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(EntityPositionsRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR EntityPositionsRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline EntityPositionsRequest(const EntityPositionsRequest& from) : EntityPositionsRequest(nullptr, from) {}
+  inline EntityPositionsRequest(EntityPositionsRequest&& from) noexcept
+      : EntityPositionsRequest(nullptr, ::std::move(from)) {}
+  inline EntityPositionsRequest& operator=(const EntityPositionsRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline EntityPositionsRequest& operator=(EntityPositionsRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const EntityPositionsRequest& default_instance() {
+    return *reinterpret_cast<const EntityPositionsRequest*>(
+        &_EntityPositionsRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 6;
+  friend void swap(EntityPositionsRequest& a, EntityPositionsRequest& b) { a.Swap(&b); }
+  inline void Swap(EntityPositionsRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(EntityPositionsRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  EntityPositionsRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<EntityPositionsRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const EntityPositionsRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const EntityPositionsRequest& from) { EntityPositionsRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(EntityPositionsRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.entities.EntityPositionsRequest"; }
+
+  explicit EntityPositionsRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  EntityPositionsRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const EntityPositionsRequest& from);
+  EntityPositionsRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, EntityPositionsRequest&& from) noexcept
+      : EntityPositionsRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kEntitiesFieldNumber = 1,
+  };
+  // repeated uint32 entities = 1;
+  int entities_size() const;
+  private:
+  int _internal_entities_size() const;
+
+  public:
+  void clear_entities() ;
+  ::uint32_t entities(int index) const;
+  void set_entities(int index, ::uint32_t value);
+  void add_entities(::uint32_t value);
+  const ::google::protobuf::RepeatedField<::uint32_t>& entities() const;
+  ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL mutable_entities();
+
+  private:
+  const ::google::protobuf::RepeatedField<::uint32_t>& _internal_entities() const;
+  ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL _internal_mutable_entities();
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.entities.EntityPositionsRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 1,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const EntityPositionsRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::RepeatedField<::uint32_t> entities_;
+    ::google::protobuf::internal::CachedSize _entities_cached_byte_size_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityPositionsRequest_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API EntityPlacements final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.entities.EntityPlacements) */ {
+ public:
+  inline EntityPlacements() : EntityPlacements(nullptr) {}
+  ~EntityPlacements() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(EntityPlacements* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(EntityPlacements));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR EntityPlacements(::google::protobuf::internal::ConstantInitialized);
+
+  inline EntityPlacements(const EntityPlacements& from) : EntityPlacements(nullptr, from) {}
+  inline EntityPlacements(EntityPlacements&& from) noexcept
+      : EntityPlacements(nullptr, ::std::move(from)) {}
+  inline EntityPlacements& operator=(const EntityPlacements& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline EntityPlacements& operator=(EntityPlacements&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const EntityPlacements& default_instance() {
+    return *reinterpret_cast<const EntityPlacements*>(
+        &_EntityPlacements_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 8;
+  friend void swap(EntityPlacements& a, EntityPlacements& b) { a.Swap(&b); }
+  inline void Swap(EntityPlacements* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(EntityPlacements* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  EntityPlacements* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<EntityPlacements>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const EntityPlacements& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const EntityPlacements& from) { EntityPlacements::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(EntityPlacements* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.entities.EntityPlacements"; }
+
+  explicit EntityPlacements(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  EntityPlacements(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const EntityPlacements& from);
+  EntityPlacements(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, EntityPlacements&& from) noexcept
+      : EntityPlacements(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kEntitiesFieldNumber = 1,
+    kValuesFieldNumber = 2,
+  };
+  // repeated uint32 entities = 1;
+  int entities_size() const;
+  private:
+  int _internal_entities_size() const;
+
+  public:
+  void clear_entities() ;
+  ::uint32_t entities(int index) const;
+  void set_entities(int index, ::uint32_t value);
+  void add_entities(::uint32_t value);
+  const ::google::protobuf::RepeatedField<::uint32_t>& entities() const;
+  ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL mutable_entities();
+
+  private:
+  const ::google::protobuf::RepeatedField<::uint32_t>& _internal_entities() const;
+  ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL _internal_mutable_entities();
+
+  public:
+  // repeated float values = 2;
+  int values_size() const;
+  private:
+  int _internal_values_size() const;
+
+  public:
+  void clear_values() ;
+  float values(int index) const;
+  void set_values(int index, float value);
+  void add_values(float value);
+  const ::google::protobuf::RepeatedField<float>& values() const;
+  ::google::protobuf::RepeatedField<float>* PROTOBUF_NONNULL mutable_values();
+
+  private:
+  const ::google::protobuf::RepeatedField<float>& _internal_values() const;
+  ::google::protobuf::RepeatedField<float>* PROTOBUF_NONNULL _internal_mutable_values();
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.entities.EntityPlacements)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<1, 2,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const EntityPlacements& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::RepeatedField<::uint32_t> entities_;
+    ::google::protobuf::internal::CachedSize _entities_cached_byte_size_;
+    ::google::protobuf::RepeatedField<float> values_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityPlacements_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API EntityNameResponse final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.entities.EntityNameResponse) */ {
  public:
@@ -2039,7 +2469,7 @@ class MODLOCK_API EntityNameResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const EntityNameResponse*>(
         &_EntityNameResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 20;
+  static constexpr int kIndexInFileMessages = 23;
   friend void swap(EntityNameResponse& a, EntityNameResponse& b) { a.Swap(&b); }
   inline void Swap(EntityNameResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2446,7 +2876,7 @@ class MODLOCK_API EntitiesResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const EntitiesResponse*>(
         &_EntitiesResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 22;
+  static constexpr int kIndexInFileMessages = 25;
   friend void swap(EntitiesResponse& a, EntitiesResponse& b) { a.Swap(&b); }
   inline void Swap(EntitiesResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2645,7 +3075,7 @@ class MODLOCK_API CountResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const CountResponse*>(
         &_CountResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 23;
+  static constexpr int kIndexInFileMessages = 26;
   friend void swap(CountResponse& a, CountResponse& b) { a.Swap(&b); }
   inline void Swap(CountResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2835,7 +3265,7 @@ class MODLOCK_API AliveResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const AliveResponse*>(
         &_AliveResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 14;
+  static constexpr int kIndexInFileMessages = 17;
   friend void swap(AliveResponse& a, AliveResponse& b) { a.Swap(&b); }
   inline void Swap(AliveResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3499,7 +3929,7 @@ class MODLOCK_API EntityValue final : public ::google::protobuf::Message
     kColor = 6,
     VALUE_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 10;
+  static constexpr int kIndexInFileMessages = 13;
   friend void swap(EntityValue& a, EntityValue& b) { a.Swap(&b); }
   inline void Swap(EntityValue* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3727,6 +4157,201 @@ class MODLOCK_API EntityValue final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityValue_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API EntityPositionsResponse final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.entities.EntityPositionsResponse) */ {
+ public:
+  inline EntityPositionsResponse() : EntityPositionsResponse(nullptr) {}
+  ~EntityPositionsResponse() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(EntityPositionsResponse* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(EntityPositionsResponse));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR EntityPositionsResponse(::google::protobuf::internal::ConstantInitialized);
+
+  inline EntityPositionsResponse(const EntityPositionsResponse& from) : EntityPositionsResponse(nullptr, from) {}
+  inline EntityPositionsResponse(EntityPositionsResponse&& from) noexcept
+      : EntityPositionsResponse(nullptr, ::std::move(from)) {}
+  inline EntityPositionsResponse& operator=(const EntityPositionsResponse& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline EntityPositionsResponse& operator=(EntityPositionsResponse&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const EntityPositionsResponse& default_instance() {
+    return *reinterpret_cast<const EntityPositionsResponse*>(
+        &_EntityPositionsResponse_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 7;
+  friend void swap(EntityPositionsResponse& a, EntityPositionsResponse& b) { a.Swap(&b); }
+  inline void Swap(EntityPositionsResponse* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(EntityPositionsResponse* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  EntityPositionsResponse* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<EntityPositionsResponse>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const EntityPositionsResponse& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const EntityPositionsResponse& from) { EntityPositionsResponse::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(EntityPositionsResponse* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.entities.EntityPositionsResponse"; }
+
+  explicit EntityPositionsResponse(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  EntityPositionsResponse(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const EntityPositionsResponse& from);
+  EntityPositionsResponse(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, EntityPositionsResponse&& from) noexcept
+      : EntityPositionsResponse(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kPlacementsFieldNumber = 1,
+  };
+  // .modlock.wasm.entities.EntityPlacements placements = 1;
+  bool has_placements() const;
+  void clear_placements() ;
+  const ::modlock::wasm::entities::EntityPlacements& placements() const;
+  [[nodiscard]] ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NULLABLE release_placements();
+  ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NONNULL mutable_placements();
+  void set_allocated_placements(::modlock::wasm::entities::EntityPlacements* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_placements(::modlock::wasm::entities::EntityPlacements* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NULLABLE unsafe_arena_release_placements();
+
+  private:
+  const ::modlock::wasm::entities::EntityPlacements& _internal_placements() const;
+  ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NONNULL _internal_mutable_placements();
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.entities.EntityPositionsResponse)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<0, 1,
+                                   1, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const EntityPositionsResponse& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NULLABLE placements_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fentities_2fentities_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull EntityPositionsResponse_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API EntityPlacement final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.entities.EntityPlacement) */ {
  public:
@@ -3782,7 +4407,7 @@ class MODLOCK_API EntityPlacement final : public ::google::protobuf::Message
     return *reinterpret_cast<const EntityPlacement*>(
         &_EntityPlacement_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 6;
+  static constexpr int kIndexInFileMessages = 9;
   friend void swap(EntityPlacement& a, EntityPlacement& b) { a.Swap(&b); }
   inline void Swap(EntityPlacement* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4206,7 +4831,7 @@ class MODLOCK_API CreatePickupRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const CreatePickupRequest*>(
         &_CreatePickupRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 15;
+  static constexpr int kIndexInFileMessages = 18;
   friend void swap(CreatePickupRequest& a, CreatePickupRequest& b) { a.Swap(&b); }
   inline void Swap(CreatePickupRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4413,7 +5038,7 @@ class MODLOCK_API KeyValue final : public ::google::protobuf::Message
     return *reinterpret_cast<const KeyValue*>(
         &_KeyValue_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 9;
+  static constexpr int kIndexInFileMessages = 12;
   friend void swap(KeyValue& a, KeyValue& b) { a.Swap(&b); }
   inline void Swap(KeyValue* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4625,7 +5250,7 @@ class MODLOCK_API FireInputRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const FireInputRequest*>(
         &_FireInputRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 13;
+  static constexpr int kIndexInFileMessages = 16;
   friend void swap(FireInputRequest& a, FireInputRequest& b) { a.Swap(&b); }
   inline void Swap(FireInputRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5057,7 +5682,7 @@ class MODLOCK_API EntityOptions final : public ::google::protobuf::Message
     return *reinterpret_cast<const EntityOptions*>(
         &_EntityOptions_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 8;
+  static constexpr int kIndexInFileMessages = 11;
   friend void swap(EntityOptions& a, EntityOptions& b) { a.Swap(&b); }
   inline void Swap(EntityOptions* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6212,6 +6837,267 @@ inline void EntityPositionResponse::set_allocated_placement(::modlock::wasm::ent
 
   _impl_.placement_ = reinterpret_cast<::modlock::wasm::entities::EntityPlacement*>(value);
   // @@protoc_insertion_point(field_set_allocated:modlock.wasm.entities.EntityPositionResponse.placement)
+}
+
+// -------------------------------------------------------------------
+
+// EntityPositionsRequest
+
+// repeated uint32 entities = 1;
+inline int EntityPositionsRequest::_internal_entities_size() const {
+  return _internal_entities().size();
+}
+inline int EntityPositionsRequest::entities_size() const {
+  return _internal_entities_size();
+}
+inline void EntityPositionsRequest::clear_entities() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::uint32_t EntityPositionsRequest::entities(int index) const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.entities.EntityPositionsRequest.entities)
+  return _internal_entities().Get(index);
+}
+inline void EntityPositionsRequest::set_entities(int index, ::uint32_t value) {
+  _internal_mutable_entities()->Set(index, value);
+  // @@protoc_insertion_point(field_set:modlock.wasm.entities.EntityPositionsRequest.entities)
+}
+inline void EntityPositionsRequest::add_entities(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _internal_mutable_entities()->Add(value);
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.entities.EntityPositionsRequest.entities)
+}
+inline const ::google::protobuf::RepeatedField<::uint32_t>& EntityPositionsRequest::entities() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.entities.EntityPositionsRequest.entities)
+  return _internal_entities();
+}
+inline ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL EntityPositionsRequest::mutable_entities()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.entities.EntityPositionsRequest.entities)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_entities();
+}
+inline const ::google::protobuf::RepeatedField<::uint32_t>&
+EntityPositionsRequest::_internal_entities() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entities_;
+}
+inline ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL
+EntityPositionsRequest::_internal_mutable_entities() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.entities_;
+}
+
+// -------------------------------------------------------------------
+
+// EntityPositionsResponse
+
+// .modlock.wasm.entities.EntityPlacements placements = 1;
+inline bool EntityPositionsResponse::has_placements() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000001U);
+  PROTOBUF_ASSUME(!value || _impl_.placements_ != nullptr);
+  return value;
+}
+inline void EntityPositionsResponse::clear_placements() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.placements_ != nullptr) _impl_.placements_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::modlock::wasm::entities::EntityPlacements& EntityPositionsResponse::_internal_placements() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::wasm::entities::EntityPlacements* p = _impl_.placements_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::entities::EntityPlacements&>(::modlock::wasm::entities::_EntityPlacements_default_instance_);
+}
+inline const ::modlock::wasm::entities::EntityPlacements& EntityPositionsResponse::placements() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.entities.EntityPositionsResponse.placements)
+  return _internal_placements();
+}
+inline void EntityPositionsResponse::unsafe_arena_set_allocated_placements(
+    ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.placements_);
+  }
+  _impl_.placements_ = reinterpret_cast<::modlock::wasm::entities::EntityPlacements*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.entities.EntityPositionsResponse.placements)
+}
+inline ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NULLABLE EntityPositionsResponse::release_placements() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::entities::EntityPlacements* released = _impl_.placements_;
+  _impl_.placements_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NULLABLE EntityPositionsResponse::unsafe_arena_release_placements() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.entities.EntityPositionsResponse.placements)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::entities::EntityPlacements* temp = _impl_.placements_;
+  _impl_.placements_ = nullptr;
+  return temp;
+}
+inline ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NONNULL EntityPositionsResponse::_internal_mutable_placements() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.placements_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::entities::EntityPlacements>(GetArena());
+    _impl_.placements_ = reinterpret_cast<::modlock::wasm::entities::EntityPlacements*>(p);
+  }
+  return _impl_.placements_;
+}
+inline ::modlock::wasm::entities::EntityPlacements* PROTOBUF_NONNULL EntityPositionsResponse::mutable_placements()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::modlock::wasm::entities::EntityPlacements* _msg = _internal_mutable_placements();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.entities.EntityPositionsResponse.placements)
+  return _msg;
+}
+inline void EntityPositionsResponse::set_allocated_placements(::modlock::wasm::entities::EntityPlacements* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.placements_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+
+  _impl_.placements_ = reinterpret_cast<::modlock::wasm::entities::EntityPlacements*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.entities.EntityPositionsResponse.placements)
+}
+
+// -------------------------------------------------------------------
+
+// EntityPlacements
+
+// repeated uint32 entities = 1;
+inline int EntityPlacements::_internal_entities_size() const {
+  return _internal_entities().size();
+}
+inline int EntityPlacements::entities_size() const {
+  return _internal_entities_size();
+}
+inline void EntityPlacements::clear_entities() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.entities_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::uint32_t EntityPlacements::entities(int index) const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.entities.EntityPlacements.entities)
+  return _internal_entities().Get(index);
+}
+inline void EntityPlacements::set_entities(int index, ::uint32_t value) {
+  _internal_mutable_entities()->Set(index, value);
+  // @@protoc_insertion_point(field_set:modlock.wasm.entities.EntityPlacements.entities)
+}
+inline void EntityPlacements::add_entities(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _internal_mutable_entities()->Add(value);
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.entities.EntityPlacements.entities)
+}
+inline const ::google::protobuf::RepeatedField<::uint32_t>& EntityPlacements::entities() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.entities.EntityPlacements.entities)
+  return _internal_entities();
+}
+inline ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL EntityPlacements::mutable_entities()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.entities.EntityPlacements.entities)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_entities();
+}
+inline const ::google::protobuf::RepeatedField<::uint32_t>&
+EntityPlacements::_internal_entities() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.entities_;
+}
+inline ::google::protobuf::RepeatedField<::uint32_t>* PROTOBUF_NONNULL
+EntityPlacements::_internal_mutable_entities() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.entities_;
+}
+
+// repeated float values = 2;
+inline int EntityPlacements::_internal_values_size() const {
+  return _internal_values().size();
+}
+inline int EntityPlacements::values_size() const {
+  return _internal_values_size();
+}
+inline void EntityPlacements::clear_values() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.values_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline float EntityPlacements::values(int index) const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.entities.EntityPlacements.values)
+  return _internal_values().Get(index);
+}
+inline void EntityPlacements::set_values(int index, float value) {
+  _internal_mutable_values()->Set(index, value);
+  // @@protoc_insertion_point(field_set:modlock.wasm.entities.EntityPlacements.values)
+}
+inline void EntityPlacements::add_values(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _internal_mutable_values()->Add(value);
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.entities.EntityPlacements.values)
+}
+inline const ::google::protobuf::RepeatedField<float>& EntityPlacements::values() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.entities.EntityPlacements.values)
+  return _internal_values();
+}
+inline ::google::protobuf::RepeatedField<float>* PROTOBUF_NONNULL EntityPlacements::mutable_values()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.entities.EntityPlacements.values)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_values();
+}
+inline const ::google::protobuf::RepeatedField<float>&
+EntityPlacements::_internal_values() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.values_;
+}
+inline ::google::protobuf::RepeatedField<float>* PROTOBUF_NONNULL
+EntityPlacements::_internal_mutable_values() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.values_;
 }
 
 // -------------------------------------------------------------------
