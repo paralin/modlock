@@ -145,6 +145,44 @@ test.skipIf(!chrome && !process.env.CI)(
         ],
       },
 
+      // A child in front of its own parent stays under the parent's neighbor.
+      order: panel(
+        'o',
+        size('200px', '100px'),
+        panel(
+          'a',
+          { ...size('100px', '60px'), overflow: 'noclip' },
+          panel('c', {
+            ...size('40px', '40px'),
+            marginLeft: '50px',
+            zIndex: '5',
+          }),
+        ),
+        panel('b', {
+          ...size('60px', '60px'),
+          marginLeft: '60px',
+          zIndex: '2',
+        }),
+      ),
+
+      // A child that blends does so with what is behind its parent.
+      blended: panel(
+        'o',
+        size('200px', '100px'),
+        panel(
+          'a',
+          {
+            ...size('100px', '60px'),
+            border: '4px solid transparent',
+            borderImage: `url("${icon}") 4px`,
+          },
+          panel('c', {
+            ...size('40px', '40px'),
+            '-s2-mix-blend-mode': 'additive',
+          }),
+        ),
+      ),
+
       // A mask whose picture does not load leaves its panel in sight.
       masked: panel('o', {
         ...size('80px', '40px'),
@@ -228,6 +266,11 @@ test.skipIf(!chrome && !process.env.CI)(
       'clip',
     ])
     expect(at.masked?.['o mask']).toBe('none')
+
+    // Then which is in front, and what a blended panel may reach.
+    expect([at.order?.['c top'], at.order?.['b top']]).toEqual(['b', 'b'])
+    expect(at.blended?.['a layer']).toBe('auto auto')
+    expect(at.order?.['a layer']).toBe('isolate auto')
 
     // The label is taller than the button and shows whole.
     const [, , , height = 0] = (at.button?.label ?? '').split(' ').map(Number)

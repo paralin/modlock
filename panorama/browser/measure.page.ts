@@ -38,20 +38,31 @@ function build(described: Described): DomPanel {
 
 /**
  * report returns the box of each panel under root by its id, as its left, top,
- * width and height, and how it cuts what reaches past it and is masked.
+ * width and height, how it cuts what reaches past it and is masked, whether it
+ * draws apart from what is behind it, and which panel shows at its center.
  */
 function report(root: HTMLElement): Record<string, string> {
+  // Bring the page into the window, where a point can be found, then measure.
   const found: Record<string, string> = {}
+  root.scrollIntoView()
   const from = root.getBoundingClientRect()
   for (const each of root.querySelectorAll<HTMLElement>('[data-id]')) {
+    // Measure the panel, and find what shows at its center.
     const { left, top, width, height } = each.getBoundingClientRect()
     const id = each.dataset.id ?? ''
+    const shown = document.elementFromPoint(left + width / 2, top + height / 2)
+    found[`${id} top`] =
+      shown?.closest<HTMLElement>('[data-id]')?.dataset.id ?? ''
     found[id] = [left - from.left, top - from.top, width, height]
       .map(Math.round)
       .join(' ')
-    const { overflowX, maskImage } = getComputedStyle(each)
+
+    // Then read how it is cut, masked and layered.
+    const { overflowX, maskImage, isolation, willChange } =
+      getComputedStyle(each)
     found[`${id} cut`] = overflowX
     found[`${id} mask`] = maskImage
+    found[`${id} layer`] = `${isolation} ${willChange}`
   }
   return found
 }
