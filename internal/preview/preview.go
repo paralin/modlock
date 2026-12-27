@@ -4,7 +4,8 @@
 // are doing, and passes the page's presses and chat commands to the mods as
 // that player's input. It serves the built mod's layouts as XML and its style
 // sheets as CSS, so the page draws a mod's own layouts and sheets too, and the
-// game's own faces from the local install, so text wraps as in the game.
+// game's own faces, images, style sheets, hero portraits and English text from
+// the local install, so the page looks as the game does.
 package preview
 
 import (
@@ -34,8 +35,10 @@ type Input func(ctx context.Context, in *cli.Input) string
 
 // Page tracks CLI events and serves the UI preview app at /. A WebSocket at
 // /socket streams cli.Preview state to the browser and receives cli.Input
-// messages. GET /layout/<mod>/<path> serves built layout sources, and
-// GET /fonts/fonts.css serves font definitions. Restricted to loopback requests.
+// messages. GET /layout/<mod>/<path> serves built layout sources,
+// GET /fonts/fonts.css serves font definitions, and GET /images/<path>,
+// /heroes/<id>/<look> and /text.json serve the mod's images and the game's own
+// content. Restricted to loopback requests.
 type Page struct {
 	// files serves the page's files.
 	files http.Handler
@@ -49,6 +52,8 @@ type Page struct {
 	watch bool
 	// fonts serves the game's faces, or faces sized to match them.
 	fonts *fonts
+	// game reads the local install's own content.
+	game *game
 
 	// mu guards the fields below.
 	mu sync.Mutex
@@ -66,13 +71,15 @@ type Page struct {
 // each save when watch is true. It shows the first player who joins, the
 // stand-in player in the sandbox.
 func New(dir, built string, watch bool, input Input) *Page {
+	install := installDir()
 	return &Page{
 		files:   http.FileServer(http.Dir(dir)),
 		built:   os.DirFS(built),
 		input:   input,
 		screens: session.NewScreens(0),
 		watch:   watch,
-		fonts:   newFonts(),
+		fonts:   newFonts(install),
+		game:    newGame(install),
 		logs:    make(map[string][]string),
 		state:   &cli.Preview{},
 		changed: make(chan struct{}),
@@ -138,6 +145,12 @@ func (p *Page) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		p.sheet(w, strings.TrimPrefix(request.URL.Path, "/styles/"))
 	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/fonts/"):
 		p.fonts.serve(w, request, strings.TrimPrefix(request.URL.Path, "/fonts/"))
+	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/images/"):
+		p.image(w, strings.TrimPrefix(request.URL.Path, "/images/"))
+	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/heroes/"):
+		p.hero(w, strings.TrimPrefix(request.URL.Path, "/heroes/"))
+	case request.Method == http.MethodGet && request.URL.Path == "/text.json":
+		p.text(w, request.URL.Query()["token"])
 	case request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/scripts/"):
 		p.script(w, strings.TrimPrefix(request.URL.Path, "/scripts/"))
 	case request.Method == http.MethodGet:
@@ -185,18 +198,21 @@ func (p *Page) layout(w http.ResponseWriter, name string) {
 	http.Error(w, "the mod's build has no layout "+file, http.StatusNotFound)
 }
 
-// sheet answers with the source of the built style sheet that name,
-// <addon>/<path>, names, as a loaded layout's include names it.
+// sheet answers with the source of the style sheet that name names, as a loaded
+// layout's include names it: <addon>/<path> in the build, or else one of the
+// game's own.
 func (p *Page) sheet(w http.ResponseWriter, name string) {
 	// Find the sheet in the build's content.
 	compiled, ok := panorama.Compiled(name)
-	if !ok || path.Ext(name) != ".css" || !fs.ValidPath(compiled) || !strings.Contains(compiled, "/") {
+	if !ok || path.Ext(name) != ".css" || !fs.ValidPath(compiled) {
 		http.NotFound(w, nil)
 		return
 	}
 	data, err := fs.ReadFile(p.built, path.Join(check.ContentDir, "styles", compiled))
 	if err != nil {
-		http.Error(w, "the mod's build has no style sheet "+name, http.StatusNotFound)
+		if !p.stockSheet(w, compiled) {
+			http.Error(w, "neither the mod's build nor the game has a style sheet "+name, http.StatusNotFound)
+		}
 		return
 	}
 
