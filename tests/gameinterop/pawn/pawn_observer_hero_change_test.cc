@@ -19,6 +19,7 @@ namespace {
 // hero loads in a field of its own, and a change of team strips a hero.
 struct HeroChange {
   static constexpr size_t kLoadingField = 0xc0;
+  static constexpr size_t kNoSpawnField = 0xc4;
   static inline HeroChange* active = nullptr;
 
   Fixture fixture;
@@ -76,6 +77,7 @@ struct HeroChange {
     seams.layout = [layout = *seams.layout()]() -> std::expected<EntityLayout, std::string> {
       auto with_loading = layout;
       with_loading.loading_hero_id = kLoadingField;
+      with_loading.no_spawn_hero_id = kNoSpawnField;
       return with_loading;
     };
     return seams;
@@ -137,20 +139,26 @@ TEST(PawnObserver, HeroAnotherPlayerHasStaysWithAPlayerWhoAsksToChangeTeams) {
   };
   Instance other_controller{};
   Instance other_hero{};
-  std::memcpy(other_hero.data() + kHeroField, &definition, sizeof(definition));
   const auto handle = HandleOf(4, 9);
   std::memcpy(other_controller.data() + kHeroHandleField, &handle, sizeof(handle));
   const auto join = [&](HeroChange& change) {
     change.fixture.image.SetIdentity(2, other_controller.data(), 1, 0);
     change.fixture.image.SetIdentity(4, other_hero.data(), 9, 0);
-    auto seams = change.Seams();
-    seams.slot_state = [own = seams.slot_state](int32_t slot) {
-      auto state = own(slot);
-      state.occupied = state.occupied || slot == 1;
-      return state;
-    };
-    return seams;
+    return change.Seams();
   };
+
+  // The game counts a hero that spawned, one that loads and one that will not
+  // spawn. The other player has no connection, as one who dropped.
+  for (const auto field : {HeroChange::kNoSpawnField, HeroChange::kLoadingField, kHeroField}) {
+    other_hero.fill(0);
+    std::memcpy(other_hero.data() + field, &definition, sizeof(definition));
+    HeroChange change{2, 2, 13};
+    PawnObserver observer{join(change)};
+    EXPECT_FALSE(
+        observer.SelectPlayer(0, change.fixture.xuid, 3, 3, {&definition, 13}, calls(false)));
+    EXPECT_EQ(change.Get(kHeroField), 13u);
+    EXPECT_TRUE(change.steps.empty());
+  }
 
   // The team change would strip a hero the game then refuses, so neither a
   // controller nor a pawn on the other team moves.
@@ -164,6 +172,18 @@ TEST(PawnObserver, HeroAnotherPlayerHasStaysWithAPlayerWhoAsksToChangeTeams) {
     EXPECT_EQ(change.Get(kHeroField), 13u);
     EXPECT_EQ(change.hero[kTeamField], 2);
     EXPECT_TRUE(change.steps.empty());
+  }
+
+  // An entity in a player's place that is no controller has no hero.
+  {
+    HeroChange change{2, 2, 13};
+    auto seams = join(change);
+    seams.player_controller = [&](void* entity) {
+      return entity != other_controller.data();
+    };
+    PawnObserver observer{seams};
+    EXPECT_TRUE(
+        observer.SelectPlayer(0, change.fixture.xuid, 3, 3, {&definition, 13}, calls(false)));
   }
 
   // The player moves where duplicates are allowed.

@@ -118,6 +118,12 @@ bool IsHeroPawn(void* pawn) {
   return schema && SchemaClassDerivesFrom(*schema, "CCitadelPlayerPawn");
 }
 
+// IsPlayerController reports whether entity is a CCitadelPlayerController.
+bool IsPlayerController(void* entity) {
+  const auto schema = SchemaClassOfEntity(entity, ReadLive);
+  return schema && SchemaClassDerivesFrom(*schema, "CCitadelPlayerController");
+}
+
 }  // namespace
 
 PawnObserver::Seams PawnObserver::LiveSeams(bool movement_enabled) {
@@ -135,6 +141,7 @@ PawnObserver::Seams PawnObserver::LiveSeams(bool movement_enabled) {
             PrepareUpgradeBonuses();
           },
       .hero_pawn = IsHeroPawn,
+      .player_controller = IsPlayerController,
   };
 }
 
