@@ -15,6 +15,18 @@ const widths = new WeakMap<Element, Partial<Record<string, string>>>()
 /** pictures holds the picture each panel's border has, as CSS, by its element. */
 const pictures = new WeakMap<Element, string>()
 
+/** Slices is how each form of a border's picture cuts it, as CSS. */
+interface Slices {
+  /** short is what border-image says after the picture, and long the other. */
+  short: string
+  long: string
+  /** last is the form written last, which wins if it says anything. */
+  last: 'short' | 'long'
+}
+
+/** slices holds how each panel's border cuts its picture, by its element. */
+const slices = new WeakMap<Element, Slices>()
+
 /** border writes a panel's whole border or that of one side. */
 export function border(
   element: HTMLElement,
@@ -57,9 +69,9 @@ export function borderImage(element: HTMLElement, value: string): void {
   pictures.set(element, imageUrl(url))
   showPicture(element)
 
-  // Cut it if the value says how.
+  // Cut it as the value says, or else as border-image-slice does.
   const slice = rest.replace(/\b(?:stretch|repeat|round|space)\b/g, '').trim()
-  if (slice) borderImageSlice(element, slice)
+  cut(element, 'short', slice)
 }
 
 /**
@@ -87,12 +99,30 @@ function opaque(color: string): boolean {
   return !!color && !/^(?:transparent|rgba|#(?:\w{4}|\w{8})$)/.test(color)
 }
 
-/**
- * borderImageSlice cuts the picture, whose lengths in pixels CSS writes without
- * a unit. The game leaves the picture whole for a number without one.
- */
+/** borderImageSlice cuts the picture a panel's border shows. */
 export function borderImageSlice(element: HTMLElement, value: string): void {
+  cut(element, 'long', value)
+}
+
+/**
+ * cut keeps how one form cuts a border's picture and writes the one that
+ * counts. CSS writes a length in pixels without a unit, and the game leaves the
+ * picture whole for a number without one.
+ */
+function cut(
+  element: HTMLElement,
+  form: 'short' | 'long',
+  value: string,
+): void {
+  // Read the slice as CSS.
   const bare = /(?:^|\s)[\d.]+(?=\s|$)/.test(value)
   const slice = bare ? '' : value.replace(/([\d.]+)px/g, '$1')
-  element.style.setProperty('border-image-slice', slice)
+
+  // Write it, or the other form's when this one says nothing.
+  const own = slices.get(element) ?? { short: '', long: '', last: form }
+  slices.set(element, own)
+  own[form] = slice
+  if (slice) own.last = form
+  const other = own.last === 'short' ? own.long : own.short
+  element.style.setProperty('border-image-slice', own[own.last] || other)
 }

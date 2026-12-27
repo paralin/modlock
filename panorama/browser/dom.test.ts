@@ -597,6 +597,22 @@ describe('style', () => {
     expect(own('border-image-source')).toBe('url("/images/a.png")')
     expect(own('border-image-slice')).toBe('5')
 
+    // The form written last counts, and one that says nothing leaves the other.
+    const image = 'url("/images/a.png")'
+    const slice = (...styles: Record<string, string>[]) =>
+      drawn(...styles).style.getPropertyValue('border-image-slice')
+    const [short, long] = [
+      { borderImage: `${image} 25px` },
+      { borderImageSlice: '5px' },
+    ]
+    const bareImage = { borderImage: image }
+    expect(slice(long, short)).toBe('25')
+    expect(slice(short, long)).toBe('5')
+    expect(slice(short, bareImage)).toBe('')
+    expect(slice(short, { borderImage: '' })).toBe('')
+    expect(slice(long, short, bareImage)).toBe('5')
+    expect(slice(short, long, { borderImageSlice: '' })).toBe('25')
+
     // It cuts nothing by a number without a unit.
     const bare = drawn({ borderImage: 'url("/images/a.png") 25 repeat' }).style
     expect(bare.getPropertyValue('border-image-slice')).toBe('')
