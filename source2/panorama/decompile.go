@@ -22,7 +22,7 @@ const maxSource = 16 << 20
 // as panorama/layout/hud.xml for panorama/layout/hud.vxml_c, and whether
 // DecompileFile prints that kind of resource. It inverts Compiled.
 func Source(compiled string) (string, bool) {
-	for _, ext := range []string{".xml", ".js", ".css"} {
+	for _, ext := range []string{".xml", ".js", ".css", ".svg"} {
 		if suffix := ".v" + ext[1:] + "_c"; strings.HasSuffix(compiled, suffix) {
 			return strings.TrimSuffix(compiled, suffix) + ext, true
 		}
@@ -31,12 +31,18 @@ func Source(compiled string) (string, bool) {
 }
 
 // DecompileFile prints the compiled resource at path as the source Compile
-// builds it from: a layout as XML, a style sheet as CSS and a script as its
-// stored text.
+// builds it from: a layout as XML, a style sheet as CSS, and a script and a
+// vector image as their stored text.
 func DecompileFile(path string, compiled []byte) ([]byte, error) {
 	switch {
 	case strings.HasSuffix(path, ".vjs_c"):
 		return resource.ReadBlock(compiled, "DATA")
+	case strings.HasSuffix(path, ".vsvg_c"):
+		data, err := resource.ReadBlock(compiled, "DATA")
+		if err != nil {
+			return nil, err
+		}
+		return VectorSource(data), nil
 	case strings.HasSuffix(path, ".vcss_c"):
 		text, err := DecompileStyle(compiled)
 		return []byte(text), err

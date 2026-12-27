@@ -49,7 +49,7 @@ func (p *Page) image(w http.ResponseWriter, name string) {
 			return
 		}
 		w.Header().Set("Content-Type", "image/svg+xml")
-		_, _ = w.Write(vectorSource(source))
+		_, _ = w.Write(stretchable(panorama.VectorSource(source)))
 		return
 	}
 
@@ -63,17 +63,13 @@ func (p *Page) image(w http.ResponseWriter, name string) {
 	_, _ = w.Write(picture)
 }
 
-// vectorSource returns the SVG in a compiled vector image's data, which follows
-// its length. The game scales one to its panel's shape, which a browser does
-// only for an image that says it may.
-func vectorSource(data []byte) []byte {
-	if start := bytes.Index(data, []byte("<svg")); start >= 0 {
-		data = data[start:]
+// stretchable returns svg as an image that takes its panel's shape. The game
+// scales one so, which a browser does only for an image that says it may.
+func stretchable(svg []byte) []byte {
+	if bytes.Contains(svg, []byte("preserveAspectRatio")) {
+		return svg
 	}
-	if bytes.Contains(data, []byte("preserveAspectRatio")) {
-		return data
-	}
-	return bytes.Replace(data, []byte("<svg"), []byte(`<svg preserveAspectRatio="none"`), 1)
+	return bytes.Replace(svg, []byte("<svg"), []byte(`<svg preserveAspectRatio="none"`), 1)
 }
 
 // compiledImage returns the compiled name of an image named by its source,

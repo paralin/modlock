@@ -39,14 +39,14 @@ func TestPageServesTheGamesContent(t *testing.T) {
 		}
 		return must(texture.WritePNG(img))
 	}
-	vector := "\x20\x00\x00\x00" + `<svg width="4" height="8"><path d="M0 0"/></svg>`
+	vector := `<svg width="4" height="8"><path d="M0 0"/></svg>`
 	heroes := must(kv3.Encode(map[string]any{"hero_test": map[string]any{
 		"m_HeroID":            int64(13),
 		"m_strIconImageSmall": "file://{images}/heroes/test_sm.psd",
 	}}))
 	archive := fstest.MapFS{
 		"panorama/images/heroes/test_sm_psd.vtex_c": {Data: square(200)},
-		"panorama/images/icon.vsvg_c":               {Data: must(resource.Write(0, []resource.Block{{Tag: "DATA", Data: []byte(vector)}}))},
+		"panorama/images/icon.vsvg_c":               {Data: must(panorama.Compile("", "panorama/images/icon.svg", []byte(vector), nil))},
 		"panorama/styles/stock.vcss_c":              {Data: must(panorama.Compile("", "panorama/styles/stock.css", []byte(".A { width: 1px; }"), nil))},
 		"scripts/heroes.vdata_c":                    {Data: must(resource.Write(0, []resource.Block{{Tag: "DATA", Data: heroes}}))},
 	}
