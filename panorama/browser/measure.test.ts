@@ -1,0 +1,247 @@
+// The sizes a browser gives panels, which the other tests cannot see, since
+// their document lays nothing out. Each expected box is one the game gave the
+// same panels.
+import { expect, test } from 'bun:test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import type { Described } from './measure.page.js'
+
+/** browser is a Chrome to measure in: CHROME, or one on the path. */
+const browser =
+  process.env.CHROME ??
+  ['google-chrome', 'chromium', 'chrome-headless-shell']
+    .map((name) => Bun.which(name))
+    .find((path) => path)
+
+/**
+ * measured lays each described panel out on a page of its own in the browser
+ * and returns what the page reports, by the ids of the panels.
+ */
+async function measured(
+  pages: Record<string, Described>,
+): Promise<Record<string, Record<string, string>>> {
+  // Write the page with its script and styles inside, so it loads nothing.
+  const built = await Bun.build({
+    entrypoints: [join(import.meta.dir, 'measure.page.ts')],
+    format: 'iife',
+  })
+  const script = (await built.outputs[0]?.text()) ?? ''
+  const styles = await Bun.file(join(import.meta.dir, 'panels.css')).text()
+  const folder = await mkdtemp(join(tmpdir(), 'modlock-measure-'))
+  try {
+    const path = join(folder, 'page.html')
+    const input = JSON.stringify(pages).replaceAll('<', '\\u003c')
+    await Bun.write(
+      path,
+      `<!doctype html><style>${styles}</style><body>` +
+        `<script>globalThis.pages = ${input}</script>` +
+        `<script>${script.replaceAll('</script', '<\\/script')}</script>`,
+    )
+
+    // Print the page once its script has replaced it with the report.
+    const chrome = Bun.spawn(
+      [
+        browser ?? '',
+        '--headless',
+        '--no-sandbox',
+        '--disable-gpu',
+        `--user-data-dir=${join(folder, 'profile')}`,
+        '--virtual-time-budget=3000',
+        '--dump-dom',
+        `file://${path}`,
+      ],
+      { stderr: 'ignore' },
+    )
+    const html = await new Response(chrome.stdout).text()
+    const report = /<pre>(.*?)<\/pre>/s.exec(html)?.[1]
+    if (!report) throw new Error(`the page did not report: ${html}`)
+    return JSON.parse(report) as Record<string, Record<string, string>>
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+}
+
+/** panel describes a panel by its id, styles and children. */
+function panel(
+  id: string,
+  styles: Record<string, string>,
+  ...children: Described[]
+): Described {
+  return { type: 'Panel', id, styles, children }
+}
+
+/** size is the styles of a panel with a width and height. */
+const size = (width: string, height: string) => ({ width, height })
+
+/** share is the styles of a panel that takes the rest of a row. */
+const share = size('fill-parent-flow(1.0)', '20px')
+
+/** row is the styles of a row with no size of its own. */
+const row = { flowChildren: 'right' }
+
+/** column is the styles of a column as wide as its page's room. */
+const column = { width: '200px', flowChildren: 'down' }
+
+/** padded is the styles of a panel with padding on every side. */
+const padded = { ...size('200px', '100px'), padding: '10px 18px 12px 34px' }
+
+test.skipIf(!browser && !process.env.CI)(
+  'panels take the sizes the game gives them',
+  async () => {
+    const side = panel('side', size('30px', '30px'))
+    const icon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="80"/>')}`
+    const html = (style: Record<string, string>) => ({
+      type: 'Label',
+      id: 'label',
+      text: `Ask <img class="icon" src="${icon}"> 10`,
+      styles: { fontSize: '34px' },
+      pictures: style,
+    })
+    const pages = {
+      // A row with no width takes its parent's when a child asks for a share.
+      share: panel(
+        'column',
+        column,
+        panel('row', row, panel('f', share), side),
+      ),
+      nested: panel(
+        'column',
+        { ...column, flowChildren: 'right' },
+        side,
+        panel(
+          'row',
+          { width: 'fill-parent-flow(1.0)' },
+          panel(
+            'inner',
+            row,
+            panel('f', share),
+            panel('end', size('30px', '30px')),
+          ),
+        ),
+      ),
+      capped: panel(
+        'column',
+        column,
+        panel('row', row, panel('f', { ...share, maxWidth: '40px' }), side),
+      ),
+      upright: panel(
+        'row',
+        { ...size('200px', '120px'), flowChildren: 'right' },
+        panel(
+          'column',
+          { flowChildren: 'down' },
+          panel('f', size('20px', 'fill-parent-flow(1.0)')),
+          side,
+        ),
+      ),
+
+      // A percentage counts the parent's padding, then stops at its room.
+      half: panel('o', padded, panel('p', size('50%', '20px'))),
+      whole: panel('o', padded, panel('p', size('100%', '20px'))),
+      out: panel(
+        'o',
+        padded,
+        panel('p', { ...size('90%', '100%'), overflow: 'noclip' }),
+      ),
+
+      // A panel cuts its children by what it draws itself.
+      bare: panel('o', size('80px', '40px')),
+      filled: panel('o', {
+        ...size('80px', '40px'),
+        backgroundColor: '#000000',
+      }),
+      faded: panel('o', { ...size('80px', '40px'), opacity: '0.5' }),
+      turned: panel(
+        'o',
+        size('80px', '40px'),
+        panel('p', { ...size('80px', '40px'), preTransformRotate2d: '20deg' }),
+      ),
+
+      // A tilted button leaves its label the height of its text.
+      button: {
+        type: 'Button',
+        id: 'button',
+        styles: {
+          ...size('120px', '20px'),
+          preTransformRotate2d: '-2deg',
+        },
+        children: [
+          {
+            type: 'Label',
+            id: 'label',
+            text: 'Pay',
+            styles: {
+              fontSize: '34px',
+              overflow: 'noclip',
+              verticalAlign: 'center',
+            },
+          },
+        ],
+      },
+
+      // A mask whose picture does not load leaves its panel in sight.
+      masked: panel('o', {
+        ...size('80px', '40px'),
+        opacityMask: 'url("data:image/png,none")',
+      }),
+
+      // A label's picture keeps its shape, on the lower edge of its line.
+      plain: html({ height: '16px' }),
+      over: html({ height: '16px', marginBottom: '6px' }),
+      bottom: html({
+        height: '34px',
+        marginTop: '2px',
+        marginBottom: '10px',
+        verticalAlign: 'bottom',
+      }),
+    } satisfies Record<string, Described>
+    const at = await measured(pages)
+
+    // Each box is a panel's left, top, width and height in its page.
+    expect(at.share).toMatchObject({
+      row: '0 0 200 30',
+      f: '0 0 170 20',
+      side: '170 0 30 30',
+    })
+    expect(at.nested).toMatchObject({
+      inner: '30 0 170 30',
+      f: '30 0 140 20',
+      end: '170 0 30 30',
+    })
+    expect(at.capped).toMatchObject({ row: '0 0 70 30', f: '0 0 40 20' })
+    expect(at.upright).toMatchObject({
+      column: '0 0 30 120',
+      f: '0 0 20 90',
+      side: '0 90 30 30',
+    })
+    expect(at.half?.p).toBe('34 10 100 20')
+    expect(at.whole?.p).toBe('34 10 148 20')
+    expect(at.out?.p).toBe('34 10 180 100')
+
+    // Then how each cuts, and whether its mask hides it.
+    const cuts = [at.bare, at.filled, at.faded, at.turned]
+    expect(cuts.map((page) => page?.['o cut'])).toEqual([
+      'visible',
+      'clip',
+      'clip',
+      'clip',
+    ])
+    expect(at.masked?.['o mask']).toBe('none')
+
+    // The label is taller than the button and shows whole.
+    const [, , , height = 0] = (at.button?.label ?? '').split(' ').map(Number)
+    expect(height).toBeGreaterThan(30)
+    expect(at.button?.['label cut']).toBe('visible')
+
+    // Measure the pictures from the top of a line 45 pixels high.
+    const line = Number(at.plain?.label?.split(' ')[3])
+    const picture = (page?: Record<string, string>) =>
+      (page?.picture ?? '').split(' ').map(Number).slice(1)
+    expect(picture(at.plain)).toEqual([line - 16, 8, 16])
+    expect(picture(at.over)).toEqual([line - 22, 8, 16])
+    expect(picture(at.bottom)).toEqual([2, 17, 34])
+  },
+  30000,
+)
