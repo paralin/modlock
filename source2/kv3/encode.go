@@ -38,7 +38,8 @@ const frameSize = 16384
 
 // Encode writes value as binary KeyValues3 version 5 with LZ4 compression,
 // the form the resource compiler writes. It takes nil, bool, every integer
-// type, float32, float64, string, Resource, []any, Object and map[string]any.
+// type, float32, float64, string, Resource, []any, Object, map[string]any and
+// an empty Blob, which each entity of a compiled map holds.
 // An integer is written in the narrowest of int32, uint32, int64 and uint64
 // that holds it.
 func Encode(value any) ([]byte, error) {
@@ -74,11 +75,13 @@ type encoder struct {
 	bytes4, bytes8 []byte
 	// objects and arrays count the containers.
 	objects, arrays int
+	// blobs is the size of each blob.
+	blobs []byte
 }
 
 // header writes the version 5 header of the walked value, whose strings take
-// stringBytes of the first buffer. There are no blobs and no one- or two-byte
-// values.
+// stringBytes of the first buffer. The blobs are empty, and there are no one-
+// or two-byte values.
 func (e *encoder) header(stringBytes int, first, second stored) []byte {
 	// Write the format, then the compression and its frame size.
 	out := binary.LittleEndian.AppendUint32(nil, magic)
@@ -94,7 +97,7 @@ func (e *encoder) header(stringBytes int, first, second stored) []byte {
 	return appendFields(
 		out,
 		first.size+second.size, first.packed+second.packed,
-		0, 0, 0, 0,
+		len(e.blobs)/4, 0, 0, 0,
 		first.size, first.packed, second.size, second.packed,
 		0, 0, len(e.bytes4)/4, len(e.bytes8)/8,
 		0, e.objects, e.arrays, 0,
@@ -124,13 +127,13 @@ func (e *encoder) names() ([]byte, int) {
 }
 
 // values returns the second buffer: the object sizes, then each lane at its
-// alignment, then the types and the end marker.
+// alignment, then the types, the sizes of the blobs and the end marker.
 func (e *encoder) values() []byte {
 	buffer := slices.Concat(e.lengths, e.bytes4)
 	if len(e.bytes8) != 0 {
 		buffer = append(pad(buffer, 8), e.bytes8...)
 	}
-	return binary.LittleEndian.AppendUint32(append(buffer, e.types...), end)
+	return binary.LittleEndian.AppendUint32(slices.Concat(buffer, e.types, e.blobs), end)
 }
 
 // walk appends value and everything it holds.
@@ -180,6 +183,12 @@ func (e *encoder) walk(value any, depth int) error {
 		e.double(float64(v))
 	case float64:
 		e.double(v)
+	case Blob:
+		if v.Size != 0 {
+			return errors.New("KeyValues3 cannot encode a blob that holds bytes")
+		}
+		e.types = append(e.types, kindBlob)
+		e.blobs = binary.LittleEndian.AppendUint32(e.blobs, 0)
 	case []any:
 		return e.array(v, depth)
 	case map[string]any:

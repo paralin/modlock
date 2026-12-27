@@ -22,6 +22,7 @@ func TestEncode(t *testing.T) {
 		{Key: "large", Value: int64(math.MinInt64)},
 		{Key: "huge", Value: uint64(math.MaxUint64)},
 		{Key: "half", Value: 0.5},
+		{Key: "blob", Value: Blob{}},
 		{Key: "list", Value: []any{"panel", 1, []any{}, map[string]any{"b": 2, "a": "x"}}},
 	}
 	data, err := Encode(value)
@@ -37,7 +38,7 @@ func TestEncode(t *testing.T) {
 	want := map[string]any{
 		"name": "panel", "material": "materials/a.vmat", "empty": "", "nothing": nil, "on": true, "off": false,
 		"small": int64(-7), "unsigned": int64(math.MaxUint32), "large": int64(math.MinInt64),
-		"huge": uint64(math.MaxUint64), "half": 0.5,
+		"huge": uint64(math.MaxUint64), "half": 0.5, "blob": Blob{Data: []byte{}},
 		"list": []any{"panel", int64(1), []any{}, map[string]any{"a": "x", "b": int64(2)}},
 	}
 	if !reflect.DeepEqual(decoded, want) {
