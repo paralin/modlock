@@ -114,6 +114,9 @@ type seat[M any] struct {
 	joinedAt float64
 	// askedAt is when Cast last asked the game for the want.
 	askedAt float64
+	// refused is the member's hero that the game last would not seat on the
+	// team they want, or 0.
+	refused uint32
 }
 
 // NewCast returns a Cast that answers players coming and going with options.
@@ -353,10 +356,12 @@ func (c *Cast[M]) seated(seat *seat[M], want Want, hero any) bool {
 // seat assigns the member to the given hero and team. A failed assignment is
 // retried on a later frame.
 func (c *Cast[M]) seat(seat *seat[M], want Want, hero any) {
-	// Any hero keeps the one the member has, or else takes a random one.
+	// Any hero keeps the one the member has, unless the game refused to seat it,
+	// or else takes a random one.
+	had := seat.pawn.GetHero()
 	if hero == AnyHero {
 		hero = Heroes[rand.IntN(len(Heroes))].Name
-		if had := seat.pawn.GetHero(); had != 0 {
+		if had != 0 && had != seat.refused {
 			hero = had
 		}
 	}
@@ -366,7 +371,11 @@ func (c *Cast[M]) seat(seat *seat[M], want Want, hero any) {
 	if team == 0 {
 		team = c.side(seat)
 	}
-	_, _ = seat.player.SelectHero(hero, team)
+	if _, err := seat.player.SelectHero(hero, team); err == nil {
+		seat.refused = 0
+	} else if hero == had {
+		seat.refused = had
+	}
 }
 
 // side returns the team a member joins: their hero's, or the one with fewer

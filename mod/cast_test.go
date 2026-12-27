@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"errors"
 	"slices"
 	"strconv"
 	"testing"
@@ -175,6 +176,32 @@ func TestCastPicksASide(t *testing.T) {
 	}
 	if _, ok := HeroNamed((*heroes)[0].hero); !ok {
 		t.Fatalf("asked for %q, which is no released hero", (*heroes)[0].hero)
+	}
+}
+
+// TestCastReplacesARefusedHero picks another hero for AnyHero once the game
+// refuses to move the member's own hero to the team they want.
+func TestCastReplacesARefusedHero(t *testing.T) {
+	h := useHost(t)
+	heroes, _ := recordAsks(h)
+	take := h.methods["SelectHero"]
+	h.methods["SelectHero"] = func(data []byte) (message, error) {
+		response, err := take(data)
+		if err == nil && (*heroes)[len(*heroes)-1].hero == "6" {
+			return nil, errors.New("the game refused that hero")
+		}
+		return response, err
+	}
+	cast, _ := names(CastOptions[string]{Want: Want{Hero: AnyHero, Team: 3}})
+	report(&Connection{Player: 0, Name: "Ada", Generation: 1, Ready: true})
+	h.pawns[0] = &Pawn{Hero: 6, Team: 2, Health: 100}
+	cast.Frame(0)
+	cast.Frame(1)
+	if len(*heroes) != 2 || (*heroes)[0] != (ask{0, "6", 3}) || (*heroes)[1].team != 3 {
+		t.Fatalf("asked for %v, want hero 6 and then another on team 3", *heroes)
+	}
+	if _, ok := HeroNamed((*heroes)[1].hero); !ok {
+		t.Fatalf("asked for %q after the refusal, which is no released hero", (*heroes)[1].hero)
 	}
 }
 

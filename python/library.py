@@ -283,6 +283,9 @@ class _Seat[M]:
     hero_lost_at: float = -math.inf
     # asked_at is when Cast last asked the game for the want.
     asked_at: float = -math.inf
+    # refused is the member's hero that the game last would not seat on the
+    # team they want, or 0.
+    refused: int = 0
 
 
 class Cast[M]:
@@ -469,13 +472,17 @@ class Cast[M]:
 
     def _seat(self, seat: _Seat[M], want: Want, hero: str | int) -> None:
         """_seat assigns the member to the given hero and team."""
-        # Any hero keeps the one the member has, or else takes a random one.
-        pawn = seat.pawn
+        # Any hero keeps the one the member has, unless the game refused to seat
+        # it, or else takes a random one.
+        had = 0 if seat.pawn is None else seat.pawn.hero
         pick = hero
         if hero == "any":
-            pick = pawn.hero if pawn is not None and pawn.hero != 0 else self._random.choice(HEROES).name
+            pick = had if had not in (0, seat.refused) else self._random.choice(HEROES).name
         team = want.team if want.team is not None else self._side(seat)
-        seat.connection.player.select_hero(pick, team)
+        if seat.connection.player.select_hero(pick, team) is not None:
+            seat.refused = 0
+        elif pick == had:
+            seat.refused = had
 
     def _side(self, seat: _Seat[M]) -> int:
         """_side is the team a member joins: their hero's, or the one with
