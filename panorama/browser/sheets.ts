@@ -31,8 +31,8 @@ export function parseSheet(source: string): Rule[] {
   // Take the defines out first, so a rule may use one defined below it; a
   // define's value reads the defines before it.
   const defines = new Map(base)
-  const text = source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
+  const { text: held, restore } = holdStrings(source)
+  const text = held
     .replace(/@import[^;]*;/g, '')
     .replace(
       /@define\s+([\w-]+)\s*:\s*([^;]*);/g,
@@ -66,7 +66,7 @@ export function parseSheet(source: string): Rule[] {
       const written = define(defines, declaration.slice(colon + 1))
         .replace(/!important/i, '')
         .trim()
-      const value = written && readValue(name, written)
+      const value = written && readValue(name, restore(written))
       return colon > 0 && name && value ? [[name, value] as const] : []
     })
     for (const selector of prelude.split(',')) {
@@ -82,6 +82,24 @@ export function parseSheet(source: string): Rule[] {
     }
   }
   return rules
+}
+
+/**
+ * holdStrings takes out a sheet's comments, and puts a number in the place of
+ * what each pair of quotes holds, which may look like the end of a declaration
+ * or a rule. restore puts it back.
+ */
+function holdStrings(source: string): {
+  readonly text: string
+  readonly restore: (value: string) => string
+} {
+  const strings: string[] = []
+  const text = source.replace(/\/\*[\s\S]*?\*\/|"[^"]*"|'[^']*'/g, (found) =>
+    found.startsWith('/') ? '' : `"${strings.push(found) - 1}"`,
+  )
+  const restore = (value: string) =>
+    value.replace(/"(\d+)"/g, (kept, at: string) => strings[Number(at)] ?? kept)
+  return { text, restore }
 }
 
 /**

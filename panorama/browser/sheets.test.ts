@@ -73,6 +73,27 @@ describe('parseSheet', () => {
     ])
   })
 
+  test('leaves alone what quotes hold', () => {
+    const rules = parseSheet(`
+      @define odd: "a;b";
+      .a { color: #111111; font-family: "x; color: #222222; } y"; width: 60px; }
+      .b { background-image: url("s2r://a;b.png"); font-family: '/*'; }
+      .c { font-family: odd; } /* end */
+    `)
+    expect(rules.map((rule) => rule.declarations)).toEqual([
+      [
+        ['color', '#111111'],
+        ['font-family', '"x; color: #222222; } y"'],
+        ['width', '60px'],
+      ],
+      [
+        ['background-image', 'url("s2r://a;b.png")'],
+        ['font-family', "'/*'"],
+      ],
+      [['font-family', '"a;b"']],
+    ])
+  })
+
   test("gives every sheet the game's base defines, under its own", () => {
     const rules = parseSheet(`
       @import url("s2r://panorama/styles/citadel_base_styles.vcss_c");

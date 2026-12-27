@@ -179,7 +179,7 @@ export function readValue(property: string, value: string): string | null {
  * parts. A space stands for any run of white space, except one before a
  * bracket, which belongs to the word it follows.
  */
-function split(text: string, separator: ',' | ' '): string[] {
+export function split(text: string, separator: ';' | ',' | ' '): string[] {
   // Keep the part so far, and what is open around the next letter.
   const parts: string[] = []
   let part = ''
