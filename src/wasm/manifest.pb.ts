@@ -610,9 +610,10 @@ export interface Definition {
    */
   copyFields?: { [key: string]: string }
   /**
-   * TextFields writes text, symbol, sound event and Panorama image schema
-   * fields, named as a path of Class.field steps from the entry's data. Each
-   * {addon} in a value becomes the mod's content addon.
+   * TextFields writes text, symbol, sound event, Panorama image and resource
+   * name schema fields, named as a path of Class.field steps from the entry's
+   * data. Each {addon} in a value becomes the mod's content addon. The mod
+   * precaches a model or particle system that it names here.
    */
   textFields?: { [key: string]: string }
 }

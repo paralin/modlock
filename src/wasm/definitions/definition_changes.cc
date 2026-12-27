@@ -275,8 +275,8 @@ class EntryChange {
     return {};
   }
 
-  // WriteTextFields writes each text, symbol, sound event or Panorama image
-  // field.
+  // WriteTextFields writes each text, symbol, sound event, Panorama image or
+  // resource name field.
   void WriteTextFields() {
     for (const auto& [path, value] : change_.text_fields()) {
       const auto place = paths_.Resolve(entry_.type, path);
@@ -305,7 +305,8 @@ class EntryChange {
     }
     std::string expanded = WithAddon(std::string(value), text_.addon);
 
-    // Write the pointer or the header the field's type holds.
+    // Write the pointer or the header the field's type holds. A header that
+    // points to characters leaves a resource name's inline ones unread.
     if (IsTextPointer(place.type) && place.size >= sizeof(const char*)) {
       const auto chars = TextPointer(place.type, std::move(expanded), text_);
       if (!chars) {
@@ -314,7 +315,7 @@ class EntryChange {
       Write(storage, &*chars, sizeof(*chars));
       return {};
     }
-    if (IsBufferString(place.type) && place.size >= sizeof(BufferString)) {
+    if (StartsWithBufferString(place.type) && place.size >= sizeof(BufferString)) {
       const auto header = MakeBufferString(expanded, text_.mod);
       if (!header) {
         return std::unexpected(header.error());
