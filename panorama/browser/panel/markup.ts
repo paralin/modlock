@@ -22,18 +22,29 @@ const blocks = 'p, ul, ol, li, h1, h2, h3, h4, h5, h6'
  * it may hold a name a player chose.
  */
 export function markupNodes(markup: string, addPicture: AddPicture): Node[] {
-  // Read it in a document that loads and runs nothing, and drop the tags the
-  // game does not know.
-  const { body } = new DOMParser().parseFromString(markup, 'text/html')
-  for (const each of body.querySelectorAll('*')) {
+  // Read it in a template, which loads and runs nothing, and whose content no
+  // name in the markup can hide as it can a document's body.
+  const template = document.createElement('template')
+  template.innerHTML = markup.replace(/^[ \t\r\n]+/, '')
+  const { content } = template
+
+  // Take the names away, since a field's would hide what its form can do.
+  const named = ':is([name], [id]):not(form)'
+  for (const each of content.querySelectorAll(named)) {
+    each.removeAttribute('name')
+    each.removeAttribute('id')
+  }
+
+  // Drop the tags the game does not know.
+  for (const each of content.querySelectorAll('*')) {
     if (each.matches('script, style')) each.remove()
     else if (!(each instanceof HTMLElement) || !kept.has(each.localName))
       each.replaceWith(...each.childNodes)
   }
-  body.normalize()
+  content.normalize()
 
   // Make the pictures, and style the rest by class.
-  for (const each of body.querySelectorAll('*')) {
+  for (const each of content.querySelectorAll('*')) {
     if (each instanceof HTMLImageElement) {
       const picture = addPicture(each.getAttribute('src') ?? '')
       picture.classList.add(...each.classList)
@@ -47,19 +58,19 @@ export function markupNodes(markup: string, addPicture: AddPicture): Node[] {
       new PanelStyle(each)
     }
   }
-  spaceBlocks(body)
-  return [...body.childNodes]
+  spaceBlocks(content)
+  return [...content.childNodes]
 }
 
 /**
  * spaceBlocks gives a label that starts with a paragraph no empty line above
  * it, and one that ends with a block an empty line below, as the game does.
  */
-function spaceBlocks(body: HTMLElement): void {
-  const { firstChild: first, lastChild: last } = body
+function spaceBlocks(content: DocumentFragment): void {
+  const { firstChild: first, lastChild: last } = content
   if (first instanceof HTMLParagraphElement) first.style.marginTop = '0px'
   if (last instanceof HTMLElement && last.matches(blocks))
-    body.append(document.createElement('br'))
+    content.append(document.createElement('br'))
 }
 
 /**
