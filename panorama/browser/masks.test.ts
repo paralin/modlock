@@ -27,7 +27,7 @@ test.skipIf(!chrome && !process.env.CI)(
       })
     }
     const found = await reported<Seen[]>('masks.page.ts', { answer })
-    const [missing, added, changed, fading, rested] = found
+    const [missing, added, changed, fading, rested, returned, held] = found
 
     // The panel shows whole until a build adds the picture.
     expect(missing?.side).toBe(0)
@@ -36,6 +36,10 @@ test.skipIf(!chrome && !process.env.CI)(
 
     // A fade cuts a quarter of the points, and the mask then turns sharp.
     expect([fading?.side, rested?.side]).toEqual([512, 1024])
+    expect(returned?.side).toBe(1024)
+
+    // A picture in the style itself needs no request.
+    expect(held).toEqual({ side: 8, opacity: 0 })
   },
   30000,
 )

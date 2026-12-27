@@ -153,7 +153,7 @@ function apply(element: HTMLElement, widest: number): void {
   })
   if (widest < sharp)
     setTimeout(() => {
-      if (current() && element.isConnected) apply(element, sharp)
+      if (current()) apply(element, sharp)
     }, rest)
 }
 
@@ -221,10 +221,15 @@ async function readLevels(
   image: string,
   widest: number,
 ): Promise<ImageData | null> {
-  // Ask for the file itself, since a browser shows the picture it has for a
-  // path it has loaded before, whatever the file is now.
-  const path = /^url\((".*")\)$/.exec(image)?.[1]
-  const file = await fetch(String(JSON.parse(path ?? '""')))
+  // Take a picture the address itself holds as it is, since it never changes
+  // and a page may forbid asking for it.
+  const quoted = /^url\((".*")\)$/.exec(image)?.[1]
+  const path = String(JSON.parse(quoted ?? '""'))
+  if (path.startsWith('data:')) return drawLevels(path, widest)
+
+  // Ask for any other file, since a browser shows the picture it has for a path
+  // it has loaded before, whatever the file is now.
+  const file = await fetch(path)
     .then(async (answer) => {
       // Read a refusal too, or its connection stays open.
       const body = await answer.blob()
@@ -233,16 +238,27 @@ async function readLevels(
     .catch(() => null)
   if (!file) return null
 
-  // Load the picture from it.
-  const picture = new Image()
+  // Read the picture from it.
   const url = URL.createObjectURL(file)
+  try {
+    return await drawLevels(url, widest)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/** drawLevels reads the levels of the picture at url, as readLevels does. */
+async function drawLevels(
+  url: string,
+  widest: number,
+): Promise<ImageData | null> {
+  // Load the picture.
+  const picture = new Image()
   picture.src = url
   try {
     await picture.decode()
   } catch {
     return null
-  } finally {
-    URL.revokeObjectURL(url)
   }
 
   // Make a canvas no larger than a panel needs.
