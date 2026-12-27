@@ -317,9 +317,15 @@ function turned(name: string, changes: (value: string) => boolean): Writer {
   }
 }
 
-/** blendMode writes how a panel blends with what is under it. */
+/**
+ * blendMode writes how a panel blends with what is under it. The game adds
+ * light for additive, which CSS adds as encoded values, and screen comes closer.
+ */
 function blendMode(element: HTMLElement, value: string): void {
-  element.style.setProperty('mix-blend-mode', value)
+  element.style.setProperty(
+    'mix-blend-mode',
+    value === 'additive' ? 'screen' : value,
+  )
   element.classList.toggle('cuts-blend', !/^(normal)?$/.test(value))
 }
 

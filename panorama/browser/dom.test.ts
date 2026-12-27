@@ -636,6 +636,12 @@ describe('style', () => {
     expect(shown(clear, { borderColor: '#ff0000' }, back)).toBe(picture)
   })
 
+  test('a panel that adds its light blends', () => {
+    const { style, classList } = drawn({ '-s2-mix-blend-mode': 'additive' })
+    expect(style.getPropertyValue('mix-blend-mode')).toBe('screen')
+    expect(classList.contains('cuts-blend')).toBe(true)
+  })
+
   test('a border with no color has its room and shows nothing', () => {
     const { style } = drawn({ border: '6px solid' })
     expect([style.borderTopWidth, style.borderTopColor]).toEqual([

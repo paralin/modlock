@@ -480,8 +480,15 @@
 
 /* A browser draws a border's picture in nine pieces, and hairlines between them
    on a stage scaled down. A layer of its own is drawn whole, then scaled. */
-.pictured {
+.pictured:not(:has(.cuts-blend)) {
   will-change: transform;
+}
+
+/* The game orders a panel among the others in its parent alone, whatever the
+   z-index of what it holds. A panel that holds a blended one stays open, since
+   that one blends with what is behind its parents too. */
+.p:not(:has(.cuts-blend)) {
+  isolation: isolate;
 }
 
 /* An image has its picture's shape, which panel.ts sets once the picture loads,
