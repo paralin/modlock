@@ -176,13 +176,18 @@ TEST(FieldStorage, ACutTextKeepsOnlyWholeCharacters) {
   for (const std::string last : {"a", "\xC3\xA9", "\xE2\x82\xAC", "\xF0\x9F\x8E\xB2"}) {
     for (size_t kept = 0; kept <= last.size(); ++kept) {
       std::string text = "caf\xC3\xA9" + last.substr(0, kept);
-      TrimPartialCharacter(text);
+      TrimPartialCharacter(text, text.size());
       EXPECT_EQ(text, kept == last.size() ? "caf\xC3\xA9" + last : "caf\xC3\xA9");
     }
   }
   std::string empty;
-  TrimPartialCharacter(empty);
+  TrimPartialCharacter(empty, 0);
   EXPECT_EQ(empty, "");
+
+  // A complete text in another encoding keeps its last letter.
+  std::string latin = "Jos\xE9";
+  TrimPartialCharacter(latin, latin.size() + 1);
+  EXPECT_EQ(latin, "Jos\xE9");
 }
 
 // Listed copies a message's repeated field for a comparison.

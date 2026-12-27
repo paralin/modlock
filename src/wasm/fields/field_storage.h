@@ -43,9 +43,10 @@ std::expected<fields::FieldValue, std::string> Decode(fields::FieldType type,
 std::expected<FieldBytes, std::string> Encode(fields::FieldType type,
                                               const fields::FieldValue& value);
 
-// TrimPartialCharacter removes the start of a UTF-8 character that a cut at the
-// end of text left without its last bytes.
-void TrimPartialCharacter(std::string& text);
+// TrimPartialCharacter removes the start of a UTF-8 character that a cut at
+// limit bytes left without its last bytes. A shorter text was not cut and stays
+// as it is, even when it is not UTF-8.
+void TrimPartialCharacter(std::string& text, size_t limit);
 
 // AddValue appends value, a field read as type, to the list of column that holds
 // the type. A null value appends zeros or an empty text, which keep the place of
