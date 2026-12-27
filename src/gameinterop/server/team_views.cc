@@ -52,6 +52,37 @@ std::array<std::atomic<uint8_t>, TransmitSet::kEntityCount> g_owners;
 std::array<std::atomic<uint8_t>, kMaxPlayerSlots> g_teams;
 std::atomic<bool> g_enabled{false};
 
+// PlayerList is one list of a team entity, as the engine thread last saw it.
+struct PlayerList {
+  std::atomic<int32_t> count{0};
+  std::array<std::atomic<uint32_t>, kMaxPlayerSlots> handles;
+
+  // Take copies the entity's list and returns whether it changed.
+  bool Take(const void* entity, size_t offset) {
+    const auto* from = ReadAt<const uint8_t*>(entity, offset + kHandlesOffset);
+    const auto now = from ? std::clamp(ReadAt<int32_t>(entity, offset), 0, kMaxPlayerSlots) : 0;
+    bool changed = count.exchange(now, std::memory_order_relaxed) != now;
+    for (int32_t at = 0; at < now; ++at) {
+      const auto handle = ReadAt<uint32_t>(from, static_cast<size_t>(at) * sizeof(uint32_t));
+      changed |= handles[at].exchange(handle, std::memory_order_relaxed) != handle;
+    }
+    return changed;
+  }
+
+  // kHandlesOffset is where a CNetworkUtlVectorBase points at its entries, after
+  // their count.
+  static constexpr size_t kHandlesOffset = 8;
+};
+
+struct Roster {
+  // The index of the team entity.
+  std::atomic<uint32_t> entity{0};
+  PlayerList controllers;
+  PlayerList pawns;
+};
+
+std::array<Roster, 2> g_rosters;
+
 std::atomic<void*> g_write_fields{nullptr};
 safetyhook::InlineHook* g_write_enter = nullptr;
 
@@ -69,6 +100,32 @@ bool IsRival(int32_t viewer, uint8_t owner) {
 
 uint8_t OwnerAt(uint32_t index) {
   return index < g_owners.size() ? g_owners[index].load(std::memory_order_relaxed) : kNobodys;
+}
+
+// ShownPlayers fills out with what viewer, on team, receives of one list of the
+// team entity at index. A rival stands in the other team's list.
+void ShownPlayers(int32_t viewer, int team, uint32_t index, PlayerList Roster::* list,
+                  std::vector<uint32_t>& out) {
+  enum class Whom { kEveryone, kRivals, kOthers };
+  out.clear();
+  const auto add = [&](const Roster& roster, Whom whom) {
+    const auto& from = roster.*list;
+    const auto count = from.count.load(std::memory_order_relaxed);
+    for (int32_t at = 0; at < count; ++at) {
+      const auto handle = from.handles[at].load(std::memory_order_relaxed);
+      const bool rival = IsRival(viewer, OwnerAt(EntityIndexOf(handle)));
+      if (whom == Whom::kEveryone || rival == (whom == Whom::kRivals)) {
+        out.push_back(handle);
+      }
+    }
+  };
+  const auto& own = g_rosters[team - kFirstPlayingTeam];
+  if (own.entity.load(std::memory_order_relaxed) == index) {
+    add(own, Whom::kOthers);
+    return;
+  }
+  add(g_rosters[1 - (team - kFirstPlayingTeam)], Whom::kEveryone);
+  add(own, Whom::kRivals);
 }
 
 // CFlattenedSerializer starts with its class's name. The engine passes a
@@ -132,6 +189,10 @@ class Layouts {
           layout.team = root;
         } else if (name == "m_vecFOWEntities") {
           layout.minimap = root;
+        } else if (name == "m_aPlayerControllers") {
+          layout.controllers = root;
+        } else if (name == "m_aPlayers") {
+          layout.pawns = root;
         }
       }
       if (root != layout.minimap || path.entry != 0 || path.field < 0) {
@@ -215,19 +276,41 @@ bool WriteFieldsThunk(void* self, const void* handle, void* out, const void* ent
   const auto is_rival = [&](uint32_t at) {
     return IsRival(recipient, OwnerAt(at));
   };
-  if (!ViewTeams(fields, chosen->Paths(), layout, team, rivals, g_entering, is_rival, view)) {
-    return stock();
-  }
 
   // Give the writer a copy of the entity and of its list with the changes.
   alignas(void*) std::array<uint8_t, kEntitySize> changed;
   std::memcpy(changed.data(), entity, changed.size());
+  auto paths = chosen->Paths();
+  thread_local ListedFields listed_players;
+  bool replaced = false;
+  if (owner == kTeamList &&
+      (g_entering || NamesList(paths, layout.controllers) || NamesList(paths, layout.pawns))) {
+    thread_local std::vector<uint32_t> controllers;
+    thread_local std::vector<uint32_t> pawns;
+    const auto at = static_cast<uint32_t>(index);
+    ShownPlayers(recipient, team, at, &Roster::controllers, controllers);
+    ShownPlayers(recipient, team, at, &Roster::pawns, pawns);
+    const HandleList lists[] = {{layout.controllers, controllers}, {layout.pawns, pawns}};
+    replaced = listed_players.Replace(fields, paths, lists, g_entering);
+    if (replaced) {
+      listed_players.Install(changed.data());
+      paths = listed_players.Chosen();
+    }
+  }
+  if (!ViewTeams(SerializedFields(changed.data()), paths, layout, team, rivals, g_entering,
+                 is_rival, view) &&
+      !replaced) {
+    return stock();
+  }
   if (!view.data.empty()) {
     // The writer copies whole words, which can reach past the last field.
     view.data.resize(view.data.size() + sizeof(uint64_t));
     WriteAt(changed.data(), SerializedFields::kDataOffset, view.data.data());
   }
   ChosenFields listed = *chosen;
+  if (replaced && view.paths.empty()) {
+    view.paths.assign(paths.begin(), paths.end());
+  }
   if (!view.paths.empty()) {
     listed.count = static_cast<int32_t>(view.paths.size());
     // The writer reads the list from its pointer past four entries.
@@ -254,6 +337,8 @@ struct TeamViews::Impl {
     size_t owner = 0;
     size_t pawn = 0;
     size_t hero = 0;
+    size_t team_controllers = 0;
+    size_t team_pawns = 0;
   } offsets;
 
   std::optional<FullUpdates> updates;
@@ -284,6 +369,7 @@ struct TeamViews::Impl {
 
   std::expected<void, std::string> Install(const ModuleImage& engine);
   void Pass(std::span<TransmitSet> sets);
+  void TakeRoster(const void* entity, uint32_t index);
   uint8_t FindOwner(void* entities, void* entity);
   Kind KindOf(void* entity);
 };
@@ -300,6 +386,8 @@ std::expected<void, std::string> TeamViews::Impl::Install(const ModuleImage& eng
       {"CBaseEntity", "m_hOwnerEntity", 4, &offsets.owner},
       {"CBasePlayerController", "m_hPawn", 4, &offsets.pawn},
       {"CCitadelPlayerController", "m_hHeroPawn", 4, &offsets.hero},
+      {"CTeam", "m_aPlayerControllers", 16, &offsets.team_controllers},
+      {"CTeam", "m_aPlayers", 16, &offsets.team_pawns},
   };
   if (auto found = ResolveSchemaOffsets(*schema, "server.dll", fields); !found) {
     return found;
@@ -387,6 +475,28 @@ TeamViews::Impl::Kind TeamViews::Impl::KindOf(void* entity) {
   return known->second;
 }
 
+// TakeRoster keeps the lists of a team entity for the snapshot threads. The
+// engine sends the entity of the other team only when that one changes, so when a
+// player joins or leaves, the clients on this team are due a full update.
+//
+// The pawns alone make nobody due. A death adds a pawn to spectate with and a
+// respawn takes it away, and the client checks each of these handles before it
+// uses one.
+void TeamViews::Impl::TakeRoster(const void* entity, uint32_t index) {
+  const auto team = ReadAt<uint8_t>(entity, offsets.team);
+  auto& roster = g_rosters[team - kFirstPlayingTeam];
+  roster.entity.store(index, std::memory_order_relaxed);
+  roster.pawns.Take(entity, offsets.team_pawns);
+  if (!roster.controllers.Take(entity, offsets.team_controllers)) {
+    return;
+  }
+  for (int32_t slot = 0; slot < kMaxPlayerSlots; ++slot) {
+    if (g_teams[slot].load(std::memory_order_relaxed) == team) {
+      due |= uint64_t{1} << slot;
+    }
+  }
+}
+
 // Pass runs after the engine chose what each client receives and before it
 // encodes any of it, so an entity made in this frame is covered in its first
 // snapshot.
@@ -449,6 +559,7 @@ void TeamViews::Impl::Pass(std::span<TransmitSet> sets) {
         const auto kind = KindOf(entity);
         if (kind == Kind::kTeam) {
           owner = kTeamList;
+          TakeRoster(entity, index + at);
         } else if (kind == Kind::kController) {
           owner = OwnerOf(static_cast<int32_t>(index + at) - 1);
         } else if (pawn != pawns.end()) {
