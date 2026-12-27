@@ -30,7 +30,23 @@ const column = { width: '200px', flowChildren: 'down' }
 /** padded is the styles of a panel with padding on every side. */
 const padded = { ...size('200px', '100px'), padding: '10px 18px 12px 34px' }
 
-test.skipIf(!browser && !process.env.CI)(
+/** lines is how many lines the game gives each of these markups. */
+const lines: Readonly<Record<string, number>> = {
+  a: 1,
+  'a<br>b<br/>c': 3,
+  '<p>a</p>': 3,
+  '<p>a</p>b': 3,
+  'a<p>b</p>c': 5,
+  '<p>a</p><p>b</p>': 5,
+  '<ul><li>a</li></ul>b': 2,
+  'a<ul><li>b</li></ul>c': 3,
+  '<ol><li>a</li><li>b</li></ol>': 3,
+  '<h1>a</h1>': 2,
+  '<h1>a</h1><h2>b</h2>': 3,
+  'a <h1>b</h1> c': 3,
+}
+
+test.skipIf(!chrome && !process.env.CI)(
   'panels take the sizes the game gives them',
   async () => {
     const side = panel('side', size('30px', '30px'))
@@ -130,6 +146,38 @@ test.skipIf(!browser && !process.env.CI)(
         opacityMask: 'url("data:image/png,none")',
       }),
 
+      // Markup keeps one space of several, and none at the start.
+      spaced: {
+        type: 'Label',
+        id: 'label',
+        text: '   a \n  b',
+        styles: { fontSize: '34px' },
+      },
+      single: {
+        type: 'Label',
+        id: 'label',
+        text: 'a b',
+        styles: { fontSize: '34px' },
+      },
+
+      // Blocks start lines, and leave empty ones around a paragraph and at the
+      // end of the label.
+      ...Object.fromEntries(
+        Object.keys(lines).map((text) => [
+          text,
+          { type: 'Label', id: 'label', text, styles: { fontSize: '20px' } },
+        ]),
+      ),
+
+      // A picture stays with the words on both its sides.
+      joined: {
+        type: 'Label',
+        id: 'label',
+        text: 'a <span class="b"><img src="a.png">\u20601</span>',
+        pictures: { width: '9px', height: '9px' },
+        styles: { fontSize: '20px', width: '1px' },
+      },
+
       // A label's picture keeps its shape, on the lower edge of its line.
       plain: html({ height: '16px' }),
       over: html({ height: '16px', marginBottom: '6px' }),
@@ -180,6 +228,18 @@ test.skipIf(!browser && !process.env.CI)(
     const [, , , height = 0] = (at.button?.label ?? '').split(' ').map(Number)
     expect(height).toBeGreaterThan(30)
     expect(at.button?.['label cut']).toBe('visible')
+
+    // Both markups show the same words.
+    expect(at.spaced?.label).toBe(at.single?.label ?? '')
+
+    // Count the lines of each markup by the height of one.
+    const tall = (page: string) => Number(at[page]?.label?.split(' ')[3])
+    const counted = Object.keys(lines).map((text) => [
+      text,
+      Math.round(tall(text) / tall('a')),
+    ])
+    expect(Object.fromEntries(counted)).toEqual(lines)
+    expect(tall('joined')).toBe(tall('a'))
 
     // Measure the pictures from the top of a line 45 pixels high.
     const line = Number(at.plain?.label?.split(' ')[3])

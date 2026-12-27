@@ -763,6 +763,35 @@ test("a label's markup shows its pictures as panels", () => {
   expect(picture?.parentElement?.className).toBe('unbroken')
   expect(picture?.parentElement?.textContent).toBe('Bid ')
   expect(label.element.textContent).toBe('Bid  10')
+
+  // And on that of a word joined to it.
+  label.text = `Bid <b><img src="${source}">\u206010 now</b>`
+  const run = label.element.querySelector('.p-InlineImage')?.parentElement
+  expect(run?.className).toBe('unbroken')
+  expect(run?.textContent).toBe('\u206010')
+})
+
+test("a label's markup keeps the tags the game reads and runs nothing", () => {
+  // Show a tag the game does not know as its text, and a script as nothing.
+  const label = new Panel('Label', 'label')
+  label.html = true
+  const shown = (markup: string) => {
+    label.text = markup
+    return label.element.innerHTML
+  }
+  expect(shown('a <video src="x" onerror="run()">b</video> c')).toBe('a b c')
+  expect(shown('a <details open ontoggle="run()">b</details>')).toBe('a b')
+  expect(shown('<iframe srcdoc="<script>run()</script>"></iframe>a')).toBe('a')
+  expect(shown('a<script>run()</script><style>b</style>')).toBe('a')
+  expect(shown('<svg><a onclick="run()">b</a></svg>')).toBe('b')
+
+  // Keep a class and a color of the tags it knows, and no other attribute.
+  expect(shown('<font color="#ff0000" onclick="run()">a</font>')).toBe(
+    '<font color="#ff0000">a</font>',
+  )
+  expect(shown('<a href="javascript:run()" onmouseover="run()">b</a>')).toBe(
+    '<a>b</a>',
+  )
 })
 
 describe('layouts', () => {

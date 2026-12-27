@@ -334,9 +334,9 @@ function textOverflow(element: HTMLElement, value: string): void {
   fit(element)
 }
 
-/** whiteSpace keeps a label's own line breaks whether or not it wraps. */
+/** whiteSpace keeps text on one line, as panels.css does for its class. */
 function whiteSpace(element: HTMLElement, value: string): void {
-  element.style.whiteSpace = value === 'nowrap' ? 'pre' : ''
+  element.classList.toggle('one-line', value === 'nowrap')
 }
 
 /** letterSpacing keeps the spacing panels.css adds to the game's own. */
