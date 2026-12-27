@@ -976,6 +976,26 @@ describe('layouts', () => {
     })
   })
 
+  test("a sheet's rule for images styles the pictures in a label", async () => {
+    const files = {
+      '/layout/e/bid.xml': `<root>
+        <styles><include src="file://{resources}/styles/e/bid.css"/></styles>
+        <Panel class="Bid"><Label id="text" html="true" text="&lt;img src='s2r://panorama/images/a.png'&gt; 10"/></Panel>
+      </root>`,
+      '/styles/e/bid.css': `
+        .Bid Image { z-index: 3; }
+        .Bid Label { z-index: 2; }`,
+    }
+    await serve(files, async () => {
+      const panel = host()
+      panel.BLoadLayout('/layout/e/bid.xml')
+      await loaded()
+      const label = panel.FindChildTraverse('text')!.element
+      const picture = label.querySelector<HTMLElement>('.p-InlineImage')
+      expect([label.style.zIndex, picture?.style.zIndex]).toEqual(['2', '3'])
+    })
+  })
+
   test('a panel lifted out of its layout keeps its look', async () => {
     const files = {
       '/layout/d/bag.xml': `<root>
