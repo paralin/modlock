@@ -60,6 +60,13 @@ func Map(dist fs.FS, name string) error {
 	return nil
 }
 
+// modelsDir and particlesDir are the built mod's directories of compiled models
+// and particle systems.
+const (
+	modelsDir    = "models"
+	particlesDir = "particles"
+)
+
 // MaterialsDir is the built mod's directory of compiled materials.
 const MaterialsDir = "materials"
 
@@ -73,19 +80,21 @@ const shaderVFXDir = "vfx"
 // AssetDirs are the built mod's directories of compiled game resources that
 // its content addon carries beside the Panorama content, each under the
 // addon's name, as models/<addon>/pawn.vmdl_c, except that materials and
-// shaders use the mod's AssetName. A mod names the rest with {addon} in the
-// path, such as models/{addon}/pawn.vmdl. The maps directory carries only the
-// scene maps, under SceneMaps; the map the mod plays on stays a separate archive
-// at the directory's root.
-var AssetDirs = []string{"models", MaterialsDir, "particles", ShadersDir, MapsDir}
+// shaders use the mod's AssetName, and models and particles lie under both. A
+// mod's code names a model or particle system with {addon} in the path, such as
+// models/{addon}/pawn.vmdl. The maps directory carries only the scene maps,
+// under SceneMaps; the map the mod plays on stays a separate archive at the
+// directory's root.
+var AssetDirs = []string{modelsDir, MaterialsDir, particlesDir, ShadersDir, MapsDir}
 
 // assetSuffix ends the asset name of a mod whose slug has no hyphen.
 const assetSuffix = "-assets"
 
-// AssetName returns the name that the mod slug's materials directory has and
-// its shaders start with. A compiled material embeds the path of each file it
-// uses, so this name has to stay the same when a change to the content gives
-// the addon a new digest. No stock directory at that depth and no stock shader
+// AssetName returns the name that the mod slug's materials directory has, and
+// its second directories of models and particles, and that its shaders start
+// with. A compiled resource embeds the path of each file it uses, so this name
+// has to stay the same when a change to the content gives the addon a new
+// digest. No stock directory at that depth and no stock shader
 // has a hyphen, so a slug with a hyphen is its own asset name. Any other slug
 // takes assetSuffix: arena's materials go in materials/arena-assets/. A slug
 // that already ends in the suffix takes it again, so that no two mods share a
@@ -127,6 +136,21 @@ func ContentPath(kind, slug, addon, rest string) string {
 	default:
 		return path.Join(ContentDir, kind, addon, rest)
 	}
+}
+
+// ContentPaths returns every built archive path of a project content source: its
+// ContentPath, and for a compiled model or particle system also
+// <kind>/<asset name>/. A compiled resource embeds the path of each one it uses,
+// such as a particle system its children, and it cannot embed the addon's name,
+// which holds a digest of the resource itself. The mod's code can use either
+// path. The addon's changes with the content, so a running game that already
+// loaded the old file also loads the new one.
+func ContentPaths(kind, slug, addon, rest string) []string {
+	paths := []string{ContentPath(kind, slug, addon, rest)}
+	if slug != "" && (kind == modelsDir || kind == particlesDir) {
+		paths = append(paths, path.Join(kind, AssetName(slug), rest))
+	}
+	return paths
 }
 
 // sceneMapsPrefix starts the name of a mod's scene maps directory.

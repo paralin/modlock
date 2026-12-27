@@ -25,10 +25,10 @@ import (
 // content/<kind>/<path>, such as content/layout/inventory.xml, builds to
 // panorama/<kind>/<addon>/<path> in the built mod, and one in an asset kind,
 // such as content/models/pawn.vmdl_c, to models/<addon>/pawn.vmdl_c. Materials
-// and shaders build under the mod's check.AssetName instead. A scene panel's
-// compiled map archive, content/maps/board.vpk, builds to
-// maps/scene-<slug>/board.vpk, which sits loose beside the addon archive on the
-// game's search path.
+// and shaders build under the mod's check.AssetName instead, and models and
+// particles under both. A scene panel's compiled map archive,
+// content/maps/board.vpk, builds to maps/scene-<slug>/board.vpk, which sits
+// loose beside the addon archive on the game's search path.
 const ContentDir = "content"
 
 // addonToken matches a path to one of the addon's own files, which a layout,
@@ -135,8 +135,9 @@ func (p *Project) buildContent() error {
 		case ".xml", ".js", ".css":
 			data = addonToken.ReplaceAll(data, []byte("${1}"+addon+"/"))
 		}
-		place := check.ContentPath(src.kind, p.Manifest.GetSlug(), addon, src.rest)
-		sources[place] = &fstest.MapFile{Data: data}
+		for _, place := range check.ContentPaths(src.kind, p.Manifest.GetSlug(), addon, src.rest) {
+			sources[place] = &fstest.MapFile{Data: data}
+		}
 	}
 	compiled, err := panorama.CompileTree(addon, sources, p.Stock)
 	if err != nil {
