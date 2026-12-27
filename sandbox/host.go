@@ -85,7 +85,7 @@ func newHost(config Config) *host {
 	if h.settings, err = settings.Open(config.Settings); err != nil {
 		h.log("", "settings: "+err.Error()+"; starting without them")
 	}
-	h.world = world.New(mapEntities(config, func(text string) { h.log("", text) }))
+	h.world = world.New(mapEntities(config, func(text string) { h.log("", text) }), h.log)
 	return h
 }
 

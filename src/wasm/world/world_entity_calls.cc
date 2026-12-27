@@ -10,6 +10,7 @@
 
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/keyvalues.h"
+#include "wasm/batch.h"
 #include "wasm/entity_rules.h"
 #include "wasm/fields/entity_fields.h"
 #include "wasm/game/game.h"
@@ -24,6 +25,9 @@ namespace {
 
 // kNotLive refuses a move of an entity that is gone.
 constexpr char kNotLive[] = "no live entity has that handle";
+
+// kNonfinite is why MoveEntities leaves an entity with a bad number in place.
+constexpr char kNonfinite[] = "a move needs finite numbers";
 
 // Value converts an entity value to the world's form, or nothing when it has
 // none. The result borrows value's text.
@@ -249,6 +253,7 @@ std::expected<void, std::string> World::MoveEntity(const entities::MoveEntityReq
   if (request.has_velocity()) {
     pose.velocity = Floats(request.velocity());
   }
+  const auto dropped = DropNonfinite(pose);
   const auto moved = Move(request.entity(), pose);
   if (!moved) {
     return std::unexpected(moved.error());
@@ -256,7 +261,64 @@ std::expected<void, std::string> World::MoveEntity(const entities::MoveEntityReq
   if (!*moved) {
     return std::unexpected(kNotLive);
   }
+  WarnDropped("MoveEntity", dropped);
   return {};
+}
+
+std::expected<entities::MoveEntitiesResponse, std::string> World::MoveEntities(
+    const entities::MoveEntitiesRequest& request) {
+  // Refuse too many entities, or a list that doesn't match them, before anything
+  // moves.
+  if (auto fits = CheckBatch(request.entities_size(), kMaxBatchEntities, "moves", "entities");
+      !fits) {
+    return std::unexpected(fits.error());
+  }
+  const auto& positions = request.positions();
+  const auto& facings = request.facings();
+  const auto& velocities = request.velocities();
+  for (const auto* list : {&positions, &facings, &velocities}) {
+    if (!list->empty() && list->size() != 3 * request.entities_size()) {
+      return std::unexpected("each list needs three numbers for each entity");
+    }
+  }
+
+  entities::MoveEntitiesResponse response;
+  auto* result = response.mutable_result();
+  for (int at = 0; at < request.entities_size(); ++at) {
+    // Take the entity's three numbers from each list the mod gave.
+    const int first = 3 * at;
+    Pose pose;
+    if (!positions.empty()) {
+      auto& position = pose.position.emplace();
+      position.set_x(positions[first]);
+      position.set_y(positions[first + 1]);
+      position.set_z(positions[first + 2]);
+    }
+    if (!facings.empty()) {
+      auto& facing = pose.facing.emplace();
+      facing.set_pitch(facings[first]);
+      facing.set_yaw(facings[first + 1]);
+      facing.set_roll(facings[first + 2]);
+    }
+    if (!velocities.empty()) {
+      pose.velocity = {velocities[first], velocities[first + 1], velocities[first + 2]};
+    }
+
+    // Move it when every number is finite, and name it when it did not move.
+    std::string refused = kNonfinite;
+    if (DropNonfinite(pose).empty()) {
+      const auto moved = Move(request.entities(at), pose);
+      if (moved && *moved) {
+        continue;
+      }
+      refused = moved ? kNotLive : moved.error();
+    }
+    if (result->unmoved().empty()) {
+      result->set_error(refused);
+    }
+    result->add_unmoved(request.entities(at));
+  }
+  return response;
 }
 
 std::expected<void, std::string> World::PushEntity(const entities::PushEntityRequest& request) {

@@ -17,7 +17,9 @@ PluginGame::PluginGame(WasmPlugin& plugin, Mods& host, EngineHost* engine)
       host_(host),
       stand_in_(
           *Calls().players, [this](const WasmMessage& message) { plugin_.Show(message); },
-          [this](std::string_view text) { plugin_.Log(text); }) {}
+          [this](std::string_view text) { plugin_.Log(text); }) {
+  OnWarning([this](std::string_view text) { plugin_.Log(text); });
+}
 
 wasm::HostCalls PluginGame::Calls(bool game_open) {
   if (!game_open) {

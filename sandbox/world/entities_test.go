@@ -25,7 +25,7 @@ func named(name string) []*entities.KeyValue {
 // addon expanded.
 func TestCreateEntity(t *testing.T) {
 	// Spawn a prop.
-	w := New(nil)
+	w := New(nil, discard)
 	handle := mustCreate(t, w, board, &entities.EntityOptions{
 		DesignerName: "prop_dynamic",
 		Team:         4,
@@ -88,7 +88,7 @@ func TestCreateEntity(t *testing.T) {
 // gives it.
 func TestNamesIndex(t *testing.T) {
 	// Name two entities alike and leave a third unnamed.
-	w := New(nil)
+	w := New(nil, discard)
 	handle := mustCreate(t, w, board, &entities.EntityOptions{DesignerName: "prop_dynamic", KeyValues: named("go")})
 	other := mustCreate(t, w, board, &entities.EntityOptions{DesignerName: "prop_dynamic", KeyValues: named("go")})
 	if other == handle || other == 0 {
@@ -128,7 +128,7 @@ func TestNamesIndex(t *testing.T) {
 // list and the layout a write gave another, with the addon expanded.
 func TestWriteEntity(t *testing.T) {
 	// Move an entity.
-	w := New(nil)
+	w := New(nil, discard)
 	handle := mustCreate(t, w, board, &entities.EntityOptions{DesignerName: "prop_dynamic"})
 	mustCallOK(t, w, board, "WriteField", &fields.WriteFieldRequest{
 		Entity: handle,
@@ -171,7 +171,7 @@ func TestWriteEntity(t *testing.T) {
 // refuses to remove it.
 func TestWriteMapEntity(t *testing.T) {
 	// Find the map's panel.
-	w := New(testMap())
+	w := New(testMap(), discard)
 	panel := mustFindByName(t, w, board, "go")
 	if len(panel) != 1 {
 		t.Fatalf("map go = %v, want 1", panel)
@@ -214,7 +214,7 @@ func TestWriteMapEntity(t *testing.T) {
 // owns it.
 func TestRemoveEntity(t *testing.T) {
 	// Remove one, which the mod cannot do twice.
-	w := New(nil)
+	w := New(nil, discard)
 	first := mustCreate(t, w, board, &entities.EntityOptions{DesignerName: "prop_dynamic", KeyValues: named("go")})
 	if !mustAlive(t, w, board, "RemoveEntity", &entities.EntityRequest{Entity: first}) {
 		t.Fatal("RemoveEntity reported the entity already gone")
@@ -252,7 +252,7 @@ func TestRemoveEntity(t *testing.T) {
 // for one the host refuses.
 func TestFireInput(t *testing.T) {
 	// Send an input the game takes.
-	w := New(nil)
+	w := New(nil, discard)
 	kept := mustCreate(t, w, board, &entities.EntityOptions{DesignerName: "prop_dynamic"})
 	if !mustAlive(t, w, board, "FireInput", &entities.FireInputRequest{Entity: kept, Input: "AddCSSClass", Value: &entities.EntityValue{Value: &entities.EntityValue_Text{Text: "Entity_go"}}}) {
 		t.Fatal("AddCSSClass reported the entity gone")
@@ -275,7 +275,7 @@ func TestFireInput(t *testing.T) {
 func TestRefusedEntities(t *testing.T) {
 	// Refuse a spawn with no class, or whose class or key value runs console
 	// lines or scripts.
-	w := New(nil)
+	w := New(nil, discard)
 	if reply := callMethod(w, board, "CreateEntity", &entities.EntityOptions{}); reply.GetError() != "an entity needs a designer name" {
 		t.Fatalf("empty CreateEntity = %q", reply.GetError())
 	}

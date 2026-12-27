@@ -7,6 +7,8 @@ import {
   EntityResponse,
   PickupResponse,
   SetEntityHiddenRequest,
+  MoveEntitiesRequest,
+  MoveEntitiesResponse,
 } from '../../src/wasm/entities/entities.pb.js'
 import {
   FieldListResponse,
@@ -36,6 +38,7 @@ import {
   Player,
   readField,
   readFieldList,
+  moveEntities,
   readFields,
   readModifierField,
   WorldObject,
@@ -478,7 +481,7 @@ test('readFields answers columns in step with the live entities', () => {
   bind((bytes) => {
     const call = Call.fromBinary(bytes)
     expect(call.method).toBe('ReadFields')
-    const request = ReadFieldsRequest.fromBinary(call.request!)
+    const request = ReadFieldsRequest.fromBinary(call.request)
     expect(request.entities).toEqual([7, 8, 9])
     expect(request.fields?.map((f) => f.field)).toEqual(['m_flScale', 'm_id'])
     return Reply.toBinary({
@@ -515,4 +518,27 @@ test('readFields answers columns in step with the live entities', () => {
       },
     ],
   })
+})
+
+test('moveEntities sends plain lists and names what did not move', () => {
+  let sent: MoveEntitiesRequest = {}
+  bind((bytes) => {
+    sent = MoveEntitiesRequest.fromBinary(Call.fromBinary(bytes).request)
+    return Reply.toBinary({
+      response: MoveEntitiesResponse.toBinary({
+        result: { unmoved: [8], error: 'gone' },
+      }),
+    })
+  })
+  const result = moveEntities(
+    [7, 8],
+    [1, 2, 3, 4, 5, 6],
+    undefined,
+    [0, 0, 9, 0, 0, 9],
+  )
+  expect(result).toEqual({ unmoved: [8], error: 'gone' })
+  expect(sent.entities).toEqual([7, 8])
+  expect(sent.positions).toEqual([1, 2, 3, 4, 5, 6])
+  expect(sent.facings ?? []).toEqual([])
+  expect(sent.velocities).toEqual([0, 0, 9, 0, 0, 9])
 })
