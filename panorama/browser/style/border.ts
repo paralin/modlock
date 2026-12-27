@@ -91,7 +91,9 @@ function showPicture(element: HTMLElement): void {
     style.borderBottomColor,
     style.borderLeftColor,
   ].every(opaque)
-  style.setProperty('border-image-source', (!hidden && picture) || 'none')
+  const source = (!hidden && picture) || 'none'
+  style.setProperty('border-image-source', source)
+  element.classList.toggle('pictured', source !== 'none')
 }
 
 /** opaque reports whether a color, as a style holds it, hides what is under it. */
