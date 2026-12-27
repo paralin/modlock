@@ -158,17 +158,19 @@ func TestProtonCommand(t *testing.T) {
 	}
 }
 
-// TestStopLeavesOtherHosts stops one of two hosts that share a prefix. Every
-// process that runs it ends, and the other host keeps running.
+// TestStopLeavesOtherHosts stops one of two hosts that share a prefix. The host
+// ends first, so the script around it exits by itself, and the other host keeps
+// running.
 func TestStopLeavesOtherHosts(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Proton runs only on Linux")
 	}
 
 	// Stand in for Proton with a script that, as Proton does, starts the host
-	// in a process of its own, which outlives the script.
+	// in a process of its own, which outlives the script and which Wine names by
+	// its Windows path. The script leaves a file when it exits by itself.
 	dir := t.TempDir()
-	script := "#!/bin/sh\nshift\nsh \"$@\" &\nwait\n"
+	script := "#!/bin/bash\nshift\n(exec -a 'Z:\\host\\modlock-host.exe' sh \"$@\") &\nwait\ntouch \"$0.exited\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "proton"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -208,6 +210,9 @@ func TestStopLeavesOtherHosts(t *testing.T) {
 	stopped.Stop()
 	if left := withArguments("/proc", "--control", base+":1"); len(left) != 0 {
 		t.Errorf("processes %v still run the stopped host", left)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "proton.exited")); err != nil {
+		t.Errorf("the script around the host was killed: %v", err)
 	}
 	if left := withArguments("/proc", "--control", base+":10"); len(left) < 2 {
 		t.Errorf("the other host has %d processes, want 2", len(left))

@@ -163,10 +163,11 @@ func (h *Host) Interrupt() bool {
 // Stop ends the host and, under Proton, the processes that run it. Other
 // sessions' hosts keep running.
 func (h *Host) Stop() {
-	_ = h.cmd.Process.Kill()
+	// Under Proton the command is the runtime's container, which goes last.
 	if h.proton != nil {
 		h.proton.kill(h.control)
 	}
+	_ = h.cmd.Process.Kill()
 }
 
 // Find returns modlock-host.exe: MODLOCK_HOST when set, else the release
