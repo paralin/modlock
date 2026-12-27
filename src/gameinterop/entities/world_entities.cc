@@ -206,7 +206,10 @@ std::expected<std::vector<WorldEntities::Sample>, std::string> WorldEntities::Re
 }
 
 std::expected<void, std::string> WorldEntities::Apply(void* entity, const Target& target) const {
-  TeleportEntity(entity, target.position, target.facing, target.velocity);
+  if (auto placed = TeleportEntity(entity, target.position, target.facing, target.velocity);
+      !placed) {
+    return std::unexpected(placed.error());
+  }
   if (target.health <= 0) {
     return {};
   }
@@ -260,7 +263,10 @@ std::expected<uint32_t, std::string> WorldEntities::Outfit(void* entity, const T
   }
 
   // Place it and read its identity.
-  TeleportEntity(entity, target.position, target.facing, target.velocity);
+  if (auto placed = TeleportEntity(entity, target.position, target.facing, target.velocity);
+      !placed) {
+    return std::unexpected(placed.error());
+  }
   const auto handle = ReferenceHandleOf(entity);
   if (!handle) {
     return std::unexpected(target.designer_name + " has no native identity");

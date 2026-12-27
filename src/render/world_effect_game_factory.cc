@@ -41,12 +41,13 @@ bool IsShippedEffect(std::string_view effect_name) {
 }
 
 // Teleport places an effect entity at origin with angles and no motion.
-void Teleport(void* entity, const modlock::geometry::Vec3& origin,
-              const std::array<float, 3>& angles) {
-  gameinterop::TeleportEntity(entity,
-                              {static_cast<float>(origin.x()), static_cast<float>(origin.y()),
-                               static_cast<float>(origin.z())},
-                              angles, {});
+std::expected<void, std::string> Teleport(void* entity, const modlock::geometry::Vec3& origin,
+                                          const std::array<float, 3>& angles) {
+  return gameinterop::TeleportEntity(
+      entity,
+      {static_cast<float>(origin.x()), static_cast<float>(origin.y()),
+       static_cast<float>(origin.z())},
+      angles, {});
 }
 
 // CheckPose refuses a pose that is not finite.
@@ -139,21 +140,28 @@ class GameWorldEffect final : public WorldParticle {
 
   ~GameWorldEffect() override { Remove(); }
 
-  void Move(const std::optional<geometry::Vec3>& origin,
-            const std::optional<std::array<float, 3>>& angles) override {
+  std::expected<void, std::string> Move(
+      const std::optional<geometry::Vec3>& origin,
+      const std::optional<std::array<float, 3>>& angles) override {
     // A move places it as Transform does.
     void* entity = entity_.Get();
+    if (!entity) {
+      return {};
+    }
     if (origin) {
-      (void)Transform(*origin, angles.value_or(settings_.angles));
-      return;
+      return Transform(*origin, angles.value_or(settings_.angles));
     }
 
     // Turning it alone leaves a particle that follows a parent in place.
-    if (entity && angles && gameinterop::AllFinite(*angles)) {
+    if (angles && gameinterop::AllFinite(*angles)) {
       constexpr std::array<float, 3> still{};
-      gameinterop::TeleportEntity(entity, nullptr, angles->data(), still.data());
+      if (auto turned = gameinterop::TeleportEntity(entity, nullptr, angles->data(), still.data());
+          !turned) {
+        return turned;
+      }
       settings_.angles = *angles;
     }
+    return {};
   }
 
   std::optional<std::uint32_t> Handle() const override { return entity_.Handle(); }
@@ -174,7 +182,9 @@ class GameWorldEffect final : public WorldParticle {
     if (auto checked = CheckPose(origin, angles); !checked) {
       return checked;
     }
-    Teleport(entity, origin, angles);
+    if (auto placed = Teleport(entity, origin, angles); !placed) {
+      return placed;
+    }
     settings_.origin = origin;
     settings_.angles = angles;
     return {};
@@ -474,12 +484,13 @@ class GameWorldEntity final : public WorldEffect {
 
   ~GameWorldEntity() override { Remove(); }
 
-  void Move(const std::optional<geometry::Vec3>& origin,
-            const std::optional<std::array<float, 3>>& angles) override {
+  std::expected<void, std::string> Move(
+      const std::optional<geometry::Vec3>& origin,
+      const std::optional<std::array<float, 3>>& angles) override {
     // Only a live entity given a place or a turn moves.
     void* entity = entity_.Get();
     if (!entity || (!origin && !angles)) {
-      return;
+      return {};
     }
     if (angles) {
       angles_ = *angles;
@@ -492,6 +503,7 @@ class GameWorldEntity final : public WorldEffect {
       factory_.calls_.set_abs_origin(entity, position);
     }
     factory_.calls_.set_abs_angles(entity, angles_.data());
+    return {};
   }
 
   std::optional<std::uint32_t> Handle() const override { return entity_.Handle(); }
@@ -545,7 +557,10 @@ std::expected<std::unique_ptr<WorldEffect>, std::string> WorldEffectGameFactory:
 
   // Place it, then spawn it.
   auto effect = std::make_unique<GameWorldEntity>(*this, ref, angles);
-  Teleport(entity, origin, angles);
+  if (auto placed = Teleport(entity, origin, angles); !placed) {
+    effect->Remove();
+    return std::unexpected(placed.error());
+  }
   calls_.queue_spawn_entity(calls_.entity_system, gameinterop::IdentityOf(entity), *values);
   calls_.execute_queued_creation(calls_.entity_system);
   return effect;

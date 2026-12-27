@@ -168,21 +168,25 @@ std::expected<bool, std::string> World::Move(uint32_t handle, const Pose& pose) 
     if (!entity) {
       return std::unexpected(entity.error());
     }
-    gameinterop::TeleportEntity(*entity, pose.position ? position.data() : nullptr,
-                                pose.facing ? facing.data() : nullptr,
-                                pose.velocity ? pose.velocity->data() : nullptr);
-    return true;
+    return gameinterop::TeleportEntity(*entity, pose.position ? position.data() : nullptr,
+                                       pose.facing ? facing.data() : nullptr,
+                                       pose.velocity ? pose.velocity->data() : nullptr)
+        .transform([] { return true; });
   }
 
   // A wrapper places its own entity, and keeps the pose it was given.
   std::optional<uint32_t> live;
+  std::expected<void, std::string> moved;
   if (auto* effect = std::get_if<Effect>(&found->second)) {
-    (*effect)->Move(pose.position, pose.facing ? std::optional(facing) : std::nullopt);
+    moved = (*effect)->Move(pose.position, pose.facing ? std::optional(facing) : std::nullopt);
     live = (*effect)->Handle();
   } else {
     auto& label = std::get<Label>(found->second);
-    label->SetOrigin(pose.position, pose.facing);
+    moved = label->SetOrigin(pose.position, pose.facing);
     live = label->Handle();
+  }
+  if (!moved) {
+    return std::unexpected(moved.error());
   }
   if (!live) {
     return false;
@@ -194,7 +198,8 @@ std::expected<bool, std::string> World::Move(uint32_t handle, const Pose& pose) 
     if (!entity) {
       return std::unexpected(entity.error());
     }
-    gameinterop::TeleportEntity(*entity, nullptr, nullptr, pose.velocity->data());
+    return gameinterop::TeleportEntity(*entity, nullptr, nullptr, pose.velocity->data())
+        .transform([] { return true; });
   }
   return true;
 }

@@ -108,18 +108,24 @@ constexpr std::optional<uint32_t> LiveHandleOf(uint32_t stored, uint32_t flags) 
 [[nodiscard]] MODLOCK_API bool InteropTraceEnabled();
 
 // TeleportEntity applies position, Euler angles in degrees, and velocity through
-// the engine's CBaseEntity::Teleport slot 163. A zero velocity stops motion. A
-// null entity is ignored.
-MODLOCK_API void TeleportEntity(void* entity, const std::array<float, 3>& position,
-                                const std::array<float, 3>& angles,
-                                const std::array<float, 3>& velocity);
+// the engine's CBaseEntity::Teleport slot 163. A zero velocity stops motion. It
+// moves nothing and returns why for a null entity, or when this game build has no
+// function that matches the slot.
+[[nodiscard]] MODLOCK_API std::expected<void, std::string> TeleportEntity(
+    void* entity, const std::array<float, 3>& position, const std::array<float, 3>& angles,
+    const std::array<float, 3>& velocity);
 // The coordinate overload resets angles and velocity to zero.
-MODLOCK_API void TeleportEntity(void* entity, float x, float y, float z);
+[[nodiscard]] MODLOCK_API std::expected<void, std::string> TeleportEntity(void* entity, float x,
+                                                                          float y, float z);
 // The pointer overload leaves each null part unchanged.
-MODLOCK_API void TeleportEntity(void* entity, const float* position, const float* angles,
-                                const float* velocity);
-// SetEntityVelocity changes native velocity without moving or turning the entity.
-MODLOCK_API void SetEntityVelocity(void* entity, const std::array<float, 3>& velocity);
+[[nodiscard]] MODLOCK_API std::expected<void, std::string> TeleportEntity(void* entity,
+                                                                          const float* position,
+                                                                          const float* angles,
+                                                                          const float* velocity);
+// SetEntityVelocity changes native velocity without moving or turning the entity,
+// and fails as TeleportEntity does.
+[[nodiscard]] MODLOCK_API std::expected<void, std::string> SetEntityVelocity(
+    void* entity, const std::array<float, 3>& velocity);
 
 // VariantType is the datamap field type a Variant holds, numbered as the
 // game's fieldtype_t enum.

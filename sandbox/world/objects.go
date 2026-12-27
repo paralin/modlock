@@ -80,7 +80,7 @@ func (m *modWorld) createFog(request *objectspb.FogOptions) (hostcall.Message, e
 // createObject places an entity of class with keys as the mod's object and
 // answers with its number.
 func (m *modWorld) createObject(kind placedKind, class string, position *geometry.Vec3, facing *geometry.EulerAngles, keys map[string]any) (hostcall.Message, error) {
-	if !finitePlacement(position, facing) {
+	if !hostcall.Finite(position, facing) {
 		return nil, errNonfinite
 	}
 	keys["classname"] = class

@@ -260,7 +260,10 @@ bool Restores::ApplyPose(const HeroRestore::Sample& sample, const RestoreTarget&
     return false;
   }
   if (sample.is_bot) {
-    gameinterop::TeleportEntity(pawn, target.position, target.angles, {});
+    if (auto placed = gameinterop::TeleportEntity(pawn, target.position, target.angles, {});
+        !placed) {
+      return Refuse("pose", placed.error());
+    }
   } else {
     (*teleport)(nullptr, pawn, target.position.data(), target.angles.data());
   }

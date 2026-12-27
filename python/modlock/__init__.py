@@ -4234,7 +4234,8 @@ class Player:
     def teleport(self, position: Vector, facing: Angles, velocity: Vector | None = None) -> bool:
         """teleport moves the player's hero and turns it and the camera. With a
         velocity it also sets the hero's motion, as a launch, and the camera
-        follows the hero.
+        follows the hero. A number that is not finite fails the call, and nothing
+        moves.
         """
         return _call("Teleport", "TeleportRequest", {"player": self, "position": position, "facing": facing, "velocity": velocity}) is not None
 
@@ -4251,7 +4252,8 @@ class Player:
     def move(self, position: Vector, facing: Angles, velocity: Vector | None = None) -> bool:
         """move carries the player's hero to a position as continuous motion,
         as a recording plays back. Unlike Teleport it keeps the hero's animated
-        model drawn when repeated every tick, and leaves the camera alone.
+        model drawn when repeated every tick, and leaves the camera alone. A number
+        that is not finite fails the call, and nothing moves.
         """
         return _call("MovePlayer", "MovePlayerRequest", {"player": self, "position": position, "facing": facing, "velocity": velocity}) is not None
 
@@ -4397,7 +4399,9 @@ class Player:
         return _call("Kill", "PlayerRequest", {"player": self}) is not None
 
     def set_velocity(self, velocity: Vector) -> bool:
-        """set_velocity replaces the motion of a player's hero without moving it."""
+        """set_velocity replaces the motion of a player's hero without moving it. A
+        number that is not finite fails the call, and the motion stays.
+        """
         return _call("SetVelocity", "SetVelocityRequest", {"player": self, "velocity": velocity}) is not None
 
     def buttons(self) -> int | None:
@@ -4542,7 +4546,8 @@ class Entity:
     def push(self, velocity: Vector, spin: Vector | None = None) -> bool:
         """push adds a velocity and an angular velocity to any entity. On a
         body the physics simulates, such as a prop_physics, it acts like an
-        impulse that the simulation carries on.
+        impulse that the simulation carries on. A number that is not finite fails
+        the call, and nothing moves.
         """
         return _call("PushEntity", "PushEntityRequest", {"entity": self.entity, "velocity": velocity, "spin": spin}) is not None
 

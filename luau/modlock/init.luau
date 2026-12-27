@@ -4061,7 +4061,8 @@ export type Player = {
 	giveModifier: (self: Player, modifier: string, seconds: number) -> boolean,
 	-- teleport moves the player's hero and turns it and the camera. With a
 	-- velocity it also sets the hero's motion, as a launch, and the camera
-	-- follows the hero.
+	-- follows the hero. A number that is not finite fails the call, and nothing
+	-- moves.
 	teleport: (self: Player, position: Vector, facing: Angles, velocity: Vector?) -> boolean,
 	-- zipline puts the player's hero on a lane's zipline near the hero, or near
 	-- a chosen point, riding it as from the zipline key, with the zipline's
@@ -4072,7 +4073,8 @@ export type Player = {
 	zipline: (self: Player, lane: Lane, facing: Angles?, near: Vector?, extraIntro: number?) -> boolean,
 	-- move carries the player's hero to a position as continuous motion,
 	-- as a recording plays back. Unlike Teleport it keeps the hero's animated
-	-- model drawn when repeated every tick, and leaves the camera alone.
+	-- model drawn when repeated every tick, and leaves the camera alone. A number
+	-- that is not finite fails the call, and nothing moves.
 	move: (self: Player, position: Vector, facing: Angles, velocity: Vector?) -> boolean,
 	-- steer replays a recorded movement command on the player's hero, usually a
 	-- bot: the game runs the command's buttons and axes, so the hero crouches,
@@ -4159,7 +4161,8 @@ export type Player = {
 	startConvarQuery: (self: Player, name: string, timeoutMilliseconds: number) -> number?,
 	-- kill kills a player's hero, crediting no one.
 	kill: (self: Player) -> boolean,
-	-- setVelocity replaces the motion of a player's hero without moving it.
+	-- setVelocity replaces the motion of a player's hero without moving it. A
+	-- number that is not finite fails the call, and the motion stays.
 	setVelocity: (self: Player, velocity: Vector) -> boolean,
 	-- buttons returns the buttons a player holds, as Buttons bits, while the
 	-- player is alive or dead.
@@ -4523,7 +4526,8 @@ end
 
 -- teleport moves the player's hero and turns it and the camera. With a
 -- velocity it also sets the hero's motion, as a launch, and the camera
--- follows the hero.
+-- follows the hero. A number that is not finite fails the call, and nothing
+-- moves.
 function Player.teleport(self: Player, position: Vector, facing: Angles, velocity: Vector?): boolean
 	return call("Teleport", "TeleportRequest", { player = self, position = position, facing = facing, velocity = velocity }) ~= nil
 end
@@ -4540,7 +4544,8 @@ end
 
 -- move carries the player's hero to a position as continuous motion,
 -- as a recording plays back. Unlike Teleport it keeps the hero's animated
--- model drawn when repeated every tick, and leaves the camera alone.
+-- model drawn when repeated every tick, and leaves the camera alone. A number
+-- that is not finite fails the call, and nothing moves.
 function Player.move(self: Player, position: Vector, facing: Angles, velocity: Vector?): boolean
 	return call("MovePlayer", "MovePlayerRequest", { player = self, position = position, facing = facing, velocity = velocity }) ~= nil
 end
@@ -4692,7 +4697,8 @@ function Player.kill(self: Player): boolean
 	return call("Kill", "PlayerRequest", { player = self }) ~= nil
 end
 
--- setVelocity replaces the motion of a player's hero without moving it.
+-- setVelocity replaces the motion of a player's hero without moving it. A
+-- number that is not finite fails the call, and the motion stays.
 function Player.setVelocity(self: Player, velocity: Vector): boolean
 	return call("SetVelocity", "SetVelocityRequest", { player = self, velocity = velocity }) ~= nil
 end
@@ -4787,7 +4793,8 @@ export type Entity = {
 	move: (self: Entity, position: Vector?, facing: Angles?, velocity: Vector?) -> boolean,
 	-- push adds a velocity and an angular velocity to any entity. On a
 	-- body the physics simulates, such as a prop_physics, it acts like an
-	-- impulse that the simulation carries on.
+	-- impulse that the simulation carries on. A number that is not finite fails
+	-- the call, and nothing moves.
 	push: (self: Entity, velocity: Vector, spin: Vector?) -> boolean,
 }
 local Entity = {}
@@ -4852,7 +4859,8 @@ end
 
 -- push adds a velocity and an angular velocity to any entity. On a
 -- body the physics simulates, such as a prop_physics, it acts like an
--- impulse that the simulation carries on.
+-- impulse that the simulation carries on. A number that is not finite fails
+-- the call, and nothing moves.
 function Entity.push(self: Entity, velocity: Vector, spin: Vector?): boolean
 	return call("PushEntity", "PushEntityRequest", { entity = self.entity, velocity = velocity, spin = spin }) ~= nil
 end
@@ -4903,7 +4911,8 @@ export type WorldObject = {
 	move: (self: Entity, position: Vector?, facing: Angles?, velocity: Vector?) -> boolean,
 	-- push adds a velocity and an angular velocity to any entity. On a
 	-- body the physics simulates, such as a prop_physics, it acts like an
-	-- impulse that the simulation carries on.
+	-- impulse that the simulation carries on. A number that is not finite fails
+	-- the call, and nothing moves.
 	push: (self: Entity, velocity: Vector, spin: Vector?) -> boolean,
 }
 local WorldObject = setmetatable({}, Entity) :: any
@@ -4965,7 +4974,8 @@ export type Npc = {
 	move: (self: Entity, position: Vector?, facing: Angles?, velocity: Vector?) -> boolean,
 	-- push adds a velocity and an angular velocity to any entity. On a
 	-- body the physics simulates, such as a prop_physics, it acts like an
-	-- impulse that the simulation carries on.
+	-- impulse that the simulation carries on. A number that is not finite fails
+	-- the call, and nothing moves.
 	push: (self: Entity, velocity: Vector, spin: Vector?) -> boolean,
 }
 local Npc = setmetatable({}, Entity) :: any
@@ -5039,7 +5049,8 @@ export type Pickup = {
 	move: (self: Entity, position: Vector?, facing: Angles?, velocity: Vector?) -> boolean,
 	-- push adds a velocity and an angular velocity to any entity. On a
 	-- body the physics simulates, such as a prop_physics, it acts like an
-	-- impulse that the simulation carries on.
+	-- impulse that the simulation carries on. A number that is not finite fails
+	-- the call, and nothing moves.
 	push: (self: Entity, velocity: Vector, spin: Vector?) -> boolean,
 }
 local Pickup = setmetatable({}, Entity) :: any

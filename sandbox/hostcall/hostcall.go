@@ -3,6 +3,8 @@
 package hostcall
 
 import (
+	"math"
+
 	"github.com/paralin/modlock/src/geometry"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
@@ -60,4 +62,19 @@ func Vec3(v *geometry.Vec3) *geometry.Vec3 {
 // Angles copies a request's angles, reading omitted ones as facing ahead.
 func Angles(a *geometry.EulerAngles) *geometry.EulerAngles {
 	return &geometry.EulerAngles{Pitch: a.GetPitch(), Yaw: a.GetYaw(), Roll: a.GetRoll()}
+}
+
+// Finite reports whether the host would place something at position, facing
+// angles. The host keeps both in float32, so a number past float32's range is
+// not finite there either. An omitted part is finite.
+func Finite(position *geometry.Vec3, angles *geometry.EulerAngles) bool {
+	for _, v := range []float64{
+		position.GetX(), position.GetY(), position.GetZ(),
+		angles.GetPitch(), angles.GetYaw(), angles.GetRoll(),
+	} {
+		if placed := float64(float32(v)); math.IsNaN(placed) || math.IsInf(placed, 0) {
+			return false
+		}
+	}
+	return true
 }

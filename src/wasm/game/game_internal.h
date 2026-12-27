@@ -19,6 +19,10 @@ namespace modlock::wasm {
 // mod has not yet received.
 inline constexpr size_t kMaxChanges = 256;
 
+// kNonfinite is why a call moves nothing when it is given NaN or infinity, which
+// the engine would take as a place or a speed.
+inline constexpr char kNonfinite[] = "a move needs finite numbers";
+
 inline std::array<float, 3> Floats(const geometry::Vec3& vector) {
   return {static_cast<float>(vector.x()), static_cast<float>(vector.y()),
           static_cast<float>(vector.z())};

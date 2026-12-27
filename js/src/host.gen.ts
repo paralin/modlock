@@ -5562,7 +5562,8 @@ export class Player {
   /**
    * teleport moves the player's hero and turns it and the camera. With a
    * velocity it also sets the hero's motion, as a launch, and the camera
-   * follows the hero.
+   * follows the hero. A number that is not finite fails the call, and nothing
+   * moves.
    */
   teleport(position: Vector, facing: Angles, velocity?: Vector): boolean {
     return call('Teleport', movementPb.TeleportRequest.toBinary({ player: this.slot, position, facing, velocity })) !== undefined
@@ -5583,7 +5584,8 @@ export class Player {
   /**
    * move carries the player's hero to a position as continuous motion,
    * as a recording plays back. Unlike Teleport it keeps the hero's animated
-   * model drawn when repeated every tick, and leaves the camera alone.
+   * model drawn when repeated every tick, and leaves the camera alone. A number
+   * that is not finite fails the call, and nothing moves.
    */
   move(position: Vector, facing: Angles, velocity?: Vector): boolean {
     return call('MovePlayer', movementPb.MovePlayerRequest.toBinary({ player: this.slot, position, facing, velocity })) !== undefined
@@ -5762,7 +5764,10 @@ export class Player {
     return call('Kill', playersPb.PlayerRequest.toBinary({ player: this.slot })) !== undefined
   }
 
-  /** setVelocity replaces the motion of a player's hero without moving it. */
+  /**
+   * setVelocity replaces the motion of a player's hero without moving it. A
+   * number that is not finite fails the call, and the motion stays.
+   */
   setVelocity(velocity: Vector): boolean {
     return call('SetVelocity', movementPb.SetVelocityRequest.toBinary({ player: this.slot, velocity })) !== undefined
   }
@@ -5908,7 +5913,8 @@ export class Entity {
   /**
    * push adds a velocity and an angular velocity to any entity. On a
    * body the physics simulates, such as a prop_physics, it acts like an
-   * impulse that the simulation carries on.
+   * impulse that the simulation carries on. A number that is not finite fails
+   * the call, and nothing moves.
    */
   push(velocity: Vector, spin?: Vector): boolean {
     return call('PushEntity', entitiesPb.PushEntityRequest.toBinary({ entity: this.entity, velocity, spin }), this.keepsPawns()) !== undefined

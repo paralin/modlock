@@ -12,6 +12,9 @@ import (
 // errNoPlayer is how the host refuses an empty slot.
 var errNoPlayer = errors.New("no player is in that slot")
 
+// errNonfinite is how the host refuses to move a hero by NaN or infinity.
+var errNonfinite = errors.New("a move needs finite numbers")
+
 // caller is the roster as one mod calls it.
 type caller struct {
 	*Roster
@@ -226,7 +229,10 @@ func (r *Roster) respawn(request *players.PlayerRequest) (hostcall.Message, erro
 // teleport places a living pawn at once and turns its aim and camera. Like the
 // game's teleport, it keeps the pawn's velocity unless the request sets one.
 func (r *Roster) teleport(request *movement.TeleportRequest) (hostcall.Message, error) {
-	// Find the living pawn.
+	// Refuse a pose or a motion that is not finite, then find the living pawn.
+	if !hostcall.Finite(request.GetPosition(), request.GetFacing()) || !hostcall.Finite(request.GetVelocity(), nil) {
+		return nil, errNonfinite
+	}
 	occupied, err := r.living(request.GetPlayer())
 	if err != nil {
 		return nil, err
@@ -246,6 +252,9 @@ func (r *Roster) teleport(request *movement.TeleportRequest) (hostcall.Message, 
 // the request gives or none, and leaves the camera alone. A recording
 // interpolates by calling it each frame.
 func (r *Roster) movePlayer(request *movement.MovePlayerRequest) (hostcall.Message, error) {
+	if !hostcall.Finite(request.GetPosition(), request.GetFacing()) || !hostcall.Finite(request.GetVelocity(), nil) {
+		return nil, errNonfinite
+	}
 	occupied, err := r.living(request.GetPlayer())
 	if err != nil {
 		return nil, err

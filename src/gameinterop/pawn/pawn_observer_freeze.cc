@@ -73,7 +73,8 @@ void Write(unsigned char* pawn, const Hold& hold, uint8_t move_collide, SetMoveT
   WriteAt(pawn, kFlagsOffset, hold.flags);
   WriteAt(pawn, kTakesDamageOffset, hold.takes_damage);
   set_move_type(pawn, hold.move_type, move_collide);
-  SetEntityVelocity(pawn, {});
+  // The movement mode holds the pawn even when its velocity cannot be cleared.
+  static_cast<void>(SetEntityVelocity(pawn, {}));
 }
 
 // ReleasedMoveType returns the mode a pawn found in move_type returns to. A

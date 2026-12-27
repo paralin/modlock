@@ -1,10 +1,10 @@
 package world
 
 import (
-	"math"
 	"strconv"
 	"strings"
 
+	"github.com/paralin/modlock/sandbox/hostcall"
 	"github.com/paralin/modlock/source2/entitylump"
 	"github.com/paralin/modlock/src/geometry"
 	"github.com/paralin/modlock/src/wasm/entities"
@@ -120,15 +120,15 @@ func threeNumbers(raw any) (x, y, z float64, ok bool) {
 // finiteParts returns the position and facing a move applies: it leaves out
 // each part that holds NaN or infinity, and says so once for each call and part.
 func (m *modWorld) finiteParts(call string, position *geometry.Vec3, facing *geometry.EulerAngles, velocity *geometry.Vec3) (*geometry.Vec3, *geometry.EulerAngles) {
-	if !finitePlacement(position, nil) {
+	if !hostcall.Finite(position, nil) {
 		m.warnDropped(call, "position")
 		position = nil
 	}
-	if !finitePlacement(nil, facing) {
+	if !hostcall.Finite(nil, facing) {
 		m.warnDropped(call, "facing")
 		facing = nil
 	}
-	if !finitePlacement(velocity, nil) {
+	if !hostcall.Finite(velocity, nil) {
 		m.warnDropped(call, "velocity")
 	}
 	return position, facing
@@ -142,19 +142,4 @@ func (m *modWorld) warnDropped(call, part string) {
 	}
 	m.warned[line] = struct{}{}
 	m.warn(line)
-}
-
-// finitePlacement reports whether the host would place an entity at position
-// and facing. The host places entities in float32, so a number past float32's
-// range is nonfinite there too.
-func finitePlacement(position *geometry.Vec3, facing *geometry.EulerAngles) bool {
-	for _, v := range []float64{
-		position.GetX(), position.GetY(), position.GetZ(),
-		facing.GetPitch(), facing.GetYaw(), facing.GetRoll(),
-	} {
-		if placed := float64(float32(v)); math.IsNaN(placed) || math.IsInf(placed, 0) {
-			return false
-		}
-	}
-	return true
 }

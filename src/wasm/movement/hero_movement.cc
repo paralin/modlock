@@ -11,12 +11,24 @@
 #include <utility>
 #include <vector>
 
+#include "gameinterop/finite.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "wasm/fields/entity_fields.h"
 #include "wasm/game/game.h"
 #include "wasm/game/game_internal.h"
 
 namespace modlock::wasm {
+
+namespace {
+
+// Finite reports whether a hero can take all of a requested motion.
+bool Finite(const std::array<float, 3>& position, const std::array<float, 3>& facing,
+            const std::array<float, 3>& velocity) {
+  return gameinterop::AllFinite(position) && gameinterop::AllFinite(facing) &&
+         gameinterop::AllFinite(velocity);
+}
+
+}  // namespace
 
 HeroMovement::HeroMovement(GameServices& services, Roster& players, World& world,
                            ModifierHolds& modifiers)
@@ -54,6 +66,14 @@ void HeroMovement::Clear() {
 }
 
 std::expected<void, std::string> HeroMovement::Teleport(const movement::TeleportRequest& request) {
+  // Refuse a pose or a motion that is not finite.
+  const auto position = Floats(request.position());
+  const auto angles = Floats(request.facing());
+  const auto velocity = Floats(request.velocity());
+  if (!Finite(position, angles, velocity)) {
+    return std::unexpected(kNonfinite);
+  }
+
   // Resolve the teleport call and the player's live hero.
   auto teleport = services_.Teleport();
   if (!teleport) {
@@ -65,10 +85,10 @@ std::expected<void, std::string> HeroMovement::Teleport(const movement::Teleport
   }
 
   // Teleport the hero, with a velocity when the request sets one.
-  const auto position = Floats(request.position());
-  const auto angles = Floats(request.facing());
   if (request.has_velocity()) {
-    gameinterop::TeleportEntity(*pawn, position, angles, Floats(request.velocity()));
+    if (auto moved = gameinterop::TeleportEntity(*pawn, position, angles, velocity); !moved) {
+      return moved;
+    }
   } else {
     (*teleport)(nullptr, *pawn, position.data(), angles.data());
   }
@@ -200,6 +220,14 @@ std::expected<std::array<float, 3>, std::string> HeroMovement::NearestZiplineNod
 
 std::expected<void, std::string> HeroMovement::MovePlayer(
     const movement::MovePlayerRequest& request) {
+  // Refuse a pose or a motion that is not finite before any part is set.
+  const auto position = Floats(request.position());
+  const auto facing = Floats(request.facing());
+  const auto velocity = Floats(request.velocity());
+  if (!Finite(position, facing, velocity)) {
+    return std::unexpected(kNonfinite);
+  }
+
   // Resolve the motion setters and the player's live hero.
   auto motion = services_.Motion();
   if (!motion) {
@@ -210,11 +238,6 @@ std::expected<void, std::string> HeroMovement::MovePlayer(
   if (!live) {
     return std::unexpected(live.error());
   }
-
-  // Convert the requested pose to the game's floats.
-  const auto position = Floats(request.position());
-  const auto facing = Floats(request.facing());
-  const auto velocity = Floats(request.velocity());
 
   // The aim takes the whole facing; tilting the body by pitch would lean the
   // whole hero.
@@ -291,12 +314,15 @@ std::expected<void, std::string> HeroMovement::Drive(const movement::DriveReques
 
 std::expected<void, std::string> HeroMovement::SetVelocity(
     const movement::SetVelocityRequest& request) {
+  const auto velocity = Floats(request.velocity());
+  if (!gameinterop::AllFinite(velocity)) {
+    return std::unexpected(kNonfinite);
+  }
   auto pawn = players_.LivePawn(request.player());
   if (!pawn) {
     return std::unexpected(pawn.error());
   }
-  gameinterop::SetEntityVelocity(*pawn, Floats(request.velocity()));
-  return {};
+  return gameinterop::SetEntityVelocity(*pawn, velocity);
 }
 
 std::expected<void, std::string> HeroMovement::WatchMovement(

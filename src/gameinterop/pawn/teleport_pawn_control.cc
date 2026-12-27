@@ -26,8 +26,7 @@ bool TeleportPawnControl::TeleportToPosition(int32_t slot, const geometry::Vec3&
   if (!pawn) {
     return false;
   }
-  TeleportEntity(pawn, target[0], target[1], target[2]);
-  return true;
+  return TeleportEntity(pawn, target[0], target[1], target[2]).has_value();
 }
 
 bool TeleportPawnControl::ResetToPose(int32_t slot, const geometry::Vec3& position,
