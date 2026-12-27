@@ -70,6 +70,16 @@ If the player changes heroes, the library restores the
 assigned hero. Calling `seat` again replaces the assignment. It expires when
 the player leaves.
 
+To move a seated player to the other team, call `seat` with the new team and
+then `changeTeam`, which keeps their hero, items and health. If you only call
+`changeTeam`, the `team` of their seat brings them back.
+
+`seat` and `selectHero` cannot take a player's hero to the other team while
+another player has the same one, unless `citadel_allow_duplicate_heroes` is on.
+The player then keeps their hero and team. In v0.1.163 and earlier, such a call
+could leave the player without a hero and crash their game. Later releases fix
+this.
+
 Each call affects one player and returns `false` for an empty slot.
 
 To split
