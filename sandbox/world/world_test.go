@@ -137,6 +137,15 @@ func TestReadFields(t *testing.T) {
 	if got, want := heights.GetRefused(), []uint32{start}; !slices.Equal(got, want) || heights.GetError() == "" {
 		t.Fatalf("heights refused %v with reason %q, want %v and a reason", got, heights.GetError(), want)
 	}
+
+	// A call that asks for too much is refused whole.
+	reply := callMethod(w, board, "ReadFields", &fields.ReadFieldsRequest{
+		Entities: make([]uint32, 5001),
+		Fields:   []*fields.FieldName{{Field: "origin", Type: fields.FieldType_FIELD_TYPE_VECTOR}, {Field: "m_flHeight", Type: fields.FieldType_FIELD_TYPE_FLOAT32}},
+	})
+	if want := "a call reads at most 10000 values, and this one asks for 10002"; reply.GetError() != want {
+		t.Fatalf("a call for 10002 values answered %q, want %q", reply.GetError(), want)
+	}
 }
 
 // TestReadMapField reads a map entity's width and height through the generic

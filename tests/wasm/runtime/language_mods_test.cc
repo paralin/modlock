@@ -25,6 +25,8 @@ using modlock::wasm::StartResult;
 using modlock::wasm::effects::ChatRequest;
 using modlock::wasm::fields::FieldResponse;
 using modlock::wasm::fields::ReadFieldRequest;
+using modlock::wasm::fields::ReadFieldsRequest;
+using modlock::wasm::fields::ReadFieldsResponse;
 using modlock::wasm::fields::WriteFieldRequest;
 
 // Command returns a call delivering a chat command from player.
@@ -164,6 +166,67 @@ end)
   EXPECT_EQ(write.type(), modlock::wasm::fields::FIELD_TYPE_INT32);
   const auto& value = write.value();
   EXPECT_EQ(value.has_integer() ? static_cast<double>(value.integer()) : value.number(), 300);
+}
+
+TEST(WasmInstance, LuauReadsManyFieldsInOneCall) {
+  // The host has one live entity, whose scale it reads and whose name it can't,
+  // and one that is gone.
+  Runtime runtime;
+  std::vector<Call> calls;
+  const auto answer = [&calls](const Call& call) {
+    calls.push_back(call);
+    Reply reply;
+    if (call.method() == "ReadFields") {
+      ReadFieldsResponse response;
+      auto& read = *response.mutable_read();
+      read.add_entities(9);
+      read.add_gone(7);
+      read.add_columns()->add_numbers(0.5);
+      auto& names = *read.add_columns();
+      names.add_texts("");
+      names.add_refused(9);
+      names.set_error("not a prop");
+      reply.set_response(response.SerializeAsString());
+    }
+    return reply;
+  };
+  auto instance = Instance::Load(runtime, ReadFile(LUAU_WASM), Limits{}, answer);
+  ASSERT_TRUE(instance) << instance.error();
+
+  // The mod reads both fields as it starts, and logs all of the answer.
+  const std::string library = LUAU_LIBRARY;
+  StartEvent start;
+  start.set_source(Zip({
+      {"main.luau", R"(
+local modlock = require("@modlock")
+
+local read = modlock.readFields({ 7, 9 }, {
+	{ className = "CGameSceneNode", field = "m_flScale", type = "float32" },
+	{ className = "CProp", field = "m_name", type = "string" },
+})
+if read then
+	local scales, names = read.columns[1], read.columns[2]
+	modlock.log(`{read.entities[1]} {read.gone[1]} {scales.numbers[1]} {#scales.refused} "{names.texts[1]}" {names.refused[1]} {names.error}`)
+end
+)"},
+      {"@modlock/init.luau", Text(library + "/init.luau")},
+      {"@modlock/wire.luau", Text(library + "/wire.luau")},
+  }));
+  auto started = (*instance)->Deliver(Event("Start", start));
+  ASSERT_TRUE(started) << started.error();
+  ASSERT_EQ(started->error(), "");
+  ASSERT_EQ(calls.size(), 2);
+  EXPECT_EQ(calls[1].method(), "Log");
+  EXPECT_EQ(Parse<LogRequest>(calls[1].request()).message(), "9 7 0.5 0 \"\" 9 not a prop");
+
+  // The request carries both handles and both fields.
+  const auto request = Parse<ReadFieldsRequest>(calls[0].request());
+  ASSERT_EQ(request.entities_size(), 2);
+  EXPECT_EQ(request.entities(1), 9);
+  ASSERT_EQ(request.fields_size(), 2);
+  EXPECT_EQ(request.fields(0).class_name(), "CGameSceneNode");
+  EXPECT_EQ(request.fields(1).field(), "m_name");
+  EXPECT_EQ(request.fields(1).type(), modlock::wasm::fields::FIELD_TYPE_STRING);
 }
 
 TEST(WasmInstance, PythonModAnswersEvents) {

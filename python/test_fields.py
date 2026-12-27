@@ -82,6 +82,11 @@ class FieldsTest(unittest.TestCase):
         self.assertEqual(read.columns[0].numbers, [1.0, 0.5])
         self.assertEqual((read.columns[0].refused, read.columns[0].error), ([9], "not a prop"))
 
+    def test_a_text_that_is_not_utf8_keeps_the_answer(self) -> None:
+        """A byte that is no character reads as the replacement character."""
+        column = wire.decode(modlock._SCHEMA, "FieldColumn", b"\x1a\x02a\xc3\x1a\x01b")  # pyright: ignore[reportPrivateUsage]
+        self.assertEqual(column.texts, ["a\ufffd", "b"])
+
     def test_the_same_number_elsewhere_is_only_a_number(self) -> None:
         """A field of another type and a list keep the number."""
         _held[0] = _NO_ENTITY

@@ -115,12 +115,17 @@ for _, health := range read.GetColumns()[0].GetNumbers() {
 `entities` lists the live entities, and each column holds one field's values in
 the same order. A string field fills the column's `texts`, a 64-bit integer
 fills `integers`, and every other type fills `numbers`. A vector takes three
-numbers for each entity, and a boolean is 1 or 0.
+numbers for each entity, and a boolean is 1 or 0. A `handle` field that names no
+entity keeps its place in `numbers` as 4294967295, where `readField` would
+answer no value.
 
 `gone` lists the handles whose entities no longer exist. An entity that can't
 give a field, such as one of another class, is in that column's `refused`. It
 keeps its place in the column with a zero or an empty text, and `error` says why
 the first one was refused.
+
+One call reads at most 10,000 values, counted as entities times fields. A call
+that asks for more fails, so split a larger job over several calls or frames.
 
 ### Fields inside an animated prop
 
