@@ -135,6 +135,67 @@ func (m *modWorld) readField(request *fields.ReadFieldRequest) (hostcall.Message
 	return &fields.FieldResponse{Value: value}, nil
 }
 
+// readFields answers with several schema fields of many entities, naming the
+// entities that are gone and those that refuse a field.
+func (m *modWorld) readFields(request *fields.ReadFieldsRequest) (hostcall.Message, error) {
+	// Give each field a column.
+	read := &fields.FieldColumns{}
+	for _, name := range request.GetFields() {
+		if name.GetType() == fields.FieldType_FIELD_TYPE_UNKNOWN {
+			return nil, errUnknownType
+		}
+		read.Columns = append(read.Columns, &fields.FieldColumn{})
+	}
+
+	for _, handle := range request.GetEntities() {
+		// Note an entity that is gone.
+		found := m.index.entity(handle)
+		if found == nil {
+			read.Gone = append(read.Gone, handle)
+			continue
+		}
+		read.Entities = append(read.Entities, handle)
+
+		// Read each field into its column, where a refused one keeps its place.
+		for at, name := range request.GetFields() {
+			column := read.Columns[at]
+			value, err := found.read(&fields.ReadFieldRequest{
+				Entity: handle, ClassName: name.GetClassName(), Field: name.GetField(), Type: name.GetType(),
+			})
+			if err != nil {
+				if len(column.Refused) == 0 {
+					column.Error = err.Error()
+				}
+				column.Refused = append(column.Refused, handle)
+			}
+			addValue(column, name.GetType(), value)
+		}
+	}
+	return &fields.ReadFieldsResponse{Read: read}, nil
+}
+
+// addValue appends value, a field read as kind, to the list of column that
+// holds the kind. A nil value appends zeros or an empty text.
+func addValue(column *fields.FieldColumn, kind fields.FieldType, value *fields.FieldValue) {
+	switch kind {
+	case fields.FieldType_FIELD_TYPE_STRING:
+		column.Texts = append(column.Texts, value.GetText())
+	case fields.FieldType_FIELD_TYPE_INT64, fields.FieldType_FIELD_TYPE_UINT64:
+		column.Integers = append(column.Integers, value.GetInteger())
+	case fields.FieldType_FIELD_TYPE_VECTOR:
+		vector := value.GetVector()
+		column.Numbers = append(column.Numbers, vector.GetX(), vector.GetY(), vector.GetZ())
+	case fields.FieldType_FIELD_TYPE_BOOL:
+		number := 0.0
+		if value.GetBoolean() {
+			number = 1
+		}
+		column.Numbers = append(column.Numbers, number)
+	default:
+		column.Numbers = append(column.Numbers, value.GetNumber())
+	}
+}
+
 // readFieldList answers with the elements of one list field.
 func (m *modWorld) readFieldList(request *fields.ReadFieldRequest) (hostcall.Message, error) {
 	// Find the entity.

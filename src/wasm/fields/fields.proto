@@ -56,6 +56,73 @@ message ReadFieldRequest {
   FieldType type = 4;
 }
 
+// FieldName names one schema field and how to read it.
+message FieldName {
+  // ClassName is the server class that declares the field, or a subclass.
+  string class_name = 1;
+
+  // Field is the field's schema name, such as m_iHealth. A dotted path, such as
+  // m_Collision.m_CollisionGroup, names a field inside an embedded structure.
+  string field = 2;
+
+  // Type is how to read the field.
+  FieldType type = 3;
+}
+
+// ReadFieldsRequest names schema fields to read from many entities.
+message ReadFieldsRequest {
+  // Entities are the entities' handles.
+  repeated uint32 entities = 1;
+
+  // Fields are the fields to read from each entity.
+  repeated FieldName fields = 2;
+}
+
+// ReadFieldsResponse holds the fields ReadFields read.
+message ReadFieldsResponse {
+  // Read holds the values of the live entities.
+  FieldColumns read = 1;
+}
+
+// FieldColumns holds the fields of many entities, one list for each field, which
+// a mod reads without an object for each value.
+message FieldColumns {
+  // Entities are the handles of the live entities, in the order the mod asked
+  // for them. The values at one place in every column are of the entity at that
+  // place here.
+  repeated uint32 entities = 1;
+
+  // Gone are the handles that name no live entity, which have no values.
+  repeated uint32 gone = 2;
+
+  // Columns are the fields' values, in the order the mod named the fields.
+  repeated FieldColumn columns = 3;
+}
+
+// FieldColumn holds one field of many entities. The field's type says which list
+// holds the values; the others are empty.
+message FieldColumn {
+  // Numbers are the values of a number, a handle, a boolean as 1 or 0, or a
+  // vector as three numbers for each entity. A handle that names no entity is
+  // 4294967295.
+  repeated double numbers = 1;
+
+  // Integers are the values of a 64-bit integer.
+  repeated int64 integers = 2;
+
+  // Texts are the values of a string.
+  repeated string texts = 3;
+
+  // Refused are the handles of the live entities the field could not be read
+  // from, such as those of another class. Each keeps its place in the list
+  // above with zeros or an empty text.
+  repeated uint32 refused = 4;
+
+  // Error is why the first of the refused entities was refused. It is empty when
+  // there are none.
+  string error = 5;
+}
+
 // ReadModifierFieldRequest names one schema field of a modifier on a live
 // entity.
 message ReadModifierFieldRequest {

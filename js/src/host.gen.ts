@@ -1873,6 +1873,115 @@ function toCueRule(value: CueRule): effectsPb.CueRule {
   }
 }
 
+/** FieldName names one schema field and how to read it. */
+export interface FieldName {
+  /** className is the server class that declares the field, or a subclass. */
+  className: string
+  /**
+   * field is the field's schema name, such as m_iHealth. A dotted path, such as
+   * m_Collision.m_CollisionGroup, names a field inside an embedded structure.
+   */
+  field: string
+  /** type is how to read the field. */
+  type: FieldType
+}
+
+/** toFieldName encodes a FieldName. */
+function toFieldName(value: FieldName): fieldsPb.FieldName {
+  return {
+    className: value.className,
+    field: value.field,
+    type: fieldTypeValues[value.type],
+  }
+}
+
+/**
+ * FieldColumns holds the fields of many entities, one list for each field, which
+ * a mod reads without an object for each value.
+ */
+export interface FieldColumns {
+  /**
+   * entities are the handles of the live entities, in the order the mod asked
+   * for them. The values at one place in every column are of the entity at that
+   * place here.
+   */
+  readonly entities: number[]
+  /** gone are the handles that name no live entity, which have no values. */
+  readonly gone: number[]
+  /** columns are the fields' values, in the order the mod named the fields. */
+  readonly columns: FieldColumn[]
+}
+
+/** fromFieldColumns decodes a FieldColumns. */
+function fromFieldColumns(message: fieldsPb.FieldColumns): FieldColumns {
+  return {
+    entities: message.entities ?? [],
+    gone: message.gone ?? [],
+    columns: (message.columns ?? []).map((v) => fromFieldColumn(v)),
+  }
+}
+
+/** FieldColumns holds the constructor of a FieldColumns. */
+export const FieldColumns = {
+  /**
+   * of returns a FieldColumns with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<FieldColumns> = {}): FieldColumns {
+    return { ...fromFieldColumns({}), ...fields }
+  },
+}
+
+/**
+ * FieldColumn holds one field of many entities. The field's type says which list
+ * holds the values; the others are empty.
+ */
+export interface FieldColumn {
+  /**
+   * numbers are the values of a number, a handle, a boolean as 1 or 0, or a
+   * vector as three numbers for each entity. A handle that names no entity is
+   * 4294967295.
+   */
+  readonly numbers: number[]
+  /** integers are the values of a 64-bit integer. */
+  readonly integers: bigint[]
+  /** texts are the values of a string. */
+  readonly texts: string[]
+  /**
+   * refused are the handles of the live entities the field could not be read
+   * from, such as those of another class. Each keeps its place in the list
+   * above with zeros or an empty text.
+   */
+  readonly refused: number[]
+  /**
+   * error is why the first of the refused entities was refused. It is empty when
+   * there are none.
+   */
+  readonly error: string
+}
+
+/** fromFieldColumn decodes a FieldColumn. */
+function fromFieldColumn(message: fieldsPb.FieldColumn): FieldColumn {
+  return {
+    numbers: message.numbers ?? [],
+    integers: message.integers ?? [],
+    texts: message.texts ?? [],
+    refused: message.refused ?? [],
+    error: message.error ?? '',
+  }
+}
+
+/** FieldColumn holds the constructor of a FieldColumn. */
+export const FieldColumn = {
+  /**
+   * of returns a FieldColumn with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<FieldColumn> = {}): FieldColumn {
+    return { ...fromFieldColumn({}), ...fields }
+  },
+}
+
 /**
  * FieldValue holds a schema field value. For numeric fields, writes accept
  * any numeric variant; reads return boolean, number (for <=32-bit numbers
@@ -5994,6 +6103,19 @@ export function readField(entity: number, className: string, field: string, type
   if (reply === undefined) return undefined
   const response = fieldsPb.FieldResponse.fromBinary(reply)
   return fieldRead(type, fromFieldValue(response.value))
+}
+
+/**
+ * readFields reads several schema fields of many entities, each as ReadField
+ * reads one. An entity that is gone or refuses a field doesn't stop the
+ * others: the answer names both. Reading many entities this way costs far less
+ * than a ReadField call for each value.
+ */
+export function readFields(entities?: readonly number[], fields?: readonly FieldName[]): FieldColumns | undefined {
+  const reply = callRead('ReadFields', fieldsPb.ReadFieldsRequest.toBinary({ entities: entities?.slice(), fields: fields?.map((v) => toFieldName(v)) }))
+  if (reply === undefined) return undefined
+  const response = fieldsPb.ReadFieldsResponse.fromBinary(reply)
+  return response.read === undefined ? undefined : fromFieldColumns(response.read)
 }
 
 /**

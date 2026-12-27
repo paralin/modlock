@@ -145,6 +145,197 @@ func (x *ReadFieldRequest) GetType() FieldType {
 	return FieldType_FIELD_TYPE_UNKNOWN
 }
 
+// FieldName names one schema field and how to read it.
+type FieldName struct {
+	unknownFields []byte
+	// ClassName is the server class that declares the field, or a subclass.
+	ClassName string `protobuf:"bytes,1,opt,name=class_name,json=className,proto3" json:"className,omitempty"`
+	// Field is the field's schema name, such as m_iHealth. A dotted path, such as
+	// m_Collision.m_CollisionGroup, names a field inside an embedded structure.
+	Field string `protobuf:"bytes,2,opt,name=field,proto3" json:"field,omitempty"`
+	// Type is how to read the field.
+	Type FieldType `protobuf:"varint,3,opt,name=type,proto3" json:"type,omitempty"`
+}
+
+func (x *FieldName) Reset() {
+	*x = FieldName{}
+}
+
+func (*FieldName) ProtoMessage() {}
+
+func (x *FieldName) GetClassName() string {
+	if x != nil {
+		return x.ClassName
+	}
+	return ""
+}
+
+func (x *FieldName) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *FieldName) GetType() FieldType {
+	if x != nil {
+		return x.Type
+	}
+	return FieldType_FIELD_TYPE_UNKNOWN
+}
+
+// ReadFieldsRequest names schema fields to read from many entities.
+type ReadFieldsRequest struct {
+	unknownFields []byte
+	// Entities are the entities' handles.
+	Entities []uint32 `protobuf:"varint,1,rep,packed,name=entities,proto3" json:"entities,omitempty"`
+	// Fields are the fields to read from each entity.
+	Fields []*FieldName `protobuf:"bytes,2,rep,name=fields,proto3" json:"fields,omitempty"`
+}
+
+func (x *ReadFieldsRequest) Reset() {
+	*x = ReadFieldsRequest{}
+}
+
+func (*ReadFieldsRequest) ProtoMessage() {}
+
+func (x *ReadFieldsRequest) GetEntities() []uint32 {
+	if x != nil {
+		return x.Entities
+	}
+	return nil
+}
+
+func (x *ReadFieldsRequest) GetFields() []*FieldName {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
+}
+
+// ReadFieldsResponse holds the fields ReadFields read.
+type ReadFieldsResponse struct {
+	unknownFields []byte
+	// Read holds the values of the live entities.
+	Read *FieldColumns `protobuf:"bytes,1,opt,name=read,proto3" json:"read,omitempty"`
+}
+
+func (x *ReadFieldsResponse) Reset() {
+	*x = ReadFieldsResponse{}
+}
+
+func (*ReadFieldsResponse) ProtoMessage() {}
+
+func (x *ReadFieldsResponse) GetRead() *FieldColumns {
+	if x != nil {
+		return x.Read
+	}
+	return nil
+}
+
+// FieldColumns holds the fields of many entities, one list for each field, which
+// a mod reads without an object for each value.
+type FieldColumns struct {
+	unknownFields []byte
+	// Entities are the handles of the live entities, in the order the mod asked
+	// for them. The values at one place in every column are of the entity at that
+	// place here.
+	Entities []uint32 `protobuf:"varint,1,rep,packed,name=entities,proto3" json:"entities,omitempty"`
+	// Gone are the handles that name no live entity, which have no values.
+	Gone []uint32 `protobuf:"varint,2,rep,packed,name=gone,proto3" json:"gone,omitempty"`
+	// Columns are the fields' values, in the order the mod named the fields.
+	Columns []*FieldColumn `protobuf:"bytes,3,rep,name=columns,proto3" json:"columns,omitempty"`
+}
+
+func (x *FieldColumns) Reset() {
+	*x = FieldColumns{}
+}
+
+func (*FieldColumns) ProtoMessage() {}
+
+func (x *FieldColumns) GetEntities() []uint32 {
+	if x != nil {
+		return x.Entities
+	}
+	return nil
+}
+
+func (x *FieldColumns) GetGone() []uint32 {
+	if x != nil {
+		return x.Gone
+	}
+	return nil
+}
+
+func (x *FieldColumns) GetColumns() []*FieldColumn {
+	if x != nil {
+		return x.Columns
+	}
+	return nil
+}
+
+// FieldColumn holds one field of many entities. The field's type says which list
+// holds the values; the others are empty.
+type FieldColumn struct {
+	unknownFields []byte
+	// Numbers are the values of a number, a handle, a boolean as 1 or 0, or a
+	// vector as three numbers for each entity. A handle that names no entity is
+	// 4294967295.
+	Numbers []float64 `protobuf:"fixed64,1,rep,packed,name=numbers,proto3" json:"numbers,omitempty"`
+	// Integers are the values of a 64-bit integer.
+	Integers []int64 `protobuf:"varint,2,rep,packed,name=integers,proto3" json:"integers,omitempty"`
+	// Texts are the values of a string.
+	Texts []string `protobuf:"bytes,3,rep,name=texts,proto3" json:"texts,omitempty"`
+	// Refused are the handles of the live entities the field could not be read
+	// from, such as those of another class. Each keeps its place in the list
+	// above with zeros or an empty text.
+	Refused []uint32 `protobuf:"varint,4,rep,packed,name=refused,proto3" json:"refused,omitempty"`
+	// Error is why the first of the refused entities was refused. It is empty when
+	// there are none.
+	Error string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+}
+
+func (x *FieldColumn) Reset() {
+	*x = FieldColumn{}
+}
+
+func (*FieldColumn) ProtoMessage() {}
+
+func (x *FieldColumn) GetNumbers() []float64 {
+	if x != nil {
+		return x.Numbers
+	}
+	return nil
+}
+
+func (x *FieldColumn) GetIntegers() []int64 {
+	if x != nil {
+		return x.Integers
+	}
+	return nil
+}
+
+func (x *FieldColumn) GetTexts() []string {
+	if x != nil {
+		return x.Texts
+	}
+	return nil
+}
+
+func (x *FieldColumn) GetRefused() []uint32 {
+	if x != nil {
+		return x.Refused
+	}
+	return nil
+}
+
+func (x *FieldColumn) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 // ReadModifierFieldRequest names one schema field of a modifier on a live
 // entity.
 type ReadModifierFieldRequest struct {
@@ -525,6 +716,95 @@ func (m *ReadFieldRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
 	return m.CloneVT()
 }
 
+func (m *FieldName) CloneVT() *FieldName {
+	if m == nil {
+		return (*FieldName)(nil)
+	}
+	r := new(FieldName)
+	r.ClassName = m.ClassName
+	r.Field = m.Field
+	r.Type = m.Type
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *FieldName) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *ReadFieldsRequest) CloneVT() *ReadFieldsRequest {
+	if m == nil {
+		return (*ReadFieldsRequest)(nil)
+	}
+	r := new(ReadFieldsRequest)
+	r.Entities = protobuf_go_lite.CloneSlice(m.Entities)
+	r.Fields = protobuf_go_lite.CloneVTSlice(m.Fields)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *ReadFieldsRequest) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *ReadFieldsResponse) CloneVT() *ReadFieldsResponse {
+	if m == nil {
+		return (*ReadFieldsResponse)(nil)
+	}
+	r := new(ReadFieldsResponse)
+	r.Read = protobuf_go_lite.CloneVTValue(m.Read)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *ReadFieldsResponse) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *FieldColumns) CloneVT() *FieldColumns {
+	if m == nil {
+		return (*FieldColumns)(nil)
+	}
+	r := new(FieldColumns)
+	r.Entities = protobuf_go_lite.CloneSlice(m.Entities)
+	r.Gone = protobuf_go_lite.CloneSlice(m.Gone)
+	r.Columns = protobuf_go_lite.CloneVTSlice(m.Columns)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *FieldColumns) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
+func (m *FieldColumn) CloneVT() *FieldColumn {
+	if m == nil {
+		return (*FieldColumn)(nil)
+	}
+	r := new(FieldColumn)
+	r.Error = m.Error
+	r.Numbers = protobuf_go_lite.CloneSlice(m.Numbers)
+	r.Integers = protobuf_go_lite.CloneSlice(m.Integers)
+	r.Texts = protobuf_go_lite.CloneSlice(m.Texts)
+	r.Refused = protobuf_go_lite.CloneSlice(m.Refused)
+	if len(m.unknownFields) > 0 {
+		r.unknownFields = slices.Clone(m.unknownFields)
+	}
+	return r
+}
+
+func (m *FieldColumn) CloneMessageVT() protobuf_go_lite.CloneMessage {
+	return m.CloneVT()
+}
+
 func (m *ReadModifierFieldRequest) CloneVT() *ReadModifierFieldRequest {
 	if m == nil {
 		return (*ReadModifierFieldRequest)(nil)
@@ -742,6 +1022,133 @@ func (this *ReadFieldRequest) EqualVT(that *ReadFieldRequest) bool {
 
 func (this *ReadFieldRequest) EqualMessageVT(thatMsg any) bool {
 	that, ok := thatMsg.(*ReadFieldRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *FieldName) EqualVT(that *FieldName) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if this.ClassName != that.ClassName {
+		return false
+	}
+	if this.Field != that.Field {
+		return false
+	}
+	if this.Type != that.Type {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *FieldName) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*FieldName)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *ReadFieldsRequest) EqualVT(that *ReadFieldsRequest) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Entities, that.Entities) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Fields, that.Fields, func() *FieldName { return &FieldName{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *ReadFieldsRequest) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*ReadFieldsRequest)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *ReadFieldsResponse) EqualVT(that *ReadFieldsResponse) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.IsEqualVT(this.Read, that.Read) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *ReadFieldsResponse) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*ReadFieldsResponse)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *FieldColumns) EqualVT(that *FieldColumns) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Entities, that.Entities) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Gone, that.Gone) {
+		return false
+	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Columns, that.Columns, func() *FieldColumn { return &FieldColumn{} }) {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *FieldColumns) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*FieldColumns)
+	if !ok {
+		return false
+	}
+	return this.EqualVT(that)
+}
+
+func (this *FieldColumn) EqualVT(that *FieldColumn) bool {
+	if this == that {
+		return true
+	} else if this == nil || that == nil {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Numbers, that.Numbers) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Integers, that.Integers) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Texts, that.Texts) {
+		return false
+	}
+	if !protobuf_go_lite.EqualSlice(this.Refused, that.Refused) {
+		return false
+	}
+	if this.Error != that.Error {
+		return false
+	}
+	return string(this.unknownFields) == string(that.unknownFields)
+}
+
+func (this *FieldColumn) EqualMessageVT(thatMsg any) bool {
+	that, ok := thatMsg.(*FieldColumn)
 	if !ok {
 		return false
 	}
@@ -1128,6 +1535,362 @@ func (x *ReadFieldRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
 
 // UnmarshalJSON unmarshals the ReadFieldRequest from JSON.
 func (x *ReadFieldRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the FieldName message to JSON.
+func (x *FieldName) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.ClassName != "" || s.HasField("className") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("className")
+		s.WriteString(x.ClassName)
+	}
+	if x.Field != "" || s.HasField("field") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("field")
+		s.WriteString(x.Field)
+	}
+	if x.Type != 0 || s.HasField("type") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("type")
+		x.Type.MarshalProtoJSON(s)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the FieldName to JSON.
+func (x *FieldName) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the FieldName message from JSON.
+func (x *FieldName) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "class_name", "className":
+			s.AddField("class_name")
+			x.ClassName = s.ReadString()
+		case "field":
+			s.AddField("field")
+			x.Field = s.ReadString()
+		case "type":
+			s.AddField("type")
+			x.Type.UnmarshalProtoJSON(s)
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the FieldName from JSON.
+func (x *FieldName) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ReadFieldsRequest message to JSON.
+func (x *ReadFieldsRequest) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Entities) > 0 || s.HasField("entities") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("entities")
+		s.WriteUint32Array(x.Entities)
+	}
+	if len(x.Fields) > 0 || s.HasField("fields") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("fields")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Fields {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("fields"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the ReadFieldsRequest to JSON.
+func (x *ReadFieldsRequest) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ReadFieldsRequest message from JSON.
+func (x *ReadFieldsRequest) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "entities":
+			s.AddField("entities")
+			if s.ReadNil() {
+				x.Entities = nil
+				return
+			}
+			x.Entities = s.ReadUint32Array()
+		case "fields":
+			s.AddField("fields")
+			if s.ReadNil() {
+				x.Fields = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Fields = append(x.Fields, nil)
+					return
+				}
+				v := &FieldName{}
+				v.UnmarshalProtoJSON(s.WithField("fields", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Fields = append(x.Fields, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the ReadFieldsRequest from JSON.
+func (x *ReadFieldsRequest) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the ReadFieldsResponse message to JSON.
+func (x *ReadFieldsResponse) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if x.Read != nil || s.HasField("read") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("read")
+		x.Read.MarshalProtoJSON(s.WithField("read"))
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the ReadFieldsResponse to JSON.
+func (x *ReadFieldsResponse) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the ReadFieldsResponse message from JSON.
+func (x *ReadFieldsResponse) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "read":
+			if s.ReadNil() {
+				x.Read = nil
+				return
+			}
+			x.Read = &FieldColumns{}
+			x.Read.UnmarshalProtoJSON(s.WithField("read", true))
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the ReadFieldsResponse from JSON.
+func (x *ReadFieldsResponse) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the FieldColumns message to JSON.
+func (x *FieldColumns) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Entities) > 0 || s.HasField("entities") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("entities")
+		s.WriteUint32Array(x.Entities)
+	}
+	if len(x.Gone) > 0 || s.HasField("gone") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("gone")
+		s.WriteUint32Array(x.Gone)
+	}
+	if len(x.Columns) > 0 || s.HasField("columns") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("columns")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Columns {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("columns"))
+		}
+		s.WriteArrayEnd()
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the FieldColumns to JSON.
+func (x *FieldColumns) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the FieldColumns message from JSON.
+func (x *FieldColumns) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "entities":
+			s.AddField("entities")
+			if s.ReadNil() {
+				x.Entities = nil
+				return
+			}
+			x.Entities = s.ReadUint32Array()
+		case "gone":
+			s.AddField("gone")
+			if s.ReadNil() {
+				x.Gone = nil
+				return
+			}
+			x.Gone = s.ReadUint32Array()
+		case "columns":
+			s.AddField("columns")
+			if s.ReadNil() {
+				x.Columns = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Columns = append(x.Columns, nil)
+					return
+				}
+				v := &FieldColumn{}
+				v.UnmarshalProtoJSON(s.WithField("columns", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Columns = append(x.Columns, v)
+			})
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the FieldColumns from JSON.
+func (x *FieldColumns) UnmarshalJSON(b []byte) error {
+	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
+}
+
+// MarshalProtoJSON marshals the FieldColumn message to JSON.
+func (x *FieldColumn) MarshalProtoJSON(s *json.MarshalState) {
+	if x == nil {
+		s.WriteNil()
+		return
+	}
+	s.WriteObjectStart()
+	var wroteField bool
+	if len(x.Numbers) > 0 || s.HasField("numbers") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("numbers")
+		s.WriteFloat64Array(x.Numbers)
+	}
+	if len(x.Integers) > 0 || s.HasField("integers") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("integers")
+		s.WriteInt64Array(x.Integers)
+	}
+	if len(x.Texts) > 0 || s.HasField("texts") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("texts")
+		s.WriteStringArray(x.Texts)
+	}
+	if len(x.Refused) > 0 || s.HasField("refused") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("refused")
+		s.WriteUint32Array(x.Refused)
+	}
+	if x.Error != "" || s.HasField("error") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("error")
+		s.WriteString(x.Error)
+	}
+	s.WriteObjectEnd()
+}
+
+// MarshalJSON marshals the FieldColumn to JSON.
+func (x *FieldColumn) MarshalJSON() ([]byte, error) {
+	return json.DefaultMarshalerConfig.Marshal(x)
+}
+
+// UnmarshalProtoJSON unmarshals the FieldColumn message from JSON.
+func (x *FieldColumn) UnmarshalProtoJSON(s *json.UnmarshalState) {
+	if s.ReadNil() {
+		return
+	}
+	s.ReadObject(func(key string) {
+		switch key {
+		default:
+			s.Skip() // ignore unknown field
+		case "numbers":
+			s.AddField("numbers")
+			if s.ReadNil() {
+				x.Numbers = nil
+				return
+			}
+			x.Numbers = s.ReadFloat64Array()
+		case "integers":
+			s.AddField("integers")
+			if s.ReadNil() {
+				x.Integers = nil
+				return
+			}
+			x.Integers = s.ReadInt64Array()
+		case "texts":
+			s.AddField("texts")
+			if s.ReadNil() {
+				x.Texts = nil
+				return
+			}
+			x.Texts = s.ReadStringArray()
+		case "refused":
+			s.AddField("refused")
+			if s.ReadNil() {
+				x.Refused = nil
+				return
+			}
+			x.Refused = s.ReadUint32Array()
+		case "error":
+			s.AddField("error")
+			x.Error = s.ReadString()
+		}
+	})
+}
+
+// UnmarshalJSON unmarshals the FieldColumn from JSON.
+func (x *FieldColumn) UnmarshalJSON(b []byte) error {
 	return json.DefaultUnmarshalerConfig.Unmarshal(b, x)
 }
 
@@ -1696,6 +2459,261 @@ func (m *ReadFieldRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *FieldName) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *FieldName) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *FieldName) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Type != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Type))
+		i--
+		dAtA[i] = 0x18
+	}
+	if len(m.Field) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Field)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.ClassName) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.ClassName)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *ReadFieldsRequest) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *ReadFieldsRequest) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *ReadFieldsRequest) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Fields) > 0 {
+		for iNdEx := len(m.Fields) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Fields[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x12
+		}
+	}
+	if len(m.Entities) > 0 {
+		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Entities)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *ReadFieldsResponse) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *ReadFieldsResponse) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *ReadFieldsResponse) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Read != nil {
+		size, err := m.Read.MarshalToSizedBufferVT(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *FieldColumns) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *FieldColumns) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *FieldColumns) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Columns) > 0 {
+		for iNdEx := len(m.Columns) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Columns[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	if len(m.Gone) > 0 {
+		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Gone)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Entities) > 0 {
+		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Entities)
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *FieldColumn) MarshalVT() (dAtA []byte, err error) {
+	if m == nil {
+		return nil, nil
+	}
+	size := m.SizeVT()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBufferVT(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *FieldColumn) MarshalToVT(dAtA []byte) (int, error) {
+	size := m.SizeVT()
+	return m.MarshalToSizedBufferVT(dAtA[:size])
+}
+
+func (m *FieldColumn) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
+	if m == nil {
+		return 0, nil
+	}
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.unknownFields != nil {
+		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if len(m.Error) > 0 {
+		i = protobuf_go_lite.EncodeString(dAtA, i, m.Error)
+		i--
+		dAtA[i] = 0x2a
+	}
+	if len(m.Refused) > 0 {
+		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Refused)
+		i--
+		dAtA[i] = 0x22
+	}
+	if len(m.Texts) > 0 {
+		for iNdEx := len(m.Texts) - 1; iNdEx >= 0; iNdEx-- {
+			i = protobuf_go_lite.EncodeString(dAtA, i, m.Texts[iNdEx])
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	if len(m.Integers) > 0 {
+		i = protobuf_go_lite.EncodeVarintPacked(dAtA, i, m.Integers)
+		i--
+		dAtA[i] = 0x12
+	}
+	if len(m.Numbers) > 0 {
+		for iNdEx := len(m.Numbers) - 1; iNdEx >= 0; iNdEx-- {
+			f1 := math.Float64bits(float64(m.Numbers[iNdEx]))
+			i = protobuf_go_lite.EncodeFixed64(dAtA, i, uint64(f1))
+		}
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(len(m.Numbers)*8))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
 func (m *ReadModifierFieldRequest) MarshalVT() (dAtA []byte, err error) {
 	if m == nil {
 		return nil, nil
@@ -2153,6 +3171,79 @@ func (m *ReadFieldRequest) SizeVT() (n int) {
 	return n
 }
 
+func (m *FieldName) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.ClassName)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Field)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Type)
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *ReadFieldsRequest) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintPacked(1, m.Entities)
+	for _, e := range m.Fields {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *ReadFieldsResponse) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Read != nil {
+		l = m.Read.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *FieldColumns) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeVarintPacked(1, m.Entities)
+	n += protobuf_go_lite.SizeVarintPacked(1, m.Gone)
+	for _, e := range m.Columns {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
+	n += len(m.unknownFields)
+	return n
+}
+
+func (m *FieldColumn) SizeVT() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	n += protobuf_go_lite.SizeFixed64Packed(1, m.Numbers)
+	n += protobuf_go_lite.SizeVarintPacked(1, m.Integers)
+	n += protobuf_go_lite.SizeStringSlice(1, m.Texts)
+	n += protobuf_go_lite.SizeVarintPacked(1, m.Refused)
+	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Error)
+	n += len(m.unknownFields)
+	return n
+}
+
 func (m *ReadModifierFieldRequest) SizeVT() (n int) {
 	if m == nil {
 		return 0
@@ -2347,6 +3438,171 @@ func (x *ReadFieldRequest) MarshalProtoText() string {
 }
 
 func (x *ReadFieldRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *FieldName) MarshalProtoText() string {
+	if x == nil {
+		return "FieldName {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "FieldName")
+	if x.ClassName != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "class_name")
+		protobuf_go_lite.TextWriteString(&sb, x.ClassName)
+	}
+	if x.Field != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "field")
+		protobuf_go_lite.TextWriteString(&sb, x.Field)
+	}
+	if x.Type != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "type")
+		protobuf_go_lite.TextWriteStringer(&sb, FieldType(x.Type))
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *FieldName) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *ReadFieldsRequest) MarshalProtoText() string {
+	if x == nil {
+		return "ReadFieldsRequest {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "ReadFieldsRequest")
+	if len(x.Entities) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "entities")
+		for i, v := range x.Entities {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteUint(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Fields) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "fields")
+		for i, v := range x.Fields {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &FieldName{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *ReadFieldsRequest) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *ReadFieldsResponse) MarshalProtoText() string {
+	if x == nil {
+		return "ReadFieldsResponse {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "ReadFieldsResponse")
+	if x.Read != nil {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "read")
+		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Read)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *ReadFieldsResponse) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *FieldColumns) MarshalProtoText() string {
+	if x == nil {
+		return "FieldColumns {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "FieldColumns")
+	if len(x.Entities) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "entities")
+		for i, v := range x.Entities {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteUint(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Gone) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "gone")
+		for i, v := range x.Gone {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteUint(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Columns) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "columns")
+		for i, v := range x.Columns {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &FieldColumn{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *FieldColumns) String() string {
+	return x.MarshalProtoText()
+}
+
+func (x *FieldColumn) MarshalProtoText() string {
+	if x == nil {
+		return "FieldColumn {}"
+	}
+	var sb protobuf_go_lite.TextBuilder
+	initialLen := protobuf_go_lite.TextStartMessage(&sb, "FieldColumn")
+	if len(x.Numbers) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "numbers")
+		for i, v := range x.Numbers {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteFloat64(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Integers) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "integers")
+		for i, v := range x.Integers {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteInt(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Texts) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "texts")
+		for i, v := range x.Texts {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteString(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if len(x.Refused) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "refused")
+		for i, v := range x.Refused {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			protobuf_go_lite.TextWriteUint(&sb, v)
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
+	if x.Error != "" {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "error")
+		protobuf_go_lite.TextWriteString(&sb, x.Error)
+	}
+	return protobuf_go_lite.TextFinishMessage(&sb)
+}
+
+func (x *FieldColumn) String() string {
 	return x.MarshalProtoText()
 }
 
@@ -2622,6 +3878,499 @@ func (m *ReadFieldRequest) UnmarshalVT(dAtA []byte) error {
 			if err != nil {
 				return err
 			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *FieldName) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: FieldName: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: FieldName: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field ClassName", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.ClassName = v
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Field", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Field = v
+		case 3:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Type", wireType)
+			}
+			m.Type = 0
+			var _v uint64
+			_v, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			m.Type = FieldType(_v)
+			if err != nil {
+				return err
+			}
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *ReadFieldsRequest) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: ReadFieldsRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: ReadFieldsRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType == 0 {
+				var v uint32
+				v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				m.Entities = append(m.Entities, v)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedVarintElementCount(dAtA[iNdEx:postIndex])
+				if elementCount != 0 && len(m.Entities) == 0 {
+					m.Entities = make([]uint32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					m.Entities = append(m.Entities, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entities", wireType)
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Fields", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Fields = append(m.Fields, &FieldName{})
+			if err := m.Fields[len(m.Fields)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *ReadFieldsResponse) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: ReadFieldsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: ReadFieldsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Read", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			if m.Read == nil {
+				m.Read = &FieldColumns{}
+			}
+			if err := m.Read.UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *FieldColumns) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: FieldColumns: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: FieldColumns: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType == 0 {
+				var v uint32
+				v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				m.Entities = append(m.Entities, v)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedVarintElementCount(dAtA[iNdEx:postIndex])
+				if elementCount != 0 && len(m.Entities) == 0 {
+					m.Entities = make([]uint32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					m.Entities = append(m.Entities, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entities", wireType)
+			}
+		case 2:
+			if wireType == 0 {
+				var v uint32
+				v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				m.Gone = append(m.Gone, v)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedVarintElementCount(dAtA[iNdEx:postIndex])
+				if elementCount != 0 && len(m.Gone) == 0 {
+					m.Gone = make([]uint32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					m.Gone = append(m.Gone, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Gone", wireType)
+			}
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Columns", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Columns = append(m.Columns, &FieldColumn{})
+			if err := m.Columns[len(m.Columns)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return protobuf_go_lite.ErrInvalidLength
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.unknownFields = append(m.unknownFields, dAtA[iNdEx:iNdEx+skippy]...)
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+func (m *FieldColumn) UnmarshalVT(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	var err error
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		wire, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+		if err != nil {
+			return err
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: FieldColumn: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: FieldColumn: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType == 1 {
+				var v uint64
+				var _v64 uint64
+				_v64, iNdEx, err = protobuf_go_lite.DecodeFixed64(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				v = uint64(_v64)
+				v2 := float64(math.Float64frombits(v))
+				m.Numbers = append(m.Numbers, v2)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedFixedElementCount(dAtA[iNdEx:postIndex], 8)
+				if elementCount != 0 && len(m.Numbers) == 0 {
+					m.Numbers = make([]float64, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint64
+					var _v64 uint64
+					_v64, iNdEx, err = protobuf_go_lite.DecodeFixed64(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					v = uint64(_v64)
+					v2 := float64(math.Float64frombits(v))
+					m.Numbers = append(m.Numbers, v2)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Numbers", wireType)
+			}
+		case 2:
+			if wireType == 0 {
+				var v int64
+				v, iNdEx, err = protobuf_go_lite.DecodeVarintInt64(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				m.Integers = append(m.Integers, v)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedVarintElementCount(dAtA[iNdEx:postIndex])
+				if elementCount != 0 && len(m.Integers) == 0 {
+					m.Integers = make([]int64, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v int64
+					v, iNdEx, err = protobuf_go_lite.DecodeVarintInt64(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					m.Integers = append(m.Integers, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Integers", wireType)
+			}
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Texts", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Texts = append(m.Texts, v)
+		case 4:
+			if wireType == 0 {
+				var v uint32
+				v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				m.Refused = append(m.Refused, v)
+			} else if wireType == 2 {
+				packedStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+				if err != nil {
+					return err
+				}
+				iNdEx = packedStart
+				var elementCount int
+				elementCount = protobuf_go_lite.PackedVarintElementCount(dAtA[iNdEx:postIndex])
+				if elementCount != 0 && len(m.Refused) == 0 {
+					m.Refused = make([]uint32, 0, elementCount)
+				}
+				for iNdEx < postIndex {
+					var v uint32
+					v, iNdEx, err = protobuf_go_lite.DecodeVarintUint32(dAtA, iNdEx)
+					if err != nil {
+						return err
+					}
+					m.Refused = append(m.Refused, v)
+				}
+			} else {
+				return fmt.Errorf("proto: wrong wireType = %d for field Refused", wireType)
+			}
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Error", wireType)
+			}
+			var v string
+			v, iNdEx, err = protobuf_go_lite.DecodeString(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Error = v
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

@@ -29,6 +29,8 @@ class Fields final : public Module, public FieldsCalls {
 
   std::expected<fields::FieldResponse, std::string> ReadField(
       const fields::ReadFieldRequest& request) override;
+  std::expected<fields::ReadFieldsResponse, std::string> ReadFields(
+      const fields::ReadFieldsRequest& request) override;
   std::expected<void, std::string> WriteField(const fields::WriteFieldRequest& request) override;
   std::expected<fields::FieldListResponse, std::string> ReadFieldList(
       const fields::ReadFieldRequest& request) override;

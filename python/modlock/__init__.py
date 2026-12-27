@@ -1855,6 +1855,72 @@ class CueRule:
     viewers: list[int] = dataclasses.field(default_factory=lambda: list[int]())
 
 
+@dataclasses.dataclass(slots=True, kw_only=True)
+class FieldName:
+    """FieldName names one schema field and how to read it."""
+
+    # class_name is the server class that declares the field, or a subclass.
+    class_name: str = ""
+    # field is the field's schema name, such as m_iHealth. A dotted path, such as
+    # m_Collision.m_CollisionGroup, names a field inside an embedded structure.
+    field: str = ""
+    # type is how to read the field.
+    type: FieldType
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class FieldColumns:
+    """FieldColumns holds the fields of many entities, one list for each field, which
+    a mod reads without an object for each value.
+    """
+
+    # entities are the handles of the live entities, in the order the mod asked
+    # for them. The values at one place in every column are of the entity at that
+    # place here.
+    entities: list[int] = dataclasses.field(default_factory=lambda: list[int]())
+    # gone are the handles that name no live entity, which have no values.
+    gone: list[int] = dataclasses.field(default_factory=lambda: list[int]())
+    # columns are the fields' values, in the order the mod named the fields.
+    columns: list[FieldColumn] = dataclasses.field(default_factory=lambda: list[FieldColumn]())
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a FieldColumns with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "FieldColumns", b""), **fields)
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
+class FieldColumn:
+    """FieldColumn holds one field of many entities. The field's type says which list
+    holds the values; the others are empty.
+    """
+
+    # numbers are the values of a number, a handle, a boolean as 1 or 0, or a
+    # vector as three numbers for each entity. A handle that names no entity is
+    # 4294967295.
+    numbers: list[float] = dataclasses.field(default_factory=lambda: list[float]())
+    # integers are the values of a 64-bit integer.
+    integers: list[int] = dataclasses.field(default_factory=lambda: list[int]())
+    # texts are the values of a string.
+    texts: list[str] = dataclasses.field(default_factory=lambda: list[str]())
+    # refused are the handles of the live entities the field could not be read
+    # from, such as those of another class. Each keeps its place in the list
+    # above with zeros or an empty text.
+    refused: list[int] = dataclasses.field(default_factory=lambda: list[int]())
+    # error is why the first of the refused entities was refused. It is empty when
+    # there are none.
+    error: str = ""
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns a FieldColumn with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "FieldColumn", b""), **fields)
+
+
 # FieldValue holds a schema field value. For numeric fields, writes accept
 # any numeric variant; reads return boolean, number (for <=32-bit numbers
 # and entity handles), integer (for 64-bit integers), vector, or text.
@@ -5067,6 +5133,45 @@ _SCHEMA: wire.Schema = {
             wire.Field(4, "type", "enum", enum=_FieldType),
         ],
     ),
+    "FieldName": (
+        FieldName,
+        [
+            wire.Field(1, "class_name", "string"),
+            wire.Field(2, "field", "string"),
+            wire.Field(3, "type", "enum", enum=_FieldType),
+        ],
+    ),
+    "ReadFieldsRequest": (
+        None,
+        [
+            wire.Field(1, "entities", "uint32", repeated=True),
+            wire.Field(2, "fields", "message", repeated=True, message="FieldName"),
+        ],
+    ),
+    "ReadFieldsResponse": (
+        None,
+        [
+            wire.Field(1, "read", "message", optional=True, message="FieldColumns"),
+        ],
+    ),
+    "FieldColumns": (
+        FieldColumns,
+        [
+            wire.Field(1, "entities", "uint32", repeated=True),
+            wire.Field(2, "gone", "uint32", repeated=True),
+            wire.Field(3, "columns", "message", repeated=True, message="FieldColumn"),
+        ],
+    ),
+    "FieldColumn": (
+        FieldColumn,
+        [
+            wire.Field(1, "numbers", "double", repeated=True),
+            wire.Field(2, "integers", "int64", repeated=True),
+            wire.Field(3, "texts", "string", repeated=True),
+            wire.Field(4, "refused", "uint32", repeated=True),
+            wire.Field(5, "error", "string"),
+        ],
+    ),
     "ReadModifierFieldRequest": (
         None,
         [
@@ -7290,6 +7395,18 @@ def read_field(entity: int, class_name: str, field: str, type: FieldType) -> Fie
     if response is None:
         return None
     return _field_read(type, response["value"])
+
+
+def read_fields(entities: list[int] | None = None, fields: list[FieldName] | None = None) -> FieldColumns | None:
+    """read_fields reads several schema fields of many entities, each as ReadField
+    reads one. An entity that is gone or refuses a field doesn't stop the
+    others: the answer names both. Reading many entities this way costs far less
+    than a ReadField call for each value.
+    """
+    response = _call("ReadFields", "ReadFieldsRequest", {"entities": entities, "fields": fields}, "ReadFieldsResponse")
+    if response is None:
+        return None
+    return response["read"]
 
 
 def read_modifier_field(entity: int, modifier: str, class_name: str, field: str, type: FieldType) -> FieldValue | None:

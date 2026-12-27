@@ -68,6 +68,28 @@ std::expected<void, std::string> StoreField(GameServices& services, void* entity
 std::expected<fields::FieldResponse, std::string> ReadEntityField(
     GameServices& services, const fields::ReadFieldRequest& request);
 
+// FieldReader reads one schema field of many entities. It looks the field up
+// again only when an entity's class differs from the one before. It lives for
+// one call.
+class FieldReader {
+ public:
+  // FieldReader reads the field name gives, whose type must have a Size.
+  FieldReader(GameServices& services, const fields::FieldName& name);
+
+  // Read reads the field of entity, whose schema class is actual.
+  std::expected<fields::FieldValue, std::string> Read(void* entity, const void* actual);
+
+ private:
+  GameServices& services_;
+  const fields::FieldName& name_;
+  // full_name_ names the field in an error, as class_name.field.
+  const std::string full_name_;
+  // checked_ is the class field_ was found for, or null before the first read.
+  const void* checked_ = nullptr;
+  // field_ is where the field lies in checked_, or why it has none.
+  std::expected<gameinterop::SchemaField, std::string> field_;
+};
+
 // SceneNode returns entity's scene node, or null for an entity with no place
 // in the world. It trusts entity to be live, as every caller's comes from
 // the entity list this frame.

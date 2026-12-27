@@ -1483,6 +1483,86 @@ export type CueRule = {
 	viewers: { number }?,
 }
 
+-- FieldName names one schema field and how to read it.
+export type FieldName = {
+	-- className is the server class that declares the field, or a subclass.
+	className: string,
+	-- field is the field's schema name, such as m_iHealth. A dotted path, such as
+	-- m_Collision.m_CollisionGroup, names a field inside an embedded structure.
+	field: string,
+	-- type is how to read the field.
+	type: FieldType,
+}
+
+-- FieldColumns holds the fields of many entities, one list for each field, which
+-- a mod reads without an object for each value.
+export type FieldColumns = {
+	-- entities are the handles of the live entities, in the order the mod asked
+	-- for them. The values at one place in every column are of the entity at that
+	-- place here.
+	entities: { number },
+	-- gone are the handles that name no live entity, which have no values.
+	gone: { number },
+	-- columns are the fields' values, in the order the mod named the fields.
+	columns: { FieldColumn },
+}
+
+-- FieldColumns holds the constructor of a FieldColumns.
+modlock.FieldColumns = {
+	-- of returns a FieldColumns with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		entities: { number }?,
+		gone: { number }?,
+		columns: { FieldColumn }?,
+	}?): FieldColumns
+		local value = wire.decode(schema, "FieldColumns", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
+-- FieldColumn holds one field of many entities. The field's type says which list
+-- holds the values; the others are empty.
+export type FieldColumn = {
+	-- numbers are the values of a number, a handle, a boolean as 1 or 0, or a
+	-- vector as three numbers for each entity. A handle that names no entity is
+	-- 4294967295.
+	numbers: { number },
+	-- integers are the values of a 64-bit integer.
+	integers: { number },
+	-- texts are the values of a string.
+	texts: { string },
+	-- refused are the handles of the live entities the field could not be read
+	-- from, such as those of another class. Each keeps its place in the list
+	-- above with zeros or an empty text.
+	refused: { number },
+	-- error is why the first of the refused entities was refused. It is empty when
+	-- there are none.
+	error: string,
+}
+
+-- FieldColumn holds the constructor of a FieldColumn.
+modlock.FieldColumn = {
+	-- of returns a FieldColumn with fields, each field left out taking the
+	-- value it has when the host's message omits it.
+	of = function(fields: {
+		numbers: { number }?,
+		integers: { number }?,
+		texts: { string }?,
+		refused: { number }?,
+		error: string?,
+	}?): FieldColumn
+		local value = wire.decode(schema, "FieldColumn", "")
+		for name, field in (fields or {}) :: { [string]: any } do
+			value[name] = field
+		end
+		return value
+	end,
+}
+
 -- FieldValue holds a schema field value. For numeric fields, writes accept
 -- any numeric variant; reads return boolean, number (for <=32-bit numbers
 -- and entity handles), integer (for 64-bit integers), vector, or text.
@@ -5605,6 +5685,30 @@ schema.ReadFieldRequest = {
 	{ number = 3, name = "field", kind = "string" },
 	{ number = 4, name = "type", kind = "enum", enum = FieldType },
 }
+schema.FieldName = {
+	{ number = 1, name = "className", kind = "string" },
+	{ number = 2, name = "field", kind = "string" },
+	{ number = 3, name = "type", kind = "enum", enum = FieldType },
+}
+schema.ReadFieldsRequest = {
+	{ number = 1, name = "entities", kind = "uint32", repeated = true },
+	{ number = 2, name = "fields", kind = "message", repeated = true, message = "FieldName" },
+}
+schema.ReadFieldsResponse = {
+	{ number = 1, name = "read", kind = "message", optional = true, message = "FieldColumns" },
+}
+schema.FieldColumns = {
+	{ number = 1, name = "entities", kind = "uint32", repeated = true },
+	{ number = 2, name = "gone", kind = "uint32", repeated = true },
+	{ number = 3, name = "columns", kind = "message", repeated = true, message = "FieldColumn" },
+}
+schema.FieldColumn = {
+	{ number = 1, name = "numbers", kind = "double", repeated = true },
+	{ number = 2, name = "integers", kind = "int64", repeated = true },
+	{ number = 3, name = "texts", kind = "string", repeated = true },
+	{ number = 4, name = "refused", kind = "uint32", repeated = true },
+	{ number = 5, name = "error", kind = "string" },
+}
 schema.ReadModifierFieldRequest = {
 	{ number = 1, name = "entity", kind = "uint32" },
 	{ number = 2, name = "modifier", kind = "string" },
@@ -7109,6 +7213,18 @@ function modlock.readField(entity: number, className: string, field: string, typ
 		return nil
 	end
 	return fieldRead(type, response.value)
+end
+
+-- readFields reads several schema fields of many entities, each as ReadField
+-- reads one. An entity that is gone or refuses a field doesn't stop the
+-- others: the answer names both. Reading many entities this way costs far less
+-- than a ReadField call for each value.
+function modlock.readFields(entities: { number }?, fields: { FieldName }?): FieldColumns?
+	local response = call("ReadFields", "ReadFieldsRequest", { entities = entities, fields = fields }, "ReadFieldsResponse")
+	if response == nil then
+		return nil
+	end
+	return response.read
 end
 
 -- readModifierField reads one schema field of a modifier the entity holds,

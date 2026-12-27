@@ -486,6 +486,14 @@ service Host {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  // ReadFields reads several schema fields of many entities, each as ReadField
+  // reads one. An entity that is gone or refuses a field doesn't stop the
+  // others: the answer names both. Reading many entities this way costs far less
+  // than a ReadField call for each value.
+  rpc ReadFields(modlock.wasm.fields.ReadFieldsRequest) returns (modlock.wasm.fields.ReadFieldsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // ReadModifierField reads one schema field of a modifier the entity holds,
   // such as the int32 m_nCameraLevel of CCitadel_Modifier_OrbitCamera on a
   // pawn holding modifier_citadel_orbit_camera. The answer holds no value

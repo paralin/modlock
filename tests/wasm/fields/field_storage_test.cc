@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <string>
+#include <vector>
 
 namespace modlock::wasm {
 namespace {
@@ -166,6 +168,43 @@ TEST(FieldStorage, ASingleValueIsBoundedByItsFieldsSpan) {
   auto single = Holds(spanning, fields::FIELD_TYPE_INT32, true, "CBaseEntity", "m_iHealth");
   ASSERT_FALSE(single.has_value());
   EXPECT_EQ(single.error(), "CBaseEntity.m_iHealth is a int32, which reads as a number");
+}
+
+// Listed copies a message's repeated field for a comparison.
+template <typename Repeated>
+auto Listed(const Repeated& values) {
+  return std::vector<typename Repeated::value_type>(values.begin(), values.end());
+}
+
+TEST(FieldStorage, AColumnKeepsThePlaceOfAMissingValue) {
+  // Each type fills one list, and a missing value takes as much of it as a
+  // present one.
+  fields::FieldValue value;
+  value.mutable_vector()->set_y(2);
+  fields::FieldColumn vectors;
+  AddValue(fields::FIELD_TYPE_VECTOR, nullptr, vectors);
+  AddValue(fields::FIELD_TYPE_VECTOR, &value, vectors);
+  EXPECT_EQ(Listed(vectors.numbers()), (std::vector<double>{0, 0, 0, 0, 2, 0}));
+
+  value.set_boolean(true);
+  fields::FieldColumn numbers;
+  AddValue(fields::FIELD_TYPE_BOOL, &value, numbers);
+  AddValue(fields::FIELD_TYPE_BOOL, nullptr, numbers);
+  value.set_number(4294967295);
+  AddValue(fields::FIELD_TYPE_HANDLE, &value, numbers);
+  EXPECT_EQ(Listed(numbers.numbers()), (std::vector<double>{1, 0, 4294967295}));
+
+  value.set_integer(-1);
+  fields::FieldColumn integers;
+  AddValue(fields::FIELD_TYPE_UINT64, &value, integers);
+  AddValue(fields::FIELD_TYPE_INT64, nullptr, integers);
+  EXPECT_EQ(Listed(integers.integers()), (std::vector<int64_t>{-1, 0}));
+
+  value.set_text("crate");
+  fields::FieldColumn texts;
+  AddValue(fields::FIELD_TYPE_STRING, nullptr, texts);
+  AddValue(fields::FIELD_TYPE_STRING, &value, texts);
+  EXPECT_EQ(Listed(texts.texts()), (std::vector<std::string>{"", "crate"}));
 }
 
 }  // namespace

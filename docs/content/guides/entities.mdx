@@ -54,6 +54,76 @@ holds nobody. `readField` then answers `undefined` in TypeScript, `nil` in Luau
 and Go, and `None` in Python. `readModifierField` does the same. A list keeps
 the entry, as the number 4294967295, so the others stay in place.
 
+### Read many entities
+
+To read the same fields from many entities, pass all the handles and fields to
+`readFields`. This example adds up the health of every trooper.
+
+<Samples>
+
+```ts
+import { findEntities, readFields } from 'modlock'
+
+const read = readFields(findEntities('npc_trooper'), [
+  { className: 'CBaseEntity', field: 'm_iHealth', type: 'int32' },
+  { className: 'CBaseEntity', field: 'm_iTeamNum', type: 'uint8' },
+])
+let total = 0
+read?.entities.forEach((trooper, i) => {
+  total += read.columns[0].numbers[i]
+})
+```
+
+```luau
+local read = modlock.readFields(modlock.findEntities("npc_trooper"), {
+	{ className = "CBaseEntity", field = "m_iHealth", type = "int32" },
+	{ className = "CBaseEntity", field = "m_iTeamNum", type = "uint8" },
+})
+local total = 0
+if read then
+	for i, trooper in read.entities do
+		total += read.columns[1].numbers[i]
+	end
+end
+```
+
+```python
+read = modlock.read_fields(
+    modlock.find_entities("npc_trooper"),
+    [
+        modlock.FieldName(class_name="CBaseEntity", field="m_iHealth", type="int32"),
+        modlock.FieldName(class_name="CBaseEntity", field="m_iTeamNum", type="uint8"),
+    ],
+)
+total = sum(read.columns[0].numbers) if read else 0
+```
+
+```go
+troopers, err := mod.FindEntities("npc_trooper")
+read, err := mod.ReadFields(troopers, []*mod.FieldName{
+	{ClassName: "CBaseEntity", Field: "m_iHealth", Type: mod.FieldTypeInt32},
+	{ClassName: "CBaseEntity", Field: "m_iTeamNum", Type: mod.FieldTypeUint8},
+})
+total := 0.0
+for _, health := range read.GetColumns()[0].GetNumbers() {
+	total += health
+}
+```
+
+</Samples>
+
+`entities` lists the live entities, and each column holds one field's values in
+the same order. A string field fills the column's `texts`, a 64-bit integer
+fills `integers`, and every other type fills `numbers`. A vector takes three
+numbers for each entity, and a boolean is 1 or 0.
+
+`gone` lists the handles whose entities no longer exist. An entity that can't
+give a field, such as one of another class, is in that column's `refused`. It
+keeps its place in the column with a zero or an empty text, and `error` says why
+the first one was refused.
+
+### Fields inside an animated prop
+
 For an animated prop, the host finds the `CBaseAnimGraphController` fields
 through the prop's body component.
 

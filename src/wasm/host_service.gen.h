@@ -428,6 +428,13 @@ class FieldsCalls {
   virtual std::expected<fields::FieldResponse, std::string> ReadField(
       const fields::ReadFieldRequest& request) = 0;
 
+  // ReadFields reads several schema fields of many entities, each as ReadField
+  // reads one. An entity that is gone or refuses a field doesn't stop the
+  // others: the answer names both. Reading many entities this way costs far less
+  // than a ReadField call for each value.
+  virtual std::expected<fields::ReadFieldsResponse, std::string> ReadFields(
+      const fields::ReadFieldsRequest& request) = 0;
+
   // WriteField updates a schema field on a live entity and networks the
   // change (matching ReadField's types). String writes only support string_t
   // symbol fields (with {addon} expanded, e.g.
@@ -1722,6 +1729,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the ReadField request is malformed");
          }
          return detail::Answer(calls.fields->ReadField(request));
+       }},
+      {"ReadFields",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.fields == nullptr) {
+           return detail::Absent(calls.absent, "ReadFields");
+         }
+         fields::ReadFieldsRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the ReadFields request is malformed");
+         }
+         return detail::Answer(calls.fields->ReadFields(request));
        }},
       {"WriteField",
        [](const HostCalls& calls, const std::string& bytes) {

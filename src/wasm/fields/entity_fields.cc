@@ -315,6 +315,31 @@ std::expected<fields::FieldResponse, std::string> ReadEntityField(
   return ReadValue(*address, request.type(), request.class_name() + "." + request.field());
 }
 
+FieldReader::FieldReader(GameServices& services, const fields::FieldName& name)
+    : services_(services), name_(name), full_name_(name.class_name() + "." + name.field()) {}
+
+std::expected<fields::FieldValue, std::string> FieldReader::Read(void* entity, const void* actual) {
+  // Find the field once for each run of entities of one class.
+  if (actual != checked_) {
+    field_ = CheckField(services_, actual, name_.class_name(), name_.field(), name_.type(), false);
+    checked_ = actual;
+  }
+  if (!field_) {
+    return std::unexpected(field_.error());
+  }
+
+  // Copy the value from where this entity keeps it.
+  auto address = Locate(services_, entity, actual, name_.class_name(), field_->offset);
+  if (!address) {
+    return std::unexpected(address.error());
+  }
+  auto read = ReadValue(*address, name_.type(), full_name_);
+  if (!read) {
+    return std::unexpected(read.error());
+  }
+  return std::move(*read->mutable_value());
+}
+
 unsigned char* SceneNode(GameServices& services, void* entity) {
   // Resolve the body component's fields.
   auto body = services.Field("CBaseEntity", "m_CBodyComponent");

@@ -98,6 +98,47 @@ func TestEntityPositions(t *testing.T) {
 	}
 }
 
+// TestReadFields reads two fields of many entities in one call. An entity that
+// is gone and a field one entity lacks leave the other values in place.
+func TestReadFields(t *testing.T) {
+	w := New(testMap())
+	panel := mustFindByName(t, w, board, "go")[0]
+	start := mustFind(t, w, board, "info_target")[0]
+	const gone = FirstEntity + 99
+	response := &fields.ReadFieldsResponse{}
+	mustAnswer(t, w, board, "ReadFields", &fields.ReadFieldsRequest{
+		Entities: []uint32{start, gone, panel},
+		Fields: []*fields.FieldName{
+			{Field: "origin", Type: fields.FieldType_FIELD_TYPE_VECTOR},
+			{Field: "m_flHeight", Type: fields.FieldType_FIELD_TYPE_FLOAT32},
+		},
+	}, response)
+
+	// Both columns are in step with the live entities.
+	read := response.GetRead()
+	if got, want := read.GetEntities(), []uint32{start, panel}; !slices.Equal(got, want) {
+		t.Fatalf("entities = %v, want %v", got, want)
+	}
+	if got, want := read.GetGone(), []uint32{gone}; !slices.Equal(got, want) {
+		t.Fatalf("gone = %v, want %v", got, want)
+	}
+	origins, heights := read.GetColumns()[0], read.GetColumns()[1]
+	if got, want := origins.GetNumbers(), []float64{10, 20, 30, 625, -700, 0.1}; !slices.Equal(got, want) {
+		t.Fatalf("origins = %v, want %v", got, want)
+	}
+	if got, want := heights.GetNumbers(), []float64{0, 200}; !slices.Equal(got, want) {
+		t.Fatalf("heights = %v, want %v", got, want)
+	}
+
+	// Only the entity without a height is refused, with the reason.
+	if len(origins.GetRefused()) != 0 || origins.GetError() != "" {
+		t.Fatalf("origins refused %v: %s", origins.GetRefused(), origins.GetError())
+	}
+	if got, want := heights.GetRefused(), []uint32{start}; !slices.Equal(got, want) || heights.GetError() == "" {
+		t.Fatalf("heights refused %v with reason %q, want %v and a reason", got, heights.GetError(), want)
+	}
+}
+
 // TestReadMapField reads a map entity's width and height through the generic
 // schema table, which takes the keyvalue's name too.
 func TestReadMapField(t *testing.T) {
