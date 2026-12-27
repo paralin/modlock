@@ -177,27 +177,66 @@ func (p *proton) command(path string, arguments ...string) *exec.Cmd {
 }
 
 // killPause is how long kill waits before it looks again for a process that
-// started while it read the list.
+// started or exited while it read the list.
 const killPause = 20 * time.Millisecond
+
+// unwindWait bounds how long kill lets the processes around an ended host exit
+// by themselves. The runtime's helper stays while Wine's server, which it may
+// have started, serves another session, so kill ends it after that.
+const unwindWait = 2 * time.Second
 
 // kill ends the host that dials control, with the processes that run it: the
 // proton script, its runtime's container and Wine's loader, each of which has
 // the host's arguments among its own. Every session's host shares the prefix,
 // so Wine's own processes keep running for the others, and exit by themselves
 // once no host is left.
+//
+// The host goes first. The runtime's helper ends what is left in the container
+// once its command exits, while a helper that is killed can leave one of Wine's
+// processes asleep for good.
 func (p *proton) kill(control string) {
-	for range 50 {
-		processes := withArguments("/proc", "--control", control)
-		if len(processes) == 0 {
-			return
-		}
-		for _, id := range processes {
-			if process, err := os.FindProcess(id); err == nil {
-				_ = process.Kill()
+	// End the host, then let the rest exit.
+	if killAll(control, isHost) != 0 {
+		for deadline := time.Now().Add(unwindWait); time.Now().Before(deadline); {
+			if len(withArguments("/proc", "--control", control)) == 0 {
+				return
 			}
+			time.Sleep(killPause)
+		}
+	}
+
+	// Kill what is left, with any process that starts meanwhile.
+	for range 50 {
+		if killAll(control, nil) == 0 {
+			return
 		}
 		time.Sleep(killPause)
 	}
+}
+
+// killAll kills the processes that run the host at control and that match
+// accepts, or all of them when match is nil, and returns how many it found.
+func killAll(control string, match func(id int) bool) int {
+	count := 0
+	for _, id := range withArguments("/proc", "--control", control) {
+		if match != nil && !match(id) {
+			continue
+		}
+		count++
+		if process, err := os.FindProcess(id); err == nil {
+			_ = process.Kill()
+		}
+	}
+	return count
+}
+
+// isHost reports whether process id is modlock-host itself, which Wine names by
+// its Windows path in the first argument. The process's own name does not say
+// so, because the game renames its main thread.
+func isHost(id int) bool {
+	line, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(id), "cmdline"))
+	program, _, _ := strings.Cut(string(line), "\x00")
+	return err == nil && strings.HasSuffix(program, `\modlock-host.exe`)
 }
 
 // withArguments returns the processes listed in proc, Linux's process folder,
