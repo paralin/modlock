@@ -102,7 +102,8 @@ export interface ModelOptions {
    */
   color?: number
   /**
-   * Glow outlines the model through walls.
+   * Glow asks for an outline through walls. The game client currently draws
+   * nothing for it.
    */
   glow?: boolean
   /**

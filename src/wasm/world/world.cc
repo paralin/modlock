@@ -5,12 +5,15 @@
 #include <cstdint>
 #include <cstring>
 #include <expected>
+#include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
+#include "gameinterop/finite.h"
 #include "modlock/gameinterop/console_variables.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "wasm/game/game.h"
@@ -98,6 +101,7 @@ void World::Clear() {
     }
   }
   scaled_.clear();
+  warned_.clear();
 }
 
 void World::Withhold(gameinterop::TransmitSet& set, const Sources<CameraSource>& /*cameras*/) {
@@ -121,6 +125,32 @@ std::expected<entities::AliveResponse, std::string> World::Alive(
   entities::AliveResponse response;
   response.set_alive(*alive);
   return response;
+}
+
+std::vector<std::string_view> World::DropNonfinite(Pose& pose) {
+  std::vector<std::string_view> dropped;
+  if (pose.position && !gameinterop::AllFinite(Floats(*pose.position))) {
+    pose.position.reset();
+    dropped.emplace_back("position");
+  }
+  if (pose.facing && !gameinterop::AllFinite(Floats(*pose.facing))) {
+    pose.facing.reset();
+    dropped.emplace_back("facing");
+  }
+  if (pose.velocity && !gameinterop::AllFinite(*pose.velocity)) {
+    pose.velocity.reset();
+    dropped.emplace_back("velocity");
+  }
+  return dropped;
+}
+
+void World::WarnDropped(std::string_view call, const std::vector<std::string_view>& parts) {
+  for (const auto part : parts) {
+    auto line = std::format("{}: left out a {} that is not finite", call, part);
+    if (warned_.insert(line).second && warn_) {
+      warn_(line);
+    }
+  }
 }
 
 std::expected<bool, std::string> World::Move(uint32_t handle, const Pose& pose) {

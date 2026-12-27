@@ -111,7 +111,8 @@ type ModelOptions struct {
 	// Color tints the model as 0xRRGGBBAA; an alpha below 0xff draws it
 	// translucent.
 	Color *uint32 `protobuf:"fixed32,5,opt,name=color,proto3,oneof" json:"color,omitempty"`
-	// Glow outlines the model through walls.
+	// Glow asks for an outline through walls. The game client currently draws
+	// nothing for it.
 	Glow *bool `protobuf:"varint,6,opt,name=glow,proto3,oneof" json:"glow,omitempty"`
 	// Solid makes heroes and traces collide with the model's physics shape,
 	// scaled with the model. Without it, everything passes through.

@@ -117,6 +117,33 @@ func threeNumbers(raw any) (x, y, z float64, ok bool) {
 	return entitylump.Number(parts[0]), entitylump.Number(parts[1]), entitylump.Number(parts[2]), true
 }
 
+// finiteParts returns the position and facing a move applies: it leaves out
+// each part that holds NaN or infinity, and says so once for each call and part.
+func (m *modWorld) finiteParts(call string, position *geometry.Vec3, facing *geometry.EulerAngles, velocity *geometry.Vec3) (*geometry.Vec3, *geometry.EulerAngles) {
+	if !finitePlacement(position, nil) {
+		m.warnDropped(call, "position")
+		position = nil
+	}
+	if !finitePlacement(nil, facing) {
+		m.warnDropped(call, "facing")
+		facing = nil
+	}
+	if !finitePlacement(velocity, nil) {
+		m.warnDropped(call, "velocity")
+	}
+	return position, facing
+}
+
+// warnDropped tells the mod that call left out a part of a move.
+func (m *modWorld) warnDropped(call, part string) {
+	line := call + ": left out a " + part + " that is not finite"
+	if _, warned := m.warned[line]; warned {
+		return
+	}
+	m.warned[line] = struct{}{}
+	m.warn(line)
+}
+
 // finitePlacement reports whether the host would place an entity at position
 // and facing. The host places entities in float32, so a number past float32's
 // range is nonfinite there too.

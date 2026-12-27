@@ -120,6 +120,224 @@ export const MoveEntityRequest: MessageType<MoveEntityRequest> =
   )
 
 /**
+ * MoveEntitiesRequest moves many entities. Each list of numbers is empty, which
+ * leaves that part of every entity as it is, or holds three numbers for each of
+ * the entities, in their order.
+ *
+ * @generated from message modlock.wasm.entities.MoveEntitiesRequest
+ */
+export interface MoveEntitiesRequest {
+  /**
+   * Entities are the entities' handles.
+   */
+  entities?: number[]
+  /**
+   * Positions are the x, y and z that replace each entity's origin.
+   */
+  positions?: number[]
+  /**
+   * Facings are the pitch, yaw and roll that replace each entity's angles.
+   */
+  facings?: number[]
+  /**
+   * Velocities are the x, y and z that replace each entity's motion, in units
+   * per second.
+   */
+  velocities?: number[]
+}
+
+export const MoveEntitiesRequest: MessageType<MoveEntitiesRequest> =
+  /* @__PURE__ */ createMessageType<MoveEntitiesRequest>(
+    'modlock.wasm.entities.MoveEntitiesRequest',
+    () => [
+      [1, 'entities', 13, 3],
+      [2, 'positions', 2, 3],
+      [3, 'facings', 2, 3],
+      [4, 'velocities', 2, 3],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: MoveEntitiesRequest,
+      ): MoveEntitiesRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.entities ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            case 2:
+              for (const e = r.run(t), a = (m.positions ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 3:
+              for (const e = r.run(t), a = (m.facings ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            case 4:
+              for (const e = r.run(t), a = (m.velocities ??= []); r.pos < e;)
+                a.push(r.float())
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: MoveEntitiesRequest, w: Writer): void => {
+        {
+          const a = m.entities
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.positions
+          if (a != null && a.length > 0) {
+            const s = w.uint32(18).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.facings
+          if (a != null && a.length > 0) {
+            const s = w.uint32(26).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+        {
+          const a = m.velocities
+          if (a != null && a.length > 0) {
+            const s = w.uint32(34).fork()
+            for (const e of a) w.float(e)
+            w.join(s)
+          }
+        }
+      },
+    },
+  )
+
+/**
+ * MoveEntitiesResponse says which entities did not move.
+ *
+ * @generated from message modlock.wasm.entities.MoveEntitiesResponse
+ */
+export interface MoveEntitiesResponse {
+  /**
+   * Result is what the move left behind.
+   */
+  result?: MoveEntitiesResult
+}
+
+export const MoveEntitiesResponse: MessageType<MoveEntitiesResponse> =
+  /* @__PURE__ */ createMessageType<MoveEntitiesResponse>(
+    'modlock.wasm.entities.MoveEntitiesResponse',
+    () => [[1, 'result', 11, 0, MoveEntitiesResult.codec]],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: MoveEntitiesResponse,
+      ): MoveEntitiesResponse => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.result = MoveEntitiesResult.decode(
+                r,
+                r.delimited(),
+                m.result ?? {},
+              )
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: MoveEntitiesResponse, w: Writer): void => {
+        {
+          const v = m.result
+          if (v != null) MoveEntitiesResult.writeField(w, 1, v)
+        }
+      },
+    },
+  )
+
+/**
+ * MoveEntitiesResult names the entities a MoveEntities call could not move.
+ *
+ * @generated from message modlock.wasm.entities.MoveEntitiesResult
+ */
+export interface MoveEntitiesResult {
+  /**
+   * Unmoved are the handles of the entities that did not move, such as those
+   * that are gone.
+   */
+  unmoved?: number[]
+  /**
+   * Error is why the first of them did not move. It is empty when every entity
+   * moved.
+   */
+  error?: string
+}
+
+export const MoveEntitiesResult: MessageType<MoveEntitiesResult> =
+  /* @__PURE__ */ createMessageType<MoveEntitiesResult>(
+    'modlock.wasm.entities.MoveEntitiesResult',
+    () => [
+      [1, 'unmoved', 13, 3],
+      [2, 'error', 9],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: MoveEntitiesResult,
+      ): MoveEntitiesResult => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              for (const e = r.run(t), a = (m.unmoved ??= []); r.pos < e;)
+                a.push(r.uint32())
+              break
+            case 2:
+              m.error = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: MoveEntitiesResult, w: Writer): void => {
+        {
+          const a = m.unmoved
+          if (a != null && a.length > 0) {
+            const s = w.uint32(10).fork()
+            for (const e of a) w.uint32(e)
+            w.join(s)
+          }
+        }
+        {
+          const v = m.error
+          if (v) w.uint32(18).string(v)
+        }
+      },
+    },
+  )
+
+/**
  * PushEntityRequest adds motion to one entity.
  *
  * @generated from message modlock.wasm.entities.PushEntityRequest

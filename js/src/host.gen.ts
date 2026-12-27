@@ -2030,6 +2030,41 @@ function toFieldWrite(value: FieldWrite): fieldsPb.FieldWrite {
   }
 }
 
+/**
+ * MoveEntitiesResult names the entities a MoveEntities call could not move.
+ */
+export interface MoveEntitiesResult {
+  /**
+   * unmoved are the handles of the entities that did not move, such as those
+   * that are gone.
+   */
+  readonly unmoved: number[]
+  /**
+   * error is why the first of them did not move. It is empty when every entity
+   * moved.
+   */
+  readonly error: string
+}
+
+/** fromMoveEntitiesResult decodes a MoveEntitiesResult. */
+function fromMoveEntitiesResult(message: entitiesPb.MoveEntitiesResult): MoveEntitiesResult {
+  return {
+    unmoved: message.unmoved ?? [],
+    error: message.error ?? '',
+  }
+}
+
+/** MoveEntitiesResult holds the constructor of a MoveEntitiesResult. */
+export const MoveEntitiesResult = {
+  /**
+   * of returns a MoveEntitiesResult with fields, each field left out taking the
+   * value it has when the host's message omits it.
+   */
+  of(fields: Partial<MoveEntitiesResult> = {}): MoveEntitiesResult {
+    return { ...fromMoveEntitiesResult({}), ...fields }
+  },
+}
+
 /** EntityClassName names one entity's class two ways. */
 export interface EntityClassName {
   /** className is the server schema class, such as CCitadelPlayerPawn. */
@@ -3237,7 +3272,10 @@ export interface ModelOptions {
    * translucent.
    */
   color?: number
-  /** glow outlines the model through walls. */
+  /**
+   * glow asks for an outline through walls. The game client currently draws
+   * nothing for it.
+   */
   glow?: boolean
   /**
    * solid makes heroes and traces collide with the model's physics shape,
@@ -5855,12 +5893,13 @@ export class Entity {
    * facing and motion when given. Without a position it leaves the entity
    * where it is, so a velocity alone steers a body the physics simulates, such
    * as a prop_physics, which carries the motion on against the world. It fails
-   * once the entity is gone. A unit from SpawnNpc moves without the teleport
-   * that would reset its animation, and its velocity drives its walk, so a
-   * mode can steer its units every frame. The physics step pulls a solid model
-   * from CreateModel to its new place over one tick, so a model moved each
-   * frame strikes physics props such as the Hideout ball with its speed
-   * instead of passing through them.
+   * once the entity is gone. It leaves out a position, facing or velocity that
+   * holds NaN or infinity and applies the others. A unit from SpawnNpc moves
+   * without the teleport that would reset its animation, and its velocity
+   * drives its walk, so a mode can steer its units every frame. The physics
+   * step pulls a solid model from CreateModel to its new place over one tick,
+   * so a model moved each frame strikes physics props such as the Hideout ball
+   * with its speed instead of passing through them.
    */
   move(position?: Vector, facing?: Angles, velocity?: Vector): boolean {
     return call('MoveEntity', entitiesPb.MoveEntityRequest.toBinary({ entity: this.entity, position, facing, velocity }), this.keepsPawns()) !== undefined
@@ -6209,7 +6248,8 @@ export function entityPosition(entity: number): EntityPlacement | undefined {
  * entityPositions returns where many live entities stand, as EntityPosition
  * does for one. An entity that is gone or has no place in the world is left
  * out. Reading many entities each frame costs far less this way than with a
- * call for each.
+ * call for each. One call takes at most 5,000 entities, and fails when given
+ * more.
  */
 export function entityPositions(entities?: readonly number[]): EntityPlacements | undefined {
   const reply = callRead('EntityPositions', entitiesPb.EntityPositionsRequest.toBinary({ entities: entities?.slice() }))
@@ -6561,6 +6601,21 @@ export function rift(): RiftState | undefined {
 /** startRift opens the Rift objective at position now. */
 export function startRift(position: Vector): boolean {
   return call('StartRift', matchPb.StartRiftRequest.toBinary({ position })) !== undefined
+}
+
+/**
+ * moveEntities moves many entities, each as MoveEntity moves one, from plain
+ * lists of numbers. An empty list counts as left out. An entity that is gone,
+ * or whose numbers are not finite, doesn't stop the others: the answer names
+ * it. The call fails, and moves nothing, when a list doesn't hold three
+ * numbers for each entity or when given more than 5,000 entities. Moving many
+ * entities each frame costs far less this way than with a call for each.
+ */
+export function moveEntities(entities?: readonly number[], positions?: readonly number[], facings?: readonly number[], velocities?: readonly number[]): MoveEntitiesResult | undefined {
+  const reply = call('MoveEntities', entitiesPb.MoveEntitiesRequest.toBinary({ entities: entities?.slice(), positions: positions?.slice(), facings: facings?.slice(), velocities: velocities?.slice() }))
+  if (reply === undefined) return undefined
+  const response = entitiesPb.MoveEntitiesResponse.fromBinary(reply)
+  return response.result === undefined ? undefined : fromMoveEntitiesResult(response.result)
 }
 
 /**

@@ -669,6 +669,9 @@ type FieldColumn = fieldspb.FieldColumn
 // FieldWrite writes one schema field of an entity the host creates.
 type FieldWrite = fieldspb.FieldWrite
 
+// MoveEntitiesResult names the entities a MoveEntities call could not move.
+type MoveEntitiesResult = entitiespb.MoveEntitiesResult
+
 // EntityClassName names one entity's class two ways.
 type EntityClassName = entitiespb.EntityClassName
 
@@ -1876,7 +1879,8 @@ func EntityPosition(entity uint32) (*EntityPlacement, error) {
 // EntityPositions returns where many live entities stand, as EntityPosition
 // does for one. An entity that is gone or has no place in the world is left
 // out. Reading many entities each frame costs far less this way than with a
-// call for each.
+// call for each. One call takes at most 5,000 entities, and fails when given
+// more.
 func EntityPositions(entities []uint32) (*EntityPlacements, error) {
 	request := &entitiespb.EntityPositionsRequest{Entities: entities}
 	response := &entitiespb.EntityPositionsResponse{}
@@ -2342,14 +2346,30 @@ func StartRift(position *Vector) error {
 // facing and motion when given. Without a position it leaves the entity
 // where it is, so a velocity alone steers a body the physics simulates, such
 // as a prop_physics, which carries the motion on against the world. It fails
-// once the entity is gone. A unit from SpawnNpc moves without the teleport
-// that would reset its animation, and its velocity drives its walk, so a
-// mode can steer its units every frame. The physics step pulls a solid model
-// from CreateModel to its new place over one tick, so a model moved each
-// frame strikes physics props such as the Hideout ball with its speed
-// instead of passing through them.
+// once the entity is gone. It leaves out a position, facing or velocity that
+// holds NaN or infinity and applies the others. A unit from SpawnNpc moves
+// without the teleport that would reset its animation, and its velocity
+// drives its walk, so a mode can steer its units every frame. The physics
+// step pulls a solid model from CreateModel to its new place over one tick,
+// so a model moved each frame strikes physics props such as the Hideout ball
+// with its speed instead of passing through them.
 func (e Entity) Move(position *Vector, facing *Angles, velocity *Vector) error {
 	return invoke("MoveEntity", &entitiespb.MoveEntityRequest{Entity: e.Handle, Position: position, Facing: facing, Velocity: velocity}, nil)
+}
+
+// MoveEntities moves many entities, each as MoveEntity moves one, from plain
+// lists of numbers. An empty list counts as left out. An entity that is gone,
+// or whose numbers are not finite, doesn't stop the others: the answer names
+// it. The call fails, and moves nothing, when a list doesn't hold three
+// numbers for each entity or when given more than 5,000 entities. Moving many
+// entities each frame costs far less this way than with a call for each.
+func MoveEntities(entities []uint32, positions, facings, velocities []float32) (*MoveEntitiesResult, error) {
+	request := &entitiespb.MoveEntitiesRequest{Entities: entities, Positions: positions, Facings: facings, Velocities: velocities}
+	response := &entitiespb.MoveEntitiesResponse{}
+	if err := invoke("MoveEntities", request, response); err != nil {
+		return nil, err
+	}
+	return response.GetResult(), nil
 }
 
 // Push adds a velocity and an angular velocity to any entity. On a

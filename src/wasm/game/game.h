@@ -604,6 +604,10 @@ class Game {
   // change them while the mod runs.
   void StartFreeForAll(bool enabled) { seating_.StartFreeForAll(enabled); }
 
+  // OnWarning has warn hear each line for the mod's log about a call the world
+  // answered only in part.
+  void OnWarning(std::function<void(std::string_view)> warn) { world_.OnWarning(std::move(warn)); }
+
   // StartContentAddon names the mod that starts, by slug, and its content
   // addon, which CreateEntity writes in place of {addon} in a text key value,
   // and CreateModel and CreateParticle in a resource path, so a world panel

@@ -22,6 +22,41 @@ message MoveEntityRequest {
   optional modlock.geometry.Vec3 velocity = 4;
 }
 
+// MoveEntitiesRequest moves many entities. Each list of numbers is empty, which
+// leaves that part of every entity as it is, or holds three numbers for each of
+// the entities, in their order.
+message MoveEntitiesRequest {
+  // Entities are the entities' handles.
+  repeated uint32 entities = 1;
+
+  // Positions are the x, y and z that replace each entity's origin.
+  repeated float positions = 2;
+
+  // Facings are the pitch, yaw and roll that replace each entity's angles.
+  repeated float facings = 3;
+
+  // Velocities are the x, y and z that replace each entity's motion, in units
+  // per second.
+  repeated float velocities = 4;
+}
+
+// MoveEntitiesResponse says which entities did not move.
+message MoveEntitiesResponse {
+  // Result is what the move left behind.
+  MoveEntitiesResult result = 1;
+}
+
+// MoveEntitiesResult names the entities a MoveEntities call could not move.
+message MoveEntitiesResult {
+  // Unmoved are the handles of the entities that did not move, such as those
+  // that are gone.
+  repeated uint32 unmoved = 1;
+
+  // Error is why the first of them did not move. It is empty when every entity
+  // moved.
+  string error = 2;
+}
+
 // PushEntityRequest adds motion to one entity.
 message PushEntityRequest {
   // Entity is the entity's handle.

@@ -96,7 +96,12 @@ std::expected<entities::AliveResponse, std::string> World::MoveNpc(
   if (request.has_velocity()) {
     pose.velocity = Floats(request.velocity());
   }
-  return Alive(MoveUnit(request.npc(), pose));
+  const auto dropped = DropNonfinite(pose);
+  const auto moved = MoveUnit(request.npc(), pose);
+  if (moved && *moved) {
+    WarnDropped("MoveNpc", dropped);
+  }
+  return Alive(moved);
 }
 
 std::expected<entities::AliveResponse, std::string> World::SetNpcHealth(

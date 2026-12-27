@@ -194,8 +194,13 @@ std::expected<void, std::string> World::MoveObject(const objects::MoveObjectRequ
   }
 
   // An object that is gone stays gone, which this call does not report.
-  if (auto moved = Move(request.object(), pose); !moved) {
+  const auto dropped = DropNonfinite(pose);
+  const auto moved = Move(request.object(), pose);
+  if (!moved) {
     return std::unexpected(moved.error());
+  }
+  if (*moved) {
+    WarnDropped("MoveObject", dropped);
   }
   return {};
 }

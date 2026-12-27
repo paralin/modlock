@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/paralin/modlock/sandbox/hostcall"
+	"github.com/paralin/modlock/src/geometry"
 	"github.com/paralin/modlock/src/wasm/entities"
 	"github.com/paralin/modlock/src/wasm/fields"
 	"github.com/paralin/modlock/src/wasm/npcs"
@@ -14,8 +15,14 @@ import (
 // sandbox seats.
 const hostPlayerSlots = 64
 
-// maxValues bounds the values one ReadFields call reads, as the host does.
-const maxValues = 10000
+// The most one call takes, as the host bounds it.
+const (
+	// maxValues bounds the values one ReadFields call reads.
+	maxValues = 10000
+	// maxEntities bounds the entities one EntityPositions or MoveEntities call
+	// takes.
+	maxEntities = 5000
+)
 
 // The host words a call on an entity it refuses this way.
 var (
@@ -48,6 +55,10 @@ type modWorld struct {
 	// returned. Kill leaves a handle here, so a later RemoveEntity reports the
 	// entity already gone instead of refusing it.
 	placed map[uint32]placedKind
+	// warn writes a line to the mod's log.
+	warn func(text string)
+	// warned holds the lines warn wrote, since each is written once.
+	warned map[string]struct{}
 }
 
 // place indexes an entity the mod made and returns its handle.
@@ -88,6 +99,9 @@ func (m *modWorld) entityPosition(request *entities.EntityRequest) (hostcall.Mes
 // entityPositions answers with where many entities stand, leaving out those
 // that are gone. The sandbox moves nothing by itself, so each velocity is zero.
 func (m *modWorld) entityPositions(request *entities.EntityPositionsRequest) (hostcall.Message, error) {
+	if asked := len(request.GetEntities()); asked > maxEntities {
+		return nil, errors.Errorf("a call places at most %d entities, and this one asks for %d", maxEntities, asked)
+	}
 	placements := &entities.EntityPlacements{}
 	for _, handle := range request.GetEntities() {
 		found := m.index.entity(handle)
@@ -398,18 +412,62 @@ func (m *modWorld) create(options *entities.EntityOptions) (uint32, error) {
 // one of the world's, where it stands.
 func (m *modWorld) moveEntity(request *entities.MoveEntityRequest) (hostcall.Message, error) {
 	if moved := m.index.entity(request.GetEntity()); moved != nil {
-		moved.move(request.GetPosition(), request.GetFacing())
+		moved.move(m.finiteParts("MoveEntity", request.GetPosition(), request.GetFacing(), request.GetVelocity()))
 	} else if request.GetEntity() >= FirstEntity {
 		return nil, errNotLive
 	}
 	return nil, nil
 }
 
+// moveEntities places many entities from lists of three numbers for each, and
+// names those that did not move.
+func (m *modWorld) moveEntities(request *entities.MoveEntitiesRequest) (hostcall.Message, error) {
+	handles := request.GetEntities()
+	positions, facings, velocities := request.GetPositions(), request.GetFacings(), request.GetVelocities()
+	if len(handles) > maxEntities {
+		return nil, errors.Errorf("a call moves at most %d entities, and this one asks for %d", maxEntities, len(handles))
+	}
+	for _, list := range [][]float32{positions, facings, velocities} {
+		if len(list) != 0 && len(list) != 3*len(handles) {
+			return nil, errors.New("each list needs three numbers for each entity")
+		}
+	}
+
+	// Move each entity as moveEntity does, but refuse a number that is not finite.
+	result := &entities.MoveEntitiesResult{}
+	for at, handle := range handles {
+		move := &entities.MoveEntityRequest{Entity: handle}
+		if len(positions) != 0 {
+			at := positions[3*at:]
+			move.Position = &geometry.Vec3{X: float64(at[0]), Y: float64(at[1]), Z: float64(at[2])}
+		}
+		if len(facings) != 0 {
+			at := facings[3*at:]
+			move.Facing = &geometry.EulerAngles{Pitch: float64(at[0]), Yaw: float64(at[1]), Roll: float64(at[2])}
+		}
+		if len(velocities) != 0 {
+			at := velocities[3*at:]
+			move.Velocity = &geometry.Vec3{X: float64(at[0]), Y: float64(at[1]), Z: float64(at[2])}
+		}
+		err := errNonfiniteMove
+		if finitePlacement(move.Position, move.Facing) && finitePlacement(move.Velocity, nil) {
+			_, err = m.moveEntity(move)
+		}
+		if err != nil {
+			if len(result.Unmoved) == 0 {
+				result.Error = err.Error()
+			}
+			result.Unmoved = append(result.Unmoved, handle)
+		}
+	}
+	return &entities.MoveEntitiesResponse{Result: result}, nil
+}
+
 // moveNpc places a unit and answers whether it is alive.
 func (m *modWorld) moveNpc(request *npcs.MoveNpcRequest) (hostcall.Message, error) {
 	moved := m.index.entity(request.GetNpc())
 	if moved != nil {
-		moved.move(request.GetPosition(), request.GetFacing())
+		moved.move(m.finiteParts("MoveNpc", request.GetPosition(), request.GetFacing(), request.GetVelocity()))
 	}
 	return alive(moved != nil), nil
 }
