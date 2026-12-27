@@ -608,9 +608,10 @@ class Game {
   // addon, which CreateEntity writes in place of {addon} in a text key value,
   // and CreateModel and CreateParticle in a resource path, so a world panel
   // names its layout as file://{resources}/layout/{addon}/panel.xml and a model
-  // its resource as models/{addon}/pawn.vmdl.
-  void StartContentAddon(std::string mod, std::string addon) {
-    world_.StartContentAddon(std::move(mod), std::move(addon));
+  // its resource as models/{addon}/pawn.vmdl. It returns the slug and addon it
+  // replaces.
+  std::pair<std::string, std::string> StartContentAddon(std::string mod, std::string addon) {
+    return world_.StartContentAddon(std::move(mod), std::move(addon));
   }
 
   // WithAddon returns text with the mod's content addon in place of each
