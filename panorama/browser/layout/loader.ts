@@ -4,7 +4,7 @@ import { tooltipEvents } from '../popup/tooltips.js'
 import { parseSheet, type Rule } from '../sheets.js'
 import { addSheet } from '../style/loaded-sheets.js'
 import { camel, kebab } from '../style/names.js'
-import { readValue } from '../style/read-value.js'
+import { readValue, split } from '../style/read-value.js'
 import {
   type Compile,
   layoutFile,
@@ -213,7 +213,7 @@ function setAttribute(
       for (const each of value.split(/\s+/)) if (each) panel.AddClass(each)
       break
     case 'style':
-      for (const declaration of value.split(';')) {
+      for (const declaration of split(value, ';')) {
         const [property = '', ...rest] = declaration.split(':')
         const key = camel(property.trim())
         const read = readValue(kebab(key), rest.join(':').trim())

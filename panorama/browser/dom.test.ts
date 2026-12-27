@@ -967,7 +967,7 @@ describe('layouts', () => {
   })
 
   test("an inline style's broken line reads as a sheet's does", async () => {
-    const board = `<root><Panel style="color: #ff0000 width: 9px; flow-children: right and; z-index: 2"/></root>`
+    const board = `<root><Panel style="color: #ff0000 width: 9px; flow-children: right and; font-family: 'x; z-index: 1; y'; z-index: 2"/></root>`
     await serve({ '/layout/d/board.xml': board }, async () => {
       const panel = host()
       panel.BLoadLayout('/layout/d/board.xml')
