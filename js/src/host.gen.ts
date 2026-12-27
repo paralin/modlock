@@ -18,9 +18,12 @@ import * as playersPb from '../../src/wasm/players/players.pb.js'
 import * as settingsPb from '../../src/wasm/settings/settings.pb.js'
 import * as uiPb from '../../src/wasm/ui/ui.pb.js'
 import * as wasmPb from '../../src/wasm/wasm.pb.js'
+import type { Seating } from './cast.js'
+import { seat } from './events/seating.js'
 import { heroNamed } from './heroes.js'
 import { call, callRead } from './host.js'
 import { pawnOf } from './pawns.js'
+import { connection } from './players.js'
 
 /** Vector is a position or direction in the world, in game units. */
 export interface Vector {
@@ -4998,6 +5001,34 @@ export class Player {
    */
   static release(slot: number): void {
     playerObjects.delete(slot)
+  }
+
+  /**
+   * connection returns the player's connection: their name, Steam ID,
+   * whether they are a bot and whether they finished joining. It returns
+   * undefined when nobody holds the slot.
+   */
+  connection(): Connection | undefined {
+    return connection(this)
+  }
+
+  /**
+   * seat gives the player a hero on a team, skipping the game's team and
+   * hero screens. Call it as the player joins:
+   *
+   *     onPlayerJoin(({ connection }) =>
+   *       connection.player.seat({ hero: 'haze', team: 2 }),
+   *     )
+   *
+   * The hero spawns on a later frame and triggers onSpawn. The library
+   * retries the assignment until the player is seated, and reapplies it if
+   * the player changes hero, so a call made before the game is ready is not
+   * lost. Calling seat again replaces the previous assignment, and the
+   * assignment clears when the player leaves. Returns false if the player
+   * slot is empty.
+   */
+  seat(seating: Seating = {}): boolean {
+    return seat(this, seating)
   }
 
   /** chat sends a server chat line to the player. */

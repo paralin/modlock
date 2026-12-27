@@ -21,7 +21,6 @@ import {
   type KillEvent,
   type DamageEvent,
   type ChatEvent,
-  type Connection,
   type DamagedEvent,
   type DamageResult,
   type FrameEvent,
@@ -44,7 +43,6 @@ import {
   type PlayerReturnedEvent,
   serveMod,
 } from './host.gen.js'
-import type { Seating } from './cast.js'
 import { handlers } from './events/dispatch.js'
 import {
   abilityCasts,
@@ -80,9 +78,8 @@ import {
   warnLate,
   worlds,
 } from './events/registry.js'
-import { delayRespawns, seat } from './events/seating.js'
+import { delayRespawns } from './events/seating.js'
 import { serveEvents } from './host.js'
-import { connection } from './players.js'
 export * as vector from './vector.js'
 
 export {
@@ -402,45 +399,6 @@ export function onPlayerLeave(handler: (left: PlayerLeftEvent) => void): void {
 export function onSpawn(handler: (player: Player, pawn: Pawn) => void): void {
   warnLate('onSpawn', askedFor()?.modifierEvents?.includes(respawnedEvent))
   spawns.push(handler)
-}
-
-// The library adds the methods below to the generated Player.
-declare module './host.gen.js' {
-  interface Player {
-    /**
-     * connection returns the player's connection: their name, Steam ID,
-     * whether they are a bot and whether they finished joining. It returns
-     * undefined when nobody holds the slot.
-     */
-    connection(): Connection | undefined
-    /**
-     * seat gives the player a hero on a team, skipping the game's team and
-     * hero screens. Call it as the player joins:
-     *
-     *     onPlayerJoin(({ connection }) =>
-     *       connection.player.seat({ hero: 'haze', team: 2 }),
-     *     )
-     *
-     * The hero spawns on a later frame and triggers onSpawn. The library
-     * retries the assignment until the player is seated, and reapplies it if
-     * the player changes hero, so a call made before the game is ready is not
-     * lost. Calling seat again replaces the previous assignment, and the
-     * assignment clears when the player leaves. Returns false if the player
-     * slot is empty.
-     */
-    seat(seating?: Seating): boolean
-  }
-}
-
-Player.prototype.connection = function (this: Player): Connection | undefined {
-  return connection(this)
-}
-
-Player.prototype.seat = function (
-  this: Player,
-  seating: Seating = {},
-): boolean {
-  return seat(this, seating)
 }
 
 /**
