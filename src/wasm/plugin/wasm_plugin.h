@@ -78,12 +78,11 @@ class WasmPlugin final : public Plugin {
     }
   }
 
-  // Instantiate loads the module of the build manifest describes, answering its
-  // host calls through this plugin. A compiled mod's top-level code runs here,
-  // before the mod starts and, in a reload, while the old build still runs, so
-  // {addon} stands for the new build's content addon until the load ends.
-  std::expected<std::unique_ptr<wasm::Instance>, std::string> Instantiate(
-      std::span<const uint8_t> module, const Manifest& manifest);
+  // Instantiate loads build's module, answering its host calls through this
+  // plugin. A compiled mod's top-level code runs here, before the mod starts and,
+  // in a reload, while the old build still runs, so the plugin answers from what
+  // build ships until the load ends.
+  std::expected<std::unique_ptr<wasm::Instance>, std::string> Instantiate(const Build& build);
 
   // WithAddon returns text with each {addon} as the mod's host calls read it
   // now.
@@ -96,19 +95,16 @@ class WasmPlugin final : public Plugin {
     path_ = std::move(build.path);
     module_ = std::move(build.module);
     source_ = std::move(build.source);
-    manifest_ = std::move(build.manifest);
+    static_cast<void>(Ship(ShippedBy(build)));
     collision_ = std::move(build.collision);
     game_.UseStepModule(std::move(build.step));
-    data_ = std::move(build.data);
-    locales_ = data_.empty() ? LocaleCatalog()
-                             : LocaleCatalog::Load(data_.parent_path()).value_or(LocaleCatalog());
-    ui_.SetLocales(&locales_);
+    ui_.SetLocales(&shipped_.locales);
     tuning_.Renew();
     offer_.Withdraw();
   }
 
   // Locales returns this mod's immutable localization catalog.
-  const LocaleCatalog& Locales() const { return locales_; }
+  const LocaleCatalog& Locales() const { return shipped_.locales; }
 
   // OnPlayerLanguageChanged re-projects slot's active HUD for language and
   // notifies the running instance.
@@ -270,7 +266,8 @@ class WasmPlugin final : public Plugin {
   // Files returns the mod's files: those it wrote over those the running
   // build ships.
   ModFiles Files() const {
-    return {.written = host_.files.empty() ? host_.files : host_.files / slug_, .data = data_};
+    return {.written = host_.files.empty() ? host_.files : host_.files / slug_,
+            .data = shipped_.data};
   }
 
   // Impacted delivers a watched projectile's impact to the mod.
@@ -299,6 +296,26 @@ class WasmPlugin final : public Plugin {
   uint32_t FrameBudget() const;
 
  private:
+  // Shipped is what a build ships that a mod's host calls read: its manifest, its
+  // data/ directory and its optional locales/*.json catalogs.
+  struct Shipped {
+    wasm::Manifest manifest;
+    std::filesystem::path data;
+    LocaleCatalog locales;
+  };
+
+  // ShippedBy returns what build ships, without texts when its catalogs do not
+  // read.
+  static Shipped ShippedBy(const Build& build);
+
+  // Ship answers the mod's host calls from shipped, and returns what it replaces.
+  Shipped Ship(Shipped shipped);
+
+  // InstantiateModule loads module, whose top-level code reads what is shipped
+  // now.
+  std::expected<std::unique_ptr<wasm::Instance>, std::string> InstantiateModule(
+      std::span<const uint8_t> module);
+
   // Working marks the plugin busy while it is in scope.
   class Working {
    public:
@@ -502,15 +519,12 @@ class WasmPlugin final : public Plugin {
   // again; source_ is its interpreted entry, sent at each start.
   std::vector<uint8_t> module_;
   std::vector<uint8_t> source_;
-  // manifest_ and collision_ are the running build's, and tuning_ keeps the
-  // manifest's definition changes in the game until the instance halts.
-  wasm::Manifest manifest_;
+  // shipped_ and collision_ are the running build's, except that shipped_ is a
+  // new build's while its module loads. tuning_ keeps the manifest's definition
+  // changes in the game until the instance halts.
+  Shipped shipped_;
   std::vector<uint8_t> collision_;
   DefinitionTuning tuning_;
-  // data_ is the running build's data/ directory.
-  std::filesystem::path data_;
-  // locales_ holds the running build's optional locales/*.json catalogs.
-  LocaleCatalog locales_;
   // clock_error_ is the last reason the server clock could not be read, so
   // each new reason is logged once.
   std::string clock_error_;

@@ -39,24 +39,40 @@ constexpr auto kDepartWait = std::chrono::seconds(5);
 
 }  // namespace
 
+WasmPlugin::Shipped WasmPlugin::ShippedBy(const Build& build) {
+  Shipped shipped{.manifest = build.manifest, .data = build.data, .locales = {}};
+  if (!build.data.empty()) {
+    shipped.locales = LocaleCatalog::Load(build.data.parent_path()).value_or(LocaleCatalog());
+  }
+  return shipped;
+}
+
+WasmPlugin::Shipped WasmPlugin::Ship(Shipped shipped) {
+  game_.StartContentAddon(shipped.manifest.slug(), ContentAddon(shipped.manifest));
+  return std::exchange(shipped_, std::move(shipped));
+}
+
 std::expected<std::unique_ptr<wasm::Instance>, std::string> WasmPlugin::Instantiate(
-    std::span<const uint8_t> module, const Manifest& manifest) {
+    const Build& build) {
+  // Put the running build's back after the load: that one plays on when the load
+  // fails, and until it halts when the load succeeds.
+  auto running = Ship(ShippedBy(build));
+  auto instance = InstantiateModule(build.module);
+  static_cast<void>(Ship(std::move(running)));
+  return instance;
+}
+
+std::expected<std::unique_ptr<wasm::Instance>, std::string> WasmPlugin::InstantiateModule(
+    std::span<const uint8_t> module) {
   // The module's initialization calls the host.
   const Working working(*this);
   wasm::Limits limits;
   limits.sample_after = kFrameAllowance;
-
-  // Name the new build's content addon while its top-level code runs, then the
-  // running build's again: that one plays on when the load fails, and until it
-  // halts when the load succeeds. Begin names the new one for its run.
-  auto [mod, addon] = game_.StartContentAddon(manifest.slug(), ContentAddon(manifest));
-  auto instance = wasm::Instance::Load(
+  return wasm::Instance::Load(
       host_.runtime, module, limits, [this](const wasm::Call& call) { return Call(call); },
       [this](bool error, std::string_view bytes) {
         log_->Print(name_, error ? std::cerr : std::cout, bytes);
       });
-  game_.StartContentAddon(std::move(mod), std::move(addon));
-  return instance;
 }
 
 bool WasmPlugin::Start() {
@@ -114,7 +130,7 @@ void WasmPlugin::OnWorld(std::string_view map) {
 std::expected<void, std::string> WasmPlugin::Begin(bool reloaded) {
   // A mod whose needed service nobody here provides does not start, and the
   // error names the service.
-  for (const auto& service : manifest_.services()) {
+  for (const auto& service : shipped_.manifest.services()) {
     if (enforce_required_services_ && !service.optional() &&
         !host_.extensions.contains(service.name()) &&
         !host_.late_extensions.contains(service.name())) {
@@ -137,8 +153,7 @@ std::expected<void, std::string> WasmPlugin::Begin(bool reloaded) {
   attendance_.Clear();
   deferred_leaves_.clear();
   absent_calls_.clear();
-  game_.StartFreeForAll(manifest_.free_for_all());
-  game_.StartContentAddon(manifest_.slug(), ContentAddon(manifest_));
+  game_.StartFreeForAll(shipped_.manifest.free_for_all());
 
   // Start it and keep the events it wants.
   auto started = mod_.Start(event);
@@ -183,7 +198,7 @@ std::expected<void, std::string> WasmPlugin::Reload(Build build) {
   log_->Renew();
 
   // Load the new build first, so a broken one leaves the old one running.
-  auto instance = Instantiate(build.module, build.manifest);
+  auto instance = Instantiate(build);
   if (!instance) {
     return std::unexpected(instance.error());
   }
@@ -379,7 +394,7 @@ void WasmPlugin::DeliverFrame() {
 
 void WasmPlugin::Play() {
   // Change the server's definitions once per world.
-  tuning_.Apply(manifest_, [this](std::string_view text) { Log(text); });
+  tuning_.Apply(shipped_.manifest, [this](std::string_view text) { Log(text); });
 
   // Run the game's frame work.
   game_.Frame();
@@ -446,7 +461,7 @@ bool WasmPlugin::WithoutGame() const {
 }
 
 std::optional<uint32_t> WasmPlugin::BoardVersion(std::string_view name) const {
-  for (const auto& board : manifest_.boards()) {
+  for (const auto& board : shipped_.manifest.boards()) {
     if (board.name() == name) {
       return board.version();
     }

@@ -86,12 +86,12 @@ void WasmPlugin::World() {
 void WasmPlugin::Move() {
   // Only a running QuakeWorld mod moves players, in a game and only once.
   if (movement_ || !instance_ || !GameOpen() ||
-      manifest_.movement().model() != wasm::Movement::MODEL_QUAKEWORLD) {
+      shipped_.manifest.movement().model() != wasm::Movement::MODEL_QUAKEWORLD) {
     return;
   }
 
   // Build the server's movement model.
-  auto movement = quake::PlayerMovement::Create(collision_, manifest_.movement().scale());
+  auto movement = quake::PlayerMovement::Create(collision_, shipped_.manifest.movement().scale());
   if (!movement) {
     Log("movement is unavailable: " + movement.error());
     return;

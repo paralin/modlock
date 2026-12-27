@@ -106,7 +106,7 @@ void WasmPlugin::Warn(std::string_view what) {
   } else {
     return;
   }
-  const auto& title = manifest_.name().empty() ? name_ : manifest_.name();
+  const auto& title = shipped_.manifest.name().empty() ? name_ : shipped_.manifest.name();
   const auto text = std::format("{} {}", title, what);
   for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
     const auto player = gameinterop::ConnectionTracker::StateForSlot(slot);
@@ -136,7 +136,7 @@ void WasmPlugin::Restart() {
   if (waiting_) {
     auto build = std::move(*waiting_);
     waiting_.reset();
-    auto instance = Instantiate(build.module, build.manifest);
+    auto instance = Instantiate(build);
     if (instance) {
       if (auto started = Succeed(std::move(*instance), std::move(build)); !started) {
         Log("did not restart: " + started.error());
@@ -148,7 +148,7 @@ void WasmPlugin::Restart() {
 
   // A build that no longer instantiates stays stopped, still offered, and
   // clears what a running instance placed and shows, as a reload does.
-  auto instance = Instantiate(module_, manifest_);
+  auto instance = InstantiateModule(module_);
   if (!instance) {
     if (instance_) {
       Halt();
