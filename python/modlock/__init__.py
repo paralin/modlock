@@ -1894,6 +1894,28 @@ class EntityClassName:
 
 
 @dataclasses.dataclass(slots=True, kw_only=True)
+class EntityPlacements:
+    """EntityPlacements holds many entities' places as numbers in one list, which a
+    mod reads without an object for each entity.
+    """
+
+    # entities are the handles of the entities that are live and have a place in
+    # the world, in the order the mod asked for them.
+    entities: list[int] = dataclasses.field(default_factory=lambda: list[int]())
+    # values holds nine numbers for each of the entities, in their order: the
+    # x, y and z of its absolute origin, the pitch, yaw and roll of its absolute
+    # angles, and the x, y and z of its velocity in units per second.
+    values: list[float] = dataclasses.field(default_factory=lambda: list[float]())
+
+    @classmethod
+    def of(cls, **fields: Any) -> Self:
+        """of returns an EntityPlacements with fields, each field left out taking the
+        value it has when the host's message omits it.
+        """
+        return dataclasses.replace(wire.decode(_SCHEMA, "EntityPlacements", b""), **fields)
+
+
+@dataclasses.dataclass(slots=True, kw_only=True)
 class EntityPlacement:
     """EntityPlacement is an entity's place in the world."""
 
@@ -5136,6 +5158,25 @@ _SCHEMA: wire.Schema = {
             wire.Field(1, "placement", "message", optional=True, message="EntityPlacement"),
         ],
     ),
+    "EntityPositionsRequest": (
+        None,
+        [
+            wire.Field(1, "entities", "uint32", repeated=True),
+        ],
+    ),
+    "EntityPositionsResponse": (
+        None,
+        [
+            wire.Field(1, "placements", "message", optional=True, message="EntityPlacements"),
+        ],
+    ),
+    "EntityPlacements": (
+        EntityPlacements,
+        [
+            wire.Field(1, "entities", "uint32", repeated=True),
+            wire.Field(2, "values", "float", repeated=True),
+        ],
+    ),
     "EntityPlacement": (
         EntityPlacement,
         [
@@ -7309,6 +7350,18 @@ def entity_position(entity: int) -> EntityPlacement | None:
     if response is None:
         return None
     return response["placement"]
+
+
+def entity_positions(entities: list[int] | None = None) -> EntityPlacements | None:
+    """entity_positions returns where many live entities stand, as EntityPosition
+    does for one. An entity that is gone or has no place in the world is left
+    out. Reading many entities each frame costs far less this way than with a
+    call for each.
+    """
+    response = _call("EntityPositions", "EntityPositionsRequest", {"entities": entities}, "EntityPositionsResponse")
+    if response is None:
+        return None
+    return response["placements"]
 
 
 def modifier_state(entity: int, state: str) -> bool:

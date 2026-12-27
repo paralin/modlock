@@ -1,6 +1,7 @@
 package world
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/paralin/modlock/sandbox/hostcall"
@@ -68,6 +69,32 @@ func TestFindMapEntities(t *testing.T) {
 	}
 	if place := mustPosition(t, w, board, brown[0]).GetPosition(); place.GetX() != 500 || place.GetY() != -700 {
 		t.Fatalf("brown1 position = %+v, want 500,-700", place)
+	}
+}
+
+// TestEntityPositions places many entities in one call, in the order asked, and
+// leaves out one that is gone.
+func TestEntityPositions(t *testing.T) {
+	w := New(testMap())
+	panel := mustFindByName(t, w, board, "go")[0]
+	start := mustFind(t, w, board, "info_target")[0]
+	response := &entities.EntityPositionsResponse{}
+	mustAnswer(t, w, board, "EntityPositions", &entities.EntityPositionsRequest{
+		Entities: []uint32{start, FirstEntity + 99, panel},
+	}, response)
+	placements := response.GetPlacements()
+	if got, want := placements.GetEntities(), []uint32{start, panel}; !slices.Equal(got, want) {
+		t.Fatalf("EntityPositions entities = %v, want %v", got, want)
+	}
+	values := placements.GetValues()
+	if len(values) != 18 {
+		t.Fatalf("EntityPositions holds %d values, want 18", len(values))
+	}
+	if want := []float32{10, 20, 30, 0, 90, 0, 0, 0, 0}; !slices.Equal(values[:9], want) {
+		t.Fatalf("start = %v, want %v", values[:9], want)
+	}
+	if want := []float32{625, -700, 0.1}; !slices.Equal(values[9:12], want) {
+		t.Fatalf("go position = %v, want %v", values[9:12], want)
 	}
 }
 

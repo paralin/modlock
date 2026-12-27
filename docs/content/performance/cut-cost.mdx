@@ -102,6 +102,11 @@ Look up static map entities (such as zipline nodes) once on `onWorld` and cache
 their handles. `players()` reads from the roster cached by the host, so it
 rarely makes a host call.
 
+To follow many entities, such as a pile of physics props, pass all their
+handles to `entityPositions` instead of calling `entityPosition` for each. It
+returns the handles that are still live and one list with nine numbers for each
+of them: position, facing and velocity.
+
 ## Cache failed lookups
 
 If a modifier doesn't exist, trying again on the next frame just repeats the

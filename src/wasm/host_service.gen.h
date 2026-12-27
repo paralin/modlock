@@ -468,6 +468,13 @@ class FieldsCalls {
   virtual std::expected<entities::EntityPositionResponse, std::string> EntityPosition(
       const entities::EntityRequest& request) = 0;
 
+  // EntityPositions returns where many live entities stand, as EntityPosition
+  // does for one. An entity that is gone or has no place in the world is left
+  // out. Reading many entities each frame costs far less this way than with a
+  // call for each.
+  virtual std::expected<entities::EntityPositionsResponse, std::string> EntityPositions(
+      const entities::EntityPositionsRequest& request) = 0;
+
  protected:
   ~FieldsCalls() = default;
 };
@@ -1771,6 +1778,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the EntityPosition request is malformed");
          }
          return detail::Answer(calls.fields->EntityPosition(request));
+       }},
+      {"EntityPositions",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.fields == nullptr) {
+           return detail::Absent(calls.absent, "EntityPositions");
+         }
+         entities::EntityPositionsRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the EntityPositions request is malformed");
+         }
+         return detail::Answer(calls.fields->EntityPositions(request));
        }},
       {"HoldModifier",
        [](const HostCalls& calls, const std::string& bytes) {

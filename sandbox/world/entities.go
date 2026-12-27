@@ -82,6 +82,25 @@ func (m *modWorld) entityPosition(request *entities.EntityRequest) (hostcall.Mes
 	}}, nil
 }
 
+// entityPositions answers with where many entities stand, leaving out those
+// that are gone. The sandbox moves nothing by itself, so each velocity is zero.
+func (m *modWorld) entityPositions(request *entities.EntityPositionsRequest) (hostcall.Message, error) {
+	placements := &entities.EntityPlacements{}
+	for _, handle := range request.GetEntities() {
+		found := m.index.entity(handle)
+		if found == nil {
+			continue
+		}
+		at, facing := hostcall.Vec3(found.position), hostcall.Angles(found.facing)
+		placements.Entities = append(placements.Entities, handle)
+		placements.Values = append(placements.Values,
+			float32(at.GetX()), float32(at.GetY()), float32(at.GetZ()),
+			float32(facing.GetPitch()), float32(facing.GetYaw()), float32(facing.GetRoll()),
+			0, 0, 0)
+	}
+	return &entities.EntityPositionsResponse{Placements: placements}, nil
+}
+
 // entityName answers with an entity's targetname.
 func (m *modWorld) entityName(request *entities.EntityRequest) (hostcall.Message, error) {
 	found := m.index.entity(request.GetEntity())

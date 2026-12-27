@@ -17,7 +17,7 @@ world: Precache CreateModel CreateText CreateParticle CreateFog MoveObject
     FindEntitiesByName RemoveEntities ClearMap MoveEntity PushEntity
 match: Pause MatchClock HoldMatchClock Rift StartRift
 fields: ReadField WriteField ReadFieldList WriteFieldList EntityClass EntityName
-    EntityPosition
+    EntityPosition EntityPositions
 modifiers: HoldModifier GiveModifier ReadModifierField ModifierState Modifiers
     HoldModifierState HoldEntityModifier GiveEntityModifier
 heroes: SelectHero Respawn ChangeTeam ClearItems Freeze RestoreStamina
