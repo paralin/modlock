@@ -30,12 +30,14 @@ func recordAsks(h *testHost) (heroes *[]ask, respawns *[]int32) {
 		if err := request.UnmarshalVT(data); err != nil {
 			return nil, err
 		}
-		hero := request.GetHeroName()
+		hero, id := request.GetHeroName(), request.GetHeroId()
 		if hero == "" {
-			hero = strconv.FormatUint(uint64(request.GetHeroId()), 10)
+			hero = strconv.FormatUint(uint64(id), 10)
+		} else if named, ok := HeroNamed(hero); ok {
+			id = named.ID
 		}
 		*heroes = append(*heroes, ask{request.GetPlayer(), hero, request.GetTeam()})
-		return &playerspb.HeroResponse{}, nil
+		return &playerspb.HeroResponse{Hero: id}, nil
 	}
 	h.methods["Respawn"] = func(data []byte) (message, error) {
 		request := &playerspb.PlayerRequest{}

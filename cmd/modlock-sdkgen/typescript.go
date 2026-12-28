@@ -14,7 +14,7 @@ import (
 // typeScriptPreamble opens the generated module with the vector types and
 // their readers.
 const typeScriptPreamble = `import type { Seating } from './cast.js'
-import { seat } from './events/seating.js'
+import { seat, selected } from './events/seating.js'
 import { heroNamed } from './heroes.js'
 import { call, callRead } from './host.js'
 import { pawnOf } from './pawns.js'
@@ -320,6 +320,12 @@ func (w *tsWriter) writeCall(c *call, indent string) error {
 	}
 	if c.readAs != nil {
 		read = fmt.Sprintf("fieldRead(%s, %s)", c.readAs.name, read)
+	}
+
+	// The player's seat follows the hero the mod selects.
+	if c.method.name == "SelectHero" {
+		fmt.Fprintf(&w.out, "%sconst selection = %s\n%sselected(this, selection, team)\n", body, read, body)
+		read = "selection"
 	}
 
 	// Close the generated method and separate free functions.

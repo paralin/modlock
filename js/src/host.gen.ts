@@ -19,7 +19,7 @@ import * as settingsPb from '../../src/wasm/settings/settings.pb.js'
 import * as uiPb from '../../src/wasm/ui/ui.pb.js'
 import * as wasmPb from '../../src/wasm/wasm.pb.js'
 import type { Seating } from './cast.js'
-import { seat } from './events/seating.js'
+import { seat, selected } from './events/seating.js'
 import { heroNamed } from './heroes.js'
 import { call, callRead } from './host.js'
 import { pawnOf } from './pawns.js'
@@ -5310,13 +5310,16 @@ export class Player {
    * so the player's pick takes precedence. It also fails when the game refuses
    * the hero, such as one another player has while
    * citadel_allow_duplicate_heroes is off, and the player keeps their hero and
-   * team.
+   * team. For a player the mod has given a seat, it changes the hero and team
+   * the seat names, so the library keeps the new ones.
    */
   selectHero(hero: string | number, team: number): number | undefined {
     const reply = call('SelectHero', playersPb.SelectHeroRequest.toBinary({ player: this.slot, hero: typeof hero === 'string' ? { case: 'heroName' as const, value: heroName((hero as string)) } : typeof hero === 'number' ? { case: 'heroId' as const, value: (hero as number) } : undefined, team: int32(team) }))
     if (reply === undefined) return undefined
     const response = playersPb.HeroResponse.fromBinary(reply)
-    return response.hero ?? 0
+    const selection = response.hero ?? 0
+    selected(this, selection, team)
+    return selection
   }
 
   /**

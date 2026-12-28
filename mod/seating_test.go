@@ -42,6 +42,23 @@ func TestSeat(t *testing.T) {
 		t.Fatalf("asked for the respawns %v", *respawns)
 	}
 
+	// The mod selects another hero and side. The seat follows, asks for nothing
+	// while the hero may still load, and then asks for that one.
+	h.pawns[0] = &Pawn{Hero: 16, Team: 3, Health: 100}
+	*heroes = nil
+	if _, err := PlayerOf(0).SelectHero("haze", 2); err != nil {
+		t.Fatal(err)
+	}
+	frameAt(7.5)
+	if len(*heroes) != 1 {
+		t.Fatalf("asked at once for %v", *heroes)
+	}
+	frameAt(9)
+	if len(*heroes) != 2 || (*heroes)[1].team != 2 {
+		t.Fatalf("asked for %v, not the selected hero", *heroes)
+	}
+	*heroes = (*heroes)[:1]
+
 	// The next player in the slot is seated by nobody.
 	report(&Connection{Player: 0, Name: "Bo", Generation: 2, Ready: true})
 	h.pawns[0] = &Pawn{Hero: 6, Team: 2, Health: 100}

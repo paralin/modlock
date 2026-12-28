@@ -575,7 +575,8 @@ class HeroesCalls {
   // so the player's pick takes precedence. It also fails when the game refuses
   // the hero, such as one another player has while
   // citadel_allow_duplicate_heroes is off, and the player keeps their hero and
-  // team.
+  // team. For a player the mod has given a seat, it changes the hero and team
+  // the seat names, so the library keeps the new ones.
   virtual std::expected<players::HeroResponse, std::string> SelectHero(
       const players::SelectHeroRequest& request) = 0;
 

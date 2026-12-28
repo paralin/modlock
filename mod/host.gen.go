@@ -1363,7 +1363,8 @@ func (p Player) HandedOff() (string, error) {
 // so the player's pick takes precedence. It also fails when the game refuses
 // the hero, such as one another player has while
 // citadel_allow_duplicate_heroes is off, and the player keeps their hero and
-// team.
+// team. For a player the mod has given a seat, it changes the hero and team
+// the seat names, so the library keeps the new ones.
 func (p Player) SelectHero(hero any, team int32) (uint32, error) {
 	request := &playerspb.SelectHeroRequest{Player: p.Slot(), Team: team}
 	switch hero := hero.(type) {
@@ -1378,6 +1379,7 @@ func (p Player) SelectHero(hero any, team int32) (uint32, error) {
 	if err := invoke("SelectHero", request, response); err != nil {
 		return 0, err
 	}
+	seating.selected(p, response.GetHero(), team)
 	return response.GetHero(), nil
 }
 
