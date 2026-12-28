@@ -21,6 +21,8 @@ type wish struct {
 	generation uint32
 	// want is the seat with the respawn delay.
 	want Want
+	// quietUntil is the game clock until which a hero just selected may load.
+	quietUntil float64
 }
 
 // seats keeps each player the mod seats on the hero and team it asked for,
@@ -34,6 +36,8 @@ type seats struct {
 	respawn time.Duration
 	// cast seats the players, once the mod uses seating.
 	cast *Cast[*Connection]
+	// clock is the game clock of the cast's last frame.
+	clock float64
 }
 
 // seating is the mod's seats.
@@ -65,6 +69,9 @@ func (s *seats) start() {
 		},
 		WantOf: func(member *Connection) Want {
 			if held := s.held(member); held != nil {
+				if s.clock < held.quietUntil {
+					return Want{Hero: FreeHero}
+				}
 				return held.want
 			}
 			// The hero is the player's own, or another Cast's, to pick.
@@ -77,6 +84,7 @@ func (s *seats) start() {
 // frame advances the seating Cast on each server frame once started.
 func (s *seats) frame(seconds float64) {
 	if s.cast != nil {
+		s.clock = seconds
 		s.cast.Frame(seconds)
 	}
 }
@@ -86,6 +94,34 @@ func (s *seats) seat(held *Connection, want Want) {
 	want.Respawn = s.respawn
 	s.wishes[held.GetPlayer()] = &wish{generation: held.GetGeneration(), want: want}
 	s.start()
+}
+
+// selected keeps a seated player on the hero and team SelectHero just gave
+// them, so the last call to name a hero decides it. A part the seat left open
+// stays open: AnyHero, or no team. The Cast then waits a second, as it does
+// after a selection of its own, before it asks for a hero that has not spawned.
+func (s *seats) selected(player Player, hero uint32, team int32) {
+	// Find the seat, which another connection's selection does not change.
+	if s.wishes[player.Slot()] == nil {
+		return
+	}
+	connection := player.Connection()
+	if connection == nil {
+		return
+	}
+	held := s.held(connection)
+	if held == nil {
+		return
+	}
+
+	// Change what it names.
+	if held.want.Hero != AnyHero {
+		held.want.Hero = hero
+	}
+	if held.want.Team != 0 {
+		held.want.Team = team
+	}
+	held.quietUntil = s.clock + 1
 }
 
 // delay sets how long every fallen hero waits and starts the Cast.

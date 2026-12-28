@@ -2512,7 +2512,8 @@ type Menu struct {
 	Mode MenuMode `protobuf:"varint,1,opt,name=mode,proto3" json:"mode,omitempty"`
 	// OpenLabel names the optional opener shown while the children are hidden.
 	OpenLabel string `protobuf:"bytes,2,opt,name=open_label,json=openLabel,proto3" json:"openLabel,omitempty"`
-	// OpenRequest opens once when it advances within this surface's lifetime.
+	// OpenRequest opens once when it advances within the mod's run, even if the
+	// menu leaves the tree and comes back.
 	// A request the stock interface or another open menu blocks waits, and
 	// opens once nothing blocks it, unless the menu is gone by then. One
 	// request waits at a time: within a mod the higher priority, otherwise the
@@ -3984,6 +3985,9 @@ type Change struct {
 	// handles them; a mod cannot select its lifetime. Peer snapshots and
 	// deltas carry the screen owner's nonzero generation unchanged.
 	Generation uint64 `protobuf:"varint,4,opt,name=generation,proto3" json:"generation,omitempty"`
+	// Run identifies the run of the mod that drew the tree. The screen owner
+	// sets it as it sets generation, and zero keeps the current run.
+	Run uint64 `protobuf:"varint,6,opt,name=run,proto3" json:"run,omitempty"`
 }
 
 func (x *Change) Reset() {
@@ -4020,6 +4024,13 @@ func (x *Change) GetGeneration() uint64 {
 	return 0
 }
 
+func (x *Change) GetRun() uint64 {
+	if x != nil {
+		return x.Run
+	}
+	return 0
+}
+
 // Tree is one mod's whole tree for one player.
 type Tree struct {
 	unknownFields []byte
@@ -4038,6 +4049,9 @@ type Tree struct {
 	// Generation changes when the mod clears this player's UI. A renderer
 	// replaces the old panels when it changes, even if their nodes match.
 	Generation uint64 `protobuf:"varint,5,opt,name=generation,proto3" json:"generation,omitempty"`
+	// Run changes when the mod starts again, and not when it only clears this
+	// player's UI. A new run's open requests count from zero.
+	Run uint64 `protobuf:"varint,6,opt,name=run,proto3" json:"run,omitempty"`
 }
 
 func (x *Tree) Reset() {
@@ -4077,6 +4091,13 @@ func (x *Tree) GetAddon() string {
 func (x *Tree) GetGeneration() uint64 {
 	if x != nil {
 		return x.Generation
+	}
+	return 0
+}
+
+func (x *Tree) GetRun() uint64 {
+	if x != nil {
+		return x.Run
 	}
 	return 0
 }
@@ -5670,6 +5691,7 @@ func (m *Change) CloneVT() *Change {
 	r := new(Change)
 	r.Reset_ = m.Reset_
 	r.Generation = m.Generation
+	r.Run = m.Run
 	r.Set = protobuf_go_lite.CloneVTSlice(m.Set)
 	r.Removed = protobuf_go_lite.CloneSlice(m.Removed)
 	if len(m.unknownFields) > 0 {
@@ -5690,6 +5712,7 @@ func (m *Tree) CloneVT() *Tree {
 	r.Mod = m.Mod
 	r.Addon = m.Addon
 	r.Generation = m.Generation
+	r.Run = m.Run
 	r.Nodes = protobuf_go_lite.CloneVTSlice(m.Nodes)
 	r.Region = protobuf_go_lite.CloneVTValue(m.Region)
 	if len(m.unknownFields) > 0 {
@@ -7528,6 +7551,9 @@ func (this *Change) EqualVT(that *Change) bool {
 	if this.Generation != that.Generation {
 		return false
 	}
+	if this.Run != that.Run {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -7558,6 +7584,9 @@ func (this *Tree) EqualVT(that *Tree) bool {
 		return false
 	}
 	if this.Generation != that.Generation {
+		return false
+	}
+	if this.Run != that.Run {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -12658,6 +12687,11 @@ func (x *Change) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("generation")
 		s.WriteUint64(x.Generation)
 	}
+	if x.Run != 0 || s.HasField("run") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("run")
+		s.WriteUint64(x.Run)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -12706,6 +12740,9 @@ func (x *Change) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "generation":
 			s.AddField("generation")
 			x.Generation = s.ReadUint64()
+		case "run":
+			s.AddField("run")
+			x.Run = s.ReadUint64()
 		}
 	})
 }
@@ -12753,6 +12790,11 @@ func (x *Tree) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteMoreIf(&wroteField)
 		s.WriteObjectField("generation")
 		s.WriteUint64(x.Generation)
+	}
+	if x.Run != 0 || s.HasField("run") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("run")
+		s.WriteUint64(x.Run)
 	}
 	s.WriteObjectEnd()
 }
@@ -12805,6 +12847,9 @@ func (x *Tree) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "generation":
 			s.AddField("generation")
 			x.Generation = s.ReadUint64()
+		case "run":
+			s.AddField("run")
+			x.Run = s.ReadUint64()
 		}
 	})
 }
@@ -16576,6 +16621,11 @@ func (m *Change) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if m.Run != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Run))
+		i--
+		dAtA[i] = 0x30
+	}
 	if m.Generation != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Generation))
 		i--
@@ -16636,6 +16686,11 @@ func (m *Tree) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	_ = l
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.Run != 0 {
+		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Run))
+		i--
+		dAtA[i] = 0x30
 	}
 	if m.Generation != 0 {
 		i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(m.Generation))
@@ -18336,6 +18391,7 @@ func (m *Change) SizeVT() (n int) {
 	}
 	n += protobuf_go_lite.SizeStringSlice(1, m.Removed)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Generation)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Run)
 	n += len(m.unknownFields)
 	return n
 }
@@ -18357,6 +18413,7 @@ func (m *Tree) SizeVT() (n int) {
 	}
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Addon)
 	n += protobuf_go_lite.SizeVarintNonZero(1, m.Generation)
+	n += protobuf_go_lite.SizeVarintNonZero(1, m.Run)
 	n += len(m.unknownFields)
 	return n
 }
@@ -20365,6 +20422,10 @@ func (x *Change) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "generation")
 		protobuf_go_lite.TextWriteUint(&sb, x.Generation)
 	}
+	if x.Run != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "run")
+		protobuf_go_lite.TextWriteUint(&sb, x.Run)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
@@ -20405,6 +20466,10 @@ func (x *Tree) MarshalProtoText() string {
 	if x.Generation != 0 {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "generation")
 		protobuf_go_lite.TextWriteUint(&sb, x.Generation)
+	}
+	if x.Run != 0 {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "run")
+		protobuf_go_lite.TextWriteUint(&sb, x.Run)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -25171,6 +25236,15 @@ func (m *Change) UnmarshalVT(dAtA []byte) error {
 			if err != nil {
 				return err
 			}
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Run", wireType)
+			}
+			m.Run = 0
+			m.Run, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -25268,6 +25342,15 @@ func (m *Tree) UnmarshalVT(dAtA []byte) error {
 			}
 			m.Generation = 0
 			m.Generation, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Run", wireType)
+			}
+			m.Run = 0
+			m.Run, iNdEx, err = protobuf_go_lite.DecodeVarint(dAtA, iNdEx)
 			if err != nil {
 				return err
 			}

@@ -516,6 +516,13 @@ class Cast[M]:
 # in the slot.
 _seated: dict[int, tuple[int, Want]] = {}
 
+# _quiet holds, by slot, the game clock until which the hero just selected for
+# a seated player may load.
+_quiet: dict[int, float] = {}
+
+# _seat_clock is the game clock of the seating Cast's last frame.
+_seat_clock = 0.0
+
 # _unseated is the want of a player the mod did not seat: only the respawn
 # delay. Their hero is their own, or another Cast's, to pick.
 _unseated = Want(hero="free")
@@ -527,9 +534,11 @@ _seating: Cast[Connection] | None = None
 def _seat_want(member: Connection) -> Want:
     """_seat_want returns what the seating Cast's member wants now."""
     held = _seated.get(member.player.slot)
-    if held is not None and held[0] == member.generation:
-        return held[1]
-    return _unseated
+    if held is None or held[0] != member.generation:
+        return _unseated
+    if _seat_clock < _quiet.get(member.player.slot, 0.0):
+        return Want(hero="free")
+    return held[1]
 
 
 def _seat_left(member: Connection, connection: Connection) -> None:
@@ -537,6 +546,31 @@ def _seat_left(member: Connection, connection: Connection) -> None:
     held = _seated.get(member.player.slot)
     if held is not None and held[0] == member.generation:
         del _seated[member.player.slot]
+        _quiet.pop(member.player.slot, None)
+
+
+def _selected(player: Player, hero: int, team: int) -> None:
+    """_selected keeps a seated player on the hero and team select_hero just
+    gave them, so the last call to name a hero decides it. A part the seat
+    left open stays open: "any" hero, or no team. The Cast then waits a
+    second, as it does after a selection of its own, before it asks for a hero
+    that has not spawned."""
+    # Find the seat, which another connection's selection does not change.
+    held = _seated.get(player.slot)
+    if held is None:
+        return
+    connected = connection(player)
+    if connected is None or held[0] != connected.generation:
+        return
+
+    # Change what it names.
+    want = held[1]
+    if want.hero != "any":
+        want = dataclasses.replace(want, hero=hero)
+    if want.team is not None:
+        want = dataclasses.replace(want, team=team)
+    _seated[player.slot] = (held[0], want)
+    _quiet[player.slot] = _seat_clock + 1.0
 
 
 def _start_seating() -> None:
@@ -548,7 +582,15 @@ def _start_seating() -> None:
         return
     cast = Cast[Connection](lambda connection: connection, leave=_seat_left, want=_seat_want, bots="join")
     _seating = cast
-    _frames.append(lambda event: cast.frame(event.time_seconds))
+    _frames.append(_seat_frame)
+
+
+def _seat_frame(event: FrameEvent) -> None:
+    """_seat_frame runs the seating Cast for one frame."""
+    global _seat_clock
+    _seat_clock = event.time_seconds
+    if _seating is not None:
+        _seating.frame(event.time_seconds)
 
 
 class _PlayerMethods:
@@ -581,6 +623,7 @@ class _PlayerMethods:
         if held is None:
             return False
         _seated[self.slot] = (held.generation, Want(hero=hero, team=team, respawn=_unseated.respawn))
+        _quiet.pop(self.slot, None)
         _start_seating()
         return True
 

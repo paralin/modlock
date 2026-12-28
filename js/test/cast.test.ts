@@ -74,8 +74,9 @@ bind((bytes) => {
       }
       sent.push(`SelectHero ${player} ${id} ${team}`)
       asks.set(player, (asks.get(player) ?? 0) + 1)
-      if (asks.get(player) === 1) return Reply.toBinary({})
-      heroes.set(player, { hero: id, team, health: 600 })
+      if (asks.get(player) !== 1) {
+        heroes.set(player, { hero: id, team, health: 600 })
+      }
       return Reply.toBinary({ response: HeroResponse.toBinary({ hero: id }) })
     }
     case 'Respawn': {
@@ -281,9 +282,29 @@ test('a player answers their connection and takes a seat', () => {
   expect(frame(201.1)).toEqual(['SelectHero 7 7 3'])
   expect(frame(210)).toEqual([])
 
+  // The mod selects another hero and side for her, which takes a moment to
+  // load. Her seat follows and waits a second before it asks for that one.
+  expect(player.selectHero(13, 2)).toBe(13)
+  heroes.set(7, { hero: 7, team: 3, health: 600 })
+  expect(frame(210.5)).toEqual([])
+  expect(frame(211.5)).toEqual(['SelectHero 7 13 2'])
+  expect(frame(220)).toEqual([])
+
+  // A selection the game refuses leaves her seat as it was.
+  refusedHero = 7
+  expect(player.selectHero(7, 3)).toBe(undefined)
+  refusedHero = 0
+  expect(frame(230)).toEqual([])
+
+  // A seat for any hero, on no team, stays open to both after a selection.
+  expect(player.seat()).toBe(true)
+  expect(player.selectHero(7, 3)).toBe(7)
+  heroes.set(7, { hero: 6, team: 2, health: 600 })
+  expect(frame(240)).toEqual([])
+
   // Once she leaves, her slot has no connection to seat.
   report([])
   expect(player.connection()).toBe(undefined)
   expect(player.seat()).toBe(false)
-  frame(211)
+  frame(241)
 })

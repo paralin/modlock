@@ -67,9 +67,13 @@ export {
  */
 export type Press = (mod: string, node: string, action?: string) => void
 
-/** DrawnMod is one mod's UI lifetime and its drawn nodes; the root's id is empty. */
+/**
+ * DrawnMod is one mod's UI lifetime, its run and its drawn nodes; the root's id
+ * is empty.
+ */
 interface DrawnMod {
   readonly generation: bigint
+  readonly run: bigint
   readonly frame: Frame
   readonly overShop: boolean
   readonly followsPlacement: boolean
@@ -306,24 +310,26 @@ export class Drawing {
     const routes = this.loader.follow(mod, tree.addon ?? '', nodes.values())
 
     // A clear followed by a redraw can share one sampled screen. Its new
-    // generation still replaces the previous layout and its script state.
+    // generation still replaces the previous layout and its script state, and
+    // so does a new run of the mod.
+    const generation = tree.generation ?? 0n
+    const run = tree.run ?? 0n
+    const old = this.mods.get(mod)
+    const alive = old?.generation === generation && old.run === run
+
     // A root moved to another frame or layer hangs from another panel, so it
     // is drawn anew as for a new lifetime.
     const root = nodes.get('') ?? { id: '' }
-    const generation = tree.generation ?? 0n
     const frame = root.frame ?? Frame.SCREEN
     const overShop = !!root.overShop
     const layer = overShop ? this.over : this.under
-    const old = this.mods.get(mod)
-    const same =
-      old?.generation === generation &&
-      old.frame === frame &&
-      old.overShop === overShop
+    const same = alive && old.frame === frame && old.overShop === overShop
     if (old && !same) this.tree.clear([old.nodes])
 
     // Draw the nodes, reusing panels only within the same UI lifetime.
     const pass: Pass = {
       mod,
+      run,
       nodes,
       previous: same ? old.nodes : new Map(),
       drawn: new Map(),
@@ -339,6 +345,7 @@ export class Drawing {
     // Play what the mod's cues and timelines start on the drawn nodes.
     this.mods.set(mod, {
       generation,
+      run,
       frame,
       overShop,
       followsPlacement: !!root.followsPlacement,

@@ -1435,8 +1435,11 @@ export type Seating = {
 
 -- wishes holds what each seated player wants by slot, with the generation of
 -- the connection it was asked for, so a wish never passes to the next player
--- in the slot.
-local wishes: { [number]: { generation: number, want: Want } } = {}
+-- in the slot, and the game clock until which a hero just selected may load.
+local wishes: { [number]: { generation: number, want: Want, quietUntil: number } } = {}
+
+-- seatClock is the game clock of the seating Cast's last frame.
+local seatClock = 0
 
 -- unseated is the want of a player the mod did not seat: only the respawn
 -- delay. Their hero is their own, or another Cast's, to pick.
@@ -1465,17 +1468,40 @@ local function startSeating()
 		end,
 		want = function(member: Connection): Want
 			local held = wishes[member.player.slot]
-			if held and held.generation == member.generation then
-				return held.want
+			if not held or held.generation ~= member.generation then
+				return unseated
 			end
-			return unseated
+			return if seatClock < held.quietUntil then { hero = "free" } else held.want
 		end,
 		bots = "join",
 	})
 	seating = cast
 	table.insert(frames, function(frame: FrameEvent)
+		seatClock = frame.timeSeconds
 		cast:frame(frame.timeSeconds)
 	end)
+end
+
+-- selected keeps a seated player on the hero and team selectHero just gave
+-- them, so the last call to name a hero decides it. A part the seat left open
+-- stays open: "any" hero, or no team. The Cast then waits a second, as it does
+-- after a selection of its own, before it asks for a hero that has not spawned.
+selected = function(player: Player, hero: number, team: number)
+	-- Find the seat, which another connection's selection does not change.
+	local held = wishes[player.slot]
+	local connection = if held then modlock.connection(player) else nil
+	if not held or not connection or held.generation ~= connection.generation then
+		return
+	end
+
+	-- Change what it names.
+	local want = held.want
+	held.want = {
+		hero = if want.hero == "any" then "any" else hero,
+		team = if want.team == nil then nil else team,
+		respawn = want.respawn,
+	}
+	held.quietUntil = seatClock + 1
 end
 
 -- connection returns the player's connection: their name, Steam ID, whether
@@ -1506,6 +1532,7 @@ function Player.seat(self: Player, options: Seating?): boolean
 	wishes[self.slot] = {
 		generation = held.generation,
 		want = { hero = chosen.hero or "any", team = chosen.team, respawn = unseated.respawn },
+		quietUntil = -math.huge,
 	}
 	startSeating()
 	return true

@@ -435,6 +435,10 @@ func (w *pythonWriter) writeCall(c *call, indent string) {
 	if c.readAs != nil {
 		value = fmt.Sprintf("_field_read(%s, %s)", pythonName(c.readAs.paramName()), value)
 	}
+	// The player's seat follows the hero the mod selects.
+	if c.method.name == "SelectHero" {
+		fmt.Fprintf(&w.out, "%s    _selected(self, %s, team)\n", indent, value)
+	}
 	fmt.Fprintf(&w.out, "%s    return %s\n", indent, value)
 }
 

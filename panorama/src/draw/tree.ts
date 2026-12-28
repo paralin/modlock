@@ -38,6 +38,7 @@ import type { ModTimelines } from './timeline.js'
  */
 export interface Pass {
   readonly mod: string
+  readonly run: bigint
   readonly nodes: ReadonlyMap<string, Node>
   readonly previous: ReadonlyMap<string, Drawn>
   readonly drawn: Map<string, Drawn>
@@ -410,6 +411,7 @@ export class TreeDrawer {
       plan.kind === Kind.MENU && node.menu && !drawn.menu
         ? this.parts.menus.mount(
             pass.mod,
+            pass.run,
             plan.id,
             panel,
             node.menu,

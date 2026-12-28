@@ -703,7 +703,8 @@ How it opens depends on its `mode`.
   positive number, increases.
 
 For a manual menu, keep the menu's JSX key the same between draws, and increase
-`openRequest` once for each new result, not on every redraw.
+`openRequest` once for each new result, not on every redraw. After your mod
+restarts or reloads, it can count from 1 again.
 
 If the shop, chat
 or another menu has the cursor when a request arrives, the request waits, and

@@ -6,12 +6,26 @@ import type { Connection, Player } from '../host.gen.js'
 import { connection } from '../players.js'
 import { frames } from './registry.js'
 
-/**
- * seated holds what each seated player wants by slot, with the generation of
- * the connection it was asked for, so a wish never passes to the next player
- * in the slot.
- */
-const seated = new Map<number, { generation: number; want: Want }>()
+/** Seated is what one seated player wants. */
+interface Seated {
+  /**
+   * generation is the connection's when the mod seated the player, so a wish
+   * never passes to the next player in the slot.
+   */
+  generation: number
+  want: Want
+  /** quietUntil is the game clock until which a hero just selected may load. */
+  quietUntil: number
+}
+
+/** seated holds what each seated player wants, by slot. */
+const seated = new Map<number, Seated>()
+
+/** clock is the game clock of the seating Cast's last frame. */
+let clock = 0
+
+/** loading is the want of a player whose new hero may still load. */
+const loading: Want = { hero: 'free' }
 
 /**
  * respawnDelay is the seconds a fallen hero waits, or undefined for the game's
@@ -47,12 +61,16 @@ function startSeating(): void {
     },
     want(member) {
       const held = seated.get(member.player.slot)
-      return held?.generation === member.generation ? held.want : unseated
+      if (held?.generation !== member.generation) return unseated
+      return clock < held.quietUntil ? loading : held.want
     },
     bots: 'join',
   })
   seating = cast
-  frames.push(({ timeSeconds }) => cast.frame(timeSeconds))
+  frames.push(({ timeSeconds }) => {
+    clock = timeSeconds
+    cast.frame(timeSeconds)
+  })
 }
 
 /** wantOf returns a seating with the respawn delay as the seating Cast's want. */
@@ -76,9 +94,31 @@ export function seat(player: Player, seating: Seating): boolean {
   seated.set(player.slot, {
     generation: held.generation,
     want: wantOf(seating),
+    quietUntil: -Infinity,
   })
   startSeating()
   return true
+}
+
+/**
+ * selected keeps a seated player on the hero and team selectHero just gave
+ * them, so the last call to name a hero decides it. A part the seat left open
+ * stays open: 'any' hero, or no team. The Cast then waits a second, as it does
+ * after a selection of its own, before it asks for a hero that has not spawned.
+ */
+export function selected(player: Player, hero: number, team: number): void {
+  // Find the seat, which another connection's selection does not change.
+  const held = seated.get(player.slot)
+  if (!held || held.generation !== connection(player)?.generation) return
+
+  // Change what it names.
+  const { want } = held
+  held.want = {
+    ...want,
+    ...(want.hero === 'any' ? {} : { hero }),
+    ...(want.team === undefined ? {} : { team }),
+  }
+  held.quietUntil = clock + 1
 }
 
 /** delayRespawns is setRespawnDelay: it puts seconds in every player's want. */
