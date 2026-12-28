@@ -222,6 +222,10 @@ test('a mod that starts again opens its menu from its first request', () => {
   // Clearing the interface closes the menu, and the same request stays spent.
   expect(draw(3, 2n, 1n).visible).toBe(false)
 
+  // A mod draws as it starts, before its start is reported, so its first
+  // request arrives under the last run and stays shut until the new one.
+  expect(draw(1, 3n, 1n).visible).toBe(false)
+
   // The next run counts from one again, whether or not the clear between the
   // runs was drawn, and a redraw of its request stays spent as well.
   const content = draw(1, 3n, 2n)

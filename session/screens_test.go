@@ -164,7 +164,8 @@ func TestStartStartsARun(t *testing.T) {
 		t.Fatalf("a clear changed the run %d: %v", run, cleared)
 	}
 
-	// Start the mod again; the same nodes belong to its new run.
+	// Start the mod again. It draws as it starts, before its start is reported,
+	// so the nodes already shown move to its new run.
 	screens.Handle(started("arena"))
 	restarted, _, _ := screens.Player(guest)
 	if restarted.GetTrees()[0].GetRun() == run {
