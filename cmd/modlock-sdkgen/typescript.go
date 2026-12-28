@@ -14,7 +14,7 @@ import (
 // typeScriptPreamble opens the generated module with the vector types and
 // their readers.
 const typeScriptPreamble = `import type { Seating } from './cast.js'
-import { seat, selected } from './events/seating.js'
+import { seat, selected, spectated } from './events/seating.js'
 import { heroNamed } from './heroes.js'
 import { call, callRead } from './host.js'
 import { pawnOf } from './pawns.js'
@@ -299,6 +299,11 @@ func (w *tsWriter) writeCall(c *call, indent string) error {
 		send = fmt.Sprintf("call('%s', %s, this.keepsPawns())", c.method.name, request)
 	}
 	if c.result == nil {
+		// The player's seat waits while they spectate.
+		if c.method.name == "Spectate" {
+			fmt.Fprintf(&w.out, "%sif (%s === undefined) return false\n%sspectated(this)\n%sreturn true\n%s}\n", body, send, body, body, indent)
+			return nil
+		}
 		fmt.Fprintf(&w.out, "%sreturn %s !== undefined\n%s}\n", body, send, indent)
 		if indent == "" {
 			w.out.WriteString("\n")

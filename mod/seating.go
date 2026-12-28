@@ -1,6 +1,9 @@
 package mod
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // Seating is the hero and team Seat gives one player.
 type Seating struct {
@@ -21,7 +24,8 @@ type wish struct {
 	generation uint32
 	// want is the seat with the respawn delay.
 	want Want
-	// quietUntil is the game clock until which a hero just selected may load.
+	// quietUntil is the game clock until which the seat asks for nothing: while
+	// a hero just selected may load, or with no end once the player spectates.
 	quietUntil float64
 }
 
@@ -96,25 +100,29 @@ func (s *seats) seat(held *Connection, want Want) {
 	s.start()
 }
 
+// of returns the player's wish, or nil when the mod did not seat them or
+// seated another connection.
+func (s *seats) of(player Player) *wish {
+	if s.wishes[player.Slot()] == nil {
+		return nil
+	}
+	connection := player.Connection()
+	if connection == nil {
+		return nil
+	}
+	return s.held(connection)
+}
+
 // selected keeps a seated player on the hero and team SelectHero just gave
 // them, so the last call to name a hero decides it. A part the seat left open
 // stays open: AnyHero, or no team. The Cast then waits a second, as it does
 // after a selection of its own, before it asks for a hero that has not spawned.
 func (s *seats) selected(player Player, hero uint32, team int32) {
-	// Find the seat, which another connection's selection does not change.
-	if s.wishes[player.Slot()] == nil {
-		return
-	}
-	connection := player.Connection()
-	if connection == nil {
-		return
-	}
-	held := s.held(connection)
+	// Change what the seat names.
+	held := s.of(player)
 	if held == nil {
 		return
 	}
-
-	// Change what it names.
 	if held.want.Hero != AnyHero {
 		held.want.Hero = hero
 	}
@@ -122,6 +130,14 @@ func (s *seats) selected(player Player, hero uint32, team int32) {
 		held.want.Team = team
 	}
 	held.quietUntil = s.clock + 1
+}
+
+// spectated leaves a seated player with the spectators Spectate just moved
+// them to, until the mod calls Seat or SelectHero for them.
+func (s *seats) spectated(player Player) {
+	if held := s.of(player); held != nil {
+		held.quietUntil = math.Inf(1)
+	}
 }
 
 // delay sets how long every fallen hero waits and starts the Cast.

@@ -71,6 +71,9 @@ assigned hero. Calling `seat` again replaces the assignment. So does
 `selectHero`, which changes the hero and team that the seat names. The seat
 expires when the player leaves.
 
+A seated player you send to the spectators with `spectate` stays there until you
+call `seat` or `selectHero` for them.
+
 To move a seated player to the other team, call `seat` with the new team and
 then `changeTeam`, which keeps their hero, items and health. If you only call
 `changeTeam`, the `team` of their seat brings them back.

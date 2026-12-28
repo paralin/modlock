@@ -59,6 +59,31 @@ func TestSeat(t *testing.T) {
 	}
 	*heroes = (*heroes)[:1]
 
+	// The mod sends the player to the spectators, where they stay until it
+	// selects a hero for them.
+	h.methods["Spectate"] = func([]byte) (message, error) {
+		h.pawns[0] = nil
+		return nil, nil
+	}
+	h.pawns[0] = &Pawn{Hero: 16, Team: 3, Health: 100}
+	*heroes = nil
+	if err := PlayerOf(0).Spectate(); err != nil {
+		t.Fatal(err)
+	}
+	frameAt(20)
+	frameAt(40)
+	if len(*heroes) != 0 {
+		t.Fatalf("seated a spectator: %v", *heroes)
+	}
+	if _, err := PlayerOf(0).SelectHero("haze", 2); err != nil {
+		t.Fatal(err)
+	}
+	frameAt(42)
+	if len(*heroes) != 2 {
+		t.Fatalf("asked for %v after the selection", *heroes)
+	}
+	*heroes = (*heroes)[:1]
+
 	// The next player in the slot is seated by nobody.
 	report(&Connection{Player: 0, Name: "Bo", Generation: 2, Ready: true})
 	h.pawns[0] = &Pawn{Hero: 6, Team: 2, Health: 100}

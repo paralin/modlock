@@ -75,6 +75,10 @@ end
 -- for them. The library defines it below, beside the seats.
 local selected: (player: Player, hero: number, team: number) -> ()
 
+-- spectated tells a seated player's seat that the mod sent them to the
+-- spectators. The library defines it below, beside the seats.
+local spectated: (player: Player) -> ()
+
 -- heroNamed is modlock.heroNamed, which the library defines below.
 local heroNamed: (name: string) -> { name: string }?
 
@@ -425,6 +429,11 @@ func (w *luauWriter) writeCall(c *call) {
 	// Send the request, whose answer alone reports a call without a result.
 	send := fmt.Sprintf("call(%q, %q, %s", c.method.name, c.method.request.name, w.request(c))
 	if c.result == nil {
+		// The player's seat waits while they spectate.
+		if c.method.name == "Spectate" {
+			fmt.Fprintf(&w.out, "\tif %s) == nil then\n\t\treturn false\n\tend\n\tspectated(self)\n\treturn true\nend\n\n", send)
+			return
+		}
 		fmt.Fprintf(&w.out, "\treturn %s) ~= nil\nend\n\n", send)
 		return
 	}

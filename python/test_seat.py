@@ -90,6 +90,14 @@ class SeatTest(unittest.TestCase):
         self.assertEqual(player.select_hero(13, 2), 13)
         self.assertEqual(frame(20), [])
 
+        # A spectator stays one until the mod selects a hero for them.
+        self.assertTrue(player.seat(hero=7, team=3))
+        self.assertTrue(player.spectate())
+        self.assertEqual(frame(30), [])
+        self.assertEqual(frame(50), [])
+        self.assertEqual(player.select_hero(13, 2), 13)
+        self.assertEqual(frame(52), [(13, 2)])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4041,9 +4041,13 @@ class Player:
 
     def spectate(self) -> bool:
         """spectate moves the player to the spectators, without a hero. The player
-        watches until a hero selection seats them again.
+        watches until a hero selection seats them again. A seat the mod gave the
+        player waits until the mod calls SelectHero or gives them a seat.
         """
-        return _call("Spectate", "PlayerRequest", {"player": self}) is not None
+        if _call("Spectate", "PlayerRequest", {"player": self}) is None:
+            return False
+        _spectated(self)
+        return True
 
     def watch(self, target: int, chase: bool | None = None) -> bool:
         """watch points the player's camera at a hero, through the hero's own view
@@ -8520,8 +8524,8 @@ class Cast[M]:
 # in the slot.
 _seated: dict[int, tuple[int, Want]] = {}
 
-# _quiet holds, by slot, the game clock until which the hero just selected for
-# a seated player may load.
+# _quiet holds, by slot, the game clock until which a seat asks for nothing:
+# while a hero just selected may load, or with no end once the player spectates.
 _quiet: dict[int, float] = {}
 
 # _seat_clock is the game clock of the seating Cast's last frame.
@@ -8553,21 +8557,26 @@ def _seat_left(member: Connection, connection: Connection) -> None:
         _quiet.pop(member.player.slot, None)
 
 
+def _seat_of(player: Player) -> tuple[int, Want] | None:
+    """_seat_of returns the player's seat, or None when the mod did not seat
+    them or seated another connection."""
+    held = _seated.get(player.slot)
+    if held is None:
+        return None
+    connected = connection(player)
+    return held if connected is not None and held[0] == connected.generation else None
+
+
 def _selected(player: Player, hero: int, team: int) -> None:
     """_selected keeps a seated player on the hero and team select_hero just
     gave them, so the last call to name a hero decides it. A part the seat
     left open stays open: "any" hero, or no team. The Cast then waits a
     second, as it does after a selection of its own, before it asks for a hero
     that has not spawned."""
-    # Find the seat, which another connection's selection does not change.
-    held = _seated.get(player.slot)
+    # Change what the seat names.
+    held = _seat_of(player)
     if held is None:
         return
-    connected = connection(player)
-    if connected is None or held[0] != connected.generation:
-        return
-
-    # Change what it names.
     want = held[1]
     if want.hero != "any":
         want = dataclasses.replace(want, hero=hero)
@@ -8575,6 +8584,13 @@ def _selected(player: Player, hero: int, team: int) -> None:
         want = dataclasses.replace(want, team=team)
     _seated[player.slot] = (held[0], want)
     _quiet[player.slot] = _seat_clock + 1.0
+
+
+def _spectated(player: Player) -> None:
+    """_spectated leaves a seated player with the spectators spectate just
+    moved them to, until the mod calls seat or select_hero for them."""
+    if _seat_of(player) is not None:
+        _quiet[player.slot] = math.inf
 
 
 def _start_seating() -> None:

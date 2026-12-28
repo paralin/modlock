@@ -19,7 +19,7 @@ import * as settingsPb from '../../src/wasm/settings/settings.pb.js'
 import * as uiPb from '../../src/wasm/ui/ui.pb.js'
 import * as wasmPb from '../../src/wasm/wasm.pb.js'
 import type { Seating } from './cast.js'
-import { seat, selected } from './events/seating.js'
+import { seat, selected, spectated } from './events/seating.js'
 import { heroNamed } from './heroes.js'
 import { call, callRead } from './host.js'
 import { pawnOf } from './pawns.js'
@@ -5324,10 +5324,13 @@ export class Player {
 
   /**
    * spectate moves the player to the spectators, without a hero. The player
-   * watches until a hero selection seats them again.
+   * watches until a hero selection seats them again. A seat the mod gave the
+   * player waits until the mod calls SelectHero or gives them a seat.
    */
   spectate(): boolean {
-    return call('Spectate', playersPb.PlayerRequest.toBinary({ player: this.slot })) !== undefined
+    if (call('Spectate', playersPb.PlayerRequest.toBinary({ player: this.slot })) === undefined) return false
+    spectated(this)
+    return true
   }
 
   /**
