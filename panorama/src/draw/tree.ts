@@ -413,7 +413,7 @@ export class TreeDrawer {
             plan.id,
             panel,
             node.menu,
-            drawn.style.flowChildren ?? 'none',
+            drawn.style,
           )
         : undefined
     if (menu) menu.dismiss = () => this.parts.documents.dismiss(menu.content)

@@ -6,7 +6,12 @@ import { beforeEach, expect, test } from 'bun:test'
 import { Screen } from '../../src/wasm/ui/ui.pb.js'
 import { Drawing } from '../src/draw.js'
 import { FakePanel } from './fake/panel.js'
-import { dispatched, installPanorama, runScheduled } from './fake/panorama.js'
+import {
+  dispatched,
+  installPanorama,
+  runScheduled,
+  screen,
+} from './fake/panorama.js'
 import { menuScreen } from './fake/screens.js'
 
 beforeEach(installPanorama)
@@ -195,4 +200,25 @@ test('a blocked open request waits, by priority within its mod, until nothing bl
   expect(shownMenus(root)).toEqual(['warn'])
   menuContents(root, 'warn')!.events.get('oncancel')!()
   expect(shownMenus(root)).toEqual(['other'])
+})
+
+test('a menu without a width fits its content, and one with a width gives it', () => {
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const drawing = new Drawing($, root, () => {})
+  const width = (style: JsonObject) => {
+    drawing.draw(
+      screen(
+        { id: '', children: ['menu'] },
+        { id: 'menu', kind: 'KIND_MENU', menu: {}, style, children: ['card'] },
+        { id: 'card', kind: 'KIND_PANEL', style: { width: { pixels: 1240 } } },
+      ),
+    )
+    return root.FindChildTraverse('ModlockMenuContent')!.style.width
+  }
+
+  // One menu keeps its panel through each width in turn.
+  expect(width({})).toBe('fit-children')
+  expect(width({ width: { percent: 100 } })).toBe('100%')
+  expect(width({ width: { pixels: 600 } })).toBe('100%')
+  expect(width({ width: { fitChildren: true } })).toBe('fit-children')
 })
