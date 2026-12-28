@@ -137,11 +137,14 @@ test('a pawn read keeps what its event read until the game may change', () => {
   const three = Player.of(3)
   let inside: () => void = () => {}
   onFrame(() => inside())
-  const event = (body: () => void) => {
+  const event = (body: () => void, cached = true) => {
     // The library catches what a handler throws, so a failed check is thrown
     // again out here.
     let failed: { error: unknown } | undefined
     inside = () => {
+      // Another test file's frame handler may have read a pawn before this one,
+      // so forget what it read.
+      setPawnCache(cached)
       sent.length = 0
       try {
         body()
@@ -250,12 +253,11 @@ test('a pawn read keeps what its event read until the game may change', () => {
   })
 
   // With the cache off, every read in an event reaches the host.
-  setPawnCache(false)
   event(() => {
     one.pawn()
     one.pawn()
     expect(methods()).toEqual(['Pawn', 'Pawn'])
-  })
+  }, false)
   setPawnCache(true)
 })
 
