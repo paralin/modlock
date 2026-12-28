@@ -410,6 +410,12 @@ func (w *pythonWriter) writeCall(c *call, indent string) {
 	// Send the request, whose answer alone reports a call without a result.
 	send := fmt.Sprintf("_call(%q, %q, %s", c.method.name, c.method.request.name, w.request(c))
 	if c.result == nil {
+		// The player's seat waits while they spectate.
+		if c.method.name == "Spectate" {
+			fmt.Fprintf(&w.out, "%s    if %s) is None:\n%s        return False\n", indent, send, indent)
+			fmt.Fprintf(&w.out, "%s    _spectated(self)\n%s    return True\n", indent, indent)
+			return
+		}
 		fmt.Fprintf(&w.out, "%s    return %s) is not None\n", indent, send)
 		return
 	}

@@ -713,7 +713,8 @@ class HeroesCalls {
 class CameraCalls {
  public:
   // Spectate moves the player to the spectators, without a hero. The player
-  // watches until a hero selection seats them again.
+  // watches until a hero selection seats them again. A seat the mod gave the
+  // player waits until the mod calls SelectHero or gives them a seat.
   virtual std::expected<void, std::string> Spectate(const players::PlayerRequest& request) = 0;
 
   // Watch points the player's camera at a hero, through the hero's own view

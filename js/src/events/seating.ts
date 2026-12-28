@@ -14,7 +14,10 @@ interface Seated {
    */
   generation: number
   want: Want
-  /** quietUntil is the game clock until which a hero just selected may load. */
+  /**
+   * quietUntil is the game clock until which the seat asks for nothing: while a
+   * hero just selected may load, or with no end once the player spectates.
+   */
   quietUntil: number
 }
 
@@ -24,8 +27,8 @@ const seated = new Map<number, Seated>()
 /** clock is the game clock of the seating Cast's last frame. */
 let clock = 0
 
-/** loading is the want of a player whose new hero may still load. */
-const loading: Want = { hero: 'free' }
+/** quiet is the want of a seat that asks for nothing. */
+const quiet: Want = { hero: 'free' }
 
 /**
  * respawnDelay is the seconds a fallen hero waits, or undefined for the game's
@@ -62,7 +65,7 @@ function startSeating(): void {
     want(member) {
       const held = seated.get(member.player.slot)
       if (held?.generation !== member.generation) return unseated
-      return clock < held.quietUntil ? loading : held.want
+      return clock < held.quietUntil ? quiet : held.want
     },
     bots: 'join',
   })
@@ -100,6 +103,14 @@ export function seat(player: Player, seating: Seating): boolean {
   return true
 }
 
+/** seatOf returns the player's seat, unless it was another connection's. */
+function seatOf(player: Player): Seated | undefined {
+  const held = seated.get(player.slot)
+  return held && held.generation === connection(player)?.generation
+    ? held
+    : undefined
+}
+
 /**
  * selected keeps a seated player on the hero and team selectHero just gave
  * them, so the last call to name a hero decides it. A part the seat left open
@@ -107,11 +118,9 @@ export function seat(player: Player, seating: Seating): boolean {
  * after a selection of its own, before it asks for a hero that has not spawned.
  */
 export function selected(player: Player, hero: number, team: number): void {
-  // Find the seat, which another connection's selection does not change.
-  const held = seated.get(player.slot)
-  if (!held || held.generation !== connection(player)?.generation) return
-
-  // Change what it names.
+  // Change what the seat names.
+  const held = seatOf(player)
+  if (!held) return
   const { want } = held
   held.want = {
     ...want,
@@ -119,6 +128,15 @@ export function selected(player: Player, hero: number, team: number): void {
     ...(want.team === undefined ? {} : { team }),
   }
   held.quietUntil = clock + 1
+}
+
+/**
+ * spectated leaves a seated player with the spectators spectate just moved
+ * them to, until the mod calls seat or selectHero for them.
+ */
+export function spectated(player: Player): void {
+  const held = seatOf(player)
+  if (held) held.quietUntil = Infinity
 }
 
 /** delayRespawns is setRespawnDelay: it puts seconds in every player's want. */

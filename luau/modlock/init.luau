@@ -57,6 +57,10 @@ end
 -- for them. The library defines it below, beside the seats.
 local selected: (player: Player, hero: number, team: number) -> ()
 
+-- spectated tells a seated player's seat that the mod sent them to the
+-- spectators. The library defines it below, beside the seats.
+local spectated: (player: Player) -> ()
+
 -- heroNamed is modlock.heroNamed, which the library defines below.
 local heroNamed: (name: string) -> { name: string }?
 
@@ -3947,7 +3951,8 @@ export type Player = {
 	-- the seat names, so the library keeps the new ones.
 	selectHero: (self: Player, hero: (string | number), team: number) -> number?,
 	-- spectate moves the player to the spectators, without a hero. The player
-	-- watches until a hero selection seats them again.
+	-- watches until a hero selection seats them again. A seat the mod gave the
+	-- player waits until the mod calls SelectHero or gives them a seat.
 	spectate: (self: Player) -> boolean,
 	-- watch points the player's camera at a hero, through the hero's own view
 	-- or chasing it, as the game's spectator camera follows it. The player's
@@ -4334,9 +4339,14 @@ function Player.selectHero(self: Player, hero: (string | number), team: number):
 end
 
 -- spectate moves the player to the spectators, without a hero. The player
--- watches until a hero selection seats them again.
+-- watches until a hero selection seats them again. A seat the mod gave the
+-- player waits until the mod calls SelectHero or gives them a seat.
 function Player.spectate(self: Player): boolean
-	return call("Spectate", "PlayerRequest", { player = self }) ~= nil
+	if call("Spectate", "PlayerRequest", { player = self }) == nil then
+		return false
+	end
+	spectated(self)
+	return true
 end
 
 -- watch points the player's camera at a hero, through the hero's own view
@@ -9377,10 +9387,14 @@ export type Seating = {
 	team: number?,
 }
 
--- wishes holds what each seated player wants by slot, with the generation of
--- the connection it was asked for, so a wish never passes to the next player
--- in the slot, and the game clock until which a hero just selected may load.
-local wishes: { [number]: { generation: number, want: Want, quietUntil: number } } = {}
+-- Wish is what one seated player wants, with the generation of the connection
+-- it was asked for, so a wish never passes to the next player in the slot, and
+-- the game clock until which the seat asks for nothing: while a hero just
+-- selected may load, or with no end once the player spectates.
+type Wish = { generation: number, want: Want, quietUntil: number }
+
+-- wishes holds each seated player's wish by slot.
+local wishes: { [number]: Wish } = {}
 
 -- seatClock is the game clock of the seating Cast's last frame.
 local seatClock = 0
@@ -9426,19 +9440,24 @@ local function startSeating()
 	end)
 end
 
+-- seatOf returns the player's wish, or nil when the mod did not seat them or
+-- seated another connection.
+local function seatOf(player: Player): Wish?
+	local held = wishes[player.slot]
+	local connection = if held then modlock.connection(player) else nil
+	return if held and connection and held.generation == connection.generation then held else nil
+end
+
 -- selected keeps a seated player on the hero and team selectHero just gave
 -- them, so the last call to name a hero decides it. A part the seat left open
 -- stays open: "any" hero, or no team. The Cast then waits a second, as it does
 -- after a selection of its own, before it asks for a hero that has not spawned.
 selected = function(player: Player, hero: number, team: number)
-	-- Find the seat, which another connection's selection does not change.
-	local held = wishes[player.slot]
-	local connection = if held then modlock.connection(player) else nil
-	if not held or not connection or held.generation ~= connection.generation then
+	-- Change what the seat names.
+	local held = seatOf(player)
+	if not held then
 		return
 	end
-
-	-- Change what it names.
 	local want = held.want
 	held.want = {
 		hero = if want.hero == "any" then "any" else hero,
@@ -9446,6 +9465,15 @@ selected = function(player: Player, hero: number, team: number)
 		respawn = want.respawn,
 	}
 	held.quietUntil = seatClock + 1
+end
+
+-- spectated leaves a seated player with the spectators spectate just moved
+-- them to, until the mod calls seat or selectHero for them.
+spectated = function(player: Player)
+	local held = seatOf(player)
+	if held then
+		held.quietUntil = math.huge
+	end
 end
 
 -- connection returns the player's connection: their name, Steam ID, whether

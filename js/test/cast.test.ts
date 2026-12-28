@@ -37,6 +37,9 @@ const heroes = new Map<number, Hero>()
 /** refusedHero is a hero the stand-in game gives to nobody, or 0. */
 let refusedHero = 0
 
+/** refusedSpectator is the slot of a player the game keeps from spectating. */
+let refusedSpectator: number | undefined
+
 /** named lists the hero names Cast picked, in order. */
 const named: string[] = []
 
@@ -78,6 +81,12 @@ bind((bytes) => {
         heroes.set(player, { hero: id, team, health: 600 })
       }
       return Reply.toBinary({ response: HeroResponse.toBinary({ hero: id }) })
+    }
+    case 'Spectate': {
+      const { player = 0 } = PlayerRequest.fromBinary(request)
+      if (player === refusedSpectator) return Reply.toBinary({ error: 'no' })
+      heroes.delete(player)
+      return Reply.toBinary({})
     }
     case 'Respawn': {
       const slot = PlayerRequest.fromBinary(request).player ?? 0
@@ -302,9 +311,30 @@ test('a player answers their connection and takes a seat', () => {
   heroes.set(7, { hero: 6, team: 2, health: 600 })
   expect(frame(240)).toEqual([])
 
-  // Once she leaves, her slot has no connection to seat.
+  // The mod sends her to the spectators, and she stays there.
+  expect(player.seat({ hero: 7, team: 3 })).toBe(true)
+  heroes.set(7, { hero: 7, team: 3, health: 600 })
+  expect(frame(250)).toEqual([])
+  expect(player.spectate()).toBe(true)
+  expect(frame(251)).toEqual([])
+  expect(frame(290)).toEqual([])
+
+  // A selection or a new seat brings her back, and so does a spectate that the
+  // game refused.
+  expect(player.selectHero(13, 2)).toBe(13)
+  heroes.delete(7)
+  expect(frame(292)).toEqual(['SelectHero 7 13 2'])
+  expect(player.spectate()).toBe(true)
+  expect(player.seat({ hero: 7, team: 3 })).toBe(true)
+  expect(frame(299)).toEqual(['SelectHero 7 7 3'])
+  refusedSpectator = 7
+  expect(player.spectate()).toBe(false)
+  refusedSpectator = undefined
+  heroes.set(7, { hero: 6, team: 3, health: 600 })
+  expect(frame(301)).toEqual(['SelectHero 7 7 3'])
+
   report([])
   expect(player.connection()).toBe(undefined)
   expect(player.seat()).toBe(false)
-  frame(241)
+  frame(302)
 })

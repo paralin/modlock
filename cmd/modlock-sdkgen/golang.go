@@ -214,6 +214,12 @@ func (w *goWriter) writeCall(c *call) error {
 		return err
 	}
 	if c.result == nil {
+		// The player's seat waits while they spectate.
+		if c.method.name == "Spectate" {
+			fmt.Fprintf(&w.out, "\tif err := invoke(%q, %s, nil); err != nil {\n\t\treturn err\n\t}\n", c.method.name, request)
+			w.out.WriteString("\tseating.spectated(p)\n\treturn nil\n}\n\n")
+			return nil
+		}
 		fmt.Fprintf(&w.out, "\treturn invoke(%q, %s, nil)\n}\n\n", c.method.name, request)
 		return nil
 	}

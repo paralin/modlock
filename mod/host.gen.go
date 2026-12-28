@@ -1384,9 +1384,14 @@ func (p Player) SelectHero(hero any, team int32) (uint32, error) {
 }
 
 // Spectate moves the player to the spectators, without a hero. The player
-// watches until a hero selection seats them again.
+// watches until a hero selection seats them again. A seat the mod gave the
+// player waits until the mod calls SelectHero or gives them a seat.
 func (p Player) Spectate() error {
-	return invoke("Spectate", &playerspb.PlayerRequest{Player: p.Slot()}, nil)
+	if err := invoke("Spectate", &playerspb.PlayerRequest{Player: p.Slot()}, nil); err != nil {
+		return err
+	}
+	seating.spectated(p)
+	return nil
 }
 
 // Watch points the player's camera at a hero, through the hero's own view
