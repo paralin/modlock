@@ -6939,6 +6939,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(2, "set", "message", repeated=True, message="Node"),
             wire.Field(3, "removed", "string", repeated=True),
             wire.Field(4, "generation", "uint64"),
+            wire.Field(6, "run", "uint64"),
         ],
     ),
     "UiPressEvent": (

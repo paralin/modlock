@@ -72,11 +72,11 @@ func Changes(from, to *ui.Screen) map[string]*ui.Change {
 	return changes
 }
 
-// treeChange returns the nodes and lifetime that turn before into after, or
-// nil when they match. A new lifetime starts with the whole tree.
+// treeChange returns the nodes, lifetime and run that turn before into after,
+// or nil when they match. A new lifetime or run starts with the whole tree.
 func treeChange(before, after *ui.Tree) *ui.Change {
 	// Send a new tree whole.
-	if before == nil || before.GetGeneration() != after.GetGeneration() {
+	if before == nil || before.GetGeneration() != after.GetGeneration() || before.GetRun() != after.GetRun() {
 		return wholeTree(after)
 	}
 

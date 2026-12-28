@@ -31,9 +31,9 @@ func TestControlOwnsUiGeneration(t *testing.T) {
 		done <- link.Run(t.Context(), func(event *control.HostEvent) { events <- event })
 	}()
 
-	// A mod supplies a generation in an otherwise valid UI update.
+	// A mod supplies a generation and a run in an otherwise valid UI update.
 	event := &control.HostEvent{Body: &control.HostEvent_Ui{Ui: &control.UiChanged{
-		Mod: "arena", Change: &ui.Change{Reset_: true, Generation: 1234},
+		Mod: "arena", Change: &ui.Change{Reset_: true, Generation: 1234, Run: 1234},
 	}}}
 	conn := dialAs(t, link, event)
 	received := <-events
@@ -44,8 +44,8 @@ func TestControlOwnsUiGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 	change := received.GetUi().GetChange()
-	if !change.GetReset_() || change.GetGeneration() != 0 {
-		t.Fatalf("the mod selected the UI lifetime: %v", received)
+	if !change.GetReset_() || change.GetGeneration() != 0 || change.GetRun() != 0 {
+		t.Fatalf("the mod selected the UI lifetime or run: %v", received)
 	}
 }
 

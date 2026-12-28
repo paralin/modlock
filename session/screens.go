@@ -48,8 +48,8 @@ func NewScreens(account uint64) *Screens {
 }
 
 // Handle follows one host event: a join that binds a person's slot, a leave
-// that frees it, a mod's change to a player's interface, or the game pausing
-// or resuming.
+// that frees it, a mod's change to a player's interface, a mod's start, or the
+// game pausing or resuming.
 func (s *Screens) Handle(event *control.HostEvent) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -66,6 +66,13 @@ func (s *Screens) Handle(event *control.HostEvent) {
 			s.trees[update.GetSlot()] = mods
 		}
 		mods.apply(update.GetMod(), update.GetChange())
+	case event.GetStarted() != nil:
+		// The mod's new run draws on every screen that held its last one.
+		for _, mods := range s.trees {
+			if tree := mods[event.GetStarted().GetMod()]; tree != nil {
+				tree.run++
+			}
+		}
 	case event.GetPaused() != nil && event.GetPaused().GetPaused() != s.paused:
 		s.paused = event.GetPaused().GetPaused()
 	default:
@@ -159,9 +166,10 @@ func uiEvent(mod string, slot int32, change *ui.Change) *control.HostEvent {
 	return &control.HostEvent{Body: &control.HostEvent_Ui{Ui: update}}
 }
 
-// wholeTree returns the reset change that sends tree whole, in its lifetime.
+// wholeTree returns the reset change that sends tree whole, in its lifetime
+// and run.
 func wholeTree(tree *ui.Tree) *ui.Change {
-	return &ui.Change{Reset_: true, Set: tree.GetNodes(), Generation: tree.GetGeneration()}
+	return &ui.Change{Reset_: true, Set: tree.GetNodes(), Generation: tree.GetGeneration(), Run: tree.GetRun()}
 }
 
 // trees holds one player's mod trees, retaining cleared lifetimes so the next
@@ -174,20 +182,25 @@ type tree struct {
 	nodes map[string]*ui.Node
 	// generation changes on a clear and travels with subsequent redraws.
 	generation uint64
+	// run changes when the mod starts again and travels like generation.
+	run uint64
 }
 
 // apply applies change to mod's tree.
 func (t trees) apply(mod string, change *ui.Change) {
-	// Take the change's lifetime, or start a new one on a clear.
+	// Take the change's lifetime and run, or start a new lifetime on a clear.
 	current := t[mod]
 	if current == nil {
-		current = &tree{generation: newGeneration()}
+		current = &tree{generation: newGeneration(), run: newGeneration()}
 		t[mod] = current
 	}
 	if change.GetGeneration() != 0 {
 		current.generation = change.GetGeneration()
 	} else if change.GetReset_() && len(change.GetSet()) == 0 {
 		current.generation++
+	}
+	if change.GetRun() != 0 {
+		current.run = change.GetRun()
 	}
 
 	// Start the nodes over on a reset, then set and remove the changed ones.
@@ -202,8 +215,8 @@ func (t trees) apply(mod string, change *ui.Change) {
 	}
 }
 
-// newGeneration gives a new screen owner a nonzero lifetime that does not
-// restart at the same counter after its process or session restarts.
+// newGeneration gives a new screen owner a nonzero lifetime or run that does
+// not restart at the same counter after its process or session restarts.
 func newGeneration() uint64 {
 	for {
 		if generation := rand.Uint64(); generation != 0 {
@@ -221,7 +234,7 @@ func (t trees) screen(paused bool) *ui.Screen {
 		if len(current.nodes) == 0 {
 			continue
 		}
-		tree := &ui.Tree{Mod: mod, Generation: current.generation, Nodes: make([]*ui.Node, 0, len(current.nodes))}
+		tree := &ui.Tree{Mod: mod, Generation: current.generation, Run: current.run, Nodes: make([]*ui.Node, 0, len(current.nodes))}
 		for _, id := range slices.Sorted(maps.Keys(current.nodes)) {
 			tree.Nodes = append(tree.Nodes, current.nodes[id])
 		}
