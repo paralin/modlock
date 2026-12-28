@@ -60,7 +60,7 @@ export class Menus {
     id: string,
     panel: Panel,
     menu: Menu,
-    flow: string,
+    style: Readonly<Record<string, string>>,
   ): Surface {
     // Keep the panel and its local state until the drawing replaces it.
     const key = `${mod}/${run}/${id}`
@@ -75,7 +75,8 @@ export class Menus {
       surface.mode = mode
     }
     surface.priority = menu.priority ?? 0
-    surface.content.style.flowChildren = flow
+    surface.content.style.flowChildren = style.flowChildren ?? 'none'
+    surface.content.style.width = contentWidth(style.width)
     surface.initial = undefined
     surface.label.text = menu.openLabel ?? ''
     this.next.set(key, surface)
@@ -109,7 +110,6 @@ export class Menus {
       acceptsfocus: 'true',
     })
     content.hittest = false
-    content.style.width = '100%'
     content.style.height = 'fit-children'
 
     // The opener is a stock button that holds the menu's label.
@@ -292,6 +292,16 @@ export class Menus {
       this.follow()
     })
   }
+}
+
+/**
+ * contentWidth is the width of a menu's content, given the menu's own. The
+ * content fills a menu that has a width. A menu without one fits its content,
+ * so the content then fits the children: the game gives it no width when each
+ * waits for the other's.
+ */
+function contentWidth(menu: string | undefined): string {
+  return menu === undefined || menu === 'fit-children' ? 'fit-children' : '100%'
 }
 
 /** outranks reports whether open menu a keeps a request for b waiting. */
