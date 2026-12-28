@@ -70,6 +70,36 @@ check('a byte view', new TextDecoder().decode(bytes.subarray(1, 4)), 'hé')
 check('a data view', new TextDecoder().decode(new DataView(bytes.buffer, bytes.byteOffset + 1, 3)), 'hé')
 check('a buffer', new TextDecoder().decode(bytes.slice().buffer), 'xhéy')
 check('nothing', new TextDecoder().decode(), '')
+
+// Math answers as V8 does, and so as a compiled mod does. The C library rounds
+// each of these results the other way.
+const same = (name, got, want) => { if (!Object.is(got, want)) log(name + ': got ' + got + ', want ' + want) }
+same('sin', Math.sin(0.8397416494217709), 0.7444706557151648)
+same('cos', Math.cos(-5.592876330319865), 0.7710493029264216)
+same('cosh', Math.cosh(0.4035998694598675), 1.082558034633846)
+same('tanh', Math.tanh(-0.3696872480213642), -0.35371812120948454)
+same('asinh', Math.asinh(5706.791914999485), 9.342559496744965)
+same('acosh', Math.acosh(54.82432409096509), 4.697197960806603)
+same('log', Math.log(439.7153980098665), 6.086127694927402)
+same('log10', Math.log10(456.2600841745734), 2.6592124762655702)
+same('log1p', Math.log1p(0.48392958589829504), 0.3946936947638598)
+same('pow', Math.pow(7261.763350106776, 2), 52733206.95295399)
+same('**', 7261.763350106776 ** 2, 52733206.95295399)
+same('hypot of two', Math.hypot(593.3697754517198, -8331.560329534113), 8352.663360574648)
+same('hypot of three', Math.hypot(132.95721262693405, -1232.2908267378807, -6745.335697196424), 6858.263043214676)
+
+// JavaScript's own cases, which C's pow and hypot answer otherwise or leave out.
+same('1 ** NaN', 1 ** NaN, NaN)
+same('(-1) ** Infinity', (-1) ** Infinity, NaN)
+same('(-0) ** 0.5', (-0) ** 0.5, 0)
+same('hypot of nothing', Math.hypot(), 0)
+same('hypot of -0', Math.hypot(-0), 0)
+same('hypot of five', Math.hypot(1, 1, 1, 1, '2'), Math.sqrt(8))
+same('hypot of NaN and an infinity', Math.hypot(NaN, -Infinity), Infinity)
+same('hypot of large numbers', Math.hypot(3e200, 4e200), 4.9999999999999995e200)
+let refused = ''
+try { Math.hypot(1, 2, 3, 4, 5n) } catch (error) { refused = error.name }
+same('hypot of a big integer', refused, 'TypeError')
 log('done')
 globalThis.__modlock.event = () => new Uint8Array()
 `
