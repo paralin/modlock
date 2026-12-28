@@ -155,6 +155,22 @@ std::expected<void, std::string> ReadDamageResult(const void* result,
 
 }  // namespace
 
+std::expected<std::optional<float>, std::string> RuleDamageContact(
+    const DamageContactEvent& event, const std::function<bool(const DamageContactEvent&)>& suppress,
+    const AdjustDamage& adjust) {
+  if (suppress && suppress(event)) {
+    return std::nullopt;
+  }
+  float amount = event.amount;
+  if (adjust) {
+    adjust(event, amount);
+  }
+  if (amount != event.amount && (!std::isfinite(amount) || amount < 0)) {
+    return std::unexpected("combat contact: adjusted damage must be finite and nonnegative");
+  }
+  return amount;
+}
+
 std::expected<void, std::string> ProcessDamageContact(
     void* event_data, const DamageContactOffsets& offsets, const BoundedReader& read,
     const BoundedWriter& write, const std::function<bool(const DamageContactEvent&)>& suppress,
@@ -174,7 +190,11 @@ std::expected<void, std::string> ProcessDamageContact(
   }
 
   // Suppress the contact whole.
-  if (suppress && suppress(event)) {
+  const auto ruling = RuleDamageContact(event, suppress, adjust);
+  if (!ruling) {
+    return std::unexpected(ruling.error());
+  }
+  if (!*ruling) {
     const uint64_t flags = event.flags | kSuppressedDamage;
     if (!write(info + offsets.flags, &flags, sizeof(flags))) {
       return std::unexpected("combat contact: could not suppress native damage");
@@ -182,17 +202,10 @@ std::expected<void, std::string> ProcessDamageContact(
     return {};
   }
 
-  // Or adjust its amount, writing back a valid change.
-  if (!adjust) {
-    return {};
-  }
-  float amount = event.amount;
-  adjust(event, amount);
+  // Or write back a changed amount.
+  const float amount = **ruling;
   if (amount == event.amount) {
     return {};
-  }
-  if (!std::isfinite(amount) || amount < 0) {
-    return std::unexpected("combat contact: adjusted damage must be finite and nonnegative");
   }
   if (!write(info + offsets.amount, &amount, sizeof(amount))) {
     return std::unexpected("combat contact: could not adjust native damage");

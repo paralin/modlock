@@ -82,6 +82,7 @@ struct Installed {
   safetyhook::InlineHook* fire = nullptr;
   safetyhook::InlineHook* broadcast = nullptr;
   safetyhook::InlineHook* pickup = nullptr;
+  safetyhook::InlineHook* breakable = nullptr;
 };
 
 Installed g_installed;
@@ -185,6 +186,39 @@ void ContactDamage(void* event_data) {
     failure.reason = processed.error();
     Report(failure);
   }
+}
+
+void __fastcall BreakableHitThunk(void* prop, void* attacker, void* ability, const float* position,
+                                  float amount, int32_t kind, bool heavy) {
+  // Props take their hits here and fire no PRE_DAMAGE_TAKEN, so ask the
+  // handlers about this one too. A blocked hit never reaches the prop. The
+  // game counts a dash as the same kind as a melee, so only a heavy melee is
+  // flagged, and the ability tells the others apart.
+  const auto& suppress = *g_installed.suppress_damage;
+  const auto& adjust = *g_installed.adjust_damage;
+  if (suppress || adjust) {
+    DamageContactEvent contact;
+    const auto handle = [](void* entity) {
+      const auto found = GuardedHandleOf(entity);
+      return found == kInvalidEHandleIndex ? 0 : found;
+    };
+    contact.victim_handle = handle(prop);
+    contact.attacker_handle = handle(attacker);
+    contact.ability_handle = handle(ability);
+    contact.amount = amount;
+    contact.flags = heavy ? kDamageHeavyMelee : 0;
+    auto ruling = RuleDamageContact(contact, suppress, adjust);
+    if (!ruling) {
+      CombatEvent failure;
+      failure.reason = ruling.error();
+      Report(failure);
+    } else if (!*ruling) {
+      return;
+    } else {
+      amount = **ruling;
+    }
+  }
+  g_installed.breakable->call<void>(prop, attacker, ability, position, amount, kind, heavy);
 }
 
 // ReportPayload decodes the payload of an event the hook reads whole and
@@ -442,7 +476,24 @@ struct CombatEventsHook::Impl {
   safetyhook::InlineHook hook;
   safetyhook::InlineHook broadcast;
   safetyhook::InlineHook pickup;
+  safetyhook::InlineHook breakable;
   ObservedInteractions observed;
+
+  // RuleBreakables readies the hook that lets the damage handlers rule on hits
+  // on breakable props. A game build without the function leaves those hits
+  // to the game.
+  void RuleBreakables(const ModuleImage& server) {
+    if (!suppress_damage && !adjust_damage) {
+      return;
+    }
+    auto hit = ResolveSignature(server, "breakable.hit");
+    if (!hit) {
+      std::fprintf(stderr, "[modlock] combat events: %s; hits on breakable props are not heard\n",
+                   hit.error().c_str());
+      return;
+    }
+    breakable = Hook(*hit, &BreakableHitThunk);
+  }
 
   // ObserveInteractions readies installed and the pickup hook for the
   // interactions this game build can deliver. They need the objects' fields
@@ -476,6 +527,7 @@ struct CombatEventsHook::Impl {
     installed.fire = &hook;
     installed.broadcast = &broadcast;
     installed.pickup = pickup ? &pickup : nullptr;
+    installed.breakable = breakable ? &breakable : nullptr;
     g_installed = std::move(installed);
     if (!hook.enable()) {
       return std::unexpected("FireModifierEvent hook could not be enabled");
@@ -489,6 +541,11 @@ struct CombatEventsHook::Impl {
                    "enabled; pickups are not observed\n");
       observed.pickups = false;
     }
+    if (breakable && !breakable.enable()) {
+      std::fprintf(stderr,
+                   "[modlock] combat events: breakable hit hook could not be enabled; hits on "
+                   "breakable props are not heard\n");
+    }
     return {};
   }
 
@@ -498,6 +555,7 @@ struct CombatEventsHook::Impl {
     }
 
     // Remove the detours, then clear what the thunks used.
+    breakable.reset();
     pickup.reset();
     broadcast.reset();
     hook.reset();
@@ -591,6 +649,7 @@ std::expected<CombatEventsHook, std::string> CombatEventsHook::Install(
     return std::unexpected("combat broadcast hook could not be created");
   }
   impl->ObserveInteractions(server, schema_system, *installed);
+  impl->RuleBreakables(server);
   if (auto started = impl->Start(std::move(*installed)); !started) {
     return std::unexpected(started.error());
   }

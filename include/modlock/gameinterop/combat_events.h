@@ -277,6 +277,13 @@ struct DamageResultOffsets {
   bool damage_dealt_float = false;
 };
 
+// RuleDamageContact asks the handlers about one contact. It returns the damage
+// to apply, or nullopt when suppress blocks the contact whole. An adjusted
+// amount that is negative or not finite is an error.
+[[nodiscard]] MODLOCK_API std::expected<std::optional<float>, std::string> RuleDamageContact(
+    const DamageContactEvent& event, const std::function<bool(const DamageContactEvent&)>& suppress,
+    const AdjustDamage& adjust);
+
 // ProcessDamageContact decodes PreDamageTaken. Suppression blocks health,
 // force, effects and combat procs; otherwise adjustment changes the native
 // pre-mitigation amount. No pointer escapes either callback.
@@ -335,7 +342,9 @@ inline constexpr int32_t kMaxMeleeHits = 64;
 // breaks into immutable values. The
 // broadcast hook observes shield absorption without duplicating modifier
 // events, and the pickup hook observes each pickup's completion with its
-// collector before forwarding it once. One hook may
+// collector before forwarding it once. Breakable props take hits without
+// firing PRE_DAMAGE_TAKEN, so while a damage handler is installed another hook
+// asks it about each of those. One hook may
 // exist at a time; the handler runs on the native thread that fired the event
 // and receives no entity pointers, only decoded values.
 class MODLOCK_API CombatEventsHook {

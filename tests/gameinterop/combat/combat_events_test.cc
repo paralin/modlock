@@ -422,6 +422,35 @@ TEST(ProcessDamageContact, ReadsTheWholeHitAndPreservesSuppressionPriority) {
   EXPECT_NE(info.flags & 1, 0);
 }
 
+TEST(RuleDamageContact, BlocksAdjustsAndRefusesABadAmount) {
+  using namespace modlock::gameinterop;
+  const DamageContactEvent hit{.victim_handle = 12, .attacker_handle = 11, .amount = 50};
+
+  // Without a ruling the hit keeps its amount.
+  EXPECT_EQ(RuleDamageContact(hit, {}, {}).value(), 50);
+
+  // Only the blocked attacker's hit is blocked, and it is never adjusted.
+  int adjusted = 0;
+  const auto suppress = [](const DamageContactEvent& event) {
+    return event.attacker_handle == 11;
+  };
+  const auto adjust = [&](const DamageContactEvent&, float& amount) {
+    ++adjusted;
+    amount *= 2;
+  };
+  EXPECT_EQ(RuleDamageContact(hit, suppress, adjust).value(), std::nullopt);
+  EXPECT_EQ(adjusted, 0);
+  auto other = hit;
+  other.attacker_handle = 13;
+  EXPECT_EQ(RuleDamageContact(other, suppress, adjust).value(), 100);
+
+  // An amount below zero is refused.
+  const auto negate = [](const DamageContactEvent&, float& amount) {
+    amount = -1;
+  };
+  EXPECT_FALSE(RuleDamageContact(hit, {}, negate));
+}
+
 // Fight stands in for the game's damage pass: it sends a hit through the
 // contact, takes the health the descriptor then allows, and decodes the result
 // a handler would hear. Like the game, it fills the result of a suppressed hit
