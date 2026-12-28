@@ -20,11 +20,8 @@ import (
 
 // engineArgs keeps the server running its frames for the session. An
 // empty server hibernates and runs no frames, so mods would wait for the first
-// player. A joining player's last signon message spawns their hero, which on a
-// cold host can take longer than the 200 ms burst the engine allows a client's
-// messages before it drops them; a session serves only the players it
-// invited, so allow a second.
-const engineArgs = "+sv_hibernate_when_empty 0 +net_limit_sv_message_process_time_ms_drop_burst 1000"
+// player.
+const engineArgs = "+sv_hibernate_when_empty 0"
 
 // Host is a running modlock-host process.
 type Host struct {

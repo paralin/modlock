@@ -20,7 +20,8 @@ namespace modlock::net {
 struct LaunchConfig {
   uint16_t host_port = 27067;
   std::string map = "dl_midtown";
-  // engine_arguments are appended to the command line unchanged.
+  // engine_arguments are appended to the command line unchanged, so they
+  // override the settings before them.
   std::string engine_arguments;
 };
 
