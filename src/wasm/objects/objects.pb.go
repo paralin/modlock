@@ -111,9 +111,6 @@ type ModelOptions struct {
 	// Color tints the model as 0xRRGGBBAA; an alpha below 0xff draws it
 	// translucent.
 	Color *uint32 `protobuf:"fixed32,5,opt,name=color,proto3,oneof" json:"color,omitempty"`
-	// Glow asks for an outline through walls. The game client currently draws
-	// nothing for it.
-	Glow *bool `protobuf:"varint,6,opt,name=glow,proto3,oneof" json:"glow,omitempty"`
 	// Solid makes heroes and traces collide with the model's physics shape,
 	// scaled with the model. Without it, everything passes through.
 	Solid *bool `protobuf:"varint,7,opt,name=solid,proto3,oneof" json:"solid,omitempty"`
@@ -158,13 +155,6 @@ func (x *ModelOptions) GetColor() uint32 {
 		return *x.Color
 	}
 	return 0
-}
-
-func (x *ModelOptions) GetGlow() bool {
-	if x != nil && x.Glow != nil {
-		return *x.Glow
-	}
-	return false
 }
 
 func (x *ModelOptions) GetSolid() bool {
@@ -677,7 +667,6 @@ func (m *ModelOptions) CloneVT() *ModelOptions {
 	r.Facing = protobuf_go_lite.CloneVTValue(m.Facing)
 	r.Scale = protobuf_go_lite.ClonePtr(m.Scale)
 	r.Color = protobuf_go_lite.ClonePtr(m.Color)
-	r.Glow = protobuf_go_lite.ClonePtr(m.Glow)
 	r.Solid = protobuf_go_lite.ClonePtr(m.Solid)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
@@ -913,9 +902,6 @@ func (this *ModelOptions) EqualVT(that *ModelOptions) bool {
 		return false
 	}
 	if !protobuf_go_lite.EqualPtr(this.Color, that.Color) {
-		return false
-	}
-	if !protobuf_go_lite.EqualPtr(this.Glow, that.Glow) {
 		return false
 	}
 	if !protobuf_go_lite.EqualPtr(this.Solid, that.Solid) {
@@ -1352,11 +1338,6 @@ func (x *ModelOptions) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("color")
 		s.WriteUint32(*x.Color)
 	}
-	if x.Glow != nil {
-		s.WriteMoreIf(&wroteField)
-		s.WriteObjectField("glow")
-		s.WriteBool(*x.Glow)
-	}
 	if x.Solid != nil {
 		s.WriteMoreIf(&wroteField)
 		s.WriteObjectField("solid")
@@ -1412,14 +1393,6 @@ func (x *ModelOptions) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			t := s.ReadUint32()
 			x.Color = &t
-		case "glow":
-			s.AddField("glow")
-			if s.ReadNil() {
-				x.Glow = nil
-				return
-			}
-			t := s.ReadBool()
-			x.Glow = &t
 		case "solid":
 			s.AddField("solid")
 			if s.ReadNil() {
@@ -2290,11 +2263,6 @@ func (m *ModelOptions) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 		i--
 		dAtA[i] = 0x38
 	}
-	if m.Glow != nil {
-		i = protobuf_go_lite.EncodeBool(dAtA, i, *m.Glow)
-		i--
-		dAtA[i] = 0x30
-	}
 	if m.Color != nil {
 		i = protobuf_go_lite.EncodeFixed32(dAtA, i, uint32(*m.Color))
 		i--
@@ -2969,7 +2937,6 @@ func (m *ModelOptions) SizeVT() (n int) {
 	}
 	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Scale)
 	n += protobuf_go_lite.SizeFixed32Ptr(1, m.Color)
-	n += protobuf_go_lite.SizeBoolPtr(1, m.Glow)
 	n += protobuf_go_lite.SizeBoolPtr(1, m.Solid)
 	n += len(m.unknownFields)
 	return n
@@ -3197,10 +3164,6 @@ func (x *ModelOptions) MarshalProtoText() string {
 	if x.Color != nil {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "color")
 		protobuf_go_lite.TextWriteUint(&sb, *x.Color)
-	}
-	if x.Glow != nil {
-		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "glow")
-		protobuf_go_lite.TextWriteBool(&sb, *x.Glow)
 	}
 	if x.Solid != nil {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "solid")
@@ -3613,17 +3576,6 @@ func (m *ModelOptions) UnmarshalVT(dAtA []byte) error {
 			}
 			v = uint32(_v32)
 			m.Color = &v
-		case 6:
-			if wireType != 0 {
-				return fmt.Errorf("proto: wrong wireType = %d for field Glow", wireType)
-			}
-			var v bool
-			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
-			if err != nil {
-				return err
-			}
-			b := bool(v)
-			m.Glow = &b
 		case 7:
 			if wireType != 0 {
 				return fmt.Errorf("proto: wrong wireType = %d for field Solid", wireType)

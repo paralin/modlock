@@ -2742,9 +2742,6 @@ class ModelOptions:
     # color tints the model as 0xRRGGBBAA; an alpha below 0xff draws it
     # translucent.
     color: int | None = None
-    # glow asks for an outline through walls. The game client currently draws
-    # nothing for it.
-    glow: bool | None = None
     # solid makes heroes and traces collide with the model's physics shape,
     # scaled with the model. Without it, everything passes through.
     solid: bool | None = None
@@ -6010,7 +6007,6 @@ _SCHEMA: wire.Schema = {
             wire.Field(3, "facing", "message", optional=True, message="EulerAngles"),
             wire.Field(4, "scale", "float", optional=True),
             wire.Field(5, "color", "fixed32", optional=True),
-            wire.Field(6, "glow", "bool", optional=True),
             wire.Field(7, "solid", "bool", optional=True),
         ],
     ),

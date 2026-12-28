@@ -361,7 +361,6 @@ export class Dropper {
       facing: aim.facing,
       scale: builder.held?.scale ?? this.catalog[builder.entry]!.scale ?? 1,
       color: previewColor,
-      glow: true,
     })
     builder.previewModel = model
   }

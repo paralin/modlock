@@ -52,7 +52,6 @@ std::expected<objects::ObjectResponse, std::string> World::CreateModel(
       .scale = request.scale() == 0 ? 1 : request.scale(),
       // The factory reads red from the low byte, as 0xAABBGGRR.
       .color_rgba = request.color() == 0 ? UINT32_MAX : std::byteswap(request.color()),
-      .glow = request.glow(),
       .solid = request.solid(),
   };
   auto model = (*effects)->CreateModel(settings);

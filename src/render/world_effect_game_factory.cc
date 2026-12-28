@@ -632,10 +632,6 @@ std::expected<std::unique_ptr<WorldEffect>, std::string> WorldEffectGameFactory:
       {.key = "rendercolor", .value = color},
       {.key = "rendermode", .value = color.alpha == 0xff ? 0 : 1},
       {.key = "renderamt", .value = int{color.alpha}},
-      {.key = "glowcolor", .value = color},
-      {.key = "glowstate", .value = settings.glow ? 3 : 0},
-      {.key = "glowrange", .value = 0},
-      {.key = "glowteam", .value = -1},
       {.key = "disableshadows", .value = true},
       {.key = "use_animgraph", .value = false},
   };
