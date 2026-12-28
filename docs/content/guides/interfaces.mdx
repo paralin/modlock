@@ -514,6 +514,11 @@ These style properties work on `panel`, `label`, `image`, `hero`, `button` and
 | Text   | `color`, `fontSize`, `face` (the game's `body`, `block` or `serif`), `bold`, `weight`, `italic`, `uppercase`, `letterSpacing`, `lineHeight`, `textAlign`, `noWrap`, `textOverflow` (`'ellipsis'`, `'shrink'`, `'clip'`), `decoration` (`'underline'`, `'strike'`), `shadow`, `textShadow`                                                                                                                                        |
 | Motion | `translate`, `scale`, `rotate`, `turn`, `origin`, `transition` (seconds or `{ seconds, delay, easing, curve }`). With a `transition`, a change to a property the game animates eases to its new value instead of jumping. `turn` eases the angle itself, so 0 to 720 spins twice, while `rotate` takes the short way round. `curve` is a cubic Bezier `[x1, y1, x2, y2]`, like CSS's `cubic-bezier`, and a `y` past 1 overshoots |
 
+A panel without a `width` is as wide as its content. If its only child is a
+panel or a `<menu>` with `width: '100%'`, the game draws neither, because each
+waits for the other's width. The sandbox does draw them. Give the outer panel a
+width, or leave out the child's.
+
 ## Elements and props
 
 | Prop or element         | On              | Does                                                                                                                                                                                                                                                                                                       |
