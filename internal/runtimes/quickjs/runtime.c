@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "../boundary.h"
+#include "ieee754.h"
 #include "quickjs.h"
 
 // The bundle runs in one context for the instance's lifetime; a reload starts
@@ -142,6 +143,23 @@ static JSValue js_math_random(JSContext* ctx, JSValueConst this_val, int argc,
   uint64_t r;
   arc4random_buf(&r, sizeof r);
   return JS_NewFloat64(ctx, (double)(r >> 11) * 0x1.0p-53);
+}
+
+// js_math_hypot replaces QuickJS's own, which folds the C library's hypot over
+// the arguments and rounds the last bits other than V8 and a compiled mod do.
+static JSValue js_math_hypot(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+  // A vector's few numbers fit on the stack.
+  double few[4];
+  double* values = few;
+  if (argc > 4 && !(values = js_malloc(ctx, sizeof(double) * (size_t)argc))) return JS_EXCEPTION;
+
+  // Read every argument before measuring, since reading one can throw.
+  JSValue answer = JS_EXCEPTION;
+  int read = 0;
+  while (read < argc && !JS_ToFloat64(ctx, &values[read], argv[read])) read++;
+  if (read == argc) answer = JS_NewFloat64(ctx, v8_hypot(values, argc));
+  if (values != few) js_free(ctx, values);
+  return answer;
 }
 
 // kEqualDepth bounds how deep js_equal looks. Data nested deeper is reported
@@ -359,6 +377,7 @@ static int start(const uint8_t* event, size_t size) {
   object_prototype = JS_GetPrototype(context, host);
   JSValue math = JS_GetPropertyStr(context, global, "Math");
   JS_SetPropertyStr(context, math, "random", JS_NewCFunction(context, js_math_random, "random", 0));
+  JS_SetPropertyStr(context, math, "hypot", JS_NewCFunction(context, js_math_hypot, "hypot", 2));
   JS_FreeValue(context, math);
   JS_FreeValue(context, global);
   return evaluate((const uint8_t*)prelude, sizeof(prelude) - 1, "prelude.js") &&

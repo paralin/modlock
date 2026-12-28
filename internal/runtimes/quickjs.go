@@ -20,7 +20,7 @@ import (
 // quickjsSource is the QuickJS runtime's own source and the boundary it
 // includes, laid out as the runtime includes it.
 //
-//go:embed boundary.h quickjs/runtime.c
+//go:embed boundary.h quickjs/*.c quickjs/*.h
 var quickjsSource embed.FS
 
 // quickjsRelease is the QuickJS-ng release the C++ build compiles, and its
@@ -41,7 +41,7 @@ func QuickJS(ctx context.Context) (string, error) {
 	// Name the build by the runtime's sources.
 	key := sha256.New()
 	key.Write([]byte(quickjsSum))
-	sources := []string{"boundary.h", "quickjs/runtime.c"}
+	sources := []string{"boundary.h", "quickjs/engine.c", "quickjs/ieee754.c", "quickjs/ieee754.h", "quickjs/math.c", "quickjs/runtime.c"}
 	for _, name := range sources {
 		data, err := quickjsSource.ReadFile(name)
 		if err != nil {
@@ -97,10 +97,11 @@ func buildQuickJS(ctx context.Context, dir string, sources []string) error {
 	}
 	var output bytes.Buffer
 	compile := exec.CommandContext(ctx, zig, "cc", "--target=wasm32-wasi", "-O2", "-s", "-mexec-model=reactor",
-		"-D_GNU_SOURCE", "-I"+engine, "-Wl,-z,stack-size=2097152",
+		"-D_GNU_SOURCE", "-I"+engine, "-I"+filepath.Join(runtime, "quickjs"), "-Wl,-z,stack-size=2097152",
 		"-o", filepath.Join(dir, "quickjs.wasm"),
 		filepath.Join(engine, "dtoa.c"), filepath.Join(engine, "libregexp.c"),
-		filepath.Join(engine, "libunicode.c"), filepath.Join(engine, "quickjs.c"),
+		filepath.Join(engine, "libunicode.c"), filepath.Join(runtime, "quickjs", "engine.c"),
+		filepath.Join(runtime, "quickjs", "ieee754.c"), filepath.Join(runtime, "quickjs", "math.c"),
 		filepath.Join(runtime, "quickjs", "runtime.c"))
 	compile.Stdout, compile.Stderr = &output, &output
 	if err := compile.Run(); err != nil {
