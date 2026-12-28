@@ -67,8 +67,9 @@ The hero spawns on a later frame, so the library retries the assignment until
 it takes effect.
 
 If the player changes heroes, the library restores the
-assigned hero. Calling `seat` again replaces the assignment. It expires when
-the player leaves.
+assigned hero. Calling `seat` again replaces the assignment. So does
+`selectHero`, which changes the hero and team that the seat names. The seat
+expires when the player leaves.
 
 To move a seated player to the other team, call `seat` with the new team and
 then `changeTeam`, which keeps their hero, items and health. If you only call

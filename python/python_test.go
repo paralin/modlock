@@ -60,7 +60,7 @@ func TestLibrary(t *testing.T) {
 
 	// Each stands in for the runtime's bridge, so each runs by itself. Leave no
 	// bytecode beside the library.
-	for _, name := range []string{"test_ui", "test_fields"} {
+	for _, name := range []string{"test_ui", "test_fields", "test_seat"} {
 		t.Run(name, func(t *testing.T) {
 			out, err := exec.Command("python3", "-B", "-m", "unittest", name).CombinedOutput()
 			if err != nil {

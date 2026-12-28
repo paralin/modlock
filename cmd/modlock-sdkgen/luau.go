@@ -71,6 +71,10 @@ local function with(options: any, name: string, value: any): any
 	return request
 end
 
+-- selected tells a seated player's seat of the hero and team the mod selected
+-- for them. The library defines it below, beside the seats.
+local selected: (player: Player, hero: number, team: number) -> ()
+
 -- heroNamed is modlock.heroNamed, which the library defines below.
 local heroNamed: (name: string) -> { name: string }?
 
@@ -438,6 +442,10 @@ func (w *luauWriter) writeCall(c *call) {
 	}
 	if c.readAs != nil {
 		value = fmt.Sprintf("fieldRead(%s, %s)", luauLocal(c.readAs.name), value)
+	}
+	// The player's seat follows the hero the mod selects.
+	if c.method.name == "SelectHero" {
+		fmt.Fprintf(&w.out, "\tselected(self, %s, team)\n", value)
 	}
 	fmt.Fprintf(&w.out, "\treturn %s\nend\n\n", value)
 }

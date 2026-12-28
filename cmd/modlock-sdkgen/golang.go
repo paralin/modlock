@@ -233,6 +233,10 @@ func (w *goWriter) writeCall(c *call) error {
 		if c.readAs != nil {
 			read = fmt.Sprintf("fieldRead(%s, %s)", goParam(c.readAs.name), read)
 		}
+		// The player's seat follows the hero the mod selects.
+		if c.method.name == "SelectHero" {
+			fmt.Fprintf(&w.out, "\tseating.selected(p, %s, team)\n", read)
+		}
 		fmt.Fprintf(&w.out, "\treturn %s, nil\n}\n\n", read)
 	}
 	return nil
