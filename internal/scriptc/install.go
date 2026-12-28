@@ -12,7 +12,7 @@ import (
 // Version is the scriptc release that builds script mods. It comes from the
 // paralin/scriptc fork, which carries compiler fixes upstream has not
 // released yet.
-const Version = "0.5.2-paralin.1"
+const Version = "0.6.1-paralin.1"
 
 // asset is one file of the release and its SHA-256.
 type asset struct{ name, sum string }
@@ -20,15 +20,15 @@ type asset struct{ name, sum string }
 // compilers maps each system to the release asset holding its standalone
 // compiler.
 var compilers = map[string]asset{
-	"darwin/arm64":  {"scriptc-" + Version + "-darwin-arm64.tar.gz", "896cc0fe4ac6cd76d61487b5f891447ac97ca6e9920e5b02e6882ed88c925139"},
-	"linux/amd64":   {"scriptc-" + Version + "-linux-x64-gnu.tar.gz", "d76f6c62955b1cbb04271d8100a00fcffd81262360e940a7c5c2294dd554f0b5"},
-	"linux/arm64":   {"scriptc-" + Version + "-linux-arm64-gnu.tar.gz", "adee84cfd17e3297de1b97ed0189f786332c2dd9567affb35b94e1235cc88821"},
-	"windows/amd64": {"scriptc-" + Version + "-win32-x64-msvc.tar.gz", "a4865bbd605a336e0ac2252d34c7d76bdf5554073b3916586a754fc3a006dd1f"},
+	"darwin/arm64":  {"scriptc-" + Version + "-darwin-arm64.tar.gz", "90299a3ff71f315f5389ecbe18016364387067813607e16eac1f087afb9dce36"},
+	"linux/amd64":   {"scriptc-" + Version + "-linux-x64-gnu.tar.gz", "3e56c805e64542137398f935d6c23d663d31736c1953443d1d8369e727ce1a30"},
+	"linux/arm64":   {"scriptc-" + Version + "-linux-arm64-gnu.tar.gz", "4f2d16100eb3213c0c3b2fbac49bebb495b02bba27e142c66c835a1d85ff786f"},
+	"windows/amd64": {"scriptc-" + Version + "-win32-x64-msvc.tar.gz", "ec2a0b79db36ae9369d8991c6511bb4cf0646d109e9d31064837b75724d51a3b"},
 }
 
 // runtimePack is the release asset holding the wasm32-wasi runtime pack, an
 // npm package archive.
-var runtimePack = asset{"scriptc-runtime-wasm32-wasi-" + Version + ".tgz", "1779a4955d4ebd4f1e39f30feb81745d3eb93ffe39387afb5d846c1ab6cc7aa2"}
+var runtimePack = asset{"scriptc-runtime-wasm32-wasi-" + Version + ".tgz", "41d40b97dc08a6519c03f24d96aad32dbc149d7f9135be391a83ac9d3ce5a1a3"}
 
 // Compiler returns the scriptc compiler for this system and the runtime pack
 // it links WebAssembly modules against.

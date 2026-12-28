@@ -101,7 +101,9 @@ func build(ctx context.Context, compiler, runtimePack, dir string, names *string
 	var err error
 	for attempt := 1; ; attempt++ {
 		diagnostics.Reset()
-		run := scriptc.Command(ctx, compiler, "build", "--lib", "--profile", "profile.json", "-o", module)
+		// The fit does not decode SIMD instructions, which scriptc writes into
+		// a WASI module unless told not to.
+		run := scriptc.Command(ctx, compiler, "build", "--lib", "--no-wasm-simd", "--profile", "profile.json", "-o", module)
 		run.Dir = dir
 		run.Env = append(os.Environ(), "SCRIPTC_TARGET=wasm32-wasi", "SCRIPTC_RUNTIME_PACK="+runtimePack)
 		run.Stderr = &diagnostics
