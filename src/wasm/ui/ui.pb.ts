@@ -3021,7 +3021,8 @@ export interface Menu {
    */
   openLabel?: string
   /**
-   * OpenRequest opens once when it advances within this surface's lifetime.
+   * OpenRequest opens once when it advances within the mod's run, even if the
+   * menu leaves the tree and comes back.
    * A request the stock interface or another open menu blocks waits, and
    * opens once nothing blocks it, unless the menu is gone by then. One
    * request waits at a time: within a mod the higher priority, otherwise the
@@ -5251,6 +5252,11 @@ export interface Change {
    * deltas carry the screen owner's nonzero generation unchanged.
    */
   generation?: bigint
+  /**
+   * Run identifies the run of the mod that drew the tree. The screen owner
+   * sets it as it sets generation, and zero keeps the current run.
+   */
+  run?: bigint
 }
 
 export const Change: MessageType<Change> =
@@ -5261,6 +5267,7 @@ export const Change: MessageType<Change> =
       [2, 'set', 11, 1, Node.codec],
       [3, 'removed', 9, 1],
       [4, 'generation', 4],
+      [6, 'run', 4],
     ],
     {
       decode: (r: BinaryReader, end: number, m: Change): Change => {
@@ -5279,6 +5286,9 @@ export const Change: MessageType<Change> =
               break
             case 4:
               m.generation = r.uint64()
+              break
+            case 6:
+              m.run = r.uint64()
               break
             default:
               r.skip(t)
@@ -5302,6 +5312,10 @@ export const Change: MessageType<Change> =
         {
           const v = m.generation
           if (v) w.uint32(32).uint64(v)
+        }
+        {
+          const v = m.run
+          if (v) w.uint32(48).uint64(v)
         }
       },
     },
@@ -5338,6 +5352,11 @@ export interface Tree {
    * replaces the old panels when it changes, even if their nodes match.
    */
   generation?: bigint
+  /**
+   * Run changes when the mod starts again, and not when it only clears this
+   * player's UI. A new run's open requests count from zero.
+   */
+  run?: bigint
 }
 
 export const Tree: MessageType<Tree> = /* @__PURE__ */ createMessageType<Tree>(
@@ -5348,6 +5367,7 @@ export const Tree: MessageType<Tree> = /* @__PURE__ */ createMessageType<Tree>(
     [3, 'region', 11, 0, Region.codec],
     [4, 'addon', 9],
     [5, 'generation', 4],
+    [6, 'run', 4],
   ],
   {
     decode: (r: BinaryReader, end: number, m: Tree): Tree => {
@@ -5369,6 +5389,9 @@ export const Tree: MessageType<Tree> = /* @__PURE__ */ createMessageType<Tree>(
             break
           case 5:
             m.generation = r.uint64()
+            break
+          case 6:
+            m.run = r.uint64()
             break
           default:
             r.skip(t)
@@ -5396,6 +5419,10 @@ export const Tree: MessageType<Tree> = /* @__PURE__ */ createMessageType<Tree>(
       {
         const v = m.generation
         if (v) w.uint32(40).uint64(v)
+      }
+      {
+        const v = m.run
+        if (v) w.uint32(48).uint64(v)
       }
     },
   },

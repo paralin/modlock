@@ -42,6 +42,7 @@ export class Menus {
 
   // Keep recent open requests after their panel or screen disappears. A
   // repeated snapshot cannot bring one back, even after a bridge interruption.
+  // The keys name the mod's run, so a mod that starts again counts afresh.
   private readonly requests = new Map<string, number>()
 
   constructor(
@@ -49,16 +50,20 @@ export class Menus {
     private readonly host?: MenuHost,
   ) {}
 
-  /** mount keeps a surface through redraws while its panel and mode stay. */
+  /**
+   * mount keeps a surface through redraws while its panel and mode stay. A
+   * menu of another run of the mod is another surface.
+   */
   mount(
     mod: string,
+    run: bigint,
     id: string,
     panel: Panel,
     menu: Menu,
     flow: string,
   ): Surface {
     // Keep the panel and its local state until the drawing replaces it.
-    const key = `${mod}/${id}`
+    const key = `${mod}/${run}/${id}`
     const mode = menu.mode ?? MenuMode.MANUAL
     const old = this.surfaces.get(key)
     const surface =

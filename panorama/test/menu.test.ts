@@ -196,3 +196,42 @@ test('a blocked open request waits, by priority within its mod, until nothing bl
   menuContents(root, 'warn')!.events.get('oncancel')!()
   expect(shownMenus(root)).toEqual(['other'])
 })
+
+test('a mod that starts again opens its menu from its first request', () => {
+  // The player has the menu of the mod's third request open.
+  const root = new FakePanel('Panel', 'ModlockUi')
+  const cursor: boolean[] = []
+  const drawing = new Drawing($, root, () => {}, undefined, undefined, {
+    allowed: () => true,
+    stock: () => null,
+    capture: (open) => cursor.push(open),
+    resume: () => {},
+  })
+  const draw = (
+    request: number,
+    generation: bigint,
+    run: bigint,
+  ): FakePanel => {
+    const state = menuScreen('MENU_MODE_MANUAL', request)
+    Object.assign(state.trees![0]!, { generation, run })
+    drawing.draw(state)
+    return root.FindChildTraverse('ModlockMenuContent')!
+  }
+  expect(draw(3, 1n, 1n).visible).toBe(true)
+
+  // Clearing the interface closes the menu, and the same request stays spent.
+  expect(draw(3, 2n, 1n).visible).toBe(false)
+
+  // The next run counts from one again, whether or not the clear between the
+  // runs was drawn, and a redraw of its request stays spent as well.
+  const content = draw(1, 3n, 2n)
+  expect(content.visible).toBe(true)
+  content.events.get('oncancel')!()
+  expect(draw(1, 3n, 2n).visible).toBe(false)
+  expect(draw(1, 3n, 3n).visible).toBe(true)
+  expect(cursor[cursor.length - 1]).toBe(true)
+
+  // A run that starts without a request closes the last run's open menu.
+  expect(draw(0, 3n, 4n).visible).toBe(false)
+  expect(cursor[cursor.length - 1]).toBe(false)
+})

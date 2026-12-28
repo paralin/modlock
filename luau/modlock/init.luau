@@ -6897,6 +6897,7 @@ schema.Change = {
 	{ number = 2, name = "set", kind = "message", repeated = true, message = "Node" },
 	{ number = 3, name = "removed", kind = "string", repeated = true },
 	{ number = 4, name = "generation", kind = "uint64" },
+	{ number = 6, name = "run", kind = "uint64" },
 }
 schema.UiPressEvent = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },

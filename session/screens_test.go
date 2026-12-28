@@ -148,6 +148,38 @@ func TestRestartStartsALifetime(t *testing.T) {
 	}
 }
 
+// TestStartStartsARun gives a mod that starts again another run on every
+// player's screen, which a snapshot and a guest's changes both carry. A mod
+// that only clears its interface, or another mod's start, keeps the run.
+func TestStartStartsARun(t *testing.T) {
+	// Clear and redraw the interface, and start another mod.
+	screens := guestScreens("Go")
+	first, _, _ := screens.Player(guest)
+	screens.Handle(hidden(0, "arena"))
+	screens.Handle(shown(0, "arena", "Go"))
+	screens.Handle(started("other"))
+	cleared, _, _ := screens.Player(guest)
+	run := first.GetTrees()[0].GetRun()
+	if run == 0 || cleared.GetTrees()[0].GetRun() != run {
+		t.Fatalf("a clear changed the run %d: %v", run, cleared)
+	}
+
+	// Start the mod again; the same nodes belong to its new run.
+	screens.Handle(started("arena"))
+	restarted, _, _ := screens.Player(guest)
+	if restarted.GetTrees()[0].GetRun() == run {
+		t.Fatalf("the started mod kept its last run: %v", restarted)
+	}
+	relay := NewScreens(0)
+	for _, event := range screens.Snapshot() {
+		relay.Handle(event)
+	}
+	if relayed, _, _ := relay.Player(guest); !relayed.EqualVT(restarted) {
+		t.Fatalf("the snapshot shows %v, want %v", relayed, restarted)
+	}
+	mirrorChanges(t, cleared, restarted)
+}
+
 // mirrorChanges checks that a mirror showing before shows after once it has
 // their changes, lifetime included.
 func mirrorChanges(t *testing.T, before, after *ui.Screen) {
@@ -345,6 +377,11 @@ func shown(slot int32, mod, text string) *control.HostEvent {
 // hidden is the event of mod clearing what it shows the player in slot.
 func hidden(slot int32, mod string) *control.HostEvent {
 	return &control.HostEvent{Body: &control.HostEvent_Ui{Ui: &control.UiChanged{Mod: mod, Slot: slot, Change: &ui.Change{Reset_: true}}}}
+}
+
+// started is the event of mod starting.
+func started(mod string) *control.HostEvent {
+	return &control.HostEvent{Body: &control.HostEvent_Started{Started: &control.ModStarted{Mod: mod}}}
 }
 
 // TestServedNamesContentAddons shows the renderer which content addon holds
