@@ -1,10 +1,14 @@
 package host
 
 import (
+	"bytes"
+	"os"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/paralin/modlock/src/wasm"
 )
@@ -38,6 +42,37 @@ func TestArgumentsWithoutAGame(t *testing.T) {
 		"--fixtures fixtures.pb --plugin mod -- probe"
 	if strings.Join(got, " ") != want {
 		t.Errorf("arguments = %q, want %q", got, want)
+	}
+}
+
+// TestWaitLeavesOutputHeldOpen returns from Wait when the host has exited but a
+// process it started still holds its output.
+func TestWaitLeavesOutputHeldOpen(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in host is a shell script")
+	}
+
+	// Stand in for the host with a script that leaves a process behind.
+	script := filepath.Join(t.TempDir(), "modlock-host")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nsleep 20 &\necho last line\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	running, err := Start(script, "", Config{Output: &output}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Wait must end long before the process does, with the host's output.
+	started := time.Now()
+	if err := running.Wait(); err != nil {
+		t.Errorf("wait: %v", err)
+	}
+	if took := time.Since(started); took > 10*time.Second {
+		t.Errorf("Wait took %v", took)
+	}
+	if !strings.Contains(output.String(), "last line") {
+		t.Errorf("output = %q", output.String())
 	}
 }
 

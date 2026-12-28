@@ -76,6 +76,7 @@ func Start(executable, control string, config Config, game *Game) (*Host, error)
 		output := &consoleFilter{out: config.Output}
 		cmd.Stdout, cmd.Stderr = output, output
 	}
+	cmd.WaitDelay = outputWait
 	if err := cmd.Start(); err != nil {
 		return nil, errors.Wrap(err, "start modlock-host")
 	}
@@ -140,9 +141,19 @@ func nativePath(path string) string {
 	return path
 }
 
-// Wait waits for the host to exit.
+// outputWait bounds how long Wait reads the output of a host that has exited.
+// Under Proton, Wine processes that outlive the host can hold its output open
+// without end.
+const outputWait = 3 * time.Second
+
+// Wait waits for the host to exit and for the rest of its output, which it
+// stops reading after outputWait.
 func (h *Host) Wait() error {
-	return h.cmd.Wait()
+	err := h.cmd.Wait()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		return nil
+	}
+	return err
 }
 
 // interruptWait bounds how long an interrupted host has to stop its mods and
