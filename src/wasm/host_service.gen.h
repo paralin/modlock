@@ -1101,6 +1101,199 @@ struct HostCalls {
   std::string_view absent;
 };
 
+// Reach is whom a call affects. The host limits a mod that serves only some
+// players by it.
+enum class Reach {
+  // kNone is a call that changes nothing.
+  kNone,
+  // kPlayers affects the players the request names, whom the mod must serve.
+  kPlayers,
+  // kServer affects every player, so a limited mod may make the call only while
+  // it holds the world.
+  kServer,
+  // kWorld affects entities and objects, which any mod may do.
+  kWorld,
+  // kMod affects the mod's own state and its own players.
+  kMod,
+};
+
+// CallPolicy says whom one Host call reaches and which request field names its
+// players.
+struct CallPolicy {
+  // method is the Host RPC name.
+  std::string_view method;
+  // reach is whom the call affects.
+  Reach reach;
+  // players is the request's field of player slots, or empty for none.
+  std::string_view players;
+  // unchecked is a field of player slots the mod need not serve, or empty for
+  // none.
+  std::string_view unchecked;
+};
+
+// kCallPolicies has an entry for every call.
+inline constexpr CallPolicy kCallPolicies[] = {
+    {"Log", Reach::kMod, "", ""},
+    {"ServerCommand", Reach::kServer, "", ""},
+    {"Chat", Reach::kPlayers, "player", ""},
+    {"CenterText", Reach::kPlayers, "player", ""},
+    {"Announce", Reach::kPlayers, "player", ""},
+    {"Precache", Reach::kMod, "", ""},
+    {"Players", Reach::kNone, "", ""},
+    {"Pawn", Reach::kNone, "player", ""},
+    {"Pawns", Reach::kNone, "", ""},
+    {"PlayerSetting", Reach::kNone, "player", ""},
+    {"SetPlayerSetting", Reach::kPlayers, "player", ""},
+    {"AddMetric", Reach::kPlayers, "player", ""},
+    {"ReadFile", Reach::kNone, "", ""},
+    {"ReadFileBytes", Reach::kNone, "", ""},
+    {"WriteFile", Reach::kMod, "", ""},
+    {"Localize", Reach::kNone, "player", ""},
+    {"HoldReload", Reach::kMod, "", ""},
+    {"Handoff", Reach::kMod, "", ""},
+    {"HandedOff", Reach::kNone, "", ""},
+    {"PlayerHandoff", Reach::kPlayers, "player", ""},
+    {"PlayerHandedOff", Reach::kNone, "player", ""},
+    {"SelectHero", Reach::kPlayers, "player", ""},
+    {"Spectate", Reach::kPlayers, "player", ""},
+    {"Watch", Reach::kPlayers, "player", ""},
+    {"FreeCamera", Reach::kPlayers, "player", ""},
+    {"OpenEntityCamera", Reach::kPlayers, "player", ""},
+    {"MoveEntityCamera", Reach::kPlayers, "player", ""},
+    {"MoveCamera", Reach::kPlayers, "player", ""},
+    {"ClearCamera", Reach::kPlayers, "player", ""},
+    {"Unwatch", Reach::kPlayers, "player", ""},
+    {"Respawn", Reach::kPlayers, "player", ""},
+    {"ChangeTeam", Reach::kPlayers, "player", ""},
+    {"ClearItems", Reach::kPlayers, "player", ""},
+    {"Freeze", Reach::kPlayers, "player", ""},
+    {"RestoreStamina", Reach::kPlayers, "player", ""},
+    {"SetStamina", Reach::kPlayers, "player", ""},
+    {"RefreshAbility", Reach::kPlayers, "player", ""},
+    {"Abilities", Reach::kNone, "player", ""},
+    {"SetAbility", Reach::kPlayers, "player", ""},
+    {"GiveItem", Reach::kPlayers, "player", ""},
+    {"BuyItem", Reach::kPlayers, "player", ""},
+    {"KeepItemQuality", Reach::kPlayers, "player", ""},
+    {"TrainAbility", Reach::kPlayers, "player", ""},
+    {"HeroBuild", Reach::kNone, "", ""},
+    {"ReplaceAbility", Reach::kPlayers, "player", ""},
+    {"HoldModifier", Reach::kPlayers, "player", ""},
+    {"GiveModifier", Reach::kPlayers, "player", ""},
+    {"Teleport", Reach::kPlayers, "player", ""},
+    {"Zipline", Reach::kPlayers, "player", ""},
+    {"MovePlayer", Reach::kPlayers, "player", ""},
+    {"Steer", Reach::kPlayers, "player", ""},
+    {"Drive", Reach::kPlayers, "player", ""},
+    {"AdjustSouls", Reach::kPlayers, "player", ""},
+    {"AdjustAbilityPoints", Reach::kPlayers, "player", ""},
+    {"StartingSouls", Reach::kPlayers, "player", ""},
+    {"ResetHero", Reach::kPlayers, "player", ""},
+    {"Heal", Reach::kPlayers, "player", ""},
+    {"Sound", Reach::kPlayers, "player", ""},
+    {"RestoreHero", Reach::kPlayers, "player", ""},
+    {"ScreenEffect", Reach::kPlayers, "player", ""},
+    {"ClearScreenEffect", Reach::kPlayers, "player", ""},
+    {"SilenceVoice", Reach::kServer, "", ""},
+    {"SilencePlayerVoice", Reach::kPlayers, "player", ""},
+    {"HideCues", Reach::kServer, "", ""},
+    {"ReadField", Reach::kNone, "", ""},
+    {"ReadFields", Reach::kNone, "", ""},
+    {"ReadModifierField", Reach::kNone, "", ""},
+    {"WriteField", Reach::kWorld, "", ""},
+    {"ReadFieldList", Reach::kNone, "", ""},
+    {"WriteFieldList", Reach::kWorld, "", ""},
+    {"EntityClass", Reach::kNone, "", ""},
+    {"EntityName", Reach::kNone, "", ""},
+    {"EntityPosition", Reach::kNone, "", ""},
+    {"EntityPositions", Reach::kNone, "", ""},
+    {"ModifierState", Reach::kNone, "", ""},
+    {"Modifiers", Reach::kNone, "", ""},
+    {"HoldModifierState", Reach::kWorld, "", ""},
+    {"SetFreeForAll", Reach::kServer, "", ""},
+    {"SetSquad", Reach::kPlayers, "player", ""},
+    {"SetTeamSeating", Reach::kMod, "", ""},
+    {"CreateModel", Reach::kWorld, "", ""},
+    {"CreateText", Reach::kWorld, "", ""},
+    {"CreateParticle", Reach::kWorld, "", ""},
+    {"CreateFog", Reach::kWorld, "", ""},
+    {"MoveObject", Reach::kWorld, "", ""},
+    {"SetText", Reach::kWorld, "", ""},
+    {"SetObjectHidden", Reach::kPlayers, "player", ""},
+    {"ShowObjectOnlyTo", Reach::kPlayers, "players", ""},
+    {"ShowObjectToAll", Reach::kWorld, "", ""},
+    {"RemoveObject", Reach::kWorld, "", ""},
+    {"ObjectEntity", Reach::kNone, "", ""},
+    {"AddBot", Reach::kServer, "", ""},
+    {"RemoveBot", Reach::kPlayers, "player", ""},
+    {"BlockInput", Reach::kServer, "", ""},
+    {"BlockPlayerInput", Reach::kPlayers, "player", ""},
+    {"Press", Reach::kPlayers, "player", ""},
+    {"WatchInput", Reach::kMod, "", ""},
+    {"RemapInput", Reach::kServer, "", ""},
+    {"Ui", Reach::kPlayers, "player", ""},
+    {"CallService", Reach::kMod, "", ""},
+    {"StartServiceCall", Reach::kMod, "", ""},
+    {"StartConvarQuery", Reach::kPlayers, "player", ""},
+    {"CreateEntity", Reach::kWorld, "", ""},
+    {"FireInput", Reach::kWorld, "", ""},
+    {"RemoveEntity", Reach::kWorld, "", ""},
+    {"SetEntityHidden", Reach::kPlayers, "player", ""},
+    {"ShowEntityOnlyTo", Reach::kPlayers, "players", ""},
+    {"ShowEntityToAll", Reach::kWorld, "", ""},
+    {"SpawnNpc", Reach::kWorld, "", ""},
+    {"ReadNpc", Reach::kNone, "", ""},
+    {"MoveNpc", Reach::kWorld, "", ""},
+    {"SetNpcHealth", Reach::kWorld, "", ""},
+    {"RemoveNpc", Reach::kWorld, "", ""},
+    {"CreatePickup", Reach::kWorld, "", ""},
+    {"PickupPresent", Reach::kNone, "", ""},
+    {"RemovePickup", Reach::kWorld, "", ""},
+    {"FindEntities", Reach::kNone, "", ""},
+    {"FindEntitiesByName", Reach::kNone, "", ""},
+    {"RemoveEntities", Reach::kServer, "", ""},
+    {"ClearMap", Reach::kServer, "", ""},
+    {"Damage", Reach::kWorld, "", ""},
+    {"KillEntity", Reach::kWorld, "", ""},
+    {"Trace", Reach::kNone, "", ""},
+    {"RestoreNpcs", Reach::kServer, "", ""},
+    {"Pause", Reach::kServer, "", ""},
+    {"MatchClock", Reach::kNone, "", ""},
+    {"HoldMatchClock", Reach::kServer, "", ""},
+    {"Rift", Reach::kNone, "", ""},
+    {"StartRift", Reach::kServer, "", ""},
+    {"MoveEntity", Reach::kWorld, "", ""},
+    {"MoveEntities", Reach::kWorld, "", ""},
+    {"PushEntity", Reach::kWorld, "", ""},
+    {"EmitSound", Reach::kWorld, "", ""},
+    {"AdjustSound", Reach::kWorld, "", ""},
+    {"StopSound", Reach::kWorld, "", ""},
+    {"StopSoundByName", Reach::kWorld, "", ""},
+    {"Kill", Reach::kPlayers, "player", ""},
+    {"SetVelocity", Reach::kPlayers, "player", ""},
+    {"Buttons", Reach::kNone, "player", ""},
+    {"WatchMovement", Reach::kPlayers, "player", ""},
+    {"StepMovement", Reach::kPlayers, "player", ""},
+    {"StepState", Reach::kNone, "player", ""},
+    {"WatchControllers", Reach::kPlayers, "player", ""},
+    {"WatchProjectiles", Reach::kMod, "", ""},
+    {"HoldEntityModifier", Reach::kWorld, "", ""},
+    {"GiveEntityModifier", Reach::kWorld, "", ""},
+};
+
+// PolicyOf returns the policy of method, or null for a method the host lacks.
+inline const CallPolicy* PolicyOf(std::string_view method) {
+  static const auto policies = [] {
+    std::unordered_map<std::string_view, const CallPolicy*> by_name;
+    for (const auto& policy : kCallPolicies) {
+      by_name.emplace(policy.method, &policy);
+    }
+    return by_name;
+  }();
+  const auto found = policies.find(method);
+  return found == policies.end() ? nullptr : found->second;
+}
+
 // Dispatch routes call to the handler implementing the named method and returns
 // its reply (one map lookup plus one virtual call).
 inline Reply Dispatch(const HostCalls& calls, const Call& call) {

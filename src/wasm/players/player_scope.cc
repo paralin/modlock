@@ -2,23 +2,15 @@
 
 #include "wasm/players/player_scope.h"
 
-#include <array>
 #include <memory>
 
 #include "google/protobuf/descriptor.h"
 #include "google/protobuf/message.h"
+#include "wasm/host_service.gen.h"
 
 namespace modlock::wasm {
 
 namespace {
-
-// kServerWide names the host requests that change the game for every player,
-// which a limited mod may make only while it holds the world. A bot it added
-// would join the whole server, outside its players.
-constexpr std::array<std::string_view, 12> kServerWide = {
-    "ServerCommand", "SetFreeForAll",  "BlockInput",  "Pause",  "HoldMatchClock", "StartRift",
-    "ClearMap",      "RemoveEntities", "RestoreNpcs", "AddBot", "SilenceVoice",   "HideCues",
-};
 
 // RequestType returns the request message type of method in the named
 // service, or null when the service has no such method.
@@ -60,24 +52,25 @@ PlayerScope::Contact PlayerScope::Hit(std::optional<int32_t> attacker,
 }
 
 std::string PlayerScope::Refuse(const Call& call) const {
-  if (!Limited()) {
+  // The host itself refuses a method without a policy, which it lacks.
+  const auto* policy = Limited() ? PolicyOf(call.method()) : nullptr;
+  if (!policy) {
     return {};
   }
-  if (!scope_.world) {
-    for (const auto method : kServerWide) {
-      if (call.method() == method) {
-        return "this mod serves only some players and may not call " + call.method();
-      }
-    }
+  if (policy->reach == Reach::kServer && !scope_.world) {
+    return "this mod serves only some players and may not call " + call.method();
   }
-  if (!Addresses("modlock.wasm.Host", call.method(), call.request())) {
+  if (!policy->players.empty() &&
+      !Addresses("modlock.wasm.Host", call.method(), policy->players, call.request())) {
     return "this mod does not serve the player " + call.method() + " names";
   }
   return {};
 }
 
 bool PlayerScope::Hears(const Call& event) const {
-  return !Limited() || Addresses("modlock.wasm.Mod", event.method(), event.request());
+  constexpr std::string_view kService = "modlock.wasm.Mod";
+  return !Limited() || (Addresses(kService, event.method(), "player", event.request()) &&
+                        Addresses(kService, event.method(), "players", event.request()));
 }
 
 void PlayerScope::Keep(google::protobuf::RepeatedPtrField<players::Connection>& players) const {
@@ -92,18 +85,11 @@ void PlayerScope::Keep(google::protobuf::RepeatedPtrField<players::Connection>& 
 }
 
 bool PlayerScope::Addresses(std::string_view service, std::string_view method,
-                            const std::string& message) const {
-  // A method without a known request type names no player.
+                            std::string_view field, const std::string& message) const {
+  // Only a field of slots names players.
   const auto* type = RequestType(service, method);
-  if (!type) {
-    return true;
-  }
-  const auto* player = type->FindFieldByName("player");
-  const auto* players = type->FindFieldByName("players");
-  using Type = google::protobuf::FieldDescriptor::CppType;
-  const bool single = player && !player->is_repeated() && player->cpp_type() == Type::CPPTYPE_INT32;
-  const bool many = players && players->is_repeated() && players->cpp_type() == Type::CPPTYPE_INT32;
-  if (!single && !many) {
+  const auto* slots = type ? type->FindFieldByName(std::string(field)) : nullptr;
+  if (!slots || slots->cpp_type() != google::protobuf::FieldDescriptor::CPPTYPE_INT32) {
     return true;
   }
 
@@ -115,14 +101,12 @@ bool PlayerScope::Addresses(std::string_view service, std::string_view method,
     return true;
   }
   const auto* reflection = decoded->GetReflection();
-  if (single && !Serves(reflection->GetInt32(*decoded, player))) {
-    return false;
+  if (!slots->is_repeated()) {
+    return Serves(reflection->GetInt32(*decoded, slots));
   }
-  if (many) {
-    for (int i = 0; i < reflection->FieldSize(*decoded, players); ++i) {
-      if (!Serves(reflection->GetRepeatedInt32(*decoded, players, i))) {
-        return false;
-      }
+  for (int i = 0; i < reflection->FieldSize(*decoded, slots); ++i) {
+    if (!Serves(reflection->GetRepeatedInt32(*decoded, slots, i))) {
+      return false;
     }
   }
   return true;

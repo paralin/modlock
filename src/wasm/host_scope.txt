@@ -1,0 +1,39 @@
+# host_scope.txt declares whom each call of the Host service in wasm.proto
+# affects, so PlayerScope limits a mod that serves only some players from the
+# schema alone. modlock-sdkgen checks every Host call against its request
+# fields and writes kCallPolicies and PolicyOf into src/wasm/host_service.gen.h.
+#
+# Each Host call appears under exactly one reach:
+#   none    - reads only; changes nothing (still checks any player/players field)
+#   players - affects the players named by the request's player or players field
+#   server  - affects every player on the server (needs world scope)
+#   world   - affects entities or objects, not players
+#   mod     - affects only the mod's own state or its own players
+
+none: Players Pawn Pawns PlayerSetting ReadFile ReadFileBytes Localize
+    HandedOff PlayerHandedOff Abilities HeroBuild ReadField ReadFields
+    ReadModifierField ReadFieldList EntityClass EntityName EntityPosition
+    EntityPositions ModifierState Modifiers ObjectEntity ReadNpc PickupPresent
+    FindEntities FindEntitiesByName Trace MatchClock Rift Buttons StepState
+players: Chat CenterText Announce SetPlayerSetting AddMetric PlayerHandoff
+    SelectHero Spectate Watch FreeCamera OpenEntityCamera MoveEntityCamera
+    MoveCamera ClearCamera Unwatch Respawn ChangeTeam ClearItems Freeze
+    RestoreStamina SetStamina RefreshAbility SetAbility GiveItem BuyItem
+    KeepItemQuality TrainAbility ReplaceAbility HoldModifier GiveModifier
+    Teleport Zipline MovePlayer Steer Drive AdjustSouls AdjustAbilityPoints
+    StartingSouls ResetHero Heal Sound RestoreHero ScreenEffect
+    ClearScreenEffect SilencePlayerVoice SetSquad SetObjectHidden
+    ShowObjectOnlyTo RemoveBot BlockPlayerInput Press Ui StartConvarQuery
+    SetEntityHidden ShowEntityOnlyTo Kill SetVelocity WatchMovement
+    StepMovement WatchControllers
+server: ServerCommand SilenceVoice HideCues SetFreeForAll AddBot BlockInput
+    RemapInput RemoveEntities ClearMap RestoreNpcs Pause HoldMatchClock
+    StartRift
+world: WriteField WriteFieldList HoldModifierState CreateModel CreateText
+    CreateParticle CreateFog MoveObject SetText ShowObjectToAll RemoveObject
+    CreateEntity FireInput RemoveEntity ShowEntityToAll SpawnNpc MoveNpc
+    SetNpcHealth RemoveNpc CreatePickup RemovePickup Damage KillEntity
+    MoveEntity MoveEntities PushEntity EmitSound AdjustSound StopSound
+    StopSoundByName HoldEntityModifier GiveEntityModifier
+mod: Log Precache WriteFile HoldReload Handoff SetTeamSeating WatchInput
+    CallService StartServiceCall WatchProjectiles

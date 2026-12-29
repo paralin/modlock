@@ -80,6 +80,9 @@ func run(ctx context.Context) error {
 	if err := s.loadParts(partsFile); err != nil {
 		return err
 	}
+	if err := s.loadScope(scopeFile); err != nil {
+		return err
+	}
 	b, err := s.bind()
 	if err != nil {
 		return fmt.Errorf("%s: %w", outputs[0].path, err)

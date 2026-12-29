@@ -19,6 +19,8 @@ type bindings struct {
 	events []*method
 	// parts contains the validated Host partition in file order.
 	parts []*part
+	// policies contains the validated Host player-scope policies in service order.
+	policies []callPolicy
 	// hostDoc documents the Host service.
 	hostDoc string
 	// modDoc documents the Mod service.
@@ -70,7 +72,7 @@ func (s *schema) bind() (*bindings, error) {
 	d := s.directions(calls)
 	b := &bindings{
 		directions: d, goBindings: s.bindGo(calls), file: s.file, calls: calls, events: s.mod.methods,
-		parts: s.parts, hostDoc: s.host.doc, modDoc: s.mod.doc,
+		parts: s.parts, policies: s.policies, hostDoc: s.host.doc, modDoc: s.mod.doc,
 		messages: selected(s.messageOrder, d.inputs, d.outputs),
 		enums:    selected(s.enumOrder, d.enumsIn, d.enumsOut),
 		absent:   map[*field]bool{},
