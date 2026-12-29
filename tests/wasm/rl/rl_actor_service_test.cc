@@ -698,9 +698,9 @@ __modlock.event = (callBytes) => {
 }
 
 TEST(RlActorService, CallServiceLatencyStaggeredAndSpike) {
-  // Verify the default soft/hard wall-clock safety fuses inside kFrameBudget (4 ms).
+  // Verify the default soft/hard wall-clock safety fuses.
   EXPECT_EQ(RlActorService::Options{}.step_deadline, std::chrono::microseconds(2000));
-  EXPECT_EQ(RlActorService::Options{}.hard_step_deadline, std::chrono::microseconds(3500));
+  EXPECT_EQ(RlActorService::Options{}.hard_step_deadline, std::chrono::microseconds(6000));
   EXPECT_EQ(RlActorService::Options{}.consecutive_deadline_limit, 3u);
 
   // Use a wider deadline during the 2,200-iteration tight benchmark loop so a
@@ -1040,6 +1040,95 @@ TEST(RlActorService, FailClosedFaultLatching) {
       auto next = CallStep(**spin_svc, "spin-mod", make_valid_step(loaded.handle()));
       EXPECT_EQ(next.status(), rl::ACTOR_STATUS_FAULT_LATCHED);
       EXPECT_TRUE(next.fallback_to_scripted());
+    }
+
+    // 6c. Default options (soft=2,000 us x 3, hard=6,000 us): a single isolated
+    // ~3,800 us scheduling jitter spike resets on the next fast call without
+    // latching, whereas 3 consecutive >2,000 us calls OR a single >6,000 us
+    // stall latches FAULT_DEADLINE permanently.
+    {
+      auto calibrate_spin = [&](int64_t target_us) -> uint32_t {
+        RlActorService::Options cal_opts;
+        cal_opts.step_deadline = std::chrono::seconds(10);
+        cal_opts.hard_step_deadline = std::chrono::microseconds(0);
+        auto cal_svc = RlActorService::FromBytes(spin_wasm, cal_opts);
+        EXPECT_TRUE(cal_svc) << cal_svc.error();
+        auto cal_loaded = CallLoad(**cal_svc, "cal-mod", 1, good_blob);
+        EXPECT_EQ(cal_loaded.status(), rl::ACTOR_STATUS_OK);
+
+        uint32_t count = spin_slow;
+        for (int attempt = 0; attempt < 8; ++attempt) {
+          auto req = make_valid_step(cal_loaded.handle());
+          req.set_slots(0, count);
+          const auto t0 = std::chrono::steady_clock::now();
+          auto rep = CallStep(**cal_svc, "cal-mod", req);
+          const auto dt_us = std::chrono::duration_cast<std::chrono::microseconds>(
+                                 std::chrono::steady_clock::now() - t0)
+                                 .count();
+          EXPECT_EQ(rep.status(), rl::ACTOR_STATUS_OK);
+          if (dt_us >= target_us - 150 && dt_us <= target_us + 500) {
+            return count;
+          }
+          const double scale =
+              static_cast<double>(target_us) / static_cast<double>(std::max<int64_t>(dt_us, 1));
+          count = std::max<uint32_t>(1u, static_cast<uint32_t>(static_cast<double>(count) * scale));
+        }
+        return count;
+      };
+
+      const uint32_t spin_jitter = calibrate_spin(3800);
+      const uint32_t spin_soft = calibrate_spin(2400);
+      const uint32_t spin_stall = calibrate_spin(7000);
+
+      // Default Options{}: single 3.8 ms jitter spike + fast recovery stays live;
+      // 3 consecutive >2.0 ms calls latch FAULT_DEADLINE.
+      {
+        auto def_svc = RlActorService::FromBytes(spin_wasm);
+        ASSERT_TRUE(def_svc) << def_svc.error();
+        auto loaded = CallLoad(**def_svc, "default-mod", 1, good_blob);
+        ASSERT_EQ(loaded.status(), rl::ACTOR_STATUS_OK);
+
+        auto jitter_req = make_valid_step(loaded.handle());
+        jitter_req.set_slots(0, spin_jitter);
+        auto soft_req = make_valid_step(loaded.handle());
+        soft_req.set_slots(0, spin_soft);
+        auto fast_req = make_valid_step(loaded.handle());
+        fast_req.set_slots(0, 0);
+
+        auto spike = CallStep(**def_svc, "default-mod", jitter_req);
+        EXPECT_EQ(spike.status(), rl::ACTOR_STATUS_OK) << spike.fault_reason();
+        EXPECT_FALSE(spike.fallback_to_scripted());
+        EXPECT_FALSE((*def_svc)->IsFaulted(loaded.handle()));
+
+        auto rec = CallStep(**def_svc, "default-mod", fast_req);
+        EXPECT_EQ(rec.status(), rl::ACTOR_STATUS_OK);
+        EXPECT_FALSE((*def_svc)->IsFaulted(loaded.handle()));
+
+        for (int i = 0; i < 2; ++i) {
+          auto rep = CallStep(**def_svc, "default-mod", soft_req);
+          EXPECT_EQ(rep.status(), rl::ACTOR_STATUS_OK) << "soft=" << i;
+          EXPECT_FALSE((*def_svc)->IsFaulted(loaded.handle()));
+        }
+        auto latched = CallStep(**def_svc, "default-mod", soft_req);
+        EXPECT_EQ(latched.status(), rl::ACTOR_STATUS_FAULT_DEADLINE);
+        EXPECT_TRUE(latched.fallback_to_scripted());
+        EXPECT_TRUE((*def_svc)->IsFaulted(loaded.handle()));
+      }
+
+      // Default Options{}: single >6.0 ms stall latches immediately.
+      {
+        auto def_svc = RlActorService::FromBytes(spin_wasm);
+        ASSERT_TRUE(def_svc) << def_svc.error();
+        auto loaded = CallLoad(**def_svc, "default-mod", 1, good_blob);
+        ASSERT_EQ(loaded.status(), rl::ACTOR_STATUS_OK);
+
+        auto stall_req = make_valid_step(loaded.handle());
+        stall_req.set_slots(0, spin_stall);
+        auto latched = CallStep(**def_svc, "default-mod", stall_req);
+        EXPECT_EQ(latched.status(), rl::ACTOR_STATUS_FAULT_DEADLINE);
+        EXPECT_TRUE(latched.fallback_to_scripted());
+        EXPECT_TRUE((*def_svc)->IsFaulted(loaded.handle()));
+      }
     }
   }
 
