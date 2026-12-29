@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/paralin/modlock/internal/scriptc/binaryen"
 	"github.com/pkg/errors"
 )
 
@@ -36,13 +37,14 @@ type Options struct {
 // and exporting `memory`, `_initialize`, and `modlock_event` with zero per-mod
 // `blood build`, `clang`, or `reactor.c` steps.
 func Compile(ctx context.Context, bundle []byte, opts Options, output io.Writer) ([]byte, error) {
-	// Resolve the BloodJS workspace, CLI binary, and prebuilt runtime base.
+	// Resolve the BloodJS workspace, CLI binary, Binaryen directory, and prebuilt runtime base.
 	root, bloodBin, bloodjsBin, err := resolveTools(opts)
 	if err != nil {
 		return nil, err
 	}
+	binDir := ensureBinaryenDir(ctx)
 	noIntl := !bytes.Contains(bundle, []byte("Intl"))
-	rtWasm, err := ensureRuntimeWasm(ctx, root, bloodBin, opts, noIntl, output)
+	rtWasm, err := ensureRuntimeWasm(ctx, root, bloodBin, bloodjsBin, binDir, opts, noIntl, output)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +64,7 @@ func Compile(ctx context.Context, bundle []byte, opts Options, output io.Writer)
 	// Emit user_tir.wasm, optimize user native Wasm with -O3, and merge with rtWasm.
 	outWasm := filepath.Join(tmpDir, "mod.wasm")
 	aotArgs := buildDirectArgs(entryPath, outWasm, rtWasm, noIntl)
-	if err := runCommand(ctx, "", output, "bloodjs aot wasm --direct", bloodjsBin, aotArgs...); err != nil {
+	if err := runCommand(ctx, "", binDir, output, "bloodjs aot wasm --direct", bloodjsBin, aotArgs...); err != nil {
 		return nil, err
 	}
 
@@ -94,7 +96,7 @@ func buildDirectArgs(entryPath, outWasm, rtWasm string, noIntl bool) []string {
 
 // ensureRuntimeWasm resolves an existing prebuilt `bloodjs-rt[-core].wasm` base or
 // builds it once into `<root>/runtime/` when absent.
-func ensureRuntimeWasm(ctx context.Context, root, bloodBin string, opts Options, noIntl bool, output io.Writer) (string, error) {
+func ensureRuntimeWasm(ctx context.Context, root, bloodBin, bloodjsBin, binDir string, opts Options, noIntl bool, output io.Writer) (string, error) {
 	// Honor explicit option or environment overrides first.
 	if noIntl {
 		if p := firstNonEmpty(opts.RuntimeCoreWasm, os.Getenv("BLOODJS_RT_CORE_WASM")); p != "" {
@@ -106,12 +108,26 @@ func ensureRuntimeWasm(ctx context.Context, root, bloodBin string, opts Options,
 		}
 	}
 
-	// Reuse cached build-once runtime base inside `<root>/runtime/` when present.
+	// Reuse cached build-once runtime base inside `<root>/runtime/` or beside `bloodjsBin`.
 	pkgName := "bloodjs_rt"
 	fileName := "bloodjs-rt.wasm"
 	if noIntl {
 		pkgName = "bloodjs_rt_core"
 		fileName = "bloodjs-rt-core.wasm"
+	}
+	if bloodjsBin != "" {
+		binParent := filepath.Dir(bloodjsBin)
+		for _, cand := range []string{
+			filepath.Join(binParent, fileName),
+			filepath.Join(binParent, "..", "runtime", fileName),
+		} {
+			if _, err := os.Stat(cand); err == nil {
+				return cand, nil
+			}
+		}
+	}
+	if root == "" {
+		return "", errors.Errorf("prebuilt %s not found; set BLOODJS_ROOT or BLOODJS_RT_CORE_WASM", fileName)
 	}
 	cached := filepath.Join(root, "runtime", fileName)
 	if _, err := os.Stat(cached); err == nil {
@@ -120,7 +136,7 @@ func ensureRuntimeWasm(ctx context.Context, root, bloodBin string, opts Options,
 
 	// Build the reusable runtime base once into an atomic temp file and polish with wasm-opt when present.
 	tmpOut := cached + ".tmp"
-	if err := runCommand(ctx, root, output, "blood build "+pkgName, bloodBin,
+	if err := runCommand(ctx, root, binDir, output, "blood build "+pkgName, bloodBin,
 		"build", pkgName,
 		"--target", "wasm32-unknown-unknown",
 		"--emit", "cdylib",
@@ -132,8 +148,9 @@ func ensureRuntimeWasm(ctx context.Context, root, bloodBin string, opts Options,
 		_ = os.Remove(tmpOut)
 		return "", err
 	}
-	if wasmOpt, lookErr := exec.LookPath("wasm-opt"); lookErr == nil {
-		_ = runCommand(ctx, "", output, "wasm-opt -Os "+pkgName, wasmOpt,
+	wasmOpt := findWasmOpt(binDir)
+	if wasmOpt != "" {
+		_ = runCommand(ctx, "", binDir, output, "wasm-opt -Os "+pkgName, wasmOpt,
 			"-Os",
 			"--merge-similar-functions",
 			"--strip-debug",
@@ -153,6 +170,35 @@ func ensureRuntimeWasm(ctx context.Context, root, bloodBin string, opts Options,
 	return cached, nil
 }
 
+// ensureBinaryenDir returns the directory containing Modlock's cached Binaryen tools
+// when `wasm-merge` or `wasm-opt` is not already on PATH.
+func ensureBinaryenDir(ctx context.Context) string {
+	if _, err := exec.LookPath("wasm-merge"); err == nil {
+		if _, err2 := exec.LookPath("wasm-opt"); err2 == nil {
+			return ""
+		}
+	}
+	wasmOpt, err := binaryen.WasmOpt(ctx)
+	if err != nil || wasmOpt == "" {
+		return ""
+	}
+	return filepath.Dir(wasmOpt)
+}
+
+// findWasmOpt returns a usable `wasm-opt` executable from binDir or PATH.
+func findWasmOpt(binDir string) string {
+	if binDir != "" {
+		cand := filepath.Join(binDir, "wasm-opt")
+		if _, err := os.Stat(cand); err == nil {
+			return cand
+		}
+	}
+	if p, err := exec.LookPath("wasm-opt"); err == nil {
+		return p
+	}
+	return ""
+}
+
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
 		if v != "" {
@@ -163,20 +209,21 @@ func firstNonEmpty(values ...string) string {
 }
 
 // resolveTools returns the BloodJS workspace path, Blood compiler binary, and
-// bloodjs CLI binary from opts or environment defaults.
+// bloodjs CLI binary from opts, environment defaults, or PATH.
 func resolveTools(opts Options) (root, bloodBin, bloodjsBin string, err error) {
-	// Resolve the BloodJS workspace root (optional when runtime wasm path is explicitly set).
+	// Resolve the BloodJS workspace root (optional when runtime wasm path is explicitly set or beside bloodjs).
 	root = firstNonEmpty(opts.BloodJSRoot, os.Getenv("BLOODJS_ROOT"))
-	if root == "" && opts.RuntimeWasm == "" && opts.RuntimeCoreWasm == "" &&
-		os.Getenv("BLOODJS_RT_WASM") == "" && os.Getenv("BLOODJS_RT_CORE_WASM") == "" {
-		return "", "", "", errors.New("BLOODJS_ROOT is not set")
-	}
 
 	// Resolve the Blood compiler and bloodjs CLI binaries.
 	bloodBin = firstNonEmpty(opts.BloodBin, os.Getenv("BLOOD_BIN"), "blood")
 	bloodjsBin = firstNonEmpty(opts.BloodJSBin, os.Getenv("BLOODJS_BIN"))
 	if bloodjsBin == "" {
-		return "", "", "", errors.New("BLOODJS_BIN is not set")
+		if looked, lookErr := exec.LookPath("bloodjs"); lookErr == nil {
+			bloodjsBin = looked
+		}
+	}
+	if bloodjsBin == "" {
+		return "", "", "", errors.New("bloodjs CLI not found; set BLOODJS_BIN or install bloodjs on PATH")
 	}
 	return root, bloodBin, bloodjsBin, nil
 }
@@ -212,12 +259,16 @@ func wrapBundle(bundle []byte) []byte {
 	return wrapped.Bytes()
 }
 
-// runCommand runs name args in dir, forwarding combined output to output.
-func runCommand(ctx context.Context, dir string, output io.Writer, label, name string, args ...string) error {
+// runCommand runs name args in dir with optional extraBinDir prepended to PATH,
+// forwarding combined output to output.
+func runCommand(ctx context.Context, dir, extraBinDir string, output io.Writer, label, name string, args ...string) error {
 	// Execute the command and capture combined output for diagnostics.
 	cmd := exec.CommandContext(ctx, name, args...)
 	if dir != "" {
 		cmd.Dir = dir
+	}
+	if extraBinDir != "" {
+		cmd.Env = append(os.Environ(), "PATH="+extraBinDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}
 	out, err := cmd.CombinedOutput()
 	if output != nil && len(out) > 0 {

@@ -31,11 +31,10 @@ type Mode int
 
 const (
 	// Release is the build publishing makes. A script mod whose mod.json
-	// asks for RUNTIME_WASM compiles to WebAssembly with scriptc, which runs
-	// it faster, and bundles for QuickJS when scriptc cannot compile it;
-	// every other script mod bundles for QuickJS. scriptc takes about a
-	// minute and gigabytes of memory, so a mod asks for it only when its
-	// frames run too long on QuickJS.
+	// asks for RUNTIME_WASM compiles to WebAssembly with BloodJS direct AOT
+	// (or scriptc when MODLOCK_WASM_COMPILER=scriptc), which runs it faster,
+	// and bundles for QuickJS when the compiler cannot compile it; every
+	// other script mod bundles for QuickJS.
 	Release Mode = iota
 	// Dev bundles a script mod for QuickJS, which builds in a moment.
 	Dev

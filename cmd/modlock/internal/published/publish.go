@@ -39,7 +39,7 @@ func PublishCommand(out *output.Printer) *cli.Command {
 			&cli.StringFlag{Name: "notes", Usage: "what the release changed, for hyperline and github"},
 			&cli.BoolFlag{Name: "prerelease", Usage: "publish to hyperline for the mod's testers only, in its Prerelease games, and leave its games on their release"},
 			&cli.BoolFlag{Name: "playtest", Usage: "build quickly and publish through the mod's link as the next playtest version, leaving mod.json as it is"},
-			&cli.BoolFlag{Name: "allow-fallback", Usage: "publish a mod that asks for RUNTIME_WASM on QuickJS when scriptc cannot compile it"},
+			&cli.BoolFlag{Name: "allow-fallback", Usage: "publish a mod that asks for RUNTIME_WASM on QuickJS when WebAssembly compilation fails"},
 		},
 		Action: func(c *cli.Context) error { return publishMod(c, out) },
 	}

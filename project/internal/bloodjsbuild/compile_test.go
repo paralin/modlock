@@ -1,6 +1,9 @@
 package bloodjsbuild
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -33,5 +36,25 @@ func TestBuildDirectArgs(t *testing.T) {
 	fullArgs := buildDirectArgs("/tmp/entry.ts", "/tmp/mod.wasm", "/opt/bloodjs-rt.wasm", false)
 	if slices.Contains(fullArgs, "--no-intl") {
 		t.Fatalf("full direct args should omit --no-intl: %v", fullArgs)
+	}
+}
+
+func TestEnsureRuntimeWasmFindsSiblingBinary(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bloodjs")
+	rt := filepath.Join(dir, "bloodjs-rt-core.wasm")
+	if err := os.WriteFile(bin, []byte("bin"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rt, []byte("wasm"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("BLOODJS_RT_CORE_WASM", "")
+	got, err := ensureRuntimeWasm(context.Background(), "", "", bin, "", Options{}, true, nil)
+	if err != nil {
+		t.Fatalf("ensureRuntimeWasm failed: %v", err)
+	}
+	if got != rt {
+		t.Fatalf("ensureRuntimeWasm = %q; want %q", got, rt)
 	}
 }

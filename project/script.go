@@ -65,12 +65,13 @@ func (p *Project) scriptEntry() string {
 }
 
 // buildScript type checks a TypeScript or JavaScript project. A release build
-// of a mod that asks for RUNTIME_WASM compiles it with scriptc and ships the
+// of a mod that asks for RUNTIME_WASM compiles it with BloodJS direct AOT
+// WebAssembly (or scriptc when MODLOCK_WASM_COMPILER=scriptc) and ships the
 // module once checkTwin finds it behaves as the QuickJS bundle does; any other
-// build, or a module scriptc cannot compile or that differs, bundles it with
-// the library into one script for QuickJS: a release with Rolldown, minified,
-// and a dev build with esbuild, which needs no download and keeps the script
-// readable.
+// build, or a module the compiler cannot compile or that differs, bundles it
+// with the library into one script for QuickJS: a release with Rolldown,
+// minified, and a dev build with esbuild, which needs no download and keeps
+// the script readable.
 func (p *Project) buildScript(ctx context.Context, output io.Writer, mode Mode) error {
 	// Install the library's declarations, then build the mod's script and each
 	// script its workers run.
@@ -160,7 +161,8 @@ func (p *Project) bundleMainDev(library string, output io.Writer) (script, sourc
 
 // buildRelease bundles and minifies the mod's script with Rolldown and refuses
 // a bundle that does less than the dev build's. It then compiles the mod with
-// scriptc when the mod asks and scriptc can, shipping the module only when it
+// BloodJS direct AOT WebAssembly (or scriptc when MODLOCK_WASM_COMPILER=scriptc)
+// when the mod asks and the compiler can, shipping the module only when it
 // behaves as the bundle does. A mod that asked for WebAssembly still builds, so
 // it stays playable, and the build ends on a warning that names why, below the
 // diagnostics where it is seen.
@@ -185,14 +187,16 @@ func (p *Project) buildRelease(ctx context.Context, library, tsgo string, output
 		return shipBundle()
 	}
 
-	// Compile it and check it against the bundle.
+	// Compile it and check it against the bundle. BloodJS direct AOT is the
+	// default RUNTIME_WASM compiler; set MODLOCK_WASM_COMPILER=scriptc to opt
+	// back into scriptc.
 	var module, symbols []byte
 	var fallback error
-	if os.Getenv("MODLOCK_WASM_COMPILER") == "bloodjs" || os.Getenv("BLOODJS_ROOT") != "" {
-		module, fallback = bloodjsbuild.Compile(ctx, bundled, bloodjsbuild.Options{}, output)
-	} else {
+	if useScriptcCompiler() {
 		source := scriptcbuild.Source{Dir: p.Dir, Entry: p.scriptEntry(), Library: library, Tsgo: tsgo}
 		module, symbols, fallback = scriptcbuild.Compile(ctx, source, output)
+	} else {
+		module, fallback = bloodjsbuild.Compile(ctx, bundled, bloodjsbuild.Options{}, output)
 	}
 	if fallback == nil {
 		fallback = p.checkTwin(ctx, output, module, bundled)
@@ -213,6 +217,12 @@ func (p *Project) buildRelease(ctx context.Context, library, tsgo string, output
 	}
 	_, _ = fmt.Fprintf(output, "warning: the mod asks for RUNTIME_WASM, but %v, so this build runs on QuickJS\n", fallback)
 	return nil
+}
+
+// useScriptcCompiler reports whether MODLOCK_WASM_COMPILER explicitly selects
+// the legacy scriptc backend instead of the default BloodJS AOT compiler.
+func useScriptcCompiler() bool {
+	return os.Getenv("MODLOCK_WASM_COMPILER") == "scriptc"
 }
 
 // bundleRelease bundles the script at entry and the library into one minified

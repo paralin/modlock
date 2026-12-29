@@ -128,3 +128,18 @@ func TestInstallDeclarations(t *testing.T) {
 		t.Fatalf("index.d.ts = %q, %v; want the library's", data, err)
 	}
 }
+
+func TestUseScriptcCompilerDefault(t *testing.T) {
+	t.Setenv("MODLOCK_WASM_COMPILER", "")
+	if useScriptcCompiler() {
+		t.Fatal("default release compiler should be BloodJS, not scriptc")
+	}
+	t.Setenv("MODLOCK_WASM_COMPILER", "bloodjs")
+	if useScriptcCompiler() {
+		t.Fatal("MODLOCK_WASM_COMPILER=bloodjs should select BloodJS")
+	}
+	t.Setenv("MODLOCK_WASM_COMPILER", "scriptc")
+	if !useScriptcCompiler() {
+		t.Fatal("MODLOCK_WASM_COMPILER=scriptc should opt back into scriptc")
+	}
+}

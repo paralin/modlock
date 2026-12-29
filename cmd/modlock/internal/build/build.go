@@ -20,7 +20,7 @@ func Command(out *output.Printer) *cli.Command {
 		Usage:     "check the mod and write the built mod to its build directory",
 		ArgsUsage: "[DIRECTORY]",
 		Description: "A script mod builds for QuickJS, which takes a moment. When its mod.json sets\n" +
-			"\"runtime\": \"RUNTIME_WASM\", publish compiles it with scriptc instead, and otherwise\n" +
+			"\"runtime\": \"RUNTIME_WASM\", publish compiles it to WebAssembly with BloodJS instead, and otherwise\n" +
 			"bundles and minifies it with Rolldown; --release builds that way here, to check the\n" +
 			"published build. The minified bundle builds only when it behaves as the plain\n" +
 			"bundle does over a sandbox session. A WebAssembly build ships only when it behaves\n" +
@@ -69,7 +69,7 @@ func Project(ctx context.Context, out *output.Printer, opened *project.Project, 
 // ReleaseFlag asks build, dev and play for the build publish makes.
 var ReleaseFlag = &cli.BoolFlag{
 	Name:  "release",
-	Usage: "build the mod as publish does: minified with Rolldown, or with scriptc when its mod.json asks for RUNTIME_WASM",
+	Usage: "build the mod as publish does: minified with Rolldown, or to WebAssembly with BloodJS when its mod.json asks for RUNTIME_WASM",
 }
 
 // Mode is the build a command's --release flag asks for: a script mod
