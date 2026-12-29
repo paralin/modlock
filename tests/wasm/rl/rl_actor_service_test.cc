@@ -220,6 +220,148 @@ std::vector<uint8_t> BuildTrappingWasmModule() {
   return mod;
 }
 
+// Helper to build a minimal valid WebAssembly binary whose mingru_step_batch
+// spins for `slots[0]` loop iterations before returning 0 (OK). Used to test
+// soft-deadline single-blip recovery, consecutive-overrun latching, and
+// immediate hard-deadline latching deterministically.
+std::vector<uint8_t> BuildSpinWasmModule() {
+  auto push_uleb = [](std::vector<uint8_t>& out, uint32_t v) {
+    do {
+      uint8_t b = static_cast<uint8_t>(v & 0x7Fu);
+      v >>= 7;
+      if (v != 0) {
+        b |= 0x80u;
+      }
+      out.push_back(b);
+    } while (v != 0);
+  };
+  auto push_section = [&](std::vector<uint8_t>& mod, uint8_t id, const std::vector<uint8_t>& body) {
+    mod.push_back(id);
+    push_uleb(mod, static_cast<uint32_t>(body.size()));
+    mod.insert(mod.end(), body.begin(), body.end());
+  };
+  auto push_str = [&](std::vector<uint8_t>& out, std::string_view s) {
+    push_uleb(out, static_cast<uint32_t>(s.size()));
+    out.insert(out.end(), s.begin(), s.end());
+  };
+
+  constexpr uint8_t kI32 = 0x7F;
+  constexpr uint8_t kI64 = 0x7E;
+
+  std::vector<uint8_t> mod = {0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00};
+
+  std::vector<uint8_t> types;
+  push_uleb(types, 6);
+  types.insert(types.end(), {0x60, 1, kI32, 1, kI32});
+  types.insert(types.end(), {0x60, 1, kI32, 0});
+  types.insert(types.end(), {0x60, 3, kI32, kI32, kI32, 1, kI64});
+  types.insert(types.end(), {0x60, 1, kI64, 1, kI32});
+  types.insert(types.end(), {0x60, 2, kI64, kI32, 1, kI32});
+  types.push_back(0x60);
+  push_uleb(types, 18);
+  types.push_back(kI64);
+  for (int i = 0; i < 17; ++i) {
+    types.push_back(kI32);
+  }
+  types.insert(types.end(), {1, kI32});
+  push_section(mod, 1, types);
+
+  push_section(mod, 3, {6, 0, 1, 2, 3, 4, 5});
+  // Memory section (id = 5): 1 memory with min 32 pages (2 MiB).
+  push_section(mod, 5, {1, 0x00, 32});
+  // Global section (id = 6): 1 mutable i32 bump pointer initialized to 1024.
+  push_section(mod, 6, {1, kI32, 0x01, 0x41, 0x80, 0x08, 0x0B});
+
+  std::vector<uint8_t> exports;
+  push_uleb(exports, 7);
+  push_str(exports, "memory");
+  exports.insert(exports.end(), {0x02, 0});
+  const char* names[6] = {"mingru_alloc",   "mingru_free",       "mingru_create",
+                          "mingru_destroy", "mingru_reset_slot", "mingru_step_batch"};
+  for (uint8_t i = 0; i < 6; ++i) {
+    push_str(exports, names[i]);
+    exports.insert(exports.end(), {0x00, i});
+  }
+  push_section(mod, 7, exports);
+
+  auto make_body = [&](std::initializer_list<uint8_t> locals,
+                       std::initializer_list<uint8_t> instrs) {
+    std::vector<uint8_t> b;
+    b.insert(b.end(), locals.begin(), locals.end());
+    b.insert(b.end(), instrs.begin(), instrs.end());
+    b.push_back(0x0B);  // end
+    std::vector<uint8_t> wrapped;
+    push_uleb(wrapped, static_cast<uint32_t>(b.size()));
+    wrapped.insert(wrapped.end(), b.begin(), b.end());
+    return wrapped;
+  };
+  std::vector<uint8_t> code;
+  push_uleb(code, 6);
+  // mingru_alloc(bytes): bump-allocate non-overlapping 8-byte aligned buffers.
+  for (auto v : make_body({1, 1, kI32}, {
+                                            0x23,
+                                            0x00,  // global.get 0
+                                            0x22,
+                                            0x01,  // local.tee 1 (ptr)
+                                            0x20,
+                                            0x00,  // local.get 0 (bytes)
+                                            0x6A,  // i32.add
+                                            0x41,
+                                            0x07,  // i32.const 7
+                                            0x6A,  // i32.add
+                                            0x41,
+                                            0x78,  // i32.const -8
+                                            0x71,  // i32.and
+                                            0x24,
+                                            0x00,  // global.set 0
+                                            0x20,
+                                            0x01,  // local.get 1
+                                        })) {
+    code.push_back(v);
+  }
+  for (auto v : make_body({0}, {})) {
+    code.push_back(v);
+  }
+  for (auto v : make_body({0}, {0x42, 0x01})) {
+    code.push_back(v);
+  }
+  for (auto v : make_body({0}, {0x41, 0x00})) {
+    code.push_back(v);
+  }
+  for (auto v : make_body({0}, {0x41, 0x00})) {
+    code.push_back(v);
+  }
+  // mingru_step_batch: 1 i32 local (index 18 = counter).
+  // Reads slots[0] from p_slots (local 6) and writes to p_actions (local 16)
+  // in a loop so the compiler cannot optimize away the spin.
+  for (auto v : make_body({1, 1, kI32}, {
+                                            0x20, 6,           // local.get 6 (p_slots)
+                                            0x28, 0x02, 0x00,  // i32.load align=2 offset=0
+                                            0x21, 18,          // local.set 18 (counter)
+                                            0x02, 0x40,        // block
+                                            0x03, 0x40,        //   loop
+                                            0x20, 18,          //     local.get 18
+                                            0x45,              //     i32.eqz
+                                            0x0D, 0x01,        //     br_if 1
+                                            0x20, 16,          //     local.get 16 (p_actions)
+                                            0x20, 18,          //     local.get 18
+                                            0x36, 0x02, 0x00,  //     i32.store align=2 offset=0
+                                            0x20, 18,          //     local.get 18
+                                            0x41, 0x01,        //     i32.const 1
+                                            0x6B,              //     i32.sub
+                                            0x21, 18,          //     local.set 18
+                                            0x0C, 0x00,        //     br 0
+                                            0x0B,              //   end
+                                            0x0B,              // end
+                                            0x41, 0x00,        // i32.const 0
+                                        })) {
+    code.push_back(v);
+  }
+  push_section(mod, 10, code);
+
+  return mod;
+}
+
 void VerifyFixtureParity(RlActorService& svc, std::string_view prefix) {
   const std::string blob = ReadFileString(FixturePath(std::string(prefix) + "_model.pmgr"));
   ASSERT_FALSE(blob.empty());
@@ -556,14 +698,17 @@ __modlock.event = (callBytes) => {
 }
 
 TEST(RlActorService, CallServiceLatencyStaggeredAndSpike) {
-  // Verify the default wall-clock safety fuse is 2.0 ms inside kFrameBudget (4 ms).
+  // Verify the default soft/hard wall-clock safety fuses inside kFrameBudget (4 ms).
   EXPECT_EQ(RlActorService::Options{}.step_deadline, std::chrono::microseconds(2000));
+  EXPECT_EQ(RlActorService::Options{}.hard_step_deadline, std::chrono::microseconds(3500));
+  EXPECT_EQ(RlActorService::Options{}.consecutive_deadline_limit, 3u);
 
   // Use a wider deadline during the 2,200-iteration tight benchmark loop so a
   // single OS scheduler preemption on a busy dev host does not abort the
   // percentile sweep; deadline-overrun latching is tested in FailClosedFaultLatching.
   RlActorService::Options bench_opts;
   bench_opts.step_deadline = std::chrono::milliseconds(20);
+  bench_opts.hard_step_deadline = std::chrono::milliseconds(50);
   auto svc = RlActorService::FromFile(FixturePath("blood_mingru.wasm"), bench_opts);
   ASSERT_TRUE(svc) << svc.error();
 
@@ -764,15 +909,28 @@ TEST(RlActorService, FailClosedFaultLatching) {
     ASSERT_EQ(CallDestroy(**svc, "fault-mod", loaded.handle()).status(), rl::ACTOR_STATUS_OK);
   }
 
-  // 6. Wall-clock deadline overrun latches permanently.
+  // 6a. Consecutive soft-deadline overruns tolerate isolated blips and latch
+  // permanently once consecutive_deadline_limit (default 3) is reached.
   {
     RlActorService::Options tight;
     tight.step_deadline = std::chrono::microseconds(0);
+    tight.hard_step_deadline = std::chrono::microseconds(0);
+    tight.consecutive_deadline_limit = 3;
     auto tight_svc = RlActorService::FromFile(FixturePath("blood_mingru.wasm"), tight);
     ASSERT_TRUE(tight_svc) << tight_svc.error();
 
     auto loaded = CallLoad(**tight_svc, "fault-mod", 1, good_blob);
     ASSERT_EQ(loaded.status(), rl::ACTOR_STATUS_OK);
+
+    // First two overruns stay live and return valid inference output.
+    for (int strike = 0; strike < 2; ++strike) {
+      auto rep = CallStep(**tight_svc, "fault-mod", make_valid_step(loaded.handle()));
+      EXPECT_EQ(rep.status(), rl::ACTOR_STATUS_OK) << "strike=" << strike;
+      EXPECT_FALSE(rep.fallback_to_scripted());
+      EXPECT_FALSE((*tight_svc)->IsFaulted(loaded.handle()));
+    }
+
+    // Third consecutive overrun latches FAULT_DEADLINE permanently.
     auto rep = CallStep(**tight_svc, "fault-mod", make_valid_step(loaded.handle()));
     EXPECT_EQ(rep.status(), rl::ACTOR_STATUS_FAULT_DEADLINE);
     EXPECT_TRUE(rep.fallback_to_scripted());
@@ -781,6 +939,108 @@ TEST(RlActorService, FailClosedFaultLatching) {
     auto next = CallStep(**tight_svc, "fault-mod", make_valid_step(loaded.handle()));
     EXPECT_EQ(next.status(), rl::ACTOR_STATUS_FAULT_LATCHED);
     EXPECT_TRUE(next.fallback_to_scripted());
+  }
+
+  // 6b. Single-blip recovery resets the consecutive counter on the next
+  // healthy call, and a single hard-deadline overrun latches immediately.
+  {
+    auto spin_wasm = BuildSpinWasmModule();
+
+    // Calibrate a spin count that reliably exceeds 1,500 us on this host.
+    uint32_t spin_slow = 200'000;
+    {
+      RlActorService::Options cal_opts;
+      cal_opts.step_deadline = std::chrono::seconds(10);
+      cal_opts.hard_step_deadline = std::chrono::microseconds(0);
+      auto cal_svc = RlActorService::FromBytes(spin_wasm, cal_opts);
+      ASSERT_TRUE(cal_svc) << cal_svc.error();
+      auto cal_loaded = CallLoad(**cal_svc, "spin-mod", 1, good_blob);
+      ASSERT_EQ(cal_loaded.status(), rl::ACTOR_STATUS_OK);
+      for (int attempt = 0; attempt < 16; ++attempt) {
+        auto req = make_valid_step(cal_loaded.handle());
+        req.set_slots(0, spin_slow);
+        const auto t0 = std::chrono::steady_clock::now();
+        auto rep = CallStep(**cal_svc, "spin-mod", req);
+        const auto dt = std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - t0);
+        ASSERT_EQ(rep.status(), rl::ACTOR_STATUS_OK);
+        if (dt >= std::chrono::microseconds(1500)) {
+          break;
+        }
+        spin_slow *= 2;
+      }
+    }
+
+    // Recovery: two soft overruns followed by a healthy call reset the counter,
+    // so two more soft overruns still succeed before a third latches.
+    {
+      RlActorService::Options opts;
+      opts.step_deadline = std::chrono::microseconds(1000);
+      opts.hard_step_deadline = std::chrono::microseconds(0);
+      opts.consecutive_deadline_limit = 3;
+      auto spin_svc = RlActorService::FromBytes(spin_wasm, opts);
+      ASSERT_TRUE(spin_svc) << spin_svc.error();
+
+      auto loaded = CallLoad(**spin_svc, "spin-mod", 1, good_blob);
+      ASSERT_EQ(loaded.status(), rl::ACTOR_STATUS_OK);
+
+      auto slow_req = make_valid_step(loaded.handle());
+      slow_req.set_slots(0, spin_slow);
+      auto fast_req = make_valid_step(loaded.handle());
+      fast_req.set_slots(0, 0);
+
+      for (int i = 0; i < 2; ++i) {
+        auto rep = CallStep(**spin_svc, "spin-mod", slow_req);
+        EXPECT_EQ(rep.status(), rl::ACTOR_STATUS_OK);
+        EXPECT_FALSE(rep.fallback_to_scripted());
+      }
+      // Healthy call resets the consecutive counter to 0.
+      {
+        auto rep = CallStep(**spin_svc, "spin-mod", fast_req);
+        EXPECT_EQ(rep.status(), rl::ACTOR_STATUS_OK);
+        EXPECT_FALSE(rep.fallback_to_scripted());
+        EXPECT_FALSE((*spin_svc)->IsFaulted(loaded.handle()));
+      }
+      // Two more soft overruns still succeed; the third latches.
+      for (int i = 0; i < 2; ++i) {
+        auto rep = CallStep(**spin_svc, "spin-mod", slow_req);
+        EXPECT_EQ(rep.status(), rl::ACTOR_STATUS_OK);
+        EXPECT_FALSE(rep.fallback_to_scripted());
+      }
+      auto latched = CallStep(**spin_svc, "spin-mod", slow_req);
+      EXPECT_EQ(latched.status(), rl::ACTOR_STATUS_FAULT_DEADLINE);
+      EXPECT_TRUE(latched.fallback_to_scripted());
+      EXPECT_TRUE((*spin_svc)->IsFaulted(loaded.handle()));
+
+      auto after = CallStep(**spin_svc, "spin-mod", fast_req);
+      EXPECT_EQ(after.status(), rl::ACTOR_STATUS_FAULT_LATCHED);
+      EXPECT_TRUE(after.fallback_to_scripted());
+    }
+
+    // Hard deadline latches on the very first overrun regardless of
+    // consecutive_deadline_limit.
+    {
+      RlActorService::Options opts;
+      opts.step_deadline = std::chrono::microseconds(500);
+      opts.hard_step_deadline = std::chrono::microseconds(1000);
+      opts.consecutive_deadline_limit = 3;
+      auto spin_svc = RlActorService::FromBytes(spin_wasm, opts);
+      ASSERT_TRUE(spin_svc) << spin_svc.error();
+
+      auto loaded = CallLoad(**spin_svc, "spin-mod", 1, good_blob);
+      ASSERT_EQ(loaded.status(), rl::ACTOR_STATUS_OK);
+
+      auto slow_req = make_valid_step(loaded.handle());
+      slow_req.set_slots(0, spin_slow);
+      auto rep = CallStep(**spin_svc, "spin-mod", slow_req);
+      EXPECT_EQ(rep.status(), rl::ACTOR_STATUS_FAULT_DEADLINE);
+      EXPECT_TRUE(rep.fallback_to_scripted());
+      EXPECT_TRUE((*spin_svc)->IsFaulted(loaded.handle()));
+
+      auto next = CallStep(**spin_svc, "spin-mod", make_valid_step(loaded.handle()));
+      EXPECT_EQ(next.status(), rl::ACTOR_STATUS_FAULT_LATCHED);
+      EXPECT_TRUE(next.fallback_to_scripted());
+    }
   }
 
   // 7. WASM trap (unreachable) latches permanently without crashing host.

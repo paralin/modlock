@@ -23,9 +23,9 @@ namespace modlock {
 // staging buffers so StepBatch performs zero guest allocations on the hot path.
 //
 // Any descriptor mismatch, corrupt PMGR blob, NaN/Inf, degenerate mask, WASM
-// trap, or per-call wall-clock deadline overrun permanently latches that actor
-// into FAULTED state and returns fallback_to_scripted = true so mods fall back
-// to the scripted Fighter behavior tree for the remainder of the match.
+// trap, or sustained/hard wall-clock deadline overrun permanently latches that
+// actor into FAULTED state and returns fallback_to_scripted = true so mods fall
+// back to the scripted Fighter behavior tree for the remainder of the match.
 //
 // Observing WasmHost via Attach ensures Halted(mod) immediately destroys all
 // actors owned by that mod and reclaims their Wasmtime stores.
@@ -36,8 +36,19 @@ class MODLOCK_API RlActorService final : public WasmHostObserver {
   static constexpr uint32_t kMaxSlots = 16;
 
   struct Options {
-    // Per-call wall-clock safety fuse inside Modlock's 4 ms kFrameBudget.
+    // Soft per-call wall-clock deadline inside Modlock's 4 ms kFrameBudget.
+    // A single overrun below hard_step_deadline is tolerated so an isolated OS
+    // scheduler preemption blip does not latch an active actor; reaching
+    // consecutive_deadline_limit consecutive overruns latches FAULT_DEADLINE.
     std::chrono::microseconds step_deadline{2000};
+    // Hard per-call wall-clock safety fuse inside Modlock's 4 ms kFrameBudget.
+    // Any single call exceeding this latches FAULT_DEADLINE immediately. Set to
+    // 0 to disable the hard cap and rely only on step_deadline and
+    // consecutive_deadline_limit.
+    std::chrono::microseconds hard_step_deadline{3500};
+    // Number of consecutive step_deadline overruns required to latch
+    // FAULT_DEADLINE (reset to 0 on the next call within step_deadline).
+    uint32_t consecutive_deadline_limit = 3;
     // Per-actor Wasmtime linear memory cap.
     size_t max_memory_bytes = 64 * 1024 * 1024;
     // Maximum live actors a single mod may hold concurrently.
