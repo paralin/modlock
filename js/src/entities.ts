@@ -153,6 +153,21 @@ function keyValue(map: KeyMap | undefined, key: string, value: unknown): KeyValu
   return undefined
 }
 
+/** typedKeyValues encodes keys, the typed key values of map, leaving out the undefined ones. */
+function typedKeyValues(map: KeyMap, keys: unknown): KeyValue[] {
+  const encoded: KeyValue[] = []
+  if (!keys) {
+    return encoded
+  }
+  for (const [key, value] of Object.entries(keys as Record<string, unknown>)) {
+    const typed = value === undefined ? undefined : keyValue(map, key, value)
+    if (typed) {
+      encoded.push(typed)
+    }
+  }
+  return encoded
+}
+
 /** DesignerName is a designer name create can create. */
 export type DesignerName = keyof typeof designers
 
@@ -170,23 +185,16 @@ export function create<D extends DesignerName>(
   designerName: D,
   options: Spawn<DesignerKeys<D>>,
 ): DesignerClass<D> | undefined {
-  const { make, keys: map, subclass } = designers[designerName] as Designer
-  const keyValues = [...(options.keyValues ?? [])]
-  for (const [key, value] of Object.entries(options.keys ?? {})) {
-    const encoded = value === undefined ? undefined : keyValue(map, key, value)
-    if (encoded) {
-      keyValues.push(encoded)
-    }
-  }
+  const { make, keys: map, subclass } = designers[designerName] as Designer<Class<DesignerClass<D>>>
   const created = createEntity({
     ...options,
     designerName,
     subclass: options.subclass ?? subclass ?? '',
     team: options.team ?? 0,
     transmitAlways: options.transmitAlways ?? false,
-    keyValues,
+    keyValues: [...(options.keyValues ?? []), ...typedKeyValues(map, options.keys)],
   })
-  return created === undefined ? undefined : (new make(created.entity) as DesignerClass<D>)
+  return created === undefined ? undefined : new make(created.entity)
 }
 
 export class CBaseEntity extends CEntityInstance {
