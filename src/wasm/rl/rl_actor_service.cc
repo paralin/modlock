@@ -141,6 +141,7 @@ struct ActorSandbox {
   uint32_t p_logits = 0;
   uint32_t p_actions = 0;
 
+  uint32_t consecutive_deadline_overruns = 0;
   bool faulted = false;
   ActorStatus latched_status = ACTOR_STATUS_OK;
   std::string fault_reason;
@@ -475,12 +476,28 @@ struct RlActorService::Impl {
       return SerializeFault<wasm::rl::StepBatchReply>(ACTOR_STATUS_FAULT_TRAP,
                                                       sandbox.fault_reason);
     }
-    if (elapsed > options.step_deadline) {
+    if (options.hard_step_deadline > std::chrono::microseconds::zero() &&
+        elapsed > options.hard_step_deadline) {
       sandbox.Latch(ACTOR_STATUS_FAULT_DEADLINE,
-                    "step took " + std::to_string(elapsed.count()) + "us > deadline " +
-                        std::to_string(options.step_deadline.count()) + "us");
+                    "step took " + std::to_string(elapsed.count()) + "us > hard deadline " +
+                        std::to_string(options.hard_step_deadline.count()) + "us");
       return SerializeFault<wasm::rl::StepBatchReply>(ACTOR_STATUS_FAULT_DEADLINE,
                                                       sandbox.fault_reason);
+    }
+    if (elapsed > options.step_deadline) {
+      ++sandbox.consecutive_deadline_overruns;
+      const uint32_t limit = std::max<uint32_t>(1u, options.consecutive_deadline_limit);
+      if (sandbox.consecutive_deadline_overruns >= limit) {
+        sandbox.Latch(ACTOR_STATUS_FAULT_DEADLINE,
+                      "step exceeded soft deadline " +
+                          std::to_string(options.step_deadline.count()) + "us for " +
+                          std::to_string(sandbox.consecutive_deadline_overruns) +
+                          " consecutive calls (last=" + std::to_string(elapsed.count()) + "us)");
+        return SerializeFault<wasm::rl::StepBatchReply>(ACTOR_STATUS_FAULT_DEADLINE,
+                                                        sandbox.fault_reason);
+      }
+    } else {
+      sandbox.consecutive_deadline_overruns = 0;
     }
 
     const uint32_t rc = res.ok();
