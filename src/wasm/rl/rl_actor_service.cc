@@ -1,3 +1,5 @@
+//go:build deps_only
+
 #include "modlock/rl_actor_service.h"
 
 #include <algorithm>
