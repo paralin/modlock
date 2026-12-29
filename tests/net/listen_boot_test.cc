@@ -14,7 +14,9 @@ constexpr std::string_view kReferenceStaging =
     "-dedicated -nodedicatedconsole -novconsole -dev -insecure"
     " -allow_no_lobby_connect -playtest"
     " +tv_citadel_auto_record 0 +spec_replay_enable 0 +tv_enable 0"
-    " +citadel_upload_replay_enabled 0 +sv_cheats 0";
+    " +citadel_upload_replay_enabled 0 +sv_cheats 0"
+    " +net_limit_sv_message_process_time_ms_drop_burst 1000"
+    " +net_limit_sv_message_process_time_ms_drop_rate 50";
 
 std::string_view StagingPrefix(const std::string& line) {
   const auto hostport = line.find(" +hostport ");

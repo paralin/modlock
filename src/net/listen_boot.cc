@@ -28,11 +28,17 @@ namespace {
 // player use noclip and god, so sv_cheats is turned off. The engine does that
 // itself only when an empty server hibernates. It resets cheat-protected
 // variables as it goes, before any mod sets one.
+// The engine drops a client whose messages take the server too long to handle,
+// and it counts elapsed time, so a stalled server blames its clients. By default
+// it allows them 200 ms at once and 20 ms a second. A joining hero's spawn on a
+// cold server, or a machine short of CPU, takes more, so allow 1000 and 50.
 constexpr std::string_view kDedicatedFlags =
     "-dedicated -nodedicatedconsole -novconsole -dev -insecure"
     " -allow_no_lobby_connect -playtest"
     " +tv_citadel_auto_record 0 +spec_replay_enable 0 +tv_enable 0"
-    " +citadel_upload_replay_enabled 0 +sv_cheats 0";
+    " +citadel_upload_replay_enabled 0 +sv_cheats 0"
+    " +net_limit_sv_message_process_time_ms_drop_burst 1000"
+    " +net_limit_sv_message_process_time_ms_drop_rate 50";
 
 }  // namespace
 

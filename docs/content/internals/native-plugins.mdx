@@ -108,6 +108,12 @@ modlock-host --game-dir <Deadlock installation> --plugin <hello library>
 `modlock-host` runs only a dedicated server, and players join it with the game's
 own, unchanged client. `modlock-host --help` lists every option.
 
+The engine drops a client whose messages take the server too long to handle,
+even when the server is what fell behind. `modlock-host` raises the engine's
+limits, `net_limit_sv_message_process_time_ms_drop_burst` from 200 to 1000 and
+`net_limit_sv_message_process_time_ms_drop_rate` from 20 to 50. To choose other
+values, set them in `--engine-args`, or in a mod with `serverCommand`.
+
 ## Plugin contract
 
 **ABI.** Before it creates a plugin, the loader checks that the plugin was built
