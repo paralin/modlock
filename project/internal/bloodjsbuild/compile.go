@@ -118,19 +118,33 @@ func ensureRuntimeWasm(ctx context.Context, root, bloodBin string, opts Options,
 		return cached, nil
 	}
 
-	// Build the reusable runtime base once into an atomic temp file and move into place.
+	// Build the reusable runtime base once into an atomic temp file and polish with wasm-opt when present.
 	tmpOut := cached + ".tmp"
 	if err := runCommand(ctx, root, output, "blood build "+pkgName, bloodBin,
 		"build", pkgName,
 		"--target", "wasm32-unknown-unknown",
 		"--emit", "cdylib",
 		"--release",
-		"--opt", "s",
-		"--lto", "thin",
+		"--opt", "z",
+		"--lto", "full",
 		"-o", tmpOut,
 	); err != nil {
 		_ = os.Remove(tmpOut)
 		return "", err
+	}
+	if wasmOpt, lookErr := exec.LookPath("wasm-opt"); lookErr == nil {
+		_ = runCommand(ctx, "", output, "wasm-opt -Os "+pkgName, wasmOpt,
+			"-Os",
+			"--merge-similar-functions",
+			"--strip-debug",
+			"--strip-producers",
+			"--enable-bulk-memory",
+			"--enable-nontrapping-float-to-int",
+			"--enable-multivalue",
+			"--enable-simd",
+			"--enable-sign-ext",
+			tmpOut, "-o", tmpOut,
+		)
 	}
 	if err := os.Rename(tmpOut, cached); err != nil {
 		_ = os.Remove(tmpOut)
