@@ -51,15 +51,20 @@ func Compile(ctx context.Context, bundle []byte, opts Options, output io.Writer)
 	}
 
 	// Lower the wrapped bundle into a Blood package with Modlock's WASM ABI.
+	// Omit CLDR/IANA Intl tables automatically when the mod bundle never references Intl.
 	pkgName := "aot_" + strings.ReplaceAll(filepath.Base(pkgDir), "-", "_")
-	if err := runCommand(ctx, "", output, "bloodjs aot", bloodjsBin,
+	aotArgs := []string{
 		"aot", entryPath,
 		"-o", pkgDir,
 		"--package", pkgName,
 		"--wasm-cdylib",
 		"--import-module", "modlock",
 		"--export-prefix", "modlock_",
-	); err != nil {
+	}
+	if !bytes.Contains(bundle, []byte("Intl")) {
+		aotArgs = append(aotArgs, "--no-intl")
+	}
+	if err := runCommand(ctx, "", output, "bloodjs aot", bloodjsBin, aotArgs...); err != nil {
 		return nil, err
 	}
 
