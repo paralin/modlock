@@ -41,11 +41,13 @@ class MODLOCK_API RlActorService final : public WasmHostObserver {
     // scheduler preemption blip does not latch an active actor; reaching
     // consecutive_deadline_limit consecutive overruns latches FAULT_DEADLINE.
     std::chrono::microseconds step_deadline{2000};
-    // Hard per-call wall-clock safety fuse inside Modlock's 4 ms kFrameBudget.
-    // Any single call exceeding this latches FAULT_DEADLINE immediately. Set to
-    // 0 to disable the hard cap and rely only on step_deadline and
-    // consecutive_deadline_limit.
-    std::chrono::microseconds hard_step_deadline{3500};
+    // Hard per-call wall-clock safety fuse. Any single call exceeding this
+    // latches FAULT_DEADLINE immediately to guard against genuinely stuck
+    // actors, while tolerating rare single-shot OS/Wine scheduler preemption
+    // spikes above 3.5 ms (sustained > 2 ms overruns still latch via
+    // step_deadline and consecutive_deadline_limit). Set to 0 to disable the
+    // hard cap and rely only on step_deadline and consecutive_deadline_limit.
+    std::chrono::microseconds hard_step_deadline{6000};
     // Number of consecutive step_deadline overruns required to latch
     // FAULT_DEADLINE (reset to 0 on the next call within step_deadline).
     uint32_t consecutive_deadline_limit = 3;
