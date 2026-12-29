@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
-	"github.com/paralin/modlock/persist"
+	"github.com/paralin/modlock/moddata/persist"
 	"github.com/paralin/modlock/src/host_app/control"
 	persistpb "github.com/paralin/modlock/src/wasm/persist"
 )

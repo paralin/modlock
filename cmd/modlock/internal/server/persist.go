@@ -8,7 +8,7 @@ import (
 
 	"github.com/paralin/modlock/check"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
-	"github.com/paralin/modlock/persist"
+	"github.com/paralin/modlock/moddata/persist"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"

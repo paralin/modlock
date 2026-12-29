@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/paralin/modlock/files"
+	"github.com/paralin/modlock/moddata/files"
 	"github.com/paralin/modlock/source2/kv3"
 	"github.com/paralin/modlock/source2/panorama"
 	"github.com/paralin/modlock/src/wasm"

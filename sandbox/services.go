@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/paralin/modlock/boards"
-	"github.com/paralin/modlock/persist"
+	"github.com/paralin/modlock/moddata/boards"
+	"github.com/paralin/modlock/moddata/persist"
 	"github.com/paralin/modlock/sandbox/hostcall"
 	"github.com/paralin/modlock/src/wasm"
 	scorespb "github.com/paralin/modlock/src/wasm/scores"

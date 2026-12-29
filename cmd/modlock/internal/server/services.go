@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/paralin/modlock/boards"
 	"github.com/paralin/modlock/cmd/modlock/internal/account"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
-	"github.com/paralin/modlock/persist"
+	"github.com/paralin/modlock/moddata/boards"
+	"github.com/paralin/modlock/moddata/persist"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/publish"
 	"github.com/paralin/modlock/sandbox"

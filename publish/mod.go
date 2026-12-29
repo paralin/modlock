@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 
 	"github.com/paralin/modlock/check"
+	"github.com/paralin/modlock/moddata/symbols"
 	"github.com/paralin/modlock/src/wasm"
-	"github.com/paralin/modlock/symbols"
 	"github.com/pkg/errors"
 )
 

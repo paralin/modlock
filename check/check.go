@@ -10,11 +10,11 @@ import (
 	"context"
 	"io/fs"
 
-	"github.com/paralin/modlock/boards"
-	"github.com/paralin/modlock/metrics"
-	"github.com/paralin/modlock/persist"
+	"github.com/paralin/modlock/moddata/boards"
+	"github.com/paralin/modlock/moddata/metrics"
+	"github.com/paralin/modlock/moddata/persist"
+	"github.com/paralin/modlock/moddata/settings"
 	"github.com/paralin/modlock/sandbox"
-	"github.com/paralin/modlock/settings"
 	"github.com/paralin/modlock/src/wasm"
 	"github.com/pkg/errors"
 )

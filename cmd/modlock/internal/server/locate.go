@@ -4,10 +4,10 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/paralin/modlock/moddata/symbols"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm/profile"
-	"github.com/paralin/modlock/symbols"
 )
 
 // locateFrames returns a handler that passes each host event to events, first

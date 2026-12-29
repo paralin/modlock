@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/paralin/modlock/boards"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/moddata/boards"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"

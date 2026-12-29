@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/paralin/modlock/persist"
+	"github.com/paralin/modlock/moddata/persist"
 	"github.com/paralin/modlock/sandbox/hostcall"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm"
