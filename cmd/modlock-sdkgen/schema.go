@@ -28,6 +28,8 @@ type schema struct {
 	services []*message
 	// parts are the parts of the host, each answering some Host calls.
 	parts []*part
+	// policies are the player-scope policies of every Host call, in service order.
+	policies []callPolicy
 	// file is the file that declares the services, Call and Reply.
 	file *protoFile
 }

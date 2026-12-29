@@ -99,6 +99,60 @@ struct HostCalls {
 	}
 	out.WriteString("  std::string_view absent;\n};\n\n")
 
+	// Emit the player-scope policy table generated from the schema.
+	out.WriteString(`// Reach is whom a call affects. The host limits a mod that serves only some
+// players by it.
+enum class Reach {
+  // kNone is a call that changes nothing.
+  kNone,
+  // kPlayers affects the players the request names, whom the mod must serve.
+  kPlayers,
+  // kServer affects every player, so a limited mod may make the call only while
+  // it holds the world.
+  kServer,
+  // kWorld affects entities and objects, which any mod may do.
+  kWorld,
+  // kMod affects the mod's own state and its own players.
+  kMod,
+};
+
+// CallPolicy says whom one Host call reaches and which request field names its
+// players.
+struct CallPolicy {
+  // method is the Host RPC name.
+  std::string_view method;
+  // reach is whom the call affects.
+  Reach reach;
+  // players is the request's field of player slots, or empty for none.
+  std::string_view players;
+  // unchecked is a field of player slots the mod need not serve, or empty for
+  // none.
+  std::string_view unchecked;
+};
+
+// kCallPolicies has an entry for every call.
+inline constexpr CallPolicy kCallPolicies[] = {
+`)
+	for _, pol := range s.policies {
+		fmt.Fprintf(&out, "    {%q, Reach::%s, %q, %q},\n", pol.method, pol.reach, pol.players, pol.unchecked)
+	}
+	out.WriteString(`};
+
+// PolicyOf returns the policy of method, or null for a method the host lacks.
+inline const CallPolicy* PolicyOf(std::string_view method) {
+  static const auto policies = [] {
+    std::unordered_map<std::string_view, const CallPolicy*> by_name;
+    for (const auto& policy : kCallPolicies) {
+      by_name.emplace(policy.method, &policy);
+    }
+    return by_name;
+  }();
+  const auto found = policies.find(method);
+  return found == policies.end() ? nullptr : found->second;
+}
+
+`)
+
 	// Emit dispatch entries in the validated Host-part order.
 	out.WriteString("// Dispatch routes call to the handler implementing the named method and returns\n")
 	out.WriteString("// its reply (one map lookup plus one virtual call).\n")

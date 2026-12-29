@@ -19,10 +19,11 @@ namespace modlock::wasm {
 // holds the world, changes the whole server. An unlimited scope serves every
 // player and holds the world.
 //
-// A message field named player or players holds client slots; -1 names no
-// player. The scope reads those fields from each request and event by its
-// method's message type, so new methods are covered without a list. Entities
-// and world objects are not players: a limited mod still reaches them.
+// The schema declares whom each request reaches and which field names its
+// players (kCallPolicies), so a new request is covered without a list. An
+// event names its players in a field named player or players. A slot of -1
+// names no player. Entities and world objects are not players: a limited mod
+// still reaches them.
 class PlayerScope {
  public:
   // Limit serves scope's players, or every player when they are nullopt.
@@ -72,10 +73,11 @@ class PlayerScope {
   void Keep(google::protobuf::RepeatedPtrField<players::Connection>& players) const;
 
  private:
-  // Addresses reports whether message, of the named method's request type in
-  // service, names only players the scope serves.
+  // Addresses reports whether field of message, of the named method's request
+  // type in service, names only players the scope serves. A message without
+  // the field names none.
   [[nodiscard]] bool Addresses(std::string_view service, std::string_view method,
-                               const std::string& message) const;
+                               std::string_view field, const std::string& message) const;
 
   WasmScope scope_;
 };
