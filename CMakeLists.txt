@@ -315,6 +315,7 @@ add_library(modlock_sdk SHARED
   src/wasm/plugin/wasm_plugin_restart.cc
   src/wasm/plugin/wasm_plugin_ui.cc
   src/wasm/plugin/wasm_host.cc
+  src/wasm/rl/rl_actor_service.cc
   ${MODLOCK_SDK_PROTO_SOURCES}
 )
 add_library(modlock::sdk ALIAS modlock_sdk)
@@ -854,4 +855,14 @@ if(BUILD_TESTING)
     target_link_libraries(modlock_mod_tests PRIVATE ws2_32)
   endif()
   gtest_discover_tests(modlock_mod_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
+
+  add_executable(modlock_rl_actor_test
+    tests/wasm/rl/rl_actor_service_test.cc)
+  add_dependencies(modlock_rl_actor_test quickjs_runtime)
+  target_include_directories(modlock_rl_actor_test PRIVATE src)
+  target_compile_definitions(modlock_rl_actor_test PRIVATE
+    QUICKJS_WASM_DIR="${CMAKE_CURRENT_BINARY_DIR}"
+    RL_ACTOR_TESTDATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/rl/testdata")
+  target_link_libraries(modlock_rl_actor_test PRIVATE modlock::sdk wasmtime::wasmtime gtest_main)
+  gtest_discover_tests(modlock_rl_actor_test DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
 endif()
