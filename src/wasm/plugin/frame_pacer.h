@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <chrono>
 
+#include "modlock/gameinterop/turbo_mode.h"
+
 namespace modlock::wasm {
 
 // kFrameAllowance is the time a mod may run ahead of half of the engine
@@ -38,6 +40,11 @@ class FramePacer {
   // the frame that starts at now runs. The engine thread calls it once a
   // frame.
   bool Due(Clock::time_point now) {
+    if (gameinterop::IsTurboMode()) {
+      last_ = now;
+      owed_ = Clock::duration::zero();
+      return true;
+    }
     if (now > last_) {
       owed_ = std::max(Clock::duration::zero(), owed_ - (now - last_) / 2);
       last_ = now;
@@ -49,6 +56,9 @@ class FramePacer {
   // used processor on the processor clock. It charges no more than a clock step
   // over processor, so a longer wait is not the mod's to repay.
   void Ran(Clock::duration spent, std::chrono::nanoseconds processor) {
+    if (gameinterop::IsTurboMode()) {
+      return;
+    }
     owed_ += std::min(spent, std::chrono::ceil<Clock::duration>(processor) + kClockStep);
   }
 

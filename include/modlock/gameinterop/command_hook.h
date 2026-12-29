@@ -51,6 +51,14 @@ class MODLOCK_API CommandHook {
   static std::expected<CommandHook, std::string> Install(const ModuleImage& server, Decide decide,
                                                          Observe observe);
 
+  // IsInstalled reports whether ProcessUsercmds is currently hooked.
+  static bool IsInstalled();
+
+  // SetOverrideDecide registers a native C++ override (e.g. RlBridge) that
+  // takes precedence over the mod Decide callback without conflicting with
+  // an already-installed CommandHook.
+  static void SetOverrideDecide(Decide decide);
+
   // CameraPosition is where the camera of the player in slot was when the
   // client built its latest commands: the origin the reticle's ray starts
   // from, shoulder offset included. It is absent for a bot and before the
