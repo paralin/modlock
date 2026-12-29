@@ -20,6 +20,7 @@ import (
 	"github.com/paralin/modlock/internal/fileretry"
 	"github.com/paralin/modlock/internal/npm"
 	"github.com/paralin/modlock/js"
+	"github.com/paralin/modlock/project/internal/bloodjsbuild"
 	"github.com/paralin/modlock/project/internal/diagnostic"
 	"github.com/paralin/modlock/project/internal/rolldown"
 	"github.com/paralin/modlock/project/internal/scriptcbuild"
@@ -185,8 +186,14 @@ func (p *Project) buildRelease(ctx context.Context, library, tsgo string, output
 	}
 
 	// Compile it and check it against the bundle.
-	source := scriptcbuild.Source{Dir: p.Dir, Entry: p.scriptEntry(), Library: library, Tsgo: tsgo}
-	module, symbols, fallback := scriptcbuild.Compile(ctx, source, output)
+	var module, symbols []byte
+	var fallback error
+	if os.Getenv("MODLOCK_WASM_COMPILER") == "bloodjs" || os.Getenv("BLOODJS_ROOT") != "" {
+		module, fallback = bloodjsbuild.Compile(ctx, bundled, bloodjsbuild.Options{}, output)
+	} else {
+		source := scriptcbuild.Source{Dir: p.Dir, Entry: p.scriptEntry(), Library: library, Tsgo: tsgo}
+		module, symbols, fallback = scriptcbuild.Compile(ctx, source, output)
+	}
 	if fallback == nil {
 		fallback = p.checkTwin(ctx, output, module, bundled)
 	}
