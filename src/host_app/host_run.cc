@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <csignal>
+#include <cstdlib>
 #include <expected>
 #include <fstream>
 #include <functional>
@@ -24,6 +25,7 @@
 #include "modlock/gameinterop/game_symbols.h"
 #include "modlock/host.h"
 #include "modlock/plugin_library.h"
+#include "modlock/rl_actor_service.h"
 #include "modlock/wasm_game_mode.h"
 #include "modlock/wasm_host.h"
 #include "modlock/wasm_settings.h"
@@ -140,7 +142,13 @@ class HostRun {
   // options and engine outlive the run. directory holds the interpreter
   // modules.
   HostRun(const Options& options, const std::filesystem::path& directory, EngineHost& engine)
-      : options_(options), engine_(engine), mods_(directory) {}
+      : options_(options), directory_(directory), engine_(engine), mods_(directory) {}
+
+  ~HostRun() {
+    if (rl_actor_) {
+      rl_actor_->Detach(mods_);
+    }
+  }
 
   // Run carries out the options and returns the program's exit code.
   ExitCode Run();
@@ -154,6 +162,10 @@ class HostRun {
   // Provide answers services from the fixtures file. It runs before any mod
   // starts, so a mod that needs one of them starts.
   std::expected<void, std::string> Provide();
+  // AttachRlActor attaches the synchronous deadlock.rl_actor CallService
+  // extension when blood_mingru.wasm is available beside the host or via
+  // MODLOCK_RL_ACTOR_WASM.
+  std::expected<void, std::string> AttachRlActor();
   // Load loads each plugin, built mod or native library.
   std::expected<void, std::string> Load();
 
@@ -168,12 +180,14 @@ class HostRun {
   void Tick();
 
   const Options& options_;
+  std::filesystem::path directory_;
   EngineHost& engine_;
 
   // The run destroys the plugins and their libraries before the link, the
-  // mods and the settings the mods keep.
+  // RL actor service, the mods and the settings the mods keep.
   std::optional<FileSettings> settings_;
   WasmHost mods_;
+  std::unique_ptr<RlActorService> rl_actor_;
   FailureRecorder failures_;
   std::unique_ptr<ControlLink> link_;
   host::PluginHost plugins_;
@@ -215,6 +229,9 @@ std::expected<void, std::string> HostRun::Start() {
   }
   if (auto provided = Provide(); !provided) {
     return provided;
+  }
+  if (auto attached = AttachRlActor(); !attached) {
+    return attached;
   }
   if (auto loaded = Load(); !loaded) {
     return loaded;
@@ -269,6 +286,27 @@ std::expected<void, std::string> HostRun::Provide() {
     return std::unexpected("fixtures: " + provided.error());
   }
   std::cout << *provided;
+  return {};
+}
+
+std::expected<void, std::string> HostRun::AttachRlActor() {
+  std::filesystem::path wasm_path;
+  if (const char* env_path = std::getenv("MODLOCK_RL_ACTOR_WASM"); env_path && *env_path) {
+    wasm_path = env_path;
+  } else {
+    wasm_path = directory_ / "blood_mingru.wasm";
+    if (!std::filesystem::exists(wasm_path)) {
+      return {};
+    }
+  }
+  auto service = RlActorService::FromFile(wasm_path);
+  if (!service) {
+    return std::unexpected("rl_actor: " + service.error());
+  }
+  rl_actor_ = std::move(*service);
+  rl_actor_->Attach(mods_);
+  std::cerr << "[modlock] rl_actor: attached " << RlActorService::kServiceName << " from "
+            << wasm_path.string() << '\n';
   return {};
 }
 
