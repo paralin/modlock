@@ -1,5 +1,6 @@
 // Package bloodjsbuild compiles a bundled Modlock script to WebAssembly through
-// BloodJS's generic AOT reactor backend (`bloodjs aot --wasm-cdylib`).
+// BloodJS's direct hybrid AOT backend (`bloodjs aot wasm --direct`) using a
+// build-once `bloodjs-rt[-core].wasm` runtime base and Binaryen `wasm-merge`.
 package bloodjsbuild
 
 import (
@@ -18,71 +19,54 @@ import (
 type Options struct {
 	// BloodJSRoot is the BloodJS workspace directory (defaults to BLOODJS_ROOT).
 	BloodJSRoot string
-	// BloodBin is the Blood compiler executable (defaults to BLOOD_BIN or "blood").
+	// BloodBin is the Blood compiler executable used only to build a missing runtime base once (defaults to BLOOD_BIN or "blood").
 	BloodBin string
 	// BloodJSBin is the bloodjs CLI executable (defaults to BLOODJS_BIN).
 	BloodJSBin string
+	// RuntimeWasm overrides the prebuilt full `bloodjs-rt.wasm` base path (defaults to BLOODJS_RT_WASM).
+	RuntimeWasm string
+	// RuntimeCoreWasm overrides the prebuilt no-Intl `bloodjs-rt-core.wasm` base path (defaults to BLOODJS_RT_CORE_WASM).
+	RuntimeCoreWasm string
 }
 
 // Compile wraps bundle (a Modlock QuickJS bundle) with Modlock's host_call /
-// host_read transport shim, runs `bloodjs aot --wasm-cdylib`, and compiles the
-// emitted Blood package to a standalone wasm32-unknown-unknown cdylib importing
-// `modlock.host_call`/`modlock.host_read` and exporting `memory`, `_initialize`,
-// and `modlock_event`.
+// host_read transport shim and runs `bloodjs aot wasm --direct` against the
+// prebuilt `bloodjs-rt[-core].wasm` runtime base, producing a standalone
+// wasm32-unknown-unknown reactor importing `modlock.host_call`/`modlock.host_read`
+// and exporting `memory`, `_initialize`, and `modlock_event` with zero per-mod
+// `blood build`, `clang`, or `reactor.c` steps.
 func Compile(ctx context.Context, bundle []byte, opts Options, output io.Writer) ([]byte, error) {
-	// Resolve the BloodJS workspace and tool binaries from options or environment.
+	// Resolve the BloodJS workspace, CLI binary, and prebuilt runtime base.
 	root, bloodBin, bloodjsBin, err := resolveTools(opts)
 	if err != nil {
 		return nil, err
 	}
-
-	// Stage the generated Blood package inside BloodJS's examples/ member tree
-	// so `blood build` reuses the cached `js` runtime package.
-	pkgDir, err := os.MkdirTemp(filepath.Join(root, "examples"), "bloodjs-aot-")
+	noIntl := !bytes.Contains(bundle, []byte("Intl"))
+	rtWasm, err := ensureRuntimeWasm(ctx, root, bloodBin, opts, noIntl, output)
 	if err != nil {
-		return nil, errors.Wrap(err, "create bloodjs aot staging directory")
+		return nil, err
 	}
-	defer os.RemoveAll(pkgDir)
 
-	// Write the wrapped Modlock reactor entry for `bloodjs aot`.
-	entryPath := filepath.Join(pkgDir, "entry.ts")
+	// Stage the wrapped Modlock reactor entry in a temporary directory.
+	tmpDir, err := os.MkdirTemp("", "bloodjs-direct-")
+	if err != nil {
+		return nil, errors.Wrap(err, "create bloodjs direct temp directory")
+	}
+	defer os.RemoveAll(tmpDir)
+
+	entryPath := filepath.Join(tmpDir, "entry.ts")
 	if err := os.WriteFile(entryPath, wrapBundle(bundle), 0o644); err != nil {
 		return nil, errors.Wrap(err, "write bloodjs aot entry")
 	}
 
-	// Lower the wrapped bundle into a Blood package with Modlock's WASM ABI.
-	// Omit CLDR/IANA Intl tables automatically when the mod bundle never references Intl.
-	pkgName := "aot_" + strings.ReplaceAll(filepath.Base(pkgDir), "-", "_")
-	aotArgs := []string{
-		"aot", entryPath,
-		"-o", pkgDir,
-		"--package", pkgName,
-		"--wasm-cdylib",
-		"--import-module", "modlock",
-		"--export-prefix", "modlock_",
-	}
-	if !bytes.Contains(bundle, []byte("Intl")) {
-		aotArgs = append(aotArgs, "--no-intl")
-	}
-	if err := runCommand(ctx, "", output, "bloodjs aot", bloodjsBin, aotArgs...); err != nil {
+	// Emit user_tir.wasm, optimize user native Wasm with -O3, and merge with rtWasm.
+	outWasm := filepath.Join(tmpDir, "mod.wasm")
+	aotArgs := buildDirectArgs(entryPath, outWasm, rtWasm, noIntl)
+	if err := runCommand(ctx, "", output, "bloodjs aot wasm --direct", bloodjsBin, aotArgs...); err != nil {
 		return nil, err
 	}
 
-	// Compile the emitted Blood package to a standalone wasm32-unknown-unknown cdylib.
-	outWasm := filepath.Join(pkgDir, "mod.wasm")
-	if err := runCommand(ctx, root, output, "blood build wasm32", bloodBin,
-		"build", pkgName,
-		"--target", "wasm32-unknown-unknown",
-		"--emit", "cdylib",
-		"--release",
-		"--opt", "s",
-		"--lto", "thin",
-		"-o", outWasm,
-	); err != nil {
-		return nil, err
-	}
-
-	// Read and return the compiled WebAssembly module.
+	// Read and return the compiled standalone WebAssembly reactor.
 	wasmBytes, err := os.ReadFile(outWasm)
 	if err != nil {
 		return nil, errors.Wrap(err, "read compiled wasm module")
@@ -90,30 +74,93 @@ func Compile(ctx context.Context, bundle []byte, opts Options, output io.Writer)
 	return wasmBytes, nil
 }
 
+// buildDirectArgs constructs the `bloodjs aot wasm --direct` CLI argument slice.
+func buildDirectArgs(entryPath, outWasm, rtWasm string, noIntl bool) []string {
+	args := []string{
+		"aot", "wasm", entryPath,
+		"-o", outWasm,
+		"--direct",
+		"--wasm-cdylib",
+		"--wasm-opt", "O3",
+		"--import-module", "modlock",
+		"--export-prefix", "modlock_",
+		"--runtime-wasm", rtWasm,
+	}
+	if noIntl {
+		args = append(args, "--no-intl")
+	}
+	return args
+}
+
+// ensureRuntimeWasm resolves an existing prebuilt `bloodjs-rt[-core].wasm` base or
+// builds it once into `<root>/runtime/` when absent.
+func ensureRuntimeWasm(ctx context.Context, root, bloodBin string, opts Options, noIntl bool, output io.Writer) (string, error) {
+	// Honor explicit option or environment overrides first.
+	if noIntl {
+		if p := firstNonEmpty(opts.RuntimeCoreWasm, os.Getenv("BLOODJS_RT_CORE_WASM")); p != "" {
+			return p, nil
+		}
+	} else {
+		if p := firstNonEmpty(opts.RuntimeWasm, os.Getenv("BLOODJS_RT_WASM")); p != "" {
+			return p, nil
+		}
+	}
+
+	// Reuse cached build-once runtime base inside `<root>/runtime/` when present.
+	pkgName := "bloodjs_rt"
+	fileName := "bloodjs-rt.wasm"
+	if noIntl {
+		pkgName = "bloodjs_rt_core"
+		fileName = "bloodjs-rt-core.wasm"
+	}
+	cached := filepath.Join(root, "runtime", fileName)
+	if _, err := os.Stat(cached); err == nil {
+		return cached, nil
+	}
+
+	// Build the reusable runtime base once into an atomic temp file and move into place.
+	tmpOut := cached + ".tmp"
+	if err := runCommand(ctx, root, output, "blood build "+pkgName, bloodBin,
+		"build", pkgName,
+		"--target", "wasm32-unknown-unknown",
+		"--emit", "cdylib",
+		"--release",
+		"--opt", "s",
+		"--lto", "thin",
+		"-o", tmpOut,
+	); err != nil {
+		_ = os.Remove(tmpOut)
+		return "", err
+	}
+	if err := os.Rename(tmpOut, cached); err != nil {
+		_ = os.Remove(tmpOut)
+		return "", errors.Wrap(err, "install prebuilt runtime wasm base")
+	}
+	return cached, nil
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 // resolveTools returns the BloodJS workspace path, Blood compiler binary, and
 // bloodjs CLI binary from opts or environment defaults.
 func resolveTools(opts Options) (root, bloodBin, bloodjsBin string, err error) {
-	// Resolve the BloodJS workspace root.
-	root = opts.BloodJSRoot
-	if root == "" {
-		root = os.Getenv("BLOODJS_ROOT")
-	}
-	if root == "" {
+	// Resolve the BloodJS workspace root (optional when runtime wasm path is explicitly set).
+	root = firstNonEmpty(opts.BloodJSRoot, os.Getenv("BLOODJS_ROOT"))
+	if root == "" && opts.RuntimeWasm == "" && opts.RuntimeCoreWasm == "" &&
+		os.Getenv("BLOODJS_RT_WASM") == "" && os.Getenv("BLOODJS_RT_CORE_WASM") == "" {
 		return "", "", "", errors.New("BLOODJS_ROOT is not set")
 	}
 
 	// Resolve the Blood compiler and bloodjs CLI binaries.
-	bloodBin = opts.BloodBin
-	if bloodBin == "" {
-		bloodBin = os.Getenv("BLOOD_BIN")
-	}
-	if bloodBin == "" {
-		bloodBin = "blood"
-	}
-	bloodjsBin = opts.BloodJSBin
-	if bloodjsBin == "" {
-		bloodjsBin = os.Getenv("BLOODJS_BIN")
-	}
+	bloodBin = firstNonEmpty(opts.BloodBin, os.Getenv("BLOOD_BIN"), "blood")
+	bloodjsBin = firstNonEmpty(opts.BloodJSBin, os.Getenv("BLOODJS_BIN"))
 	if bloodjsBin == "" {
 		return "", "", "", errors.New("BLOODJS_BIN is not set")
 	}
