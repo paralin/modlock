@@ -157,6 +157,13 @@ signatures {
   shape: "solo bot match test before the walk over the bots in SelectHeroInternal"
 }
 
+signatures {
+  id: "breakable.hit"
+  modules: GAME_MODULE_SERVER
+  pattern: "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 41 54 41 56 48 83 EC 50 44 0F B6 B4 24 A0 00 00 00 4D 8B E1 8B BC 24 98 00 00 00 49 8B F0 44 8B CF"
+  shape: "void Hit(CCitadel_BreakableProp*, CBaseEntity* attacker, CBaseEntity* ability, const Vector* position, float amount, int32 kind, bool heavy), where kind is 1 for a bullet, 2 for an ability and 3 for a melee, dash or slide"
+}
+
 # The store of the team layers a new bullet skips, which holds none when its
 # shooter has friendly fire. RDI is the bullet, R14 the shot and RCX the layers.
 signatures {

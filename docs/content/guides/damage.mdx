@@ -9,6 +9,14 @@ receives the victim's health before the hit and the amount lost. When your
 `onDamage` handler changes a hit, `onDamaged` reports the changed hit. A blocked
 hit reaches neither `onDamaged` nor `onKill`.
 
+`onDamage` also hears each hit on a breakable prop, such as a crate, before the
+prop breaks. Bullets, abilities, melees, dashes and slides all hit props.
+`onDamaged` does not hear those hits.
+
+A hero can also break a prop without a hit, by landing on it or running into it
+at speed. To prevent that, hold `MODIFIER_STATE_NO_PHYSICS_BREAKABLES` on the
+hero with `holdModifierState`.
+
 Match the attacker's or victim's entity handle to `pawn.entity` to identify a hero in either event.
 
 ## Change a hit
