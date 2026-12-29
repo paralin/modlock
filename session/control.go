@@ -10,7 +10,7 @@ import (
 	"io"
 	"net"
 
-	"github.com/paralin/modlock/internal/localpeer"
+	"github.com/paralin/modlock/session/internal/localpeer"
 	"github.com/paralin/modlock/src/host_app/control"
 	"github.com/paralin/modlock/src/wasm/controllers"
 	"github.com/paralin/modlock/src/wasm/players"

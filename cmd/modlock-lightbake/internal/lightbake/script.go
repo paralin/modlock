@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/paralin/modlock/internal/lightbake/vulkan"
+	"github.com/paralin/modlock/cmd/modlock-lightbake/internal/lightbake/vulkan"
 	"github.com/pkg/errors"
 )
 

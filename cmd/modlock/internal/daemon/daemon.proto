@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package modlock.daemon;
 
-option go_package = "github.com/paralin/modlock/internal/daemon;daemon";
+option go_package = "github.com/paralin/modlock/cmd/modlock/internal/daemon;daemon";
 
 // Daemon is the local IPC service that the modlock daemon exposes to local
 // modlock processes.

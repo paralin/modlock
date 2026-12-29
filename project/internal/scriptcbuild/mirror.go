@@ -10,8 +10,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/paralin/modlock/internal/scriptc"
 	"github.com/paralin/modlock/js"
+	"github.com/paralin/modlock/project/internal/scriptc"
 	"github.com/pkg/errors"
 )
 

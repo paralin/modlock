@@ -10,7 +10,7 @@ import (
 	modcli "github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/cmd/modlock/internal/output/outputtest"
-	"github.com/paralin/modlock/internal/selfupdate"
+	"github.com/paralin/modlock/cmd/modlock/internal/selfupdate"
 	"github.com/pkg/errors"
 )
 

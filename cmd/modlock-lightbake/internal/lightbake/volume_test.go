@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/paralin/modlock/internal/lightbake/exr"
+	"github.com/paralin/modlock/cmd/modlock-lightbake/internal/lightbake/exr"
 )
 
 // TestWriteFog checks that a cell blends the probes around it, leaving out the

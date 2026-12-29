@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/paralin/modlock/internal/lightbake/exr"
-	"github.com/paralin/modlock/internal/lightbake/vulkan"
+	"github.com/paralin/modlock/cmd/modlock-lightbake/internal/lightbake/exr"
+	"github.com/paralin/modlock/cmd/modlock-lightbake/internal/lightbake/vulkan"
 	"github.com/pkg/errors"
 )
 

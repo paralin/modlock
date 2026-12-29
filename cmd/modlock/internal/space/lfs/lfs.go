@@ -10,7 +10,7 @@ import (
 	"io"
 
 	"github.com/aperturerobotics/starpc/srpc"
-	"github.com/paralin/modlock/internal/space"
+	"github.com/paralin/modlock/cmd/modlock/internal/space"
 	git_lfs "github.com/s4wave/spacewave/core/git/lfs"
 	resource_unixfs "github.com/s4wave/spacewave/core/resource/unixfs"
 	"github.com/s4wave/spacewave/resource"

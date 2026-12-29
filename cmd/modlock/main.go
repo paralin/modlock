@@ -16,7 +16,7 @@ import (
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/cmd/modlock/internal/play"
 	"github.com/paralin/modlock/cmd/modlock/internal/published"
-	"github.com/paralin/modlock/internal/selfupdate"
+	"github.com/paralin/modlock/cmd/modlock/internal/selfupdate"
 	"github.com/paralin/modlock/internal/terminal/plaintext"
 	"github.com/paralin/modlock/project"
 )

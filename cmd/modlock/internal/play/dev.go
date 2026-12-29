@@ -10,8 +10,8 @@ import (
 	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/loopback"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/cmd/modlock/internal/preview"
 	"github.com/paralin/modlock/cmd/modlock/internal/server"
-	"github.com/paralin/modlock/internal/preview"
 	"github.com/paralin/modlock/js"
 )
 

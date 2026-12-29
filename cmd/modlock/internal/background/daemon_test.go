@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/daemon"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/cmd/modlock/internal/output/outputtest"
-	"github.com/paralin/modlock/internal/daemon"
 	"github.com/paralin/modlock/peernet"
 )
 

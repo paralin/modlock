@@ -5,8 +5,8 @@ import (
 
 	"github.com/aperturerobotics/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/background"
+	"github.com/paralin/modlock/cmd/modlock/internal/daemon"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
-	"github.com/paralin/modlock/internal/daemon"
 	"github.com/paralin/modlock/peernet"
 	"github.com/paralin/modlock/project"
 	"github.com/paralin/modlock/session"

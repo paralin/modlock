@@ -47,7 +47,7 @@ aptre --rpc none --language go --language ts \
 aptre --rpc none --language go --targets './sandbox/*.proto'
 
 # The daemon's service serves the modlock processes on one PC.
-aptre --rpc starpc --language go --targets './internal/daemon/*.proto'
+aptre --rpc starpc --language go --targets './cmd/modlock/internal/daemon/*.proto'
 
 # The peer's service serves the modlock processes on one PC; its relay
 # credentials mirror the answer of the service that issues them.
