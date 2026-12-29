@@ -49,9 +49,13 @@ func TestBloodJSAOTTwinHyperlineMods(t *testing.T) {
 				t.Fatalf("Open(%s): %v", dir, err)
 			}
 			var out bytes.Buffer
-			bundle, _, err := p.bundleMainDev(library, &out)
+			bundle, _, err := p.bundleRelease(ctx, library, p.scriptEntry(), &out)
 			if err != nil {
-				t.Fatalf("bundleMainDev(%s): %v\n%s", name, err, out.String())
+				out.Reset()
+				bundle, _, err = p.bundleMainDev(library, &out)
+				if err != nil {
+					t.Fatalf("bundleMainDev(%s): %v\n%s", name, err, out.String())
+				}
 			}
 
 			start := time.Now()

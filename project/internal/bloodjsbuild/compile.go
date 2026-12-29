@@ -70,6 +70,8 @@ func Compile(ctx context.Context, bundle []byte, opts Options, output io.Writer)
 		"--target", "wasm32-unknown-unknown",
 		"--emit", "cdylib",
 		"--release",
+		"--opt", "s",
+		"--lto", "thin",
 		"-o", outWasm,
 	); err != nil {
 		return nil, err
