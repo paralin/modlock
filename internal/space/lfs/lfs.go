@@ -11,11 +11,11 @@ import (
 
 	"github.com/aperturerobotics/starpc/srpc"
 	"github.com/paralin/modlock/internal/space"
-	resource "github.com/s4wave/spacewave/bldr/resource"
-	resource_client "github.com/s4wave/spacewave/bldr/resource/client"
-	resource_server "github.com/s4wave/spacewave/bldr/resource/server"
 	git_lfs "github.com/s4wave/spacewave/core/git/lfs"
 	resource_unixfs "github.com/s4wave/spacewave/core/resource/unixfs"
+	"github.com/s4wave/spacewave/resource"
+	resource_client "github.com/s4wave/spacewave/resource/client"
+	resource_server "github.com/s4wave/spacewave/resource/server"
 	s4wave_unixfs "github.com/s4wave/spacewave/sdk/unixfs"
 	"github.com/sirupsen/logrus"
 )

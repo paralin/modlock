@@ -12,23 +12,23 @@ replace (
 
 require (
 	github.com/aperturerobotics/abseil-cpp v0.0.0-20261211001350-20e444ee7b52
-	github.com/aperturerobotics/cli v1.1.1-0.20261120062312-a99f7a253ca1
+	github.com/aperturerobotics/cli v1.2.0
 	github.com/aperturerobotics/common v0.38.5-0.20261204201402-7a830351f5b5
-	github.com/aperturerobotics/controllerbus v0.53.6-0.20261202125528-f4bbbe4e91c1
+	github.com/aperturerobotics/controllerbus v0.53.6-0.20261229021757-319e16cb679a
 	github.com/aperturerobotics/fastjson v0.1.2-0.20261024220211-b654d1d5b5aa
 	github.com/aperturerobotics/go-protoc-wasi v0.0.0-20261024220153-869f5fcfca4f
-	github.com/aperturerobotics/go-websocket v1.8.15-0.20261024221652-c1205734f50c
+	github.com/aperturerobotics/go-websocket v1.8.15-0.20261229012931-a101c37ccc23
 	github.com/aperturerobotics/protobuf v0.0.0-20260203024654-8201686529c4
-	github.com/aperturerobotics/protobuf-go-lite v0.19.1-0.20261204193230-3c51edbb3592
-	github.com/aperturerobotics/starpc v0.52.5
-	github.com/aperturerobotics/util v1.34.10-0.20261203174651-e7eac5e7068e
+	github.com/aperturerobotics/protobuf-go-lite v0.20.0
+	github.com/aperturerobotics/starpc v0.52.7-0.20261229015237-233daad6c3c2
+	github.com/aperturerobotics/util v1.34.10-0.20261229012707-2a608f41c848
 	github.com/ebitengine/purego v0.11.3
 	github.com/evanw/esbuild v0.28.2
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/klauspost/compress v1.20.3
 	github.com/pierrec/lz4/v4 v4.1.33
 	github.com/pkg/errors v0.9.1
-	github.com/s4wave/spacewave v0.57.34-0.20261211094346-288e0542a864
+	github.com/s4wave/spacewave v0.57.36-0.20261229141754-32149fa6c953
 	github.com/sirupsen/logrus v1.10.2
 	github.com/tetratelabs/wazero v1.12.1-0.20261019203559-ef2dd2f85376
 	golang.org/x/mod v0.44.0
@@ -40,10 +40,10 @@ require (
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
 	github.com/ProtonMail/go-crypto v1.5.2 // indirect
-	github.com/aperturerobotics/bbolt v0.0.0-20261127210914-22f96c60c0f3 // indirect
-	github.com/aperturerobotics/cayley v0.15.1-0.20261110080746-0ca7434b350d // indirect
+	github.com/aperturerobotics/bbolt v0.0.0-20261226130815-ffe075ad7677 // indirect
+	github.com/aperturerobotics/cayley v0.15.1-0.20261220062423-0cee07c54bf8 // indirect
 	github.com/aperturerobotics/fsnotify v1.9.1-0.20261120090407-765f22ccaa33 // indirect
-	github.com/aperturerobotics/go-kvfile v0.10.1-0.20261126112843-3bfff9fe4b81 // indirect
+	github.com/aperturerobotics/go-kvfile v0.10.1-0.20261229015237-534fa4236db5 // indirect
 	github.com/aperturerobotics/go-multiaddr v0.17.1-0.20260514224402-c193991c3ce5 // indirect
 	github.com/aperturerobotics/go-multibase v0.4.0 // indirect
 	github.com/aperturerobotics/go-protoc-gen-prost v0.0.0-20261024221648-a1c7ae9a2bb8 // indirect
@@ -55,11 +55,11 @@ require (
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/ghodss/yaml v1.0.0 // indirect
 	github.com/go-git/gcfg/v2 v2.0.3 // indirect
-	github.com/go-git/go-billy/v6 v6.0.0-beta.1.0.20261210142117-bb7e36604f60 // indirect
+	github.com/go-git/go-billy/v6 v6.0.0-beta.1.0.20261221151112-92ee6da49d3a // indirect
 	github.com/gomodule/redigo v2.0.0+incompatible // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/hack-pad/safejs v0.1.1 // indirect
 	github.com/klauspost/cpuid/v2 v2.3.0 // indirect
+	github.com/kr/pretty v0.3.1 // indirect
 	github.com/libp2p/go-buffer-pool v0.1.0 // indirect
 	github.com/libp2p/go-yamux/v5 v5.1.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
@@ -92,19 +92,21 @@ require (
 	github.com/quic-go/quic-go v0.64.1 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/restic/chunker v0.5.0 // indirect
+	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
 	github.com/spaolacci/murmur3 v1.1.0 // indirect
 	github.com/tidwall/btree v1.8.2 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
 	github.com/xrash/smetrics v0.0.0-20261013231157-39c47d93efba // indirect
 	github.com/zeebo/blake3 v0.2.4 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/exp v0.0.0-20261014143641-f0251eb4aa3e // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	google.golang.org/genproto v0.0.0-20230410155749-daa745c078e1 // indirect
 	google.golang.org/grpc v1.79.3 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
+	gopkg.in/check.v1 v1.0.0-20201130134442-10cb98267c6c // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	lukechampine.com/blake3 v1.2.1 // indirect
