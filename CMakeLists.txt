@@ -208,6 +208,7 @@ add_library(modlock_sdk SHARED
   src/gameinterop/server/engine_server.cc
   src/gameinterop/server/frame_hook.cc
   src/gameinterop/server/frame_timing.cc
+  src/gameinterop/server/rl_bridge.cc
   src/gameinterop/server/full_updates.cc
   src/gameinterop/server/game_rules.cc
   src/gameinterop/server/match_clock.cc

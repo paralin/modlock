@@ -1,5 +1,6 @@
 #include "modlock/gameinterop/transmit_hook.h"
 
+#include <atomic>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
 #include "modlock/gameinterop/thunk_owner.h"
+#include "modlock/gameinterop/turbo_mode.h"
 #include "modlock/gameinterop/virtual_slots.h"
 
 namespace modlock::gameinterop {
@@ -23,6 +25,17 @@ uint64_t g_next_id = 1;
 // g_owner holds the patched slot while any handler or final handler is
 // installed.
 std::optional<ThunkOwner> g_owner;
+std::atomic<uint64_t> g_short_circuited{0};
+
+bool HasHumanClientConnected() {
+  for (int32_t slot = 0; slot < kMaxPlayerSlots; ++slot) {
+    const auto st = ConnectionTracker::StateForSlot(slot);
+    if (st.occupied && !st.is_bot) {
+      return true;
+    }
+  }
+  return false;
+}
 
 // ClearThunkState drops the original target after the slot is restored.
 void ClearThunkState() {
@@ -35,9 +48,15 @@ using CheckTransmitFn = void (*)(void* self, void** infos, int info_count, void*
 
 // CheckTransmitThunk runs the engine's pass, then the handlers for each
 // player's filled set, then the final handlers over all of them.
+// In turbo mode with 0 human clients connected, CheckTransmit is short-circuited
+// before calling the engine's transmit pass.
 void CheckTransmitThunk(void* self, void** infos, int info_count, void* union_bits,
                         void* always_bits, const void** networkables, const uint16_t* indices,
                         int index_count) {
+  if (IsTurboMode() && !HasHumanClientConnected()) {
+    g_short_circuited.fetch_add(1, std::memory_order_relaxed);
+    return;
+  }
   reinterpret_cast<CheckTransmitFn>(g_check_transmit_original)(
       self, infos, info_count, union_bits, always_bits, networkables, indices, index_count);
   if (g_handlers.empty() && g_finals.empty()) {
@@ -173,6 +192,14 @@ std::expected<TransmitHook, std::string> TransmitHook::InstallFinal(FinalHandler
   const uint64_t id = g_next_id++;
   g_finals.emplace_back(id, std::move(handler));
   return TransmitHook(id);
+}
+
+std::expected<void, std::string> TransmitHook::EnsureTurboBypass() {
+  return Hook();
+}
+
+uint64_t TransmitHook::ShortCircuitedCount() {
+  return g_short_circuited.load(std::memory_order_relaxed);
 }
 
 }  // namespace modlock::gameinterop

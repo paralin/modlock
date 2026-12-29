@@ -57,6 +57,7 @@ constexpr size_t kCommandButtons = 0x78;
 safetyhook::InlineHook* g_hook = nullptr;
 CommandHook::Decide* g_decide = nullptr;
 CommandHook::Observe* g_observe = nullptr;
+CommandHook::Decide g_override_decide;
 // g_held is each slot's buttons in the last command driven, so a button that
 // goes up or down reads as changed.
 std::array<uint64_t, kMaxPlayerSlots> g_held{};
@@ -145,7 +146,11 @@ int ProcessThunk(void* controller, std::byte* commands, int count, bool paused, 
   std::byte* lent = nullptr;
   if (IsPlayerSlot(slot) && commands && count > 0) {
     g_cameras[slot] = Camera(commands, count);
-    if (auto drive = (*g_decide)(slot)) {
+    auto drive = g_override_decide ? g_override_decide(slot) : std::nullopt;
+    if (!drive && g_decide && *g_decide) {
+      drive = (*g_decide)(slot);
+    }
+    if (drive) {
       if (g_angles_vtable) {
         lent = g_lent.data();
         g_lent.fill(std::byte{});
@@ -247,6 +252,22 @@ std::expected<CommandHook, std::string> CommandHook::Install(const ModuleImage& 
   (void)decide;
   (void)observe;
   return std::unexpected("native bot control requires the Windows host");
+#endif
+}
+
+bool CommandHook::IsInstalled() {
+#if defined(_WIN32)
+  return g_hook != nullptr;
+#else
+  return false;
+#endif
+}
+
+void CommandHook::SetOverrideDecide(Decide decide) {
+#if defined(_WIN32)
+  g_override_decide = std::move(decide);
+#else
+  (void)decide;
 #endif
 }
 

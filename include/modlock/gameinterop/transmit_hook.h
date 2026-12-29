@@ -89,6 +89,15 @@ class MODLOCK_API TransmitHook {
   // handlers run oldest first.
   static std::expected<TransmitHook, std::string> InstallFinal(FinalHandler handler);
 
+  // EnsureTurboBypass installs the CheckTransmit vtable hook if not already
+  // installed so turbo mode can short-circuit CheckTransmit when 0 human
+  // clients are connected.
+  static std::expected<void, std::string> EnsureTurboBypass();
+
+  // ShortCircuitedCount returns how many CheckTransmit calls were skipped in
+  // turbo mode with 0 human clients connected.
+  static uint64_t ShortCircuitedCount();
+
   TransmitHook(TransmitHook&& other) noexcept;
   TransmitHook& operator=(TransmitHook&& other) noexcept;
   ~TransmitHook();

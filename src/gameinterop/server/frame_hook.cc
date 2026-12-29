@@ -6,6 +6,7 @@
 
 #include "modlock/gameinterop/frame_timing.h"
 #include "modlock/gameinterop/mapped_module_image.h"
+#include "modlock/gameinterop/rl_bridge.h"
 #include "modlock/gameinterop/thunk_owner.h"
 #include "modlock/gameinterop/virtual_slots.h"
 
@@ -39,6 +40,7 @@ void GameFrameThunk(void* self, bool simulating, bool first_tick, bool last_tick
   if (g_on_frame) {
     g_on_frame();
   }
+  RlBridge::OnGameFrame(simulating);
   if (auto summary = g_frame_timing.Record(start, FrameTiming::Clock::now())) {
     std::cout << FormatFrameTiming(*summary) << std::endl;
   }
