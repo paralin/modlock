@@ -195,7 +195,7 @@ func libraryFiles(dir string) (map[string][]byte, error) {
 		return nil, err
 	}
 	if _, ok := files["index.d.ts"]; !ok {
-		return nil, fmt.Errorf("%s holds no built library; run go run ./cmd/modlock-library", dir)
+		return nil, fmt.Errorf("%s holds no built library; run go run -tags=library ./cmd/modlock-gen library", dir)
 	}
 
 	// Add the module beside each one. A bundle holds the modules that have

@@ -62,7 +62,7 @@ aptre --rpc none --language cpp --language go --targets './src/host_app/dump/*.p
 python3 scripts/restore-proto-exports.py
 
 # Each language's mod library and the host's dispatch follow src/wasm/wasm.proto.
-GOFLAGS=-mod=mod go run -tags=purego ./cmd/modlock-sdkgen
+GOFLAGS=-mod=mod go run -tags=purego ./cmd/modlock-gen sdk
 clang-format -i src/wasm/host_service.gen.h
 
-GOFLAGS=-mod=mod go run -tags=purego ./cmd/proto-export
+GOFLAGS=-mod=mod go run -tags=purego ./cmd/modlock-gen proto-export
