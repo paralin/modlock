@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "src/wasm/players/players.pb.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/hook_sources.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/modifiers/modifier_holds.h"
@@ -53,17 +54,8 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
   // controls of the heroes whose cameras asked to keep them.
   void Frame() override;
 
-  // WorldEnding forgets the entity cameras, which the engine frees with the
-  // world.
-  void WorldEnding() override;
-
-  // Leave forgets the hero the slot's player watched, and removes their
-  // entity camera.
-  void Leave(int32_t slot) override;
-
-  // Clear returns every watching player's camera, and every player on an
-  // entity camera, to their hero.
-  void Clear() override;
+  // AfterClear returns every watching player's camera to their hero.
+  void AfterClear() override;
 
  private:
   // EntityView is one player's open entity camera: the camera entity the
@@ -142,7 +134,11 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
 
   // Close removes the slot's entity camera, if one is open: it releases the
   // hold, takes the override off the hero and removes the cameras.
-  void Close(int32_t slot);
+  void Close(int32_t slot) { views_.Release(slot); }
+
+  // CloseView releases view's hold, takes the override off the hero and
+  // removes its cameras.
+  void CloseView(int32_t slot, const EntityView& view);
 
   // RemoveCameras removes view's camera entities and their mount.
   void RemoveCameras(const EntityView& view);
@@ -164,10 +160,12 @@ class Camera final : public Module, private CameraSource, public CameraCalls {
   // watched_ maps each player Watch points at a hero to that hero's entity
   // handle, until another camera call or Unwatch. A player watching a hero
   // inside an apart game receives that game's heroes.
-  std::map<int32_t, uint32_t> watched_;
+  PerSlot<uint32_t, SlotLife{.leave = kDrop, .world_ending = kKeep, .clear = kDrop}> watched_{
+      *this};
   // views_ is each player's open entity camera, by slot, which the
   // view-origin hook reads in the transmit pass.
-  std::array<std::optional<EntityView>, gameinterop::kMaxPlayerSlots> views_;
+  PerSlot<EntityView, SlotLife{.leave = kUndo, .world_ending = kDrop, .clear = kUndo}> views_{
+      *this, [this](int32_t slot, EntityView& view) { CloseView(slot, view); }};
 };
 
 }  // namespace modlock::wasm

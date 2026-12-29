@@ -253,13 +253,7 @@ void Camera::FreezeControls(int32_t slot, bool freeze) {
   }
 }
 
-void Camera::Close(int32_t slot) {
-  if (!gameinterop::IsPlayerSlot(slot) || !views_[slot]) {
-    return;
-  }
-  const EntityView view = *views_[slot];
-  views_[slot].reset();
-
+void Camera::CloseView(int32_t slot, const EntityView& view) {
   // Release the hold that carried the override.
   if (view.held_pawn) {
     abilities::HoldEntityModifierRequest hero;
@@ -358,8 +352,8 @@ std::expected<entities::EntityResponse, std::string> Camera::OpenEntityCamera(
 
   // Over an open camera that still has its entities, move it.
   entities::EntityResponse response;
-  if (auto& open = views_[slot];
-      open && LiveEntity(open->camera) && (!open->lead || LiveEntity(*open->lead))) {
+  if (auto* open = views_.Find(slot);
+      open != nullptr && LiveEntity(open->camera) && (!open->lead || LiveEntity(*open->lead))) {
     if (auto adjusted = Adjust(slot, *open, request); !adjusted) {
       return std::unexpected(adjusted.error());
     }
@@ -380,7 +374,7 @@ std::expected<entities::EntityResponse, std::string> Camera::OpenEntityCamera(
     return std::unexpected(held.error());
   }
   view->held_pawn = *held;
-  views_[slot] = *view;
+  views_.Hold(slot, *view);
 
   // Leave the view the player had for their hero, which now renders through
   // the camera.
@@ -409,10 +403,11 @@ std::expected<entities::EntityResponse, std::string> Camera::OpenEntityCamera(
 std::expected<void, std::string> Camera::MoveEntityCamera(
     const players::MoveEntityCameraRequest& request) {
   const int32_t slot = request.player();
-  if (!gameinterop::IsPlayerSlot(slot) || !views_[slot]) {
+  auto* view = views_.Find(slot);
+  if (view == nullptr) {
     return std::unexpected("the player has no entity camera open");
   }
-  return Place(*views_[slot], request.has_position() ? &request.position() : nullptr,
+  return Place(*view, request.has_position() ? &request.position() : nullptr,
                request.has_facing() ? &request.facing() : nullptr, FovOf(request));
 }
 

@@ -4,8 +4,10 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <variant>
 
 #include "src/wasm/match.pb.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/module.h"
 
@@ -31,13 +33,6 @@ class Match final : public Module, public MatchCalls {
   // Frame sets the held clock again, since the game advances it each frame.
   void Frame() override;
 
-  // WorldEnding drops the hold and forgets the pause without resuming, since
-  // the paused world is going.
-  void WorldEnding() override;
-
-  // Clear drops the hold and resumes a game the mod paused.
-  void Clear() override;
-
  private:
   // HoldClock sets the held match clock again; a hold the game refuses ends.
   void HoldClock();
@@ -52,12 +47,13 @@ class Match final : public Module, public MatchCalls {
 
   GameServices& services_;
   WorldSource& world_;
-  // held_clock_ is the match time the mod holds; paused_ is true while the
-  // mod has the game paused.
-  std::optional<float> held_clock_;
+  // paused_ is held while the mod has the game paused; held_clock_ is the
+  // match time the mod holds.
+  Single<std::monostate, WorldLife{.world_ending = kDrop, .clear = kUndo}> paused_{
+      *this, [this](std::monostate&) { static_cast<void>(SetPaused(false)); }};
+  Single<float, WorldLife{.world_ending = kDrop, .clear = kDrop}> held_clock_{*this};
   // rules_entity_ is the handle of the game rules entity, found on first use.
   uint32_t rules_entity_ = 0;
-  bool paused_ = false;
 };
 
 }  // namespace modlock::wasm

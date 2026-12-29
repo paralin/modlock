@@ -83,22 +83,6 @@ Restores::Restores(GameServices& services, Roster& players, World& world, Modifi
       modifiers_(modifiers),
       heroes_(heroes) {}
 
-void Restores::WorldEnding() {
-  running_.clear();
-  npc_restore_.reset();
-}
-
-void Restores::Leave(int32_t slot) {
-  running_.erase(slot);
-}
-
-void Restores::Clear() {
-  running_.clear();
-  restored_.clear();
-  npc_restore_.reset();
-  npcs_restored_.reset();
-}
-
 std::expected<void, std::string> Restores::RestoreHero(const players::RestoreHeroRequest& request) {
   auto target = ReadTarget(request.target());
   if (!target) {
@@ -145,7 +129,7 @@ std::expected<void, std::string> Restores::RestoreHero(const players::RestoreHer
   if (!restore) {
     return std::unexpected(restore.error());
   }
-  running_.insert_or_assign(request.player(), std::move(*restore));
+  running_.Hold(request.player(), std::move(*restore));
   return {};
 }
 
@@ -274,27 +258,27 @@ bool Restores::ApplyPose(const HeroRestore::Sample& sample, const RestoreTarget&
 }
 
 void Restores::Frame() {
-  if (npc_restore_) {
-    if (auto result = npc_restore_->Tick()) {
-      npcs_restored_ = *result ? std::string() : result->error();
-      npc_restore_.reset();
+  if (auto* npc = npc_restore_.Find()) {
+    if (auto result = npc->Tick()) {
+      npcs_restored_.Hold(*result ? std::string() : result->error());
+      npc_restore_.Forget();
     }
   }
-  if (running_.empty()) {
+  if (running_.Empty()) {
     return;
   }
   ++frames_;
-  for (auto it = running_.begin(); it != running_.end();) {
-    auto result = it->second.Tick(players_.Observer().Observe(it->first), frames_);
+  running_.ForgetIf([&](int32_t slot, HeroRestore& restore) {
+    auto result = restore.Tick(players_.Observer().Observe(slot), frames_);
     if (!result) {
-      ++it;
-      continue;
+      return false;
     }
-    if (restored_.size() < kMaxChanges) {
-      restored_.push_back({it->first, *result ? std::string() : result->error()});
+    auto& restored = restored_.Edit();
+    if (restored.size() < kMaxChanges) {
+      restored.push_back({slot, *result ? std::string() : result->error()});
     }
-    it = running_.erase(it);
-  }
+    return true;
+  });
 }
 
 std::expected<void, std::string> Restores::RestoreNpcs(const npcs::RestoreNpcsRequest& request) {
@@ -335,7 +319,7 @@ std::expected<void, std::string> Restores::RestoreNpcs(const npcs::RestoreNpcsRe
   if (!restore) {
     return std::unexpected(restore.error());
   }
-  npc_restore_ = std::move(*restore);
+  npc_restore_.Hold(std::move(*restore));
   return {};
 }
 

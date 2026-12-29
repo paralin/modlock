@@ -7,6 +7,7 @@
 #include <string>
 
 #include "src/wasm/effects/effects.pb.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/hook_sources.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/module.h"
@@ -35,12 +36,6 @@ class Voice final : public Module, private VoiceSource, public VoiceCalls {
   std::expected<void, std::string> SilencePlayerVoice(
       const effects::SilencePlayerVoiceRequest& request) override;
 
-  // Leave lets the slot's hero speak again.
-  void Leave(int32_t slot) override;
-
-  // Clear lets every hero speak again.
-  void Clear() override;
-
  private:
   bool Silences(int32_t concept_value) const override;
   bool SilencesSpeaker(uint32_t speaker, int32_t concept_value) const override;
@@ -53,8 +48,9 @@ class Voice final : public Module, private VoiceSource, public VoiceCalls {
   Roster& players_;
   // silenced_ is the voice concepts the mod keeps every hero from speaking,
   // and silenced_players_ those it keeps from one player's hero, by slot.
-  std::set<int32_t> silenced_;
-  std::map<int32_t, std::set<int32_t>> silenced_players_;
+  Single<std::set<int32_t>, WorldLife{.world_ending = kKeep, .clear = kDrop}> silenced_{*this};
+  PerSlot<std::set<int32_t>, SlotLife{.leave = kDrop, .world_ending = kKeep, .clear = kDrop}>
+      silenced_players_{*this};
 };
 
 }  // namespace modlock::wasm

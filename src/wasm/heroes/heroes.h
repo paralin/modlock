@@ -7,6 +7,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "modlock/gameinterop/ability_charge_limit.h"
@@ -14,6 +15,7 @@
 #include "modlock/gameinterop/pawn_observer.h"
 #include "src/wasm/abilities/abilities.pb.h"
 #include "src/wasm/players/players.pb.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/heroes/hero_picks.h"
 #include "wasm/hook_sources.h"
 #include "wasm/host_service.gen.h"
@@ -90,15 +92,11 @@ class Heroes final : public Module, public HeroesCalls, public PurchaseSource {
   // so the game's progression keeps the level.
   std::expected<void, std::string> HoldLevelSouls(int32_t slot, int32_t level);
 
-  // WorldEnding forgets the frozen heroes, which go with the world.
-  void WorldEnding() override;
+  // AfterLeave forgets the slot's pending Change Hero pick.
+  void AfterLeave(int32_t slot) override { picks_.Forget(slot); }
 
-  // Leave forgets the slot's freeze and its pending Change Hero pick.
-  void Leave(int32_t slot) override;
-
-  // Clear unfreezes the frozen heroes and gives every ability back the
-  // game's own cooldown lengths and charge limits.
-  void Clear() override;
+  // AfterClear drops an in-progress item purchase snapshot.
+  void AfterClear() override { selling_.reset(); }
 
  private:
   // LatchTime is the time a hero's stamina latch counts from: the simulation
@@ -152,19 +150,29 @@ class Heroes final : public Module, public HeroesCalls, public PurchaseSource {
   // picks_ holds each player's own Change Hero pick until it lands.
   HeroPicks picks_;
   // frozen_ is the slots whose heroes the mod froze.
-  std::set<int32_t> frozen_;
+  PerSlot<std::monostate, SlotLife{.leave = kDrop, .world_ending = kDrop, .clear = kUndo}> frozen_{
+      *this, [this](int32_t slot, std::monostate&) {
+        if (players_.Observer().Observe(slot)) {
+          static_cast<void>(players_.Observer().SetPreparationFrozen(slot, false));
+        }
+      }};
   // kept_ is the slots whose items keep their quality when built into others.
-  std::set<int32_t> kept_;
+  PerSlot<std::monostate, SlotLife{.leave = kDrop, .world_ending = kKeep, .clear = kDrop}> kept_{
+      *this};
   // selling_ is what a hero in kept_ held as the purchase under way began.
   std::optional<std::vector<gameinterop::PawnObserver::Ability>> selling_;
   // cooldown_ holds the cooldown lengths the mod gave abilities, created the
   // first time one is given; it puts the game's own lengths back when the
   // mod stops.
-  std::unique_ptr<gameinterop::AbilityCooldown> cooldown_;
+  Single<std::unique_ptr<gameinterop::AbilityCooldown>,
+         WorldLife{.world_ending = kKeep, .clear = kDrop}>
+      cooldown_{*this};
   // charge_limit_ holds the most charges the mod gave abilities, created the
   // first time one is limited; it puts the game's own maximums back when the
   // mod stops.
-  std::unique_ptr<gameinterop::AbilityChargeLimit> charge_limit_;
+  Single<std::unique_ptr<gameinterop::AbilityChargeLimit>,
+         WorldLife{.world_ending = kKeep, .clear = kDrop}>
+      charge_limit_{*this};
 };
 
 }  // namespace modlock::wasm

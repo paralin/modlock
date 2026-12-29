@@ -75,7 +75,7 @@ class Roster final : public Module, public PlayersCalls {
   void WorldReady() override;
 
   // WorldEnding forgets the observer's cached pawns.
-  void WorldEnding() override;
+  void AfterWorldEnding() override;
 
  private:
   // FillPawn copies the player's sampled hero into pawn.

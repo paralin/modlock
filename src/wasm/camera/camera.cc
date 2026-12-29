@@ -21,25 +21,26 @@ Camera::~Camera() {
 }
 
 std::optional<int32_t> Camera::WatchedSlot(int32_t slot) const {
-  const auto watched = watched_.find(slot);
-  if (watched == watched_.end()) {
+  const auto* watched = watched_.Find(slot);
+  if (watched == nullptr) {
     return std::nullopt;
   }
-  return players_.Observer().SlotOfPawn(watched->second);
+  return players_.Observer().SlotOfPawn(*watched);
 }
 
 std::optional<std::array<float, 3>> Camera::ViewOrigin(int32_t slot) const {
-  if (!gameinterop::IsPlayerSlot(slot) || !views_[slot]) {
+  const auto* view = views_.Find(slot);
+  if (view == nullptr) {
     return std::nullopt;
   }
-  return views_[slot]->origin;
+  return view->origin;
 }
 
 void Camera::Frame() {
   for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
     // A camera whose entity the mod or the world removed closes.
-    const auto& view = views_[slot];
-    if (!view) {
+    const auto* view = views_.Find(slot);
+    if (view == nullptr) {
       continue;
     }
     if (!LiveEntity(view->camera) || (view->lead && !LiveEntity(*view->lead))) {
@@ -55,29 +56,13 @@ void Camera::Frame() {
   }
 }
 
-void Camera::WorldEnding() {
-  // The engine frees the cameras with the world, and the holds end with it.
-  views_.fill(std::nullopt);
-}
-
-void Camera::Leave(int32_t slot) {
-  Close(slot);
-  watched_.erase(slot);
-}
-
-void Camera::Clear() {
-  // Close every entity camera.
-  for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
-    Close(slot);
-  }
-
+void Camera::AfterClear() {
   // Return every watching player's camera to their hero.
   for (const auto slot : players_.Observer().WatchingSlots()) {
     players::PlayerRequest request;
     request.set_player(slot);
     static_cast<void>(Unwatch(request));
   }
-  watched_.clear();
 }
 
 std::expected<void, std::string> Camera::Spectate(const players::PlayerRequest& request) {
@@ -91,7 +76,7 @@ std::expected<void, std::string> Camera::Spectate(const players::PlayerRequest& 
     return std::unexpected("no player is in that slot");
   }
 
-  watched_.erase(request.player());
+  watched_.Forget(request.player());
   auto selected = players_.Observer().SelectPlayer(request.player(), state.xuid, state.generation,
                                                    1, {}, **selection);
   if (!selected) {
@@ -168,7 +153,7 @@ std::expected<void, std::string> Camera::Watch(const players::WatchRequest& requ
     return std::unexpected(camera.error());
   }
   Close(request.player());
-  watched_[request.player()] = request.target();
+  watched_.Hold(request.player(), request.target());
   return {};
 }
 
@@ -180,7 +165,7 @@ std::expected<void, std::string> Camera::FreeCamera(const players::FreeCameraReq
   }
 
   // Roam with no target, then place the camera at the requested pose.
-  watched_.erase(request.player());
+  watched_.Forget(request.player());
   auto camera = ObserveFrom(request.player(), kObserveRoaming, gameinterop::kInvalidEHandleIndex);
   if (!camera) {
     return std::unexpected(camera.error());
@@ -203,7 +188,7 @@ std::expected<void, std::string> Camera::LeaveView(int32_t slot) {
 
 std::expected<void, std::string> Camera::ReturnToHero(int32_t slot) {
   // Forget a watch, and return a camera bound in place of the hero to it.
-  watched_.erase(slot);
+  watched_.Forget(slot);
   auto selection = services_.Selection();
   if (!selection) {
     return std::unexpected(selection.error());

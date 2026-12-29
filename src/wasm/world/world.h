@@ -28,6 +28,7 @@
 #include "src/wasm/objects/objects.pb.h"
 #include "src/wasm/players/players.pb.h"
 #include "src/wasm/wasm.pb.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/hook_sources.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/module.h"
@@ -167,16 +168,16 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // finishes the units spawned this frame together.
   void Frame() override;
 
-  // WorldEnding removes what the mod placed and forgets the world's
-  // entities, which the engine frees with the world.
-  void WorldEnding() override;
+  // AfterWorldEnding forgets the world's entities and effects after the held
+  // state has removed what the mod placed.
+  void AfterWorldEnding() override;
 
-  // Leave forgets what the slot's player was shown or kept from.
-  void Leave(int32_t slot) override;
+  // AfterLeave forgets what the slot's player was shown or kept from.
+  void AfterLeave(int32_t slot) override;
 
-  // Clear removes what the mod placed and puts back the scale of each entity
-  // it rescaled but did not create.
-  void Clear() override;
+  // AfterClear drops visibility after the held state has removed what the mod
+  // placed and restored rescaled entities.
+  void AfterClear() override;
 
  private:
   // Plain is an entity from CreateEntity or CreatePickup, which a teleport
@@ -273,11 +274,11 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // the mod's first rescale of it, for Clear to put back.
   void RecordScale(uint32_t entity);
 
-  // RemoveWorld removes the entities and bots.
-  void RemoveWorld();
-
   // Depart records that the bot in slot was disconnected.
   void Depart(int32_t slot);
+
+  // DisconnectBot disconnects one bot the mod added and records its departure.
+  void DisconnectBot(int32_t slot);
 
   GameServices& services_;
   EngineHost* engine_;
@@ -286,17 +287,23 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   std::string addon_;
   // warn_ writes a line to the mod's log, and warned_ holds the lines it wrote.
   std::function<void(std::string_view)> warn_;
-  std::set<std::string> warned_;
+  Single<std::set<std::string>, WorldLife{.world_ending = kKeep, .clear = kDrop}> warned_{*this};
   // entities_ creates and steers entities in the loaded world, built on first
   // use and dropped with the world.
   std::optional<gameinterop::WorldEntities> entities_;
+  // fog_ is the world's fog controller, which the fog boxes need; it is
+  // declared before placed_ so placed_ removes fog boxes before fog_ goes.
+  Single<std::unique_ptr<render::WorldEffect>, WorldLife{.world_ending = kUndo, .clear = kUndo}>
+      fog_{*this, [](std::unique_ptr<render::WorldEffect>& fog) {
+        if (fog) {
+          fog->Remove();
+        }
+      }};
   // placed_ is every entity the mod created, by the handle its create call
   // answered. A text the game had to build again keeps that number, though
   // its entity has a new handle.
-  std::map<uint32_t, Placed> placed_;
-  // fog_ is the world's fog controller, which the fog boxes need; it is
-  // created with the first and removed after them.
-  std::unique_ptr<render::WorldEffect> fog_;
+  PerEntity<Placed, WorldLife{.world_ending = kUndo, .clear = kUndo}> placed_{
+      *this, [this](uint32_t handle, Placed& placed) { static_cast<void>(Discard(handle, placed)); }};
   // visibility_ is who receives the mod's entities.
   Visibility visibility_;
   // spawned_ is true until the units' placement finishes.
@@ -304,12 +311,21 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // scaled_ maps each entity the mod rescaled but did not create, such as a
   // hero, to the scale it had before the mod's first SetAbsScale; Clear puts
   // it back, so the next mod in the game starts from the game's own sizes.
-  std::map<uint32_t, float> scaled_;
-  // bots_ is the slots of the bots the mod added.
-  std::set<int32_t> bots_;
+  PerEntity<float, WorldLife{.world_ending = kDrop, .clear = kUndo}> scaled_{
+      *this, [this](uint32_t entity, float& scale) {
+        if (entities_) {
+          static_cast<void>(entities_->FireInput(entity, kSetScale,
+                                                 gameinterop::EntityValue{scale}, std::nullopt));
+        }
+      }};
   // departing_ maps each removed bot's slot to its connection generation
-  // until the slot empties or another connection takes it.
-  std::map<int32_t, uint32_t> departing_;
+  // until the slot empties or another connection takes it. Declared before
+  // bots_ so bots_'s undo can record departures.
+  PerSlot<uint32_t, SlotLife{.leave = kKeep, .world_ending = kKeep, .clear = kKeep}> departing_{
+      *this};
+  // bots_ is the slots of the bots the mod added.
+  PerSlot<std::monostate, SlotLife{.leave = kKeep, .world_ending = kUndo, .clear = kUndo}> bots_{
+      *this, [this](int32_t slot, std::monostate&) { DisconnectBot(slot); }};
 };
 
 }  // namespace modlock::wasm
