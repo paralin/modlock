@@ -28,10 +28,10 @@
 #include "src/wasm/objects/objects.pb.h"
 #include "src/wasm/players/players.pb.h"
 #include "src/wasm/wasm.pb.h"
+#include "wasm/core/hook_sources.h"
 #include "wasm/core/lifetime.h"
-#include "wasm/hook_sources.h"
+#include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
-#include "wasm/module.h"
 #include "wasm/world/visibility.h"
 
 namespace modlock::wasm {
@@ -295,15 +295,16 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   // declared before placed_ so placed_ removes fog boxes before fog_ goes.
   Single<std::unique_ptr<render::WorldEffect>, WorldLife{.world_ending = kUndo, .clear = kUndo}>
       fog_{*this, [](std::unique_ptr<render::WorldEffect>& fog) {
-        if (fog) {
-          fog->Remove();
-        }
-      }};
+             if (fog) {
+               fog->Remove();
+             }
+           }};
   // placed_ is every entity the mod created, by the handle its create call
   // answered. A text the game had to build again keeps that number, though
   // its entity has a new handle.
   PerEntity<Placed, WorldLife{.world_ending = kUndo, .clear = kUndo}> placed_{
-      *this, [this](uint32_t handle, Placed& placed) { static_cast<void>(Discard(handle, placed)); }};
+      *this,
+      [this](uint32_t handle, Placed& placed) { static_cast<void>(Discard(handle, placed)); }};
   // visibility_ is who receives the mod's entities.
   Visibility visibility_;
   // spawned_ is true until the units' placement finishes.
@@ -314,8 +315,8 @@ class World final : public Module, public WorldSource, private TransmitSource, p
   PerEntity<float, WorldLife{.world_ending = kDrop, .clear = kUndo}> scaled_{
       *this, [this](uint32_t entity, float& scale) {
         if (entities_) {
-          static_cast<void>(entities_->FireInput(entity, kSetScale,
-                                                 gameinterop::EntityValue{scale}, std::nullopt));
+          static_cast<void>(entities_->FireInput(entity, kSetScale, gameinterop::EntityValue{scale},
+                                                 std::nullopt));
         }
       }};
   // departing_ maps each removed bot's slot to its connection generation

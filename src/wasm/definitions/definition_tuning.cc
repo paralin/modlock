@@ -4,7 +4,7 @@
 
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/mapped_module_image.h"
-#include "wasm/text_values.h"
+#include "wasm/core/text_values.h"
 
 namespace modlock::wasm {
 

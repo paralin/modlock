@@ -1,7 +1,7 @@
 // Contract tests for the console lines mods send: a line is reported just
 // before it runs, waits for the first world, and is never reported when it
 // does not run.
-#include "wasm/console_queue.h"
+#include "wasm/core/console_queue.h"
 
 #include <gtest/gtest.h>
 

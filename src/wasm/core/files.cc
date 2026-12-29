@@ -1,6 +1,4 @@
-//go:build deps_only
-
-#include "wasm/files.h"
+#include "wasm/core/files.h"
 
 #include <algorithm>
 #include <fstream>

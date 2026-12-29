@@ -8,9 +8,9 @@
 #include "src/wasm/controllers/controllers.pb.h"
 #include "src/wasm/input.pb.h"
 #include "src/wasm/players/players.pb.h"
+#include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/input/input_changes.h"
-#include "wasm/module.h"
 
 namespace modlock::wasm {
 

@@ -11,13 +11,13 @@
 #include "gameinterop/finite.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/keyvalues.h"
-#include "wasm/batch.h"
-#include "wasm/entity_rules.h"
+#include "wasm/core/batch.h"
+#include "wasm/core/entity_rules.h"
+#include "wasm/core/lowercase.h"
+#include "wasm/core/text_values.h"
 #include "wasm/fields/entity_fields.h"
 #include "wasm/game/game.h"
 #include "wasm/game/game_internal.h"
-#include "wasm/lowercase.h"
-#include "wasm/text_values.h"
 #include "wasm/world/world.h"
 
 namespace modlock::wasm {

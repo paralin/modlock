@@ -1,6 +1,4 @@
-//go:build deps_only
-
-#include "wasm/module_cache.h"
+#include "wasm/runtime/module_cache.h"
 
 #include <wasmtime.h>
 

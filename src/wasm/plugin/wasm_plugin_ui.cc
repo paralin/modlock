@@ -7,7 +7,7 @@
 #include <string>
 #include <string_view>
 
-#include "wasm/lowercase.h"
+#include "wasm/core/lowercase.h"
 #include "wasm/plugin/wasm_plugin.h"
 #include "wasm/ui/client_text.h"
 

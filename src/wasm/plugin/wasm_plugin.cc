@@ -13,8 +13,8 @@
 #include <string_view>
 #include <utility>
 
+#include "wasm/core/text_values.h"
 #include "wasm/plugin/frame_pacer.h"
-#include "wasm/text_values.h"
 
 namespace modlock::wasm {
 

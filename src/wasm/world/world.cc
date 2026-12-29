@@ -16,9 +16,9 @@
 #include "gameinterop/finite.h"
 #include "modlock/gameinterop/console_variables.h"
 #include "modlock/gameinterop/entity_abi.h"
+#include "wasm/core/text_values.h"
 #include "wasm/game/game.h"
 #include "wasm/game/game_internal.h"
-#include "wasm/text_values.h"
 
 namespace modlock::wasm {
 

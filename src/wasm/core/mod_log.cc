@@ -1,6 +1,4 @@
-//go:build deps_only
-
-#include "wasm/mod_log.h"
+#include "wasm/core/mod_log.h"
 
 #include <algorithm>
 #include <format>

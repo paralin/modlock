@@ -13,8 +13,8 @@
 #include "modlock/step/step_channel.h"
 #include "modlock/step/step_module.h"
 #include "src/wasm/movement/movement.pb.h"
+#include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
-#include "wasm/module.h"
 #include "wasm/players/roster.h"
 
 namespace modlock::wasm {

@@ -14,8 +14,8 @@
 #include "src/wasm/abilities/abilities.pb.h"
 #include "src/wasm/entities/entities.pb.h"
 #include "src/wasm/fields/fields.pb.h"
+#include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
-#include "wasm/module.h"
 #include "wasm/players/roster.h"
 
 namespace modlock::wasm {

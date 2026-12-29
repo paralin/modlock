@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "wasm/lowercase.h"
+#include "wasm/core/lowercase.h"
 
 namespace modlock::wasm {
 

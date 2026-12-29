@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "modlock/gameinterop/connection_tracker.h"
-#include "wasm/lowercase.h"
+#include "wasm/core/lowercase.h"
 #include "wasm/plugin/wasm_plugin.h"
 
 // How players restart a mod that stopped or runs slowly.

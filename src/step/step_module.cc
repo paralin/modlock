@@ -9,7 +9,7 @@
 #include <utility>
 #include <wasmtime.hh>
 
-#include "wasm/module_cache.h"
+#include "wasm/runtime/module_cache.h"
 
 namespace modlock::step {
 namespace {

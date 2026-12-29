@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-#include "wasm/entity_rules.h"
+#include "wasm/core/entity_rules.h"
 #include "wasm/game/game_internal.h"
 #include "wasm/world/world.h"
 

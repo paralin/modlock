@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "modlock/gameinterop/native_memory.h"
-#include "wasm/batch.h"
+#include "wasm/core/batch.h"
 #include "wasm/fields/entity_fields.h"
 #include "wasm/fields/field_storage.h"
 #include "wasm/game/game.h"

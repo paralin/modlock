@@ -1,7 +1,7 @@
 // Contract tests for what mods may log: a mod that logs or prints without end
 // adds a bounded amount to the server's log, the log says that lines were left
 // out, and an ordinary mod loses nothing.
-#include "wasm/mod_log.h"
+#include "wasm/core/mod_log.h"
 
 #include <chrono>
 #include <iostream>

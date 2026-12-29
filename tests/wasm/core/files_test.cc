@@ -1,6 +1,6 @@
 // Contract test for a mod's files: the written copy over the shipped one,
 // the names the host refuses and the quota.
-#include "wasm/files.h"
+#include "wasm/core/files.h"
 
 #include <filesystem>
 #include <fstream>

@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "wasm/entity_rules.h"
+#include "wasm/core/entity_rules.h"
 #include "wasm/game/game.h"
 #include "wasm/game/game_internal.h"
 

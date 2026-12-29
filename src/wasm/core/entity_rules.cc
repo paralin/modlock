@@ -1,11 +1,9 @@
-//go:build deps_only
-
-#include "wasm/entity_rules.h"
+#include "wasm/core/entity_rules.h"
 
 #include <algorithm>
 #include <array>
 
-#include "wasm/lowercase.h"
+#include "wasm/core/lowercase.h"
 
 namespace modlock::wasm {
 namespace {

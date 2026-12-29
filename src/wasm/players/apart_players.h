@@ -5,8 +5,8 @@
 #include <string>
 
 #include "modlock/gameinterop/transmit_hook.h"
-#include "wasm/hook_sources.h"
-#include "wasm/module.h"
+#include "wasm/core/hook_sources.h"
+#include "wasm/core/module.h"
 #include "wasm/players/roster.h"
 
 namespace modlock::wasm {

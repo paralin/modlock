@@ -11,9 +11,9 @@
 #include <vector>
 
 #include "modlock/gameinterop/entity_abi.h"
+#include "wasm/core/entity_rules.h"
+#include "wasm/core/text_values.h"
 #include "wasm/definitions/definition_paths.h"
-#include "wasm/entity_rules.h"
-#include "wasm/text_values.h"
 
 namespace modlock::wasm {
 namespace {

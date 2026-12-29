@@ -9,11 +9,11 @@
 #include <utility>
 
 #include "modlock/gameinterop/native_memory.h"
-#include "wasm/entity_rules.h"
+#include "wasm/core/entity_rules.h"
+#include "wasm/core/text_values.h"
 #include "wasm/fields/field_storage.h"
 #include "wasm/game/game.h"
 #include "wasm/game/game_internal.h"
-#include "wasm/text_values.h"
 
 namespace modlock::wasm {
 

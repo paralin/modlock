@@ -10,8 +10,8 @@
 
 #include "modlock/gameinterop/pawn_observer.h"
 #include "src/wasm/players/players.pb.h"
+#include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
-#include "wasm/module.h"
 
 namespace modlock::wasm {
 

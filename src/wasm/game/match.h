@@ -8,8 +8,8 @@
 
 #include "src/wasm/match.pb.h"
 #include "wasm/core/lifetime.h"
+#include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
-#include "wasm/module.h"
 
 namespace modlock::wasm {
 

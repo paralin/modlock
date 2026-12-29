@@ -13,11 +13,11 @@
 
 #include "modlock/gameinterop/command_hook.h"
 #include "src/wasm/movement/movement.pb.h"
+#include "wasm/core/hook_sources.h"
 #include "wasm/core/lifetime.h"
-#include "wasm/hook_sources.h"
+#include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/modifiers/modifier_holds.h"
-#include "wasm/module.h"
 #include "wasm/players/roster.h"
 #include "wasm/world/world.h"
 

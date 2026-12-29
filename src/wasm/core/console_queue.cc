@@ -1,6 +1,4 @@
-//go:build deps_only
-
-#include "wasm/console_queue.h"
+#include "wasm/core/console_queue.h"
 
 #include <utility>
 

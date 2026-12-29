@@ -14,8 +14,8 @@
 #include <vector>
 
 #include "modlock/wasm_host.h"
-#include "wasm/files.h"
-#include "wasm/mod_log.h"
+#include "wasm/core/files.h"
+#include "wasm/core/mod_log.h"
 #include "wasm/runtime/instance.h"
 #include "wasm/runtime/runtime.h"
 

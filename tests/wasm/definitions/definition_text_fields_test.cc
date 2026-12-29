@@ -16,8 +16,8 @@
 #include "gameinterop/schema_layout.h"
 #include "gtest/gtest.h"
 #include "tests/fake_schema_system.h"
+#include "wasm/core/text_values.h"
 #include "wasm/definitions/definition_changes.h"
-#include "wasm/text_values.h"
 
 namespace {
 

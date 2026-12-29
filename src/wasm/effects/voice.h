@@ -7,10 +7,10 @@
 #include <string>
 
 #include "src/wasm/effects/effects.pb.h"
+#include "wasm/core/hook_sources.h"
 #include "wasm/core/lifetime.h"
-#include "wasm/hook_sources.h"
+#include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
-#include "wasm/module.h"
 #include "wasm/players/roster.h"
 
 namespace modlock::wasm {

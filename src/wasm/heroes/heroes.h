@@ -15,11 +15,11 @@
 #include "modlock/gameinterop/pawn_observer.h"
 #include "src/wasm/abilities/abilities.pb.h"
 #include "src/wasm/players/players.pb.h"
+#include "wasm/core/hook_sources.h"
 #include "wasm/core/lifetime.h"
+#include "wasm/core/module.h"
 #include "wasm/heroes/hero_picks.h"
-#include "wasm/hook_sources.h"
 #include "wasm/host_service.gen.h"
-#include "wasm/module.h"
 #include "wasm/players/roster.h"
 
 namespace modlock::wasm {

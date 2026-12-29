@@ -12,8 +12,8 @@
 
 #include "modlock/wasm_host.h"
 #include "modlock/wasm_settings.h"
+#include "wasm/core/mod_log.h"
 #include "wasm/game/game.h"
-#include "wasm/mod_log.h"
 #include "wasm/runtime/runtime.h"
 #include "wasm/ui/ui_documents.h"
 

@@ -1,7 +1,7 @@
 // Contract test for the compiled module cache: a later engine maps what an
 // earlier one compiled, a corrupt entry is compiled again and replaced, and
 // engines with other settings keep their own entries.
-#include "wasm/module_cache.h"
+#include "wasm/runtime/module_cache.h"
 
 #include <array>
 #include <cstdint>

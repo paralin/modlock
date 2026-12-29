@@ -233,7 +233,7 @@ add_library(modlock_sdk SHARED
   src/step/digest.cc
   src/step/step_module.cc
   src/wasm/runtime/instance.cc
-  src/wasm/module_cache.cc
+  src/wasm/runtime/module_cache.cc
   src/wasm/runtime/stack_samples.cc
   src/wasm/runtime/runtime.cc
   src/wasm/definitions/definition_changes.cc
@@ -275,9 +275,9 @@ add_library(modlock_sdk SHARED
   src/wasm/plugin/service_calls.cc
   src/wasm/plugin/stand_in_calls.cc
   src/wasm/plugin/worker.cc
-  src/wasm/console_lines.cc
-  src/wasm/console_queue.cc
-  src/wasm/entity_rules.cc
+  src/wasm/core/console_lines.cc
+  src/wasm/core/console_queue.cc
+  src/wasm/core/entity_rules.cc
   src/wasm/game/game_services.cc
   src/wasm/game/game_services_input.cc
   src/wasm/restores/hero_restore.cc
@@ -295,7 +295,7 @@ add_library(modlock_sdk SHARED
   src/wasm/settings/settings.cc
   src/wasm/metrics/metrics.cc
   src/wasm/settings/file_settings.cc
-  src/wasm/files.cc
+  src/wasm/core/files.cc
   src/wasm/ui/locales.cc
   src/wasm/plugin/build.cc
   src/wasm/players/player_scope.cc
@@ -303,7 +303,7 @@ add_library(modlock_sdk SHARED
   src/wasm/combat/combat_queue.cc
   src/wasm/definitions/definition_tuning.cc
   src/wasm/plugin/handoff_state.cc
-  src/wasm/mod_log.cc
+  src/wasm/core/mod_log.cc
   src/wasm/plugin/mods.cc
   src/wasm/plugin/plugin_game.cc
   src/wasm/plugin/restart_offer.cc
@@ -671,11 +671,11 @@ if(BUILD_TESTING)
     tests/host/callbacks_test.cc
     tests/camera/camera_path_test.cc
     tests/gameinterop/combat/combat_events_test.cc
-    tests/wasm/console_lines_test.cc
-    tests/wasm/console_queue_test.cc
+    tests/wasm/core/console_lines_test.cc
+    tests/wasm/core/console_queue_test.cc
     tests/gameinterop/server/console_variables_test.cc
     tests/gameinterop/server/engine_server_test.cc
-    tests/wasm/entity_rules_test.cc
+    tests/wasm/core/entity_rules_test.cc
     tests/host/frame_clock_test.cc
     tests/gameinterop/modules/game_symbols_test.cc
     tests/gameinterop/abilities/ability_owner_guard_test.cc
@@ -732,14 +732,14 @@ if(BUILD_TESTING)
     tests/wasm/definitions/definition_changes_test.cc
     tests/wasm/definitions/definition_text_fields_test.cc
     tests/wasm/fields/field_storage_test.cc
-    tests/wasm/files_test.cc
+    tests/wasm/core/files_test.cc
     tests/wasm/plugin/frame_pacer_test.cc
     tests/wasm/plugin/handoff_state_test.cc
     tests/wasm/heroes/hero_picks_test.cc
     tests/wasm/restores/hero_restore_test.cc
     tests/wasm/ui/locales_test.cc
     tests/wasm/metrics/metrics_test.cc
-    tests/wasm/module_cache_test.cc
+    tests/wasm/runtime/module_cache_test.cc
     tests/wasm/restores/npc_restore_test.cc
     tests/wasm/plugin/restart_offer_test.cc
     tests/wasm/settings/settings_test.cc
@@ -750,19 +750,19 @@ if(BUILD_TESTING)
     tests/render/world_effect_game_factory_test.cc
     tests/render/world_text_game_factory_test.cc
     src/wasm/combat/combat_queue.cc
-    src/wasm/console_lines.cc
-    src/wasm/console_queue.cc
+    src/wasm/core/console_lines.cc
+    src/wasm/core/console_queue.cc
     src/wasm/definitions/definition_changes.cc
     src/wasm/definitions/definition_entries.cc
     src/wasm/definitions/definition_paths.cc
-    src/wasm/entity_rules.cc
+    src/wasm/core/entity_rules.cc
     src/wasm/fields/field_storage.cc
-    src/wasm/files.cc
+    src/wasm/core/files.cc
     src/wasm/ui/locales.cc
     src/wasm/plugin/handoff_state.cc
     src/wasm/restores/hero_restore.cc
     src/wasm/metrics/metrics.cc
-    src/wasm/module_cache.cc
+    src/wasm/runtime/module_cache.cc
     src/wasm/restores/npc_restore.cc
     src/wasm/plugin/restart_offer.cc
     src/wasm/settings/settings.cc
@@ -816,7 +816,7 @@ if(BUILD_TESTING)
     tests/wasm/runtime/instance_test.cc
     tests/wasm/runtime/language_mods_test.cc
     tests/wasm/runtime/stack_samples_test.cc
-    tests/wasm/mod_log_test.cc
+    tests/wasm/core/mod_log_test.cc
     src/host_app/control/control.pb.cc
     src/host_app/control_link.cc
     src/host_app/fixtures.cc
@@ -825,8 +825,8 @@ if(BUILD_TESTING)
     src/wasm/players/attendance.cc
     src/wasm/controllers/controller_table.cc
     src/wasm/runtime/instance.cc
-    src/wasm/mod_log.cc
-    src/wasm/module_cache.cc
+    src/wasm/core/mod_log.cc
+    src/wasm/runtime/module_cache.cc
     src/wasm/players/player_scope.cc
     src/wasm/runtime/runtime.cc
     src/wasm/runtime/stack_samples.cc)

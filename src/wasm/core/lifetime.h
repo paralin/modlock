@@ -6,7 +6,7 @@
 #include <optional>
 #include <utility>
 
-#include "wasm/module.h"
+#include "wasm/core/module.h"
 
 namespace modlock::wasm {
 

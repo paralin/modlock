@@ -1,4 +1,4 @@
-#include "wasm/entity_rules.h"
+#include "wasm/core/entity_rules.h"
 
 #include <gtest/gtest.h>
 

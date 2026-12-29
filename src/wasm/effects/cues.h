@@ -8,9 +8,9 @@
 
 #include "modlock/engine_host.h"
 #include "src/wasm/effects/effects.pb.h"
-#include "wasm/hook_sources.h"
+#include "wasm/core/hook_sources.h"
+#include "wasm/core/module.h"
 #include "wasm/host_service.gen.h"
-#include "wasm/module.h"
 
 namespace modlock::wasm {
 
