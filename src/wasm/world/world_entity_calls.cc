@@ -168,7 +168,7 @@ std::expected<entities::EntityResponse, std::string> World::CreateEntity(
   }
 
   // Remember the entity as the mod's own and return it.
-  placed_.insert_or_assign(*entity, Plain{});
+  placed_.Hold(*entity, Plain{});
   entities::EntityResponse response;
   response.set_entity(*entity);
   return response;
@@ -206,7 +206,7 @@ std::expected<entities::AliveResponse, std::string> World::FireInput(
 }
 
 void World::RecordScale(uint32_t entity) {
-  if (placed_.contains(entity) || scaled_.contains(entity)) {
+  if (placed_.Contains(entity) || scaled_.Contains(entity)) {
     return;
   }
   fields::ReadFieldRequest read;
@@ -216,7 +216,7 @@ void World::RecordScale(uint32_t entity) {
   read.set_type(fields::FIELD_TYPE_FLOAT32);
   if (auto scale = ReadEntityField(services_, read);
       scale && scale->value().value_case() == fields::FieldValue::kNumber) {
-    scaled_[entity] = static_cast<float>(scale->value().number());
+    scaled_.Hold(entity, static_cast<float>(scale->value().number()));
   }
 }
 

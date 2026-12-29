@@ -806,6 +806,8 @@ if(BUILD_TESTING)
     tests/host_app/host_fixtures_test.cc
     tests/step/step_module_test.cc
     tests/wasm/controllers/controller_table_test.cc
+    tests/wasm/core/lifetime_test.cc
+    tests/wasm/core/module_state_test.cc
     tests/wasm/players/attendance_test.cc
     tests/wasm/players/player_scope_test.cc
     tests/wasm/plugin/wasm_host_test.cc
@@ -842,6 +844,7 @@ if(BUILD_TESTING)
     QUICKJS_WASM="${quickjs_wasm}"
     ENTITIES_PREVIOUS_JS="${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/entities-previous/build/mod.js"
     ENTITIES_MOD="${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/entities"
+    MODLOCK_WASM_SOURCES="${CMAKE_CURRENT_SOURCE_DIR}/src/wasm"
     HELLO_LUAU_MAIN="${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-luau/main.luau"
     LUAU_LIBRARY="${CMAKE_CURRENT_SOURCE_DIR}/luau/modlock" PYTHON_WASM="${python_wasm}"
     HELLO_PYTHON_MAIN="${CMAKE_CURRENT_SOURCE_DIR}/examples/hello-python/main.py"

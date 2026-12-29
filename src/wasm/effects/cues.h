@@ -33,10 +33,10 @@ class Cues final : public Module, private CueSource, public CuesCalls {
   std::expected<void, std::string> HideCues(const effects::HideCuesRequest& request) override;
 
   // Leave lets the slot's next player see and hear every cue.
-  void Leave(int32_t slot) override;
+  void AfterLeave(int32_t slot) override;
 
   // Clear lets every player see and hear every cue.
-  void Clear() override;
+  void AfterClear() override;
 
  private:
   bool Names(gameinterop::NativeEffectFilter::Kind kind) const override;

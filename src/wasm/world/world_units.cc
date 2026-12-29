@@ -51,7 +51,7 @@ std::expected<npcs::NpcResponse, std::string> World::SpawnNpc(const npcs::NpcOpt
   if (!entity) {
     return std::unexpected(entity.error());
   }
-  placed_.insert_or_assign(*entity, Unit{});
+  placed_.Hold(*entity, Unit{});
   spawned_ = true;
   npcs::NpcResponse response;
   response.set_npc(*entity);
@@ -144,7 +144,7 @@ std::expected<entities::PickupResponse, std::string> World::CreatePickup(
   if (!entity) {
     return std::unexpected(entity.error());
   }
-  placed_.insert_or_assign(*entity, Plain{});
+  placed_.Hold(*entity, Plain{});
   entities::PickupResponse response;
   response.set_pickup(*entity);
   return response;

@@ -61,8 +61,8 @@ void World::Frame() {
       visibility_.Prune(
           [&](uint32_t handle) { return !gameinterop::EntityInstance(*system, handle); },
           [this](uint32_t handle) {
-            const auto found = placed_.find(handle);
-            return found != placed_.end() && std::holds_alternative<Label>(found->second);
+            const auto* found = placed_.Find(handle);
+            return found != nullptr && std::holds_alternative<Label>(*found);
           });
     }
   }
@@ -75,33 +75,21 @@ void World::Frame() {
   spawned_ = false;
 }
 
-void World::WorldEnding() {
-  // Remove what the mod placed and forget the world's entities, then the
-  // effects the engine freed with it.
-  RemoveWorld();
+void World::AfterWorldEnding() {
+  // Forget the world's entities and visibility, then the effects the engine
+  // freed with it.
+  visibility_.Clear();
   entities_.reset();
-  scaled_.clear();
   services_.InvalidateEffects();
   spawned_ = false;
 }
 
-void World::Leave(int32_t slot) {
+void World::AfterLeave(int32_t slot) {
   visibility_.Leave(slot);
 }
 
-void World::Clear() {
-  // Remove what the mod placed and put back the scale of each entity the mod
-  // rescaled. A handle whose entity is gone no longer resolves, so a reused
-  // index keeps its own scale.
-  RemoveWorld();
-  if (entities_) {
-    for (const auto& [entity, scale] : scaled_) {
-      static_cast<void>(
-          entities_->FireInput(entity, kSetScale, gameinterop::EntityValue{scale}, std::nullopt));
-    }
-  }
-  scaled_.clear();
-  warned_.clear();
+void World::AfterClear() {
+  visibility_.Clear();
 }
 
 void World::Withhold(gameinterop::TransmitSet& set, const Sources<CameraSource>& /*cameras*/) {
@@ -147,7 +135,7 @@ std::vector<std::string_view> World::DropNonfinite(Pose& pose) {
 void World::WarnDropped(std::string_view call, const std::vector<std::string_view>& parts) {
   for (const auto part : parts) {
     auto line = std::format("{}: left out a {} that is not finite", call, part);
-    if (warned_.insert(line).second && warn_) {
+    if (warned_.Edit().insert(line).second && warn_) {
       warn_(line);
     }
   }
@@ -156,14 +144,14 @@ void World::WarnDropped(std::string_view call, const std::vector<std::string_vie
 std::expected<bool, std::string> World::Move(uint32_t handle, const Pose& pose) {
   // The world moves a unit, and the engine's teleport any entity without a
   // wrapper, including one the mod did not create.
-  const auto found = placed_.find(handle);
-  if (found != placed_.end() && std::holds_alternative<Unit>(found->second)) {
+  auto* found = placed_.Find(handle);
+  if (found != nullptr && std::holds_alternative<Unit>(*found)) {
     return MoveUnit(handle, pose);
   }
   const auto position = Floats(pose.position.value_or(geometry::Vec3()));
   const auto facing = Floats(pose.facing.value_or(geometry::EulerAngles()));
   const auto system = services_.EntitySystem();
-  if (found == placed_.end() || std::holds_alternative<Plain>(found->second)) {
+  if (found == nullptr || std::holds_alternative<Plain>(*found)) {
     auto entity = LiveEntity(system, handle);
     if (!entity) {
       return std::unexpected(entity.error());
@@ -177,11 +165,11 @@ std::expected<bool, std::string> World::Move(uint32_t handle, const Pose& pose) 
   // A wrapper places its own entity, and keeps the pose it was given.
   std::optional<uint32_t> live;
   std::expected<void, std::string> moved;
-  if (auto* effect = std::get_if<Effect>(&found->second)) {
+  if (auto* effect = std::get_if<Effect>(found)) {
     moved = (*effect)->Move(pose.position, pose.facing ? std::optional(facing) : std::nullopt);
     live = (*effect)->Handle();
   } else {
-    auto& label = std::get<Label>(found->second);
+    auto& label = std::get<Label>(*found);
     moved = label->SetOrigin(pose.position, pose.facing);
     live = label->Handle();
   }
@@ -223,12 +211,14 @@ std::expected<bool, std::string> World::MoveUnit(uint32_t handle, const Pose& po
 std::expected<bool, std::string> World::Remove(uint32_t handle) {
   // Only the mod's own entities are removed, so a stale or mistaken handle
   // cannot take a player or the map's entities out of the world.
-  auto placed = placed_.extract(handle);
-  if (placed.empty()) {
+  auto* found = placed_.Find(handle);
+  if (found == nullptr) {
     return std::unexpected(kNotCreated);
   }
+  auto placed = std::move(*found);
+  placed_.Forget(handle);
   visibility_.Remove(handle);
-  return Discard(handle, placed.mapped());
+  return Discard(handle, placed);
 }
 
 std::expected<bool, std::string> World::Discard(uint32_t handle, Placed& placed) {
@@ -255,7 +245,7 @@ std::expected<bool, std::string> World::Discard(uint32_t handle, Placed& placed)
 std::expected<void, std::string> World::SetHidden(uint32_t handle, int32_t slot, bool hidden) {
   // Only the mod's own entities take a limit, so a mod cannot keep a player's
   // hero or the map's entities from a client.
-  if (!placed_.contains(handle)) {
+  if (!placed_.Contains(handle)) {
     return std::unexpected(kNotCreated);
   }
 
@@ -274,7 +264,7 @@ std::expected<void, std::string> World::SetHidden(uint32_t handle, int32_t slot,
 std::expected<void, std::string> World::ShowOnlyTo(
     uint32_t handle, const google::protobuf::RepeatedField<int32_t>& players) {
   // Only the mod's own entities take a limit, as for SetHidden.
-  if (!placed_.contains(handle)) {
+  if (!placed_.Contains(handle)) {
     return std::unexpected(kNotCreated);
   }
   const auto slots = Visibility::Audience(players);
@@ -289,7 +279,7 @@ std::expected<void, std::string> World::ShowOnlyTo(
 }
 
 std::expected<void, std::string> World::ShowToAll(uint32_t handle) {
-  if (!placed_.contains(handle)) {
+  if (!placed_.Contains(handle)) {
     return std::unexpected(kNotCreated);
   }
   visibility_.ShowToAll(handle);
@@ -330,7 +320,7 @@ std::expected<players::BotResponse, std::string> World::AddBot(const players::Bo
   if (!slot) {
     return std::unexpected(TeamFull(request.team()).value_or(slot.error()));
   }
-  bots_.insert(*slot);
+  bots_.Hold(*slot);
   players::BotResponse response;
   response.set_player(*slot);
   return response;
@@ -373,8 +363,8 @@ std::optional<std::string> World::TeamFull(int32_t team) {
 
 std::expected<void, std::string> World::RemoveBot(const players::PlayerRequest& request) {
   // Find the bot the mod added in that slot.
-  auto found = bots_.find(request.player());
-  if (found == bots_.end()) {
+  const int32_t slot = request.player();
+  if (!bots_.Contains(slot)) {
     return std::unexpected("the mod added no bot in that slot");
   }
 
@@ -383,48 +373,33 @@ std::expected<void, std::string> World::RemoveBot(const players::PlayerRequest& 
   if (!server) {
     return std::unexpected(server.error());
   }
-  if (!(*server)->DisconnectClient(*found, gameinterop::kDisconnectKicked, kRemovedBot)) {
+  if (!(*server)->DisconnectClient(slot, gameinterop::kDisconnectKicked, kRemovedBot)) {
     return std::unexpected("the server cannot disconnect clients");
   }
-  Depart(*found);
-  bots_.erase(found);
+  Depart(slot);
+  bots_.Forget(slot);
   return {};
 }
 
 bool World::Departing() {
-  std::erase_if(departing_, [](const auto& entry) {
-    const auto state = gameinterop::ConnectionTracker::StateForSlot(entry.first);
-    return !state.occupied || state.generation != entry.second;
+  departing_.ForgetIf([](int32_t slot, uint32_t generation) {
+    const auto state = gameinterop::ConnectionTracker::StateForSlot(slot);
+    return !state.occupied || state.generation != generation;
   });
-  return !departing_.empty();
+  return !departing_.Empty();
 }
 
 void World::Depart(int32_t slot) {
-  departing_[slot] = gameinterop::ConnectionTracker::StateForSlot(slot).generation;
+  departing_.Hold(slot, gameinterop::ConnectionTracker::StateForSlot(slot).generation);
 }
 
-void World::RemoveWorld() {
-  // Remove the entities the mod created, then the fog controller its fog
-  // boxes needed.
-  for (auto& [handle, placed] : placed_) {
-    static_cast<void>(Discard(handle, placed));
-  }
-  placed_.clear();
-  visibility_.Clear();
-  if (fog_) {
-    fog_->Remove();
-    fog_.reset();
-  }
-
+void World::DisconnectBot(int32_t slot) {
   // Only the engine removes a bot's connection.
   if (auto server = services_.Server()) {
-    for (const auto slot : bots_) {
-      if ((*server)->DisconnectClient(slot, gameinterop::kDisconnectKicked, kRemovedBot)) {
-        Depart(slot);
-      }
+    if ((*server)->DisconnectClient(slot, gameinterop::kDisconnectKicked, kRemovedBot)) {
+      Depart(slot);
     }
   }
-  bots_.clear();
 }
 
 std::expected<void, std::string> World::Precache(const PrecacheOptions& request) {

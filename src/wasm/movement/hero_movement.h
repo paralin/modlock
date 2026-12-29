@@ -8,10 +8,12 @@
 #include <set>
 #include <span>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "modlock/gameinterop/command_hook.h"
 #include "src/wasm/movement/movement.pb.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/hook_sources.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/modifiers/modifier_holds.h"
@@ -60,22 +62,14 @@ class HeroMovement final : public Module, private MoverSource, public MovementCa
       const movement::WatchMovementRequest& request) override;
 
   // Moving reports whether the mod watches any player's movement.
-  bool Moving() const { return !movers_.empty(); }
+  bool Moving() const { return !movers_.Empty(); }
 
   // Samples returns a sample of each watched, live hero, with the facts that
   // name its pawn.
   std::vector<movement::MovementSample> Samples(std::span<const MovementFact> facts);
 
-  // WorldEnding forgets the steered and driven heroes, which go with the
-  // world.
-  void WorldEnding() override;
-
-  // Leave forgets the slot's watch, steering and drive.
-  void Leave(int32_t slot) override;
-
-  // Clear stops watching, steering and driving every hero, and lets the
-  // movement hook go when no other mod moves one.
-  void Clear() override;
+  // AfterClear lets the movement hook go when no other mod moves a hero.
+  void AfterClear() override;
 
  private:
   gameinterop::CommandHook::Command* DriveOf(int32_t slot) override;
@@ -95,11 +89,15 @@ class HeroMovement final : public Module, private MoverSource, public MovementCa
   // modifiers_ gives a teleported hero its held modifiers back at once.
   ModifierHolds& modifiers_;
   // movers_ is the players whose movement the mod watches.
-  std::set<int32_t> movers_;
+  PerSlot<std::monostate, SlotLife{.leave = kDrop, .world_ending = kKeep, .clear = kDrop}> movers_{
+      *this};
   // steers_ maps each steered player to the command its hero replays.
-  std::map<int32_t, movement::Steering> steers_;
+  PerSlot<movement::Steering, SlotLife{.leave = kDrop, .world_ending = kDrop, .clear = kDrop}>
+      steers_{*this};
   // drives_ maps each driven bot's slot to the command its hero runs.
-  std::map<int32_t, gameinterop::CommandHook::Command> drives_;
+  PerSlot<gameinterop::CommandHook::Command,
+          SlotLife{.leave = kDrop, .world_ending = kDrop, .clear = kDrop}>
+      drives_{*this};
 };
 
 }  // namespace modlock::wasm

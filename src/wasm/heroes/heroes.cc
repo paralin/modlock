@@ -29,32 +29,6 @@ Heroes::~Heroes() {
   services_.PurchaseSources().Remove(this);
 }
 
-void Heroes::WorldEnding() {
-  frozen_.clear();
-}
-
-void Heroes::Leave(int32_t slot) {
-  frozen_.erase(slot);
-  kept_.erase(slot);
-  picks_.Forget(slot);
-}
-
-void Heroes::Clear() {
-  // Unfreeze the frozen heroes.
-  for (const auto slot : frozen_) {
-    if (players_.Observer().Observe(slot)) {
-      static_cast<void>(players_.Observer().SetPreparationFrozen(slot, false));
-    }
-  }
-  frozen_.clear();
-  kept_.clear();
-
-  // Return every ability's cooldown lengths and most charges to the game's
-  // own.
-  cooldown_.reset();
-  charge_limit_.reset();
-}
-
 void Heroes::ClientCommand(int32_t slot, std::string_view line) {
   // Read the hero a selecthero pick names, as the client sends it.
   constexpr std::string_view kSelectHero = "selecthero ";
@@ -195,9 +169,9 @@ std::expected<void, std::string> Heroes::Freeze(const players::FreezeRequest& re
 
   // Remember the frozen heroes, so Clear can release them.
   if (frozen) {
-    frozen_.insert(slot);
+    frozen_.Hold(slot);
   } else {
-    frozen_.erase(slot);
+    frozen_.Forget(slot);
   }
   return {};
 }

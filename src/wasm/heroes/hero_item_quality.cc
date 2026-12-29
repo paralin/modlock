@@ -77,7 +77,7 @@ std::expected<void, std::string> Heroes::KeepItemQuality(
     const abilities::KeepItemQualityRequest& request) {
   // Stop keeping it.
   if (request.has_active() && !request.active()) {
-    kept_.erase(request.player());
+    kept_.Forget(request.player());
     return {};
   }
 
@@ -88,19 +88,19 @@ std::expected<void, std::string> Heroes::KeepItemQuality(
   if (auto purchases = services_.Purchases(); !purchases) {
     return purchases;
   }
-  kept_.insert(request.player());
+  kept_.Hold(request.player());
   return {};
 }
 
 void Heroes::Buying(void* pawn) {
   // Note only what a hero whose items keep their quality holds.
   selling_.reset();
-  if (kept_.empty()) {
+  if (kept_.Empty()) {
     return;
   }
   const auto handle = gameinterop::ReferenceHandleOf(pawn);
   const auto slot = handle ? players_.Observer().SlotOfPawn(*handle) : std::nullopt;
-  if (!slot || !kept_.contains(*slot)) {
+  if (!slot || !kept_.Contains(*slot)) {
     return;
   }
   if (auto held = players_.Observer().CurrentAbilitiesForSlot(*slot)) {

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "src/wasm/combat/combat.pb.h"
+#include "wasm/core/lifetime.h"
 #include "wasm/hook_sources.h"
 #include "wasm/host_service.gen.h"
 #include "wasm/module.h"
@@ -40,14 +41,14 @@ class Projectiles final : public Module, private ProjectileSource, public Projec
 
   // TakeLaunches returns the watched projectiles that appeared since the last
   // call.
-  std::vector<combat::LaunchEvent> TakeLaunches() { return std::exchange(launches_, {}); }
+  std::vector<combat::LaunchEvent> TakeLaunches() {
+    auto taken = launches_.Take();
+    return taken ? std::move(*taken) : std::vector<combat::LaunchEvent>{};
+  }
 
   // Frame queues a launch for each watched projectile that appeared since the
   // last frame.
   void Frame() override;
-
-  // Clear stops watching projectiles and drops the unread launches.
-  void Clear() override;
 
  private:
   std::optional<combat::ImpactEvent> Watching(void* entity,
@@ -71,9 +72,10 @@ class Projectiles final : public Module, private ProjectileSource, public Projec
   // watch_ is the mod's projectile watch. seen_ holds the watched projectiles
   // of the last frame, and launches_ queues the new ones until the mod takes
   // them.
-  combat::ProjectileOptions watch_;
-  std::set<uint32_t> seen_;
-  std::vector<combat::LaunchEvent> launches_;
+  Single<combat::ProjectileOptions, WorldLife{.world_ending = kKeep, .clear = kDrop}> watch_{*this};
+  Single<std::set<uint32_t>, WorldLife{.world_ending = kKeep, .clear = kKeep}> seen_{*this};
+  Single<std::vector<combat::LaunchEvent>, WorldLife{.world_ending = kKeep, .clear = kDrop}>
+      launches_{*this};
 };
 
 }  // namespace modlock::wasm

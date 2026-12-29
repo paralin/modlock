@@ -113,13 +113,13 @@ void ModifierHolds::Frame() {
   Apply();
 }
 
-void ModifierHolds::WorldEnding() {
+void ModifierHolds::AfterWorldEnding() {
   // The world's entities go with it, so nothing needs releasing on them.
   states_.clear();
   ReleaseModifiers();
 }
 
-void ModifierHolds::Leave(int32_t slot) {
+void ModifierHolds::AfterLeave(int32_t slot) {
   // Release the modifiers the slot held.
   std::vector<std::string> keys;
   for (const auto& [held, key] : held_slots_) {
@@ -132,7 +132,7 @@ void ModifierHolds::Leave(int32_t slot) {
   }
 }
 
-void ModifierHolds::Clear() {
+void ModifierHolds::AfterClear() {
   // Release held modifier states.
   for (const auto& [entity, state] : states_) {
     static_cast<void>(SetModifierState(services_, entity, state, false));

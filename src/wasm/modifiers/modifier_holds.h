@@ -73,9 +73,9 @@ class ModifierHolds final : public Module, public ModifiersCalls {
   void WorldReady() override;
   void Frame() override;
 
-  void WorldEnding() override;
-  void Leave(int32_t slot) override;
-  void Clear() override;
+  void AfterWorldEnding() override;
+  void AfterLeave(int32_t slot) override;
+  void AfterClear() override;
 
  private:
   // ModifierSource is the ability that applies a modifier keyed key to slot's

@@ -51,13 +51,13 @@ class Input final : public Module, public InputCalls {
   void Controllers(google::protobuf::RepeatedPtrField<controllers::PlayerControllers>* out);
 
   // WorldEnding drops the pending presses; the blocks stay for the next world.
-  void WorldEnding() override;
+  void AfterWorldEnding() override;
 
   // Leave forgets the slot's blocks, presses and controller watch.
-  void Leave(int32_t slot) override;
+  void AfterLeave(int32_t slot) override;
 
   // Clear releases every block, press, remap and watch.
-  void Clear() override;
+  void AfterClear() override;
 
  private:
   GameServices& services_;

@@ -32,22 +32,18 @@ Projectiles::~Projectiles() {
 
 std::expected<void, std::string> Projectiles::WatchProjectiles(
     const combat::ProjectileOptions& request) {
-  watch_ = request;
-  if (!watch_.names().empty()) {
+  auto& watch = watch_.Hold(request);
+  if (!watch.names().empty()) {
     services_.Projectiles();
   }
   return {};
 }
 
-void Projectiles::Clear() {
-  watch_.Clear();
-  launches_.clear();
-}
-
 void Projectiles::Frame() {
   // With no projectile watched, forget the ones seen.
-  if (watch_.names().empty()) {
-    seen_.clear();
+  const auto* watch = watch_.Find();
+  if (watch == nullptr || watch->names().empty()) {
+    seen_.Forget();
     return;
   }
 
@@ -56,11 +52,12 @@ void Projectiles::Frame() {
   if (!entities) {
     return;
   }
+  const auto* prev = seen_.Find();
   std::set<uint32_t> seen;
   for (void* entity : gameinterop::EntityInstances(*entities)) {
     // Track each watched projectile.
     const auto name = gameinterop::DesignerName(entity);
-    if (!Watches(watch_, name)) {
+    if (!Watches(*watch, name)) {
       continue;
     }
     const auto handle = gameinterop::ReferenceHandleOf(entity);
@@ -70,7 +67,8 @@ void Projectiles::Frame() {
     seen.insert(*handle);
 
     // Skip one already seen.
-    if (seen_.contains(*handle) || launches_.size() >= kMaxChanges) {
+    auto& launches = launches_.Edit();
+    if ((prev != nullptr && prev->contains(*handle)) || launches.size() >= kMaxChanges) {
       continue;
     }
 
@@ -84,16 +82,17 @@ void Projectiles::Frame() {
     if (const auto origin = Origin(services_, entity)) {
       SetVector(launch.mutable_position(), *origin);
     }
-    launches_.push_back(std::move(launch));
+    launches.push_back(std::move(launch));
   }
-  seen_ = std::move(seen);
+  seen_.Hold(std::move(seen));
 }
 
 std::optional<combat::ImpactEvent> Projectiles::Watching(void* entity,
                                                          const gameinterop::TraceResult& contact) {
   // Only a watched projectile reports an impact.
+  const auto* watch = watch_.Find();
   const auto name = gameinterop::DesignerName(entity);
-  if (!Watches(watch_, name)) {
+  if (watch == nullptr || !Watches(*watch, name)) {
     return std::nullopt;
   }
 
@@ -147,7 +146,8 @@ std::pair<uint32_t, int32_t> Projectiles::Owner(void* entity) {
 }
 
 bool Projectiles::KeepsMomentum() const {
-  return watch_.keep_momentum();
+  const auto* watch = watch_.Find();
+  return watch != nullptr && watch->keep_momentum();
 }
 
 std::vector<ProjectileSource::HeroMotion> Projectiles::Motions() {

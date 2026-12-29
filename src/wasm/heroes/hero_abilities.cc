@@ -205,7 +205,8 @@ std::expected<void, std::string> Heroes::SetTimers(const abilities::AbilityOptio
 std::expected<void, std::string> Heroes::SetCooldownLength(int32_t slot, uint32_t handle,
                                                            float seconds) {
   // Create the cooldown lengths once from the server module.
-  if (!cooldown_) {
+  auto* cooldown = cooldown_.Find();
+  if (cooldown == nullptr) {
     auto image = services_.Image();
     if (!image) {
       return std::unexpected(image.error());
@@ -218,7 +219,7 @@ std::expected<void, std::string> Heroes::SetCooldownLength(int32_t slot, uint32_
     if (!created) {
       return std::unexpected(created.error());
     }
-    cooldown_ = std::move(*created);
+    cooldown = &cooldown_.Hold(std::move(*created));
   }
 
   // Give the live ability the length, or the game's own for a negative one.
@@ -226,13 +227,14 @@ std::expected<void, std::string> Heroes::SetCooldownLength(int32_t slot, uint32_
   if (ability == nullptr) {
     return std::unexpected("the ability is not live");
   }
-  return cooldown_->Set(ability, handle, seconds < 0 ? std::nullopt : std::optional(seconds));
+  return (*cooldown)->Set(ability, handle, seconds < 0 ? std::nullopt : std::optional(seconds));
 }
 
 std::expected<void, std::string> Heroes::LimitCharges(int32_t slot, uint32_t handle,
                                                       int32_t maximum) {
   // Create the charge limit once from the server module.
-  if (!charge_limit_) {
+  auto* charge_limit = charge_limit_.Find();
+  if (charge_limit == nullptr) {
     // Create the charge limit once.
     auto image = services_.Image();
     if (!image) {
@@ -246,7 +248,7 @@ std::expected<void, std::string> Heroes::LimitCharges(int32_t slot, uint32_t han
     if (!created) {
       return std::unexpected(created.error());
     }
-    charge_limit_ = std::move(*created);
+    charge_limit = &charge_limit_.Hold(std::move(*created));
   }
 
   // Limit the live ability.
@@ -254,7 +256,7 @@ std::expected<void, std::string> Heroes::LimitCharges(int32_t slot, uint32_t han
   if (ability == nullptr) {
     return std::unexpected("the ability is not live");
   }
-  return charge_limit_->Set(ability, handle, maximum);
+  return (*charge_limit)->Set(ability, handle, maximum);
 }
 
 std::expected<void, std::string> Heroes::GiveItem(const abilities::GiveItemRequest& request) {

@@ -20,7 +20,11 @@ std::expected<void, std::string> Match::SetPaused(bool paused) {
   if (auto set = (*pause)->Set(paused); !set) {
     return set;
   }
-  paused_ = paused;
+  if (paused) {
+    paused_.Hold();
+  } else {
+    paused_.Forget();
+  }
   return {};
 }
 
@@ -52,7 +56,7 @@ std::expected<wasm::MatchClockResponse, std::string> Match::MatchClock() {
 std::expected<void, std::string> Match::HoldMatchClock(const wasm::HoldMatchClockRequest& request) {
   // No seconds releases the hold.
   if (!request.has_seconds()) {
-    held_clock_.reset();
+    held_clock_.Forget();
     return {};
   }
 
@@ -60,7 +64,7 @@ std::expected<void, std::string> Match::HoldMatchClock(const wasm::HoldMatchCloc
   if (auto clock = services_.Clock(); !clock) {
     return std::unexpected(clock.error());
   }
-  held_clock_ = request.seconds();
+  held_clock_.Hold(request.seconds());
   HoldClock();
   return {};
 }
@@ -71,7 +75,8 @@ void Match::Frame() {
 
 void Match::HoldClock() {
   // Read the clock while a hold is set.
-  if (!held_clock_) {
+  const auto* held_seconds = held_clock_.Find();
+  if (held_seconds == nullptr) {
     return;
   }
   auto clock = services_.Clock();
@@ -85,13 +90,13 @@ void Match::HoldClock() {
   }
 
   // A hold the game refuses ends with a log line instead of every frame.
-  auto held = (*clock)->Restore(*held_clock_, now->current_time, now->interval);
+  auto held = (*clock)->Restore(*held_seconds, now->current_time, now->interval);
   if (held) {
     held = ReplicateClock();
   }
   if (!held) {
     std::cerr << "[modlock] match clock hold ended: " << held.error() << "\n";
-    held_clock_.reset();
+    held_clock_.Forget();
   }
 }
 
@@ -120,18 +125,6 @@ std::expected<void, std::string> Match::ReplicateClock() {
     return std::unexpected("match clock replication is unavailable");
   }
   return {};
-}
-
-void Match::WorldEnding() {
-  held_clock_.reset();
-  paused_ = false;
-}
-
-void Match::Clear() {
-  held_clock_.reset();
-  if (paused_) {
-    static_cast<void>(SetPaused(false));
-  }
 }
 
 std::expected<wasm::RiftResponse, std::string> Match::Rift() {

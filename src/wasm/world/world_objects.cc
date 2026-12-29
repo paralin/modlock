@@ -21,19 +21,19 @@ std::expected<objects::ObjectResponse, std::string> World::Keep(std::unique_ptr<
   if (!handle) {
     return std::unexpected("the object did not survive its spawn");
   }
-  placed_.insert_or_assign(*handle, std::move(object));
+  placed_.Hold(*handle, std::move(object));
   objects::ObjectResponse response;
   response.set_object(*handle);
   return response;
 }
 
 std::expected<World::Placed*, std::string> World::Object(uint32_t handle) {
-  const auto found = placed_.find(handle);
-  if (found == placed_.end() || std::holds_alternative<Plain>(found->second) ||
-      std::holds_alternative<Unit>(found->second)) {
+  auto* found = placed_.Find(handle);
+  if (found == nullptr || std::holds_alternative<Plain>(*found) ||
+      std::holds_alternative<Unit>(*found)) {
     return std::unexpected("no object has that identifier");
   }
-  return &found->second;
+  return found;
 }
 
 std::expected<objects::ObjectResponse, std::string> World::CreateModel(
@@ -140,7 +140,7 @@ std::expected<objects::ObjectResponse, std::string> World::CreateFog(
     if (!controller) {
       return std::unexpected(controller.error());
     }
-    fog_ = std::move(*controller);
+    fog_.Hold(std::move(*controller));
   }
 
   // Create the fog volume with the color's tint.
