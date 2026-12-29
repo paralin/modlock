@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package modlock.wasm.rl;
+
+option go_package = "github.com/paralin/modlock/src/wasm/rl;rl";
+
+// ActorStatus reports the outcome of a synchronous deadlock.rl_actor call.
+// Any non-OK status fails closed and instructs the caller to latch fallback
+// to the scripted Fighter behavior tree for the remainder of the match.
+enum ActorStatus {
+  ACTOR_STATUS_OK = 0;
+  ACTOR_STATUS_FAULT_INVALID_HANDLE = 1;
+  ACTOR_STATUS_FAULT_SCHEMA_MISMATCH = 2;
+  ACTOR_STATUS_FAULT_CHECKSUM = 3;
+  ACTOR_STATUS_FAULT_DIM_MISMATCH = 4;
+  ACTOR_STATUS_FAULT_NON_FINITE = 5;
+  ACTOR_STATUS_FAULT_LATCHED = 6;
+  ACTOR_STATUS_FAULT_DEGENERATE_MASK = 7;
+  ACTOR_STATUS_FAULT_TRAP = 8;
+  ACTOR_STATUS_FAULT_DEADLINE = 9;
+  ACTOR_STATUS_FAULT_INVALID_REQUEST = 10;
+}
+
+// Method: "Load" (alias "LoadActor")
+message LoadActorRequest {
+  // schema_version must equal 1.
+  uint32 schema_version = 1;
+  // model_blob carries a PMGR v1 binary checkpoint blob.
+  bytes model_blob = 2;
+}
+
+message LoadActorReply {
+  ActorStatus status = 1;
+  // handle is a host-assigned opaque actor handle, or 0 on failure.
+  uint64 handle = 2;
+  // fallback_to_scripted is true whenever status != ACTOR_STATUS_OK.
+  bool fallback_to_scripted = 3;
+  // fault_reason describes the fault when status != ACTOR_STATUS_OK.
+  string fault_reason = 4;
+}
+
+// Method: "StepBatch"
+message StepBatchRequest {
+  uint64 handle = 1;
+  // schema_version must equal 1.
+  uint32 schema_version = 2;
+  uint32 obs_dim = 3;
+  uint32 output_dim = 4;
+  uint32 num_heads = 5;
+  // slots lists [B] distinct bot slots in [0, 15].
+  repeated uint32 slots = 6;
+  // reset_flags has [B] bytes; non-zero resets that slot's hidden state first.
+  bytes reset_flags = 7;
+  // obs holds [B * obs_dim] FP32 observations in row-major order.
+  repeated float obs = 8;
+  // action_mask holds [B * output_dim] legal-action bytes, or empty if all legal.
+  bytes action_mask = 9;
+  // return_logits requests [B * output_dim] FP32 logits in the reply.
+  bool return_logits = 10;
+}
+
+message StepBatchReply {
+  ActorStatus status = 1;
+  // actions holds [B * num_heads] selected action indices when status == OK.
+  repeated uint32 actions = 2;
+  // logits holds [B * output_dim] FP32 logits when return_logits was true.
+  repeated float logits = 3;
+  // fallback_to_scripted is true whenever status != ACTOR_STATUS_OK.
+  bool fallback_to_scripted = 4;
+  // fault_reason describes the latched fault when status != ACTOR_STATUS_OK.
+  string fault_reason = 5;
+}
+
+// Method: "ResetSlot"
+message ResetSlotRequest {
+  uint64 handle = 1;
+  uint32 slot = 2;
+}
+
+message ResetSlotReply {
+  ActorStatus status = 1;
+  bool fallback_to_scripted = 2;
+  string fault_reason = 3;
+}
+
+// Method: "Destroy" (alias "DestroyActor")
+message DestroyActorRequest {
+  uint64 handle = 1;
+}
+
+message DestroyActorReply {
+  ActorStatus status = 1;
+  bool fallback_to_scripted = 2;
+  string fault_reason = 3;
+}
