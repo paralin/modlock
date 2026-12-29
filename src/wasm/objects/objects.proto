@@ -25,13 +25,12 @@ message ModelOptions {
   // translucent.
   optional fixed32 color = 5;
 
-  // Glow asks for an outline through walls. The game client currently draws
-  // nothing for it.
-  optional bool glow = 6;
-
   // Solid makes heroes and traces collide with the model's physics shape,
   // scaled with the model. Without it, everything passes through.
   optional bool solid = 7;
+
+  reserved 6;
+  reserved "glow";
 }
 
 // TextOptions describes text that floats in the world.

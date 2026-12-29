@@ -2510,9 +2510,6 @@ export type ModelOptions = {
 	-- color tints the model as 0xRRGGBBAA; an alpha below 0xff draws it
 	-- translucent.
 	color: number?,
-	-- glow asks for an outline through walls. The game client currently draws
-	-- nothing for it.
-	glow: boolean?,
 	-- solid makes heroes and traces collide with the model's physics shape,
 	-- scaled with the model. Without it, everything passes through.
 	solid: boolean?,
@@ -6272,7 +6269,6 @@ schema.ModelOptions = {
 	{ number = 3, name = "facing", kind = "message", optional = true, message = "EulerAngles" },
 	{ number = 4, name = "scale", kind = "float", optional = true },
 	{ number = 5, name = "color", kind = "fixed32", optional = true },
-	{ number = 6, name = "glow", kind = "bool", optional = true },
 	{ number = 7, name = "solid", kind = "bool", optional = true },
 }
 schema.TextOptions = {

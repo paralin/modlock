@@ -46,7 +46,6 @@ struct WorldModelSettings {
   std::array<float, 3> angles{};
   float scale = 1;
   std::uint32_t color_rgba = UINT32_MAX;
-  bool glow = false;
   bool solid = false;
 };
 

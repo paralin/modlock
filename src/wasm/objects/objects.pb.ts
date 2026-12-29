@@ -102,11 +102,6 @@ export interface ModelOptions {
    */
   color?: number
   /**
-   * Glow asks for an outline through walls. The game client currently draws
-   * nothing for it.
-   */
-  glow?: boolean
-  /**
    * Solid makes heroes and traces collide with the model's physics shape,
    * scaled with the model. Without it, everything passes through.
    */
@@ -122,7 +117,6 @@ export const ModelOptions: MessageType<ModelOptions> =
       [3, 'facing', 11, 0, EulerAngles.codec],
       [4, 'scale', 2, 4],
       [5, 'color', 7, 4],
-      [6, 'glow', 8, 4],
       [7, 'solid', 8, 4],
     ],
     {
@@ -145,9 +139,6 @@ export const ModelOptions: MessageType<ModelOptions> =
               break
             case 5:
               m.color = r.fixed32()
-              break
-            case 6:
-              m.glow = r.bool()
               break
             case 7:
               m.solid = r.bool()
@@ -178,10 +169,6 @@ export const ModelOptions: MessageType<ModelOptions> =
         {
           const v = m.color
           if (v != null) w.uint32(45).fixed32(v)
-        }
-        {
-          const v = m.glow
-          if (v != null) w.uint32(48).bool(v)
         }
         {
           const v = m.solid

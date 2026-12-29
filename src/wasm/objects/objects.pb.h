@@ -2307,7 +2307,6 @@ class MODLOCK_API ModelOptions final : public ::google::protobuf::Message
     kFacingFieldNumber = 3,
     kScaleFieldNumber = 4,
     kColorFieldNumber = 5,
-    kGlowFieldNumber = 6,
     kSolidFieldNumber = 7,
   };
   // string resource = 1;
@@ -2377,17 +2376,6 @@ class MODLOCK_API ModelOptions final : public ::google::protobuf::Message
   void _internal_set_color(::uint32_t value);
 
   public:
-  // optional bool glow = 6;
-  bool has_glow() const;
-  void clear_glow() ;
-  bool glow() const;
-  void set_glow(bool value);
-
-  private:
-  bool _internal_glow() const;
-  void _internal_set_glow(bool value);
-
-  public:
   // optional bool solid = 7;
   bool has_solid() const;
   void clear_solid() ;
@@ -2403,7 +2391,7 @@ class MODLOCK_API ModelOptions final : public ::google::protobuf::Message
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<3, 7,
+  static const ::google::protobuf::internal::TcParseTable<3, 6,
                                    2, 50,
                                    2>
       _table_;
@@ -2430,7 +2418,6 @@ class MODLOCK_API ModelOptions final : public ::google::protobuf::Message
     ::modlock::geometry::EulerAngles* PROTOBUF_NULLABLE facing_;
     float scale_;
     ::uint32_t color_;
-    bool glow_;
     bool solid_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
@@ -3352,45 +3339,16 @@ inline void ModelOptions::_internal_set_color(::uint32_t value) {
   _impl_.color_ = value;
 }
 
-// optional bool glow = 6;
-inline bool ModelOptions::has_glow() const {
-  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000020U);
-  return value;
-}
-inline void ModelOptions::clear_glow() {
-  ::google::protobuf::internal::TSanWrite(&_impl_);
-  _impl_.glow_ = false;
-  ClearHasBit(_impl_._has_bits_[0],
-                  0x00000020U);
-}
-inline bool ModelOptions::glow() const {
-  // @@protoc_insertion_point(field_get:modlock.wasm.objects.ModelOptions.glow)
-  return _internal_glow();
-}
-inline void ModelOptions::set_glow(bool value) {
-  _internal_set_glow(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
-  // @@protoc_insertion_point(field_set:modlock.wasm.objects.ModelOptions.glow)
-}
-inline bool ModelOptions::_internal_glow() const {
-  ::google::protobuf::internal::TSanRead(&_impl_);
-  return _impl_.glow_;
-}
-inline void ModelOptions::_internal_set_glow(bool value) {
-  ::google::protobuf::internal::TSanWrite(&_impl_);
-  _impl_.glow_ = value;
-}
-
 // optional bool solid = 7;
 inline bool ModelOptions::has_solid() const {
-  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000040U);
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000020U);
   return value;
 }
 inline void ModelOptions::clear_solid() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.solid_ = false;
   ClearHasBit(_impl_._has_bits_[0],
-                  0x00000040U);
+                  0x00000020U);
 }
 inline bool ModelOptions::solid() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.objects.ModelOptions.solid)
@@ -3398,7 +3356,7 @@ inline bool ModelOptions::solid() const {
 }
 inline void ModelOptions::set_solid(bool value) {
   _internal_set_solid(value);
-  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
   // @@protoc_insertion_point(field_set:modlock.wasm.objects.ModelOptions.solid)
 }
 inline bool ModelOptions::_internal_solid() const {

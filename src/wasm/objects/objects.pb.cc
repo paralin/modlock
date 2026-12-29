@@ -286,7 +286,6 @@ inline constexpr ModelOptions::Impl_::Impl_(
         facing_{nullptr},
         scale_{0},
         color_{0u},
-        glow_{false},
         solid_{false} {}
 
 template <typename>
@@ -385,13 +384,12 @@ const ::uint32_t
         protodesc_cold) = {
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::objects::ModelOptions, _impl_._has_bits_),
-        10, // hasbit index offset
+        9, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::objects::ModelOptions, _impl_.resource_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::objects::ModelOptions, _impl_.position_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::objects::ModelOptions, _impl_.facing_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::objects::ModelOptions, _impl_.scale_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::objects::ModelOptions, _impl_.color_),
-        PROTOBUF_FIELD_OFFSET(::modlock::wasm::objects::ModelOptions, _impl_.glow_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::objects::ModelOptions, _impl_.solid_),
         0,
         1,
@@ -399,7 +397,6 @@ const ::uint32_t
         3,
         4,
         5,
-        6,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::objects::TextOptions, _impl_._has_bits_),
         12, // hasbit index offset
@@ -518,17 +515,17 @@ const ::uint32_t
 static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
         {0, sizeof(::modlock::wasm::objects::ModelOptions)},
-        {17, sizeof(::modlock::wasm::objects::TextOptions)},
-        {38, sizeof(::modlock::wasm::objects::ParticleOptions)},
-        {59, sizeof(::modlock::wasm::objects::ParticleAnchor)},
-        {66, sizeof(::modlock::wasm::objects::ParticlePoint)},
-        {73, sizeof(::modlock::wasm::objects::FogOptions)},
-        {88, sizeof(::modlock::wasm::objects::ObjectResponse)},
-        {93, sizeof(::modlock::wasm::objects::ObjectRequest)},
-        {98, sizeof(::modlock::wasm::objects::MoveObjectRequest)},
-        {107, sizeof(::modlock::wasm::objects::SetTextRequest)},
-        {114, sizeof(::modlock::wasm::objects::SetObjectHiddenRequest)},
-        {123, sizeof(::modlock::wasm::objects::ShowObjectOnlyToRequest)},
+        {15, sizeof(::modlock::wasm::objects::TextOptions)},
+        {36, sizeof(::modlock::wasm::objects::ParticleOptions)},
+        {57, sizeof(::modlock::wasm::objects::ParticleAnchor)},
+        {64, sizeof(::modlock::wasm::objects::ParticlePoint)},
+        {71, sizeof(::modlock::wasm::objects::FogOptions)},
+        {86, sizeof(::modlock::wasm::objects::ObjectResponse)},
+        {91, sizeof(::modlock::wasm::objects::ObjectRequest)},
+        {96, sizeof(::modlock::wasm::objects::MoveObjectRequest)},
+        {105, sizeof(::modlock::wasm::objects::SetTextRequest)},
+        {112, sizeof(::modlock::wasm::objects::SetObjectHiddenRequest)},
+        {121, sizeof(::modlock::wasm::objects::ShowObjectOnlyToRequest)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::objects::_ModelOptions_default_instance_._instance,
@@ -549,59 +546,59 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\n9github.com/paralin/modlock/src/wasm/ob"
     "jects/objects.proto\022\024modlock.wasm.object"
     "s\0326github.com/paralin/modlock/src/geomet"
-    "ry/geometry.proto\"\377\001\n\014ModelOptions\022\020\n\010re"
+    "ry/geometry.proto\"\357\001\n\014ModelOptions\022\020\n\010re"
     "source\030\001 \001(\t\022(\n\010position\030\002 \001(\0132\026.modlock"
     ".geometry.Vec3\0222\n\006facing\030\003 \001(\0132\035.modlock"
     ".geometry.EulerAnglesH\000\210\001\001\022\022\n\005scale\030\004 \001("
-    "\002H\001\210\001\001\022\022\n\005color\030\005 \001(\007H\002\210\001\001\022\021\n\004glow\030\006 \001(\010"
-    "H\003\210\001\001\022\022\n\005solid\030\007 \001(\010H\004\210\001\001B\t\n\007_facingB\010\n\006"
-    "_scaleB\010\n\006_colorB\007\n\005_glowB\010\n\006_solid\"\250\003\n\013"
-    "TextOptions\022\014\n\004text\030\001 \001(\t\022(\n\010position\030\002 "
-    "\001(\0132\026.modlock.geometry.Vec3\0222\n\006facing\030\003 "
-    "\001(\0132\035.modlock.geometry.EulerAnglesH\000\210\001\001\022"
-    "\026\n\tfont_size\030\004 \001(\002H\001\210\001\001\022\022\n\005color\030\005 \001(\007H\002"
-    "\210\001\001\022\030\n\013face_camera\030\006 \001(\010H\003\210\001\001\022\022\n\005scale\030\007"
-    " \001(\002H\004\210\001\001\0223\n\005align\030\010 \001(\0162\037.modlock.wasm."
-    "objects.TextAlignH\005\210\001\001\022D\n\016vertical_align"
-    "\030\t \001(\0162\'.modlock.wasm.objects.TextVertic"
-    "alAlignH\006\210\001\001B\t\n\007_facingB\014\n\n_font_sizeB\010\n"
-    "\006_colorB\016\n\014_face_cameraB\010\n\006_scaleB\010\n\006_al"
-    "ignB\021\n\017_vertical_align\"\220\003\n\017ParticleOptio"
-    "ns\022\020\n\010resource\030\001 \001(\t\022(\n\010position\030\002 \001(\0132\026"
-    ".modlock.geometry.Vec3\0222\n\006facing\030\003 \001(\0132\035"
-    ".modlock.geometry.EulerAnglesH\000\210\001\001\022\022\n\005co"
-    "lor\030\004 \001(\007H\001\210\001\001\022\027\n\ntint_point\030\005 \001(\005H\002\210\001\001\022"
-    "7\n\005point\030\006 \001(\0132#.modlock.wasm.objects.Pa"
-    "rticlePointH\003\210\001\001\022\023\n\006parent\030\007 \001(\rH\004\210\001\001\0225\n"
-    "\007anchors\030\010 \003(\0132$.modlock.wasm.objects.Pa"
-    "rticleAnchor\022\025\n\010inactive\030\t \001(\010H\005\210\001\001B\t\n\007_"
-    "facingB\010\n\006_colorB\r\n\013_tint_pointB\010\n\006_poin"
-    "tB\t\n\007_parentB\013\n\t_inactive\"/\n\016ParticleAnc"
-    "hor\022\r\n\005index\030\001 \001(\005\022\016\n\006entity\030\002 \001(\r\"H\n\rPa"
-    "rticlePoint\022\r\n\005index\030\001 \001(\005\022(\n\010position\030\002"
-    " \001(\0132\026.modlock.geometry.Vec3\"\342\001\n\nFogOpti"
-    "ons\022(\n\010position\030\001 \001(\0132\026.modlock.geometry"
-    ".Vec3\0222\n\006facing\030\002 \001(\0132\035.modlock.geometry"
-    ".EulerAnglesH\000\210\001\001\022$\n\004mins\030\003 \001(\0132\026.modloc"
-    "k.geometry.Vec3\022$\n\004maxs\030\004 \001(\0132\026.modlock."
-    "geometry.Vec3\022\020\n\010strength\030\005 \001(\002\022\r\n\005color"
-    "\030\006 \001(\007B\t\n\007_facing\" \n\016ObjectResponse\022\016\n\006o"
-    "bject\030\001 \001(\r\"\037\n\rObjectRequest\022\016\n\006object\030\001"
-    " \001(\r\"\214\001\n\021MoveObjectRequest\022\016\n\006object\030\001 \001"
-    "(\r\022(\n\010position\030\002 \001(\0132\026.modlock.geometry."
-    "Vec3\0222\n\006facing\030\003 \001(\0132\035.modlock.geometry."
-    "EulerAnglesH\000\210\001\001B\t\n\007_facing\".\n\016SetTextRe"
-    "quest\022\016\n\006object\030\001 \001(\r\022\014\n\004text\030\002 \001(\t\"H\n\026S"
-    "etObjectHiddenRequest\022\016\n\006object\030\001 \001(\r\022\016\n"
-    "\006player\030\002 \001(\005\022\016\n\006hidden\030\003 \001(\010\":\n\027ShowObj"
-    "ectOnlyToRequest\022\016\n\006object\030\001 \001(\r\022\017\n\007play"
-    "ers\030\002 \003(\005*M\n\tTextAlign\022\023\n\017TEXT_ALIGN_LEF"
-    "T\020\000\022\025\n\021TEXT_ALIGN_CENTER\020\001\022\024\n\020TEXT_ALIGN"
-    "_RIGHT\020\002*p\n\021TextVerticalAlign\022\036\n\032TEXT_VE"
-    "RTICAL_ALIGN_BOTTOM\020\000\022\036\n\032TEXT_VERTICAL_A"
-    "LIGN_CENTER\020\001\022\033\n\027TEXT_VERTICAL_ALIGN_TOP"
-    "\020\002B5Z3github.com/paralin/modlock/src/was"
-    "m/objects;objectsb\006proto3"
+    "\002H\001\210\001\001\022\022\n\005color\030\005 \001(\007H\002\210\001\001\022\022\n\005solid\030\007 \001("
+    "\010H\003\210\001\001B\t\n\007_facingB\010\n\006_scaleB\010\n\006_colorB\010\n"
+    "\006_solidJ\004\010\006\020\007R\004glow\"\250\003\n\013TextOptions\022\014\n\004t"
+    "ext\030\001 \001(\t\022(\n\010position\030\002 \001(\0132\026.modlock.ge"
+    "ometry.Vec3\0222\n\006facing\030\003 \001(\0132\035.modlock.ge"
+    "ometry.EulerAnglesH\000\210\001\001\022\026\n\tfont_size\030\004 \001"
+    "(\002H\001\210\001\001\022\022\n\005color\030\005 \001(\007H\002\210\001\001\022\030\n\013face_came"
+    "ra\030\006 \001(\010H\003\210\001\001\022\022\n\005scale\030\007 \001(\002H\004\210\001\001\0223\n\005ali"
+    "gn\030\010 \001(\0162\037.modlock.wasm.objects.TextAlig"
+    "nH\005\210\001\001\022D\n\016vertical_align\030\t \001(\0162\'.modlock"
+    ".wasm.objects.TextVerticalAlignH\006\210\001\001B\t\n\007"
+    "_facingB\014\n\n_font_sizeB\010\n\006_colorB\016\n\014_face"
+    "_cameraB\010\n\006_scaleB\010\n\006_alignB\021\n\017_vertical"
+    "_align\"\220\003\n\017ParticleOptions\022\020\n\010resource\030\001"
+    " \001(\t\022(\n\010position\030\002 \001(\0132\026.modlock.geometr"
+    "y.Vec3\0222\n\006facing\030\003 \001(\0132\035.modlock.geometr"
+    "y.EulerAnglesH\000\210\001\001\022\022\n\005color\030\004 \001(\007H\001\210\001\001\022\027"
+    "\n\ntint_point\030\005 \001(\005H\002\210\001\001\0227\n\005point\030\006 \001(\0132#"
+    ".modlock.wasm.objects.ParticlePointH\003\210\001\001"
+    "\022\023\n\006parent\030\007 \001(\rH\004\210\001\001\0225\n\007anchors\030\010 \003(\0132$"
+    ".modlock.wasm.objects.ParticleAnchor\022\025\n\010"
+    "inactive\030\t \001(\010H\005\210\001\001B\t\n\007_facingB\010\n\006_color"
+    "B\r\n\013_tint_pointB\010\n\006_pointB\t\n\007_parentB\013\n\t"
+    "_inactive\"/\n\016ParticleAnchor\022\r\n\005index\030\001 \001"
+    "(\005\022\016\n\006entity\030\002 \001(\r\"H\n\rParticlePoint\022\r\n\005i"
+    "ndex\030\001 \001(\005\022(\n\010position\030\002 \001(\0132\026.modlock.g"
+    "eometry.Vec3\"\342\001\n\nFogOptions\022(\n\010position\030"
+    "\001 \001(\0132\026.modlock.geometry.Vec3\0222\n\006facing\030"
+    "\002 \001(\0132\035.modlock.geometry.EulerAnglesH\000\210\001"
+    "\001\022$\n\004mins\030\003 \001(\0132\026.modlock.geometry.Vec3\022"
+    "$\n\004maxs\030\004 \001(\0132\026.modlock.geometry.Vec3\022\020\n"
+    "\010strength\030\005 \001(\002\022\r\n\005color\030\006 \001(\007B\t\n\007_facin"
+    "g\" \n\016ObjectResponse\022\016\n\006object\030\001 \001(\r\"\037\n\rO"
+    "bjectRequest\022\016\n\006object\030\001 \001(\r\"\214\001\n\021MoveObj"
+    "ectRequest\022\016\n\006object\030\001 \001(\r\022(\n\010position\030\002"
+    " \001(\0132\026.modlock.geometry.Vec3\0222\n\006facing\030\003"
+    " \001(\0132\035.modlock.geometry.EulerAnglesH\000\210\001\001"
+    "B\t\n\007_facing\".\n\016SetTextRequest\022\016\n\006object\030"
+    "\001 \001(\r\022\014\n\004text\030\002 \001(\t\"H\n\026SetObjectHiddenRe"
+    "quest\022\016\n\006object\030\001 \001(\r\022\016\n\006player\030\002 \001(\005\022\016\n"
+    "\006hidden\030\003 \001(\010\":\n\027ShowObjectOnlyToRequest"
+    "\022\016\n\006object\030\001 \001(\r\022\017\n\007players\030\002 \003(\005*M\n\tTex"
+    "tAlign\022\023\n\017TEXT_ALIGN_LEFT\020\000\022\025\n\021TEXT_ALIG"
+    "N_CENTER\020\001\022\024\n\020TEXT_ALIGN_RIGHT\020\002*p\n\021Text"
+    "VerticalAlign\022\036\n\032TEXT_VERTICAL_ALIGN_BOT"
+    "TOM\020\000\022\036\n\032TEXT_VERTICAL_ALIGN_CENTER\020\001\022\033\n"
+    "\027TEXT_VERTICAL_ALIGN_TOP\020\002B5Z3github.com"
+    "/paralin/modlock/src/wasm/objects;object"
+    "sb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fobjects_2fobjects_2eproto_deps[1] = {
@@ -611,7 +608,7 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fobjects_2fobjects_2eproto = {
     false,
     false,
-    2225,
+    2209,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fobjects_2fobjects_2eproto,
     "github.com/paralin/modlock/src/wasm/objects/objects.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fobjects_2fobjects_2eproto_once,
@@ -783,16 +780,16 @@ ModelOptions::GetClassData() const {
   return ModelOptions_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<3, 7, 2, 50, 2>
+const ::_pbi::TcParseTable<3, 6, 2, 50, 2>
 ModelOptions::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(ModelOptions, _impl_._has_bits_),
     0, // no _extensions_
     7, 56,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4294967168,  // skipmap
+    4294967200,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    7,  // num_field_entries
+    6,  // num_field_entries
     2,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     ModelOptions_class_data_.base(),
@@ -823,13 +820,10 @@ ModelOptions::_table_ = {
     {::_pbi::TcParser::FastF32S1,
      {45, 4, 0,
       PROTOBUF_FIELD_OFFSET(ModelOptions, _impl_.color_)}},
-    // optional bool glow = 6;
-    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(ModelOptions, _impl_.glow_), 5>(),
-     {48, 5, 0,
-      PROTOBUF_FIELD_OFFSET(ModelOptions, _impl_.glow_)}},
+    {::_pbi::TcParser::MiniParse, {}},
     // optional bool solid = 7;
-    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(ModelOptions, _impl_.solid_), 6>(),
-     {56, 6, 0,
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(ModelOptions, _impl_.solid_), 5>(),
+     {56, 5, 0,
       PROTOBUF_FIELD_OFFSET(ModelOptions, _impl_.solid_)}},
   }}, {{
     65535, 65535
@@ -844,10 +838,8 @@ ModelOptions::_table_ = {
     {PROTOBUF_FIELD_OFFSET(ModelOptions, _impl_.scale_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kFloat)},
     // optional fixed32 color = 5;
     {PROTOBUF_FIELD_OFFSET(ModelOptions, _impl_.color_), _Internal::kHasBitsOffset + 4, 0, (0 | ::_fl::kFcOptional | ::_fl::kFixed32)},
-    // optional bool glow = 6;
-    {PROTOBUF_FIELD_OFFSET(ModelOptions, _impl_.glow_), _Internal::kHasBitsOffset + 5, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
     // optional bool solid = 7;
-    {PROTOBUF_FIELD_OFFSET(ModelOptions, _impl_.solid_), _Internal::kHasBitsOffset + 6, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+    {PROTOBUF_FIELD_OFFSET(ModelOptions, _impl_.solid_), _Internal::kHasBitsOffset + 5, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::modlock::geometry::Vec3>()},
@@ -880,7 +872,7 @@ PROTOBUF_NOINLINE void ModelOptions::Clear() {
       _impl_.facing_->Clear();
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x00000078U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x00000038U)) {
     ::memset(&_impl_.scale_, 0, static_cast<::size_t>(
         reinterpret_cast<char*>(&_impl_.solid_) -
         reinterpret_cast<char*>(&_impl_.scale_)) + sizeof(_impl_.solid_));
@@ -946,15 +938,8 @@ PROTOBUF_NOINLINE void ModelOptions::Clear() {
         5, this_._internal_color(), target);
   }
 
-  // optional bool glow = 6;
-  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
-    target = stream->EnsureSpace(target);
-    target = ::_pbi::WireFormatLite::WriteBoolToArray(
-        6, this_._internal_glow(), target);
-  }
-
   // optional bool solid = 7;
-  if (CheckHasBit(cached_has_bits, 0x00000040U)) {
+  if (CheckHasBit(cached_has_bits, 0x00000020U)) {
     target = stream->EnsureSpace(target);
     target = ::_pbi::WireFormatLite::WriteBoolToArray(
         7, this_._internal_solid(), target);
@@ -986,7 +971,7 @@ PROTOBUF_NOINLINE void ModelOptions::Clear() {
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
   cached_has_bits = this_._impl_._has_bits_[0];
   total_size += ::absl::popcount(0x00000018U & cached_has_bits) * 5;
-  total_size += ::absl::popcount(0x00000060U & cached_has_bits) * 2;
+  total_size += static_cast<bool>(0x00000020U & cached_has_bits) * 2;
   if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
     // string resource = 1;
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
@@ -1025,7 +1010,7 @@ void ModelOptions::MergeImpl(::google::protobuf::MessageLite& to_msg,
   (void)cached_has_bits;
 
   cached_has_bits = from._impl_._has_bits_[0];
-  if (BatchCheckHasBit(cached_has_bits, 0x0000007fU)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x0000003fU)) {
     if (CheckHasBit(cached_has_bits, 0x00000001U)) {
       if (!from._internal_resource().empty()) {
         _this->_internal_set_resource(from._internal_resource());
@@ -1058,9 +1043,6 @@ void ModelOptions::MergeImpl(::google::protobuf::MessageLite& to_msg,
       _this->_impl_.color_ = from._impl_.color_;
     }
     if (CheckHasBit(cached_has_bits, 0x00000020U)) {
-      _this->_impl_.glow_ = from._impl_.glow_;
-    }
-    if (CheckHasBit(cached_has_bits, 0x00000040U)) {
       _this->_impl_.solid_ = from._impl_.solid_;
     }
   }
