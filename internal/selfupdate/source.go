@@ -66,7 +66,7 @@ func Build(ctx context.Context, exe string, output io.Writer) (string, error) {
 	}
 
 	// Build the library the command line embeds, then the command line.
-	if err := source.run(ctx, "go", "run", "./cmd/modlock-library"); err != nil {
+	if err := source.run(ctx, "go", "run", "-tags=library", "./cmd/modlock-gen", "library"); err != nil {
 		return "", err
 	}
 	staged := stagedFile(exe)

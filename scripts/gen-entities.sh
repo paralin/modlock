@@ -6,4 +6,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-go run ./cmd/modlock-entitygen -dump data/dump -ts js/src -go mod -luau luau/modlock -python python/modlock
+go run ./cmd/modlock-gen entities

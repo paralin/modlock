@@ -83,7 +83,7 @@ func TestAssembleNeedsLibrary(t *testing.T) {
 	t.Chdir("../..")
 	out := t.TempDir()
 	err := assemble("1.2.3", t.TempDir(), t.TempDir(), out)
-	if err == nil || !strings.Contains(err.Error(), "go run ./cmd/modlock-library") {
+	if err == nil || !strings.Contains(err.Error(), "go run -tags=library ./cmd/modlock-gen library") {
 		t.Errorf("err = %v; want the command that builds the library", err)
 	}
 	if files := readTree(t, out); len(files) != 0 {

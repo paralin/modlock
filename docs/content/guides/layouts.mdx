@@ -217,7 +217,7 @@ The game draws interfaces with the renderer in
   which a client content package installs as `scripts/modlock/ui.js`, beside
   the layout library `scripts/modlock/layout.js`. Release builds of the
   `modlock` CLI embed the library. To rebuild it from source into `js/built`,
-  run `go run ./cmd/modlock-library` before building the CLI.
+  run `go run -tags=library ./cmd/modlock-gen library` before building the CLI.
 - The game keeps a client content package, and the layout in it, loaded from
   one match to the next. The renderer draws over the HUD.
 - `modlock dev` and `modlock play` serve the local player's interfaces on
