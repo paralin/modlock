@@ -61,6 +61,18 @@ func TestScriptcSuite(t *testing.T) {
 	if _, err := exec.LookPath("zig"); err != nil {
 		t.Skip("scriptc links with zig, which is not on PATH")
 	}
+	// Release builds default to BloodJS AOT; pin this suite to scriptc.
+	prevCompiler, hadCompiler := os.LookupEnv("MODLOCK_WASM_COMPILER")
+	if err := os.Setenv("MODLOCK_WASM_COMPILER", "scriptc"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if hadCompiler {
+			_ = os.Setenv("MODLOCK_WASM_COMPILER", prevCompiler)
+		} else {
+			_ = os.Unsetenv("MODLOCK_WASM_COMPILER")
+		}
+	})
 	shard, shards, err := parseShard(os.Getenv("SCRIPTC_SHARD"))
 	if err != nil {
 		t.Fatal(err)

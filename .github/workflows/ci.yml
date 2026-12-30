@@ -91,6 +91,7 @@ jobs:
       - name: Run the library tests as scriptc WebAssembly
         if: github.event_name == 'push' || steps.passed.outputs.cache-hit != 'true'
         env:
+          MODLOCK_WASM_COMPILER: scriptc
           SCRIPTC_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
           go test -timeout 60m -run '^TestScriptcSuite$' -v ./js
