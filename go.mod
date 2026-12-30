@@ -13,14 +13,14 @@ replace (
 require (
 	github.com/aperturerobotics/abseil-cpp v0.0.0-20261211001350-20e444ee7b52
 	github.com/aperturerobotics/cli v1.2.0
-	github.com/aperturerobotics/common v0.38.5-0.20261204201402-7a830351f5b5
+	github.com/aperturerobotics/common v0.39.0
 	github.com/aperturerobotics/controllerbus v0.53.6-0.20261229021757-319e16cb679a
 	github.com/aperturerobotics/fastjson v0.1.2-0.20261024220211-b654d1d5b5aa
 	github.com/aperturerobotics/go-protoc-wasi v0.0.0-20261024220153-869f5fcfca4f
 	github.com/aperturerobotics/go-websocket v1.8.15-0.20261229012931-a101c37ccc23
 	github.com/aperturerobotics/protobuf v0.0.0-20260203024654-8201686529c4
-	github.com/aperturerobotics/protobuf-go-lite v0.20.0
-	github.com/aperturerobotics/starpc v0.52.7-0.20261229015237-233daad6c3c2
+	github.com/aperturerobotics/protobuf-go-lite v0.20.1-0.20261229232050-eefc029507fe
+	github.com/aperturerobotics/starpc v0.52.7-0.20261230013640-3c2f9e66e5a1
 	github.com/aperturerobotics/util v1.34.10-0.20261229012707-2a608f41c848
 	github.com/ebitengine/purego v0.11.3
 	github.com/evanw/esbuild v0.28.2
@@ -28,7 +28,7 @@ require (
 	github.com/klauspost/compress v1.20.3
 	github.com/pierrec/lz4/v4 v4.1.33
 	github.com/pkg/errors v0.9.1
-	github.com/s4wave/spacewave v0.57.36-0.20261229141754-32149fa6c953
+	github.com/s4wave/spacewave v0.57.36-0.20261230083931-1cd434698d0b
 	github.com/sirupsen/logrus v1.10.2
 	github.com/tetratelabs/wazero v1.12.1-0.20261019203559-ef2dd2f85376
 	golang.org/x/mod v0.44.0
