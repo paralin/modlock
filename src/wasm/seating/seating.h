@@ -40,6 +40,8 @@ class Seating final : public Module, public SeatingCalls {
   std::expected<void, std::string> SetFreeForAll(
       const wasm::SetFreeForAllRequest& request) override;
   std::expected<void, std::string> SetSquad(const wasm::SetSquadRequest& request) override;
+  std::expected<void, std::string> SetMinimapHidden(
+      const wasm::SetMinimapHiddenRequest& request) override;
   std::expected<void, std::string> SetTeamSeating(
       const wasm::SetTeamSeatingRequest& request) override;
 

@@ -4366,6 +4366,14 @@ class Player:
         """
         return _call("SetSquad", "SetSquadRequest", {"player": self, "squad": squad}) is not None
 
+    def set_minimap_hidden(self, all: bool, hidden_from: list[int] | None = None) -> bool:
+        """set_minimap_hidden hides a player's hero icon on the minimap from chosen
+        viewers, including their own team, or restores the game's normal minimap
+        visibility when neither all nor hidden_from is set. The setting survives
+        respawns and ends with the mod or when the player leaves.
+        """
+        return _call("SetMinimapHidden", "SetMinimapHiddenRequest", {"player": self, "all": all, "hidden_from": hidden_from}) is not None
+
     def remove_bot(self) -> bool:
         """remove_bot removes a bot the mod added."""
         return _call("RemoveBot", "PlayerRequest", {"player": self}) is not None
@@ -5590,6 +5598,14 @@ _SCHEMA: wire.Schema = {
             wire.Field(2, "squad", "int32"),
         ],
     ),
+    "SetMinimapHiddenRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "all", "bool"),
+            wire.Field(3, "hidden_from", "int32", repeated=True),
+        ],
+    ),
     "SetTeamSeatingRequest": (
         None,
         [
@@ -6570,6 +6586,11 @@ _SCHEMA: wire.Schema = {
             wire.Field(57, "over_shop", "bool"),
             wire.Field(54, "bindings", "message", repeated=True, message="Binding"),
             wire.Field(55, "list", "message", message="List"),
+            wire.Field(58, "minimap_markers", "message", repeated=True, message="MinimapMarker"),
+            wire.Field(59, "minimap_bounds", "message", message="MinimapBounds"),
+            wire.Field(60, "top_bar_display", "message", repeated=True, message="TopBarPlayer"),
+            wire.Field(61, "unsecured_souls", "int32", optional=True),
+            wire.Field(62, "item_display", "message", repeated=True, message="ItemOverride"),
         ],
     ),
     "Node_VariablesEntry": (
@@ -6665,6 +6686,56 @@ _SCHEMA: wire.Schema = {
             wire.Field(1, "ability", "uint32"),
             wire.Field(2, "image", "string"),
             wire.Field(3, "upgrades", "uint32"),
+        ],
+    ),
+    "MinimapBounds": (
+        None,
+        [
+            wire.Field(1, "min_x", "float"),
+            wire.Field(2, "min_y", "float"),
+            wire.Field(3, "max_x", "float"),
+            wire.Field(4, "max_y", "float"),
+        ],
+    ),
+    "MinimapMarker": (
+        None,
+        [
+            wire.Field(1, "id", "string"),
+            wire.Field(2, "x", "float"),
+            wire.Field(3, "y", "float"),
+            wire.Field(4, "image", "string"),
+            wire.Field(5, "color", "fixed32"),
+            wire.Field(6, "size", "float"),
+            wire.Field(7, "z_index", "int32"),
+        ],
+    ),
+    "TopBarBadge": (
+        None,
+        [
+            wire.Field(1, "image", "string"),
+            wire.Field(2, "color", "fixed32"),
+            wire.Field(3, "text", "string"),
+            wire.Field(4, "size", "float"),
+        ],
+    ),
+    "TopBarPlayer": (
+        None,
+        [
+            wire.Field(1, "player", "uint32", cls=Player, key="slot"),
+            wire.Field(2, "name", "string"),
+            wire.Field(3, "hero", "string"),
+            wire.Field(4, "portrait", "string"),
+            wire.Field(5, "badge", "message", message="TopBarBadge"),
+        ],
+    ),
+    "ItemOverride": (
+        None,
+        [
+            wire.Field(1, "item", "string"),
+            wire.Field(2, "css_class", "string"),
+            wire.Field(3, "image", "string"),
+            wire.Field(4, "name", "string"),
+            wire.Field(5, "description", "string"),
         ],
     ),
     "Cue": (

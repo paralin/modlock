@@ -1953,6 +1953,14 @@ func (p Player) SetSquad(squad int32) error {
 	return invoke("SetSquad", &wasmpb.SetSquadRequest{Player: p.Slot(), Squad: squad}, nil)
 }
 
+// SetMinimapHidden hides a player's hero icon on the minimap from chosen
+// viewers, including their own team, or restores the game's normal minimap
+// visibility when neither all nor hidden_from is set. The setting survives
+// respawns and ends with the mod or when the player leaves.
+func (p Player) SetMinimapHidden(all bool, hiddenFrom []int32) error {
+	return invoke("SetMinimapHidden", &wasmpb.SetMinimapHiddenRequest{Player: p.Slot(), All: all, HiddenFrom: hiddenFrom}, nil)
+}
+
 // SetTeamSeating toggles automatic team seating for unassigned players
 // (overridden to on while free-for-all is active). When enabled, new players
 // are seated on the smaller team without a team screen or hero picker

@@ -897,7 +897,7 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "Failure\022\030\n\024SERVICE_FAILURE_NONE\020\000\022\033\n\027SER"
     "VICE_FAILURE_REFUSED\020\001\022\033\n\027SERVICE_FAILUR"
     "E_TIMEOUT\020\002\022\037\n\033SERVICE_FAILURE_UNAVAILAB"
-    "LE\020\0032\304]\n\004Host\0224\n\003Log\022\030.modlock.wasm.LogR"
+    "LE\020\0032\224^\n\004Host\0224\n\003Log\022\030.modlock.wasm.LogR"
     "equest\032\023.modlock.wasm.Empty\022H\n\rServerCom"
     "mand\022\".modlock.wasm.ServerCommandRequest"
     "\032\023.modlock.wasm.Empty\022>\n\004Chat\022!.modlock."
@@ -1058,6 +1058,8 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "l\022\".modlock.wasm.SetFreeForAllRequest\032\023."
     "modlock.wasm.Empty\022>\n\010SetSquad\022\035.modlock"
     ".wasm.SetSquadRequest\032\023.modlock.wasm.Emp"
+    "ty\022N\n\020SetMinimapHidden\022%.modlock.wasm.Se"
+    "tMinimapHiddenRequest\032\023.modlock.wasm.Emp"
     "ty\022J\n\016SetTeamSeating\022#.modlock.wasm.SetT"
     "eamSeatingRequest\032\023.modlock.wasm.Empty\022W"
     "\n\013CreateModel\022\".modlock.wasm.objects.Mod"
@@ -1289,7 +1291,7 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto = {
     false,
     false,
-    17391,
+    17471,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto,
     "github.com/paralin/modlock/src/wasm/wasm.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fwasm_2eproto_once,

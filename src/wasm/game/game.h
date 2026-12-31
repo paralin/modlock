@@ -237,6 +237,15 @@ class GameServices {
   // as enemies. It installs the views the first time they are turned on. When
   // that fails it says so once, and every player sees the real teams.
   void ShowRivals(bool enabled);
+  // SetMinimapHidden hides slot's hero icon on the minimap from the viewers in
+  // hidden_from_mask, installing TeamViews on first use. Zero restores normal
+  // minimap visibility.
+  void SetMinimapHidden(int32_t slot, uint64_t hidden_from_mask);
+  // ClearMinimapHidden restores normal minimap visibility for every player.
+  void ClearMinimapHidden();
+  // MinimapBounds reads the active map's minimap X/Y bounds from
+  // CCitadelGameRules, or returns nullopt when unavailable.
+  std::optional<gameinterop::MinimapBounds> MinimapBounds();
   // RivalsFrame sends each client what a change of teams made due.
   void RivalsFrame();
   // DisableRelations restores the stock team relations, if Relations
@@ -627,6 +636,10 @@ class Game {
 
   // RouteTeam sends a team-screen player's changeteam to their host seat.
   bool RouteTeam(int32_t slot, int32_t& team) const { return seating_.RouteTeam(slot, team); }
+
+  // MinimapBounds returns the active map's minimap X/Y bounds from
+  // CCitadelGameRules, or nullopt when unavailable.
+  std::optional<gameinterop::MinimapBounds> MinimapBounds() { return services_.MinimapBounds(); }
 
   // ClientCommand notes a console command a player sent the game that the
   // host follows: a selecthero pick from the game's Change Hero, which

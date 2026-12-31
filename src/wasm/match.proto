@@ -21,6 +21,21 @@ message SetSquadRequest {
   int32 squad = 2;
 }
 
+// SetMinimapHiddenRequest hides one player's hero icon on the minimap from
+// chosen viewers, including their own team, or restores normal visibility.
+message SetMinimapHiddenRequest {
+  // Player is the slot of the player whose hero icon is hidden or shown.
+  int32 player = 1;
+
+  // All hides the hero from every player's minimap, teammates included.
+  bool all = 2;
+
+  // HiddenFrom lists the player slots that do not see the hero on their
+  // minimap. Ignored when all is true. Empty with all false restores normal
+  // minimap visibility.
+  repeated int32 hidden_from = 3;
+}
+
 // SetTeamSeatingRequest turns team seating on or off.
 message SetTeamSeatingRequest {
   // Enabled turns team seating on when true and off when false.

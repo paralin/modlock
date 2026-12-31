@@ -113,6 +113,84 @@ export const SetSquadRequest: MessageType<SetSquadRequest> =
   )
 
 /**
+ * SetMinimapHiddenRequest hides one player's hero icon on the minimap from
+ * chosen viewers, including their own team, or restores normal visibility.
+ *
+ * @generated from message modlock.wasm.SetMinimapHiddenRequest
+ */
+export interface SetMinimapHiddenRequest {
+  /**
+   * Player is the slot of the player whose hero icon is hidden or shown.
+   */
+  player?: number
+  /**
+   * All hides the hero from every player's minimap, teammates included.
+   */
+  all?: boolean
+  /**
+   * HiddenFrom lists the player slots that do not see the hero on their
+   * minimap. Ignored when all is true. Empty with all false restores normal
+   * minimap visibility.
+   */
+  hiddenFrom?: number[]
+}
+
+export const SetMinimapHiddenRequest: MessageType<SetMinimapHiddenRequest> =
+  /* @__PURE__ */ createMessageType<SetMinimapHiddenRequest>(
+    'modlock.wasm.SetMinimapHiddenRequest',
+    () => [
+      [1, 'player', 5],
+      [2, 'all', 8],
+      [3, 'hidden_from', 5, 3],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: SetMinimapHiddenRequest,
+      ): SetMinimapHiddenRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.all = r.bool()
+              break
+            case 3:
+              for (const e = r.run(t), a = (m.hiddenFrom ??= []); r.pos < e;)
+                a.push(r.int32())
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: SetMinimapHiddenRequest, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.all
+          if (v) w.uint32(16).bool(v)
+        }
+        {
+          const a = m.hiddenFrom
+          if (a != null && a.length > 0) {
+            const s = w.uint32(26).fork()
+            for (const e of a) w.int32(e)
+            w.join(s)
+          }
+        }
+      },
+    },
+  )
+
+/**
  * SetTeamSeatingRequest turns team seating on or off.
  *
  * @generated from message modlock.wasm.SetTeamSeatingRequest

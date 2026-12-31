@@ -288,6 +288,28 @@ message Node {
   // List draws a list node's rows from one row template, building only the
   // rows near the list's visible box. Only a list node holds one.
   List list = 55;
+
+  // MinimapMarkers (root node only) draws custom markers on the game's
+  // minimap at world positions, at most 64 per tree.
+  repeated MinimapMarker minimap_markers = 58;
+
+  // MinimapBounds (root node only) gives the world-space X and Y bounds of
+  // the map's minimap. When unset, the host stamps the active map's bounds
+  // and the renderer falls back to the standard map bounds.
+  MinimapBounds minimap_bounds = 59;
+
+  // TopBarDisplay (root node only) customizes players' portraits and badges
+  // on the game's top bar, at most one entry per player slot.
+  repeated TopBarPlayer top_bar_display = 60;
+
+  // UnsecuredSouls (root node only) overrides the unsecured-souls readout
+  // under the player's souls. Unset leaves the game's own readout alone; zero
+  // hides it; a positive value shows that count.
+  optional int32 unsecured_souls = 61;
+
+  // ItemDisplay (root node only) replaces base items' icons, names and
+  // descriptions on HUD slots and item tooltips, at most 32 per tree.
+  repeated ItemOverride item_display = 62;
 }
 
 // List is a virtualized scrolling list of keyed rows. The mod maintains the
@@ -498,6 +520,114 @@ message ShownAbility {
   // Upgrades holds the bought tiers, as Ability.upgrades does: bit 0 unlocks
   // it and bits 1 to 3 are its upgrades.
   uint32 upgrades = 3;
+}
+
+// MinimapBounds gives the world-space X and Y bounds of the map's minimap.
+message MinimapBounds {
+  // MinX is the west world coordinate of the minimap's left edge.
+  float min_x = 1;
+
+  // MinY is the south world coordinate of the minimap's bottom edge.
+  float min_y = 2;
+
+  // MaxX is the east world coordinate of the minimap's right edge.
+  float max_x = 3;
+
+  // MaxY is the north world coordinate of the minimap's top edge.
+  float max_y = 4;
+}
+
+// MinimapMarker draws one custom marker on the game's minimap at a world
+// position.
+message MinimapMarker {
+  // Id names the marker within the root's list so moving or recoloring it
+  // updates its panel in place.
+  string id = 1;
+
+  // X is the marker's world X coordinate.
+  float x = 2;
+
+  // Y is the marker's world Y coordinate.
+  float y = 3;
+
+  // Image is the marker's icon path in the game's content, with "{addon}"
+  // expanded as Node.image does. Empty draws a solid circle.
+  string image = 4;
+
+  // Color tints the image or fills the circle when image is empty, as
+  // 0xRRGGBBAA; zero keeps the image untinted or draws white.
+  fixed32 color = 5;
+
+  // Size is the marker's width and height in layout pixels, from 4 to 128;
+  // zero defaults to 24.
+  float size = 6;
+
+  // ZIndex sets the marker's stacking order on the minimap; zero defaults to
+  // 25, above players and objectives.
+  int32 z_index = 7;
+}
+
+// TopBarBadge draws a small badge over a corner of a player's top-bar portrait.
+message TopBarBadge {
+  // Image is the badge's icon path in the game's content, with "{addon}"
+  // expanded as Node.image does. Empty draws a colored pill or dot.
+  string image = 1;
+
+  // Color tints the image or fills the badge background, as 0xRRGGBBAA; zero
+  // keeps the image untinted or draws white.
+  fixed32 color = 2;
+
+  // Text is an optional short label on the badge, at most 16 bytes.
+  string text = 3;
+
+  // Size is the badge's icon or height in layout pixels, from 8 to 40; zero
+  // defaults to 20.
+  float size = 4;
+}
+
+// TopBarPlayer customizes one player's portrait on the game's top bar.
+message TopBarPlayer {
+  // Player is the player's slot.
+  uint32 player = 1;
+
+  // Name is the player's name, which matches the player's top-bar row.
+  string name = 2;
+
+  // Hero is the class name of the player's hero, such as hero_atlas, which
+  // matches a bot's row when it shows its hero name.
+  string hero = 3;
+
+  // Portrait replaces the player's hero portrait on the top bar, a path in the
+  // game's content with "{addon}" expanded as Node.image does. Empty keeps the
+  // game's own portrait.
+  string portrait = 4;
+
+  // Badge draws a small badge over the player's top-bar portrait when present.
+  TopBarBadge badge = 5;
+}
+
+// ItemOverride replaces a base item's icon, name and description on HUD slots
+// and item tooltips.
+message ItemOverride {
+  // Item is the base item's class name, such as upgrade_magic_carpet.
+  string item = 1;
+
+  // CssClass is the base item's Panorama CSS class from abilities.vdata, used
+  // to match its inventory icon panel when set.
+  string css_class = 2;
+
+  // Image replaces the item's icon in inventory slots, active slots and the
+  // item tooltip, with "{addon}" expanded as Node.image does. Empty keeps the
+  // base item's icon.
+  string image = 3;
+
+  // Name replaces the item's display name on the active item bar and in its
+  // tooltip. Empty keeps the base item's name.
+  string name = 4;
+
+  // Description replaces the item's description body in its tooltip. Empty
+  // keeps the base item's tooltip body.
+  string description = 5;
 }
 
 // Cue is one sound played to one player.

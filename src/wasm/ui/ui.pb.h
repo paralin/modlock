@@ -180,6 +180,10 @@ class GradientStop;
 struct GradientStopDefaultTypeInternal;
 MODLOCK_API extern GradientStopDefaultTypeInternal _GradientStop_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull GradientStop_class_data_;
+class ItemOverride;
+struct ItemOverrideDefaultTypeInternal;
+MODLOCK_API extern ItemOverrideDefaultTypeInternal _ItemOverride_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ItemOverride_class_data_;
 class Length;
 struct LengthDefaultTypeInternal;
 MODLOCK_API extern LengthDefaultTypeInternal _Length_default_instance_;
@@ -196,6 +200,14 @@ class Menu;
 struct MenuDefaultTypeInternal;
 MODLOCK_API extern MenuDefaultTypeInternal _Menu_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Menu_class_data_;
+class MinimapBounds;
+struct MinimapBoundsDefaultTypeInternal;
+MODLOCK_API extern MinimapBoundsDefaultTypeInternal _MinimapBounds_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull MinimapBounds_class_data_;
+class MinimapMarker;
+struct MinimapMarkerDefaultTypeInternal;
+MODLOCK_API extern MinimapMarkerDefaultTypeInternal _MinimapMarker_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull MinimapMarker_class_data_;
 class Node;
 struct NodeDefaultTypeInternal;
 MODLOCK_API extern NodeDefaultTypeInternal _Node_default_instance_;
@@ -264,6 +276,14 @@ class Toggle;
 struct ToggleDefaultTypeInternal;
 MODLOCK_API extern ToggleDefaultTypeInternal _Toggle_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Toggle_class_data_;
+class TopBarBadge;
+struct TopBarBadgeDefaultTypeInternal;
+MODLOCK_API extern TopBarBadgeDefaultTypeInternal _TopBarBadge_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull TopBarBadge_class_data_;
+class TopBarPlayer;
+struct TopBarPlayerDefaultTypeInternal;
+MODLOCK_API extern TopBarPlayerDefaultTypeInternal _TopBarPlayer_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull TopBarPlayer_class_data_;
 class Transform;
 struct TransformDefaultTypeInternal;
 MODLOCK_API extern TransformDefaultTypeInternal _Transform_default_instance_;
@@ -1291,7 +1311,7 @@ class MODLOCK_API Wheel final : public ::google::protobuf::Message
     return *reinterpret_cast<const Wheel*>(
         &_Wheel_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 18;
+  static constexpr int kIndexInFileMessages = 23;
   friend void swap(Wheel& a, Wheel& b) { a.Swap(&b); }
   inline void Swap(Wheel* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1741,7 +1761,7 @@ class MODLOCK_API UiPressEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const UiPressEvent*>(
         &_UiPressEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 41;
+  static constexpr int kIndexInFileMessages = 46;
   friend void swap(UiPressEvent& a, UiPressEvent& b) { a.Swap(&b); }
   inline void Swap(UiPressEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1982,7 +2002,7 @@ class MODLOCK_API UiOverlayEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const UiOverlayEvent*>(
         &_UiOverlayEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 47;
+  static constexpr int kIndexInFileMessages = 52;
   friend void swap(UiOverlayEvent& a, UiOverlayEvent& b) { a.Swap(&b); }
   inline void Swap(UiOverlayEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2184,7 +2204,7 @@ class MODLOCK_API UiActionEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const UiActionEvent*>(
         &_UiActionEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 46;
+  static constexpr int kIndexInFileMessages = 51;
   friend void swap(UiActionEvent& a, UiActionEvent& b) { a.Swap(&b); }
   inline void Swap(UiActionEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2398,7 +2418,7 @@ class MODLOCK_API Transform final : public ::google::protobuf::Message
     return *reinterpret_cast<const Transform*>(
         &_Transform_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 32;
+  static constexpr int kIndexInFileMessages = 37;
   friend void swap(Transform& a, Transform& b) { a.Swap(&b); }
   inline void Swap(Transform* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2609,6 +2629,242 @@ class MODLOCK_API Transform final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Transform_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API TopBarBadge final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.ui.TopBarBadge) */ {
+ public:
+  inline TopBarBadge() : TopBarBadge(nullptr) {}
+  ~TopBarBadge() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(TopBarBadge* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(TopBarBadge));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR TopBarBadge(::google::protobuf::internal::ConstantInitialized);
+
+  inline TopBarBadge(const TopBarBadge& from) : TopBarBadge(nullptr, from) {}
+  inline TopBarBadge(TopBarBadge&& from) noexcept
+      : TopBarBadge(nullptr, ::std::move(from)) {}
+  inline TopBarBadge& operator=(const TopBarBadge& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline TopBarBadge& operator=(TopBarBadge&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const TopBarBadge& default_instance() {
+    return *reinterpret_cast<const TopBarBadge*>(
+        &_TopBarBadge_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 13;
+  friend void swap(TopBarBadge& a, TopBarBadge& b) { a.Swap(&b); }
+  inline void Swap(TopBarBadge* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(TopBarBadge* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  TopBarBadge* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<TopBarBadge>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const TopBarBadge& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const TopBarBadge& from) { TopBarBadge::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(TopBarBadge* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.ui.TopBarBadge"; }
+
+  explicit TopBarBadge(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  TopBarBadge(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const TopBarBadge& from);
+  TopBarBadge(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, TopBarBadge&& from) noexcept
+      : TopBarBadge(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kImageFieldNumber = 1,
+    kTextFieldNumber = 3,
+    kColorFieldNumber = 2,
+    kSizeFieldNumber = 4,
+  };
+  // string image = 1;
+  void clear_image() ;
+  const ::std::string& image() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_image(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_image();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_image();
+  void set_allocated_image(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_image() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_image(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_image();
+
+  public:
+  // string text = 3;
+  void clear_text() ;
+  const ::std::string& text() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_text(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_text();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_text();
+  void set_allocated_text(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_text() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_text(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_text();
+
+  public:
+  // fixed32 color = 2;
+  void clear_color() ;
+  ::uint32_t color() const;
+  void set_color(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_color() const;
+  void _internal_set_color(::uint32_t value);
+
+  public:
+  // float size = 4;
+  void clear_size() ;
+  float size() const;
+  void set_size(float value);
+
+  private:
+  float _internal_size() const;
+  void _internal_set_size(float value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.ui.TopBarBadge)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 4,
+                                   0, 45,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const TopBarBadge& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr image_;
+    ::google::protobuf::internal::ArenaStringPtr text_;
+    ::uint32_t color_;
+    float size_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull TopBarBadge_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API Toggle final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.ui.Toggle) */ {
  public:
@@ -2664,7 +2920,7 @@ class MODLOCK_API Toggle final : public ::google::protobuf::Message
     return *reinterpret_cast<const Toggle*>(
         &_Toggle_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 19;
+  static constexpr int kIndexInFileMessages = 24;
   friend void swap(Toggle& a, Toggle& b) { a.Swap(&b); }
   inline void Swap(Toggle* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2854,7 +3110,7 @@ class MODLOCK_API TextEntry final : public ::google::protobuf::Message
     return *reinterpret_cast<const TextEntry*>(
         &_TextEntry_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 16;
+  static constexpr int kIndexInFileMessages = 21;
   friend void swap(TextEntry& a, TextEntry& b) { a.Swap(&b); }
   inline void Swap(TextEntry* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3078,7 +3334,7 @@ class MODLOCK_API Slider final : public ::google::protobuf::Message
     return *reinterpret_cast<const Slider*>(
         &_Slider_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 17;
+  static constexpr int kIndexInFileMessages = 22;
   friend void swap(Slider& a, Slider& b) { a.Swap(&b); }
   inline void Swap(Slider* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3535,7 +3791,7 @@ class MODLOCK_API Shadow final : public ::google::protobuf::Message
     return *reinterpret_cast<const Shadow*>(
         &_Shadow_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 31;
+  static constexpr int kIndexInFileMessages = 36;
   friend void swap(Shadow& a, Shadow& b) { a.Swap(&b); }
   inline void Swap(Shadow* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3824,7 +4080,7 @@ class MODLOCK_API Region final : public ::google::protobuf::Message
     return *reinterpret_cast<const Region*>(
         &_Region_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 39;
+  static constexpr int kIndexInFileMessages = 44;
   friend void swap(Region& a, Region& b) { a.Swap(&b); }
   inline void Swap(Region* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4050,7 +4306,7 @@ class MODLOCK_API RangeHandle final : public ::google::protobuf::Message
     return *reinterpret_cast<const RangeHandle*>(
         &_RangeHandle_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 22;
+  static constexpr int kIndexInFileMessages = 27;
   friend void swap(RangeHandle& a, RangeHandle& b) { a.Swap(&b); }
   inline void Swap(RangeHandle* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4257,7 +4513,7 @@ class MODLOCK_API RangeEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const RangeEvent*>(
         &_RangeEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 23;
+  static constexpr int kIndexInFileMessages = 28;
   friend void swap(RangeEvent& a, RangeEvent& b) { a.Swap(&b); }
   inline void Swap(RangeEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4468,6 +4724,504 @@ class Node_VariablesEntry_DoNotUse final
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Node_VariablesEntry_DoNotUse_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API MinimapMarker final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.ui.MinimapMarker) */ {
+ public:
+  inline MinimapMarker() : MinimapMarker(nullptr) {}
+  ~MinimapMarker() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(MinimapMarker* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(MinimapMarker));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR MinimapMarker(::google::protobuf::internal::ConstantInitialized);
+
+  inline MinimapMarker(const MinimapMarker& from) : MinimapMarker(nullptr, from) {}
+  inline MinimapMarker(MinimapMarker&& from) noexcept
+      : MinimapMarker(nullptr, ::std::move(from)) {}
+  inline MinimapMarker& operator=(const MinimapMarker& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline MinimapMarker& operator=(MinimapMarker&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const MinimapMarker& default_instance() {
+    return *reinterpret_cast<const MinimapMarker*>(
+        &_MinimapMarker_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 12;
+  friend void swap(MinimapMarker& a, MinimapMarker& b) { a.Swap(&b); }
+  inline void Swap(MinimapMarker* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(MinimapMarker* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  MinimapMarker* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<MinimapMarker>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const MinimapMarker& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const MinimapMarker& from) { MinimapMarker::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(MinimapMarker* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.ui.MinimapMarker"; }
+
+  explicit MinimapMarker(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  MinimapMarker(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const MinimapMarker& from);
+  MinimapMarker(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, MinimapMarker&& from) noexcept
+      : MinimapMarker(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kIdFieldNumber = 1,
+    kImageFieldNumber = 4,
+    kXFieldNumber = 2,
+    kYFieldNumber = 3,
+    kColorFieldNumber = 5,
+    kSizeFieldNumber = 6,
+    kZIndexFieldNumber = 7,
+  };
+  // string id = 1;
+  void clear_id() ;
+  const ::std::string& id() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_id(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_id();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_id();
+  void set_allocated_id(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_id() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_id(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_id();
+
+  public:
+  // string image = 4;
+  void clear_image() ;
+  const ::std::string& image() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_image(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_image();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_image();
+  void set_allocated_image(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_image() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_image(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_image();
+
+  public:
+  // float x = 2;
+  void clear_x() ;
+  float x() const;
+  void set_x(float value);
+
+  private:
+  float _internal_x() const;
+  void _internal_set_x(float value);
+
+  public:
+  // float y = 3;
+  void clear_y() ;
+  float y() const;
+  void set_y(float value);
+
+  private:
+  float _internal_y() const;
+  void _internal_set_y(float value);
+
+  public:
+  // fixed32 color = 5;
+  void clear_color() ;
+  ::uint32_t color() const;
+  void set_color(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_color() const;
+  void _internal_set_color(::uint32_t value);
+
+  public:
+  // float size = 6;
+  void clear_size() ;
+  float size() const;
+  void set_size(float value);
+
+  private:
+  float _internal_size() const;
+  void _internal_set_size(float value);
+
+  public:
+  // int32 z_index = 7;
+  void clear_z_index() ;
+  ::int32_t z_index() const;
+  void set_z_index(::int32_t value);
+
+  private:
+  ::int32_t _internal_z_index() const;
+  void _internal_set_z_index(::int32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.ui.MinimapMarker)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<3, 7,
+                                   0, 45,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const MinimapMarker& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr id_;
+    ::google::protobuf::internal::ArenaStringPtr image_;
+    float x_;
+    float y_;
+    ::uint32_t color_;
+    float size_;
+    ::int32_t z_index_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull MinimapMarker_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API MinimapBounds final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.ui.MinimapBounds) */ {
+ public:
+  inline MinimapBounds() : MinimapBounds(nullptr) {}
+  ~MinimapBounds() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(MinimapBounds* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(MinimapBounds));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR MinimapBounds(::google::protobuf::internal::ConstantInitialized);
+
+  inline MinimapBounds(const MinimapBounds& from) : MinimapBounds(nullptr, from) {}
+  inline MinimapBounds(MinimapBounds&& from) noexcept
+      : MinimapBounds(nullptr, ::std::move(from)) {}
+  inline MinimapBounds& operator=(const MinimapBounds& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline MinimapBounds& operator=(MinimapBounds&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const MinimapBounds& default_instance() {
+    return *reinterpret_cast<const MinimapBounds*>(
+        &_MinimapBounds_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 11;
+  friend void swap(MinimapBounds& a, MinimapBounds& b) { a.Swap(&b); }
+  inline void Swap(MinimapBounds* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(MinimapBounds* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  MinimapBounds* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<MinimapBounds>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const MinimapBounds& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const MinimapBounds& from) { MinimapBounds::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(MinimapBounds* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.ui.MinimapBounds"; }
+
+  explicit MinimapBounds(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  MinimapBounds(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const MinimapBounds& from);
+  MinimapBounds(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, MinimapBounds&& from) noexcept
+      : MinimapBounds(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kMinXFieldNumber = 1,
+    kMinYFieldNumber = 2,
+    kMaxXFieldNumber = 3,
+    kMaxYFieldNumber = 4,
+  };
+  // float min_x = 1;
+  void clear_min_x() ;
+  float min_x() const;
+  void set_min_x(float value);
+
+  private:
+  float _internal_min_x() const;
+  void _internal_set_min_x(float value);
+
+  public:
+  // float min_y = 2;
+  void clear_min_y() ;
+  float min_y() const;
+  void set_min_y(float value);
+
+  private:
+  float _internal_min_y() const;
+  void _internal_set_min_y(float value);
+
+  public:
+  // float max_x = 3;
+  void clear_max_x() ;
+  float max_x() const;
+  void set_max_x(float value);
+
+  private:
+  float _internal_max_x() const;
+  void _internal_set_max_x(float value);
+
+  public:
+  // float max_y = 4;
+  void clear_max_y() ;
+  float max_y() const;
+  void set_max_y(float value);
+
+  private:
+  float _internal_max_y() const;
+  void _internal_set_max_y(float value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.ui.MinimapBounds)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 4,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const MinimapBounds& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    float min_x_;
+    float min_y_;
+    float max_x_;
+    float max_y_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull MinimapBounds_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API Menu final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.ui.Menu) */ {
  public:
@@ -4523,7 +5277,7 @@ class MODLOCK_API Menu final : public ::google::protobuf::Message
     return *reinterpret_cast<const Menu*>(
         &_Menu_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 14;
+  static constexpr int kIndexInFileMessages = 19;
   friend void swap(Menu& a, Menu& b) { a.Swap(&b); }
   inline void Swap(Menu* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4761,7 +5515,7 @@ class MODLOCK_API Length final : public ::google::protobuf::Message
     kFill = 4,
     VALUE_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 35;
+  static constexpr int kIndexInFileMessages = 40;
   friend void swap(Length& a, Length& b) { a.Swap(&b); }
   inline void Swap(Length* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4948,6 +5702,269 @@ class MODLOCK_API Length final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Length_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API ItemOverride final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.ui.ItemOverride) */ {
+ public:
+  inline ItemOverride() : ItemOverride(nullptr) {}
+  ~ItemOverride() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(ItemOverride* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(ItemOverride));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR ItemOverride(::google::protobuf::internal::ConstantInitialized);
+
+  inline ItemOverride(const ItemOverride& from) : ItemOverride(nullptr, from) {}
+  inline ItemOverride(ItemOverride&& from) noexcept
+      : ItemOverride(nullptr, ::std::move(from)) {}
+  inline ItemOverride& operator=(const ItemOverride& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline ItemOverride& operator=(ItemOverride&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const ItemOverride& default_instance() {
+    return *reinterpret_cast<const ItemOverride*>(
+        &_ItemOverride_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 15;
+  friend void swap(ItemOverride& a, ItemOverride& b) { a.Swap(&b); }
+  inline void Swap(ItemOverride* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(ItemOverride* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  ItemOverride* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<ItemOverride>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const ItemOverride& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const ItemOverride& from) { ItemOverride::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(ItemOverride* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.ui.ItemOverride"; }
+
+  explicit ItemOverride(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  ItemOverride(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const ItemOverride& from);
+  ItemOverride(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, ItemOverride&& from) noexcept
+      : ItemOverride(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kItemFieldNumber = 1,
+    kCssClassFieldNumber = 2,
+    kImageFieldNumber = 3,
+    kNameFieldNumber = 4,
+    kDescriptionFieldNumber = 5,
+  };
+  // string item = 1;
+  void clear_item() ;
+  const ::std::string& item() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_item(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_item();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_item();
+  void set_allocated_item(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_item() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_item(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_item();
+
+  public:
+  // string css_class = 2;
+  void clear_css_class() ;
+  const ::std::string& css_class() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_css_class(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_css_class();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_css_class();
+  void set_allocated_css_class(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_css_class() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_css_class(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_css_class();
+
+  public:
+  // string image = 3;
+  void clear_image() ;
+  const ::std::string& image() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_image(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_image();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_image();
+  void set_allocated_image(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_image() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_image(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_image();
+
+  public:
+  // string name = 4;
+  void clear_name() ;
+  const ::std::string& name() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_name(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_name();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_name();
+  void set_allocated_name(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_name() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_name(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_name();
+
+  public:
+  // string description = 5;
+  void clear_description() ;
+  const ::std::string& description() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_description(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_description();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_description();
+  void set_allocated_description(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_description() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_description(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_description();
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.ui.ItemOverride)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<3, 5,
+                                   0, 70,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const ItemOverride& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr item_;
+    ::google::protobuf::internal::ArenaStringPtr css_class_;
+    ::google::protobuf::internal::ArenaStringPtr image_;
+    ::google::protobuf::internal::ArenaStringPtr name_;
+    ::google::protobuf::internal::ArenaStringPtr description_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull ItemOverride_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API GradientStop final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.ui.GradientStop) */ {
  public:
@@ -5003,7 +6020,7 @@ class MODLOCK_API GradientStop final : public ::google::protobuf::Message
     return *reinterpret_cast<const GradientStop*>(
         &_GradientStop_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 30;
+  static constexpr int kIndexInFileMessages = 35;
   friend void swap(GradientStop& a, GradientStop& b) { a.Swap(&b); }
   inline void Swap(GradientStop* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5205,7 +6222,7 @@ class MODLOCK_API Edges final : public ::google::protobuf::Message
     return *reinterpret_cast<const Edges*>(
         &_Edges_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 36;
+  static constexpr int kIndexInFileMessages = 41;
   friend void swap(Edges& a, Edges& b) { a.Swap(&b); }
   inline void Swap(Edges* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5431,7 +6448,7 @@ class MODLOCK_API Dropdown final : public ::google::protobuf::Message
     return *reinterpret_cast<const Dropdown*>(
         &_Dropdown_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 20;
+  static constexpr int kIndexInFileMessages = 25;
   friend void swap(Dropdown& a, Dropdown& b) { a.Swap(&b); }
   inline void Swap(Dropdown* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5645,7 +6662,7 @@ class MODLOCK_API DocumentInput final : public ::google::protobuf::Message
     return *reinterpret_cast<const DocumentInput*>(
         &_DocumentInput_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 15;
+  static constexpr int kIndexInFileMessages = 20;
   friend void swap(DocumentInput& a, DocumentInput& b) { a.Swap(&b); }
   inline void Swap(DocumentInput* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5869,7 +6886,7 @@ class MODLOCK_API DocumentFailed final : public ::google::protobuf::Message
     return *reinterpret_cast<const DocumentFailed*>(
         &_DocumentFailed_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 45;
+  static constexpr int kIndexInFileMessages = 50;
   friend void swap(DocumentFailed& a, DocumentFailed& b) { a.Swap(&b); }
   inline void Swap(DocumentFailed* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6059,7 +7076,7 @@ class MODLOCK_API DocumentDelivered final : public ::google::protobuf::Message
     return *reinterpret_cast<const DocumentDelivered*>(
         &_DocumentDelivered_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 44;
+  static constexpr int kIndexInFileMessages = 49;
   friend void swap(DocumentDelivered& a, DocumentDelivered& b) { a.Swap(&b); }
   inline void Swap(DocumentDelivered* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6254,7 +7271,7 @@ class MODLOCK_API Curve final : public ::google::protobuf::Message
     return *reinterpret_cast<const Curve*>(
         &_Curve_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 34;
+  static constexpr int kIndexInFileMessages = 39;
   friend void swap(Curve& a, Curve& b) { a.Swap(&b); }
   inline void Swap(Curve* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6480,7 +7497,7 @@ class MODLOCK_API Cue final : public ::google::protobuf::Message
     return *reinterpret_cast<const Cue*>(
         &_Cue_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 11;
+  static constexpr int kIndexInFileMessages = 16;
   friend void swap(Cue& a, Cue& b) { a.Swap(&b); }
   inline void Swap(Cue* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -6937,7 +7954,7 @@ class MODLOCK_API ClipRect final : public ::google::protobuf::Message
     return *reinterpret_cast<const ClipRect*>(
         &_ClipRect_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 27;
+  static constexpr int kIndexInFileMessages = 32;
   friend void swap(ClipRect& a, ClipRect& b) { a.Swap(&b); }
   inline void Swap(ClipRect* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -7163,7 +8180,7 @@ class MODLOCK_API ClipRadial final : public ::google::protobuf::Message
     return *reinterpret_cast<const ClipRadial*>(
         &_ClipRadial_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 28;
+  static constexpr int kIndexInFileMessages = 33;
   friend void swap(ClipRadial& a, ClipRadial& b) { a.Swap(&b); }
   inline void Swap(ClipRadial* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -7391,7 +8408,7 @@ class MODLOCK_API Bounds final : public ::google::protobuf::Message
     return *reinterpret_cast<const Bounds*>(
         &_Bounds_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 48;
+  static constexpr int kIndexInFileMessages = 53;
   friend void swap(Bounds& a, Bounds& b) { a.Swap(&b); }
   inline void Swap(Bounds* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -7666,7 +8683,7 @@ class MODLOCK_API UiInputEvent final : public ::google::protobuf::Message
     kRow = 9,
     VALUE_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 42;
+  static constexpr int kIndexInFileMessages = 47;
   friend void swap(UiInputEvent& a, UiInputEvent& b) { a.Swap(&b); }
   inline void Swap(UiInputEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -8011,7 +9028,7 @@ class MODLOCK_API UiDocumentEvent final : public ::google::protobuf::Message
     kFailed = 4,
     RESULT_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 43;
+  static constexpr int kIndexInFileMessages = 48;
   friend void swap(UiDocumentEvent& a, UiDocumentEvent& b) { a.Swap(&b); }
   inline void Swap(UiDocumentEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -8271,7 +9288,7 @@ class MODLOCK_API Transition final : public ::google::protobuf::Message
     return *reinterpret_cast<const Transition*>(
         &_Transition_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 33;
+  static constexpr int kIndexInFileMessages = 38;
   friend void swap(Transition& a, Transition& b) { a.Swap(&b); }
   inline void Swap(Transition* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -8445,6 +9462,264 @@ class MODLOCK_API Transition final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull Transition_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API TopBarPlayer final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.ui.TopBarPlayer) */ {
+ public:
+  inline TopBarPlayer() : TopBarPlayer(nullptr) {}
+  ~TopBarPlayer() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(TopBarPlayer* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(TopBarPlayer));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR TopBarPlayer(::google::protobuf::internal::ConstantInitialized);
+
+  inline TopBarPlayer(const TopBarPlayer& from) : TopBarPlayer(nullptr, from) {}
+  inline TopBarPlayer(TopBarPlayer&& from) noexcept
+      : TopBarPlayer(nullptr, ::std::move(from)) {}
+  inline TopBarPlayer& operator=(const TopBarPlayer& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline TopBarPlayer& operator=(TopBarPlayer&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const TopBarPlayer& default_instance() {
+    return *reinterpret_cast<const TopBarPlayer*>(
+        &_TopBarPlayer_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 14;
+  friend void swap(TopBarPlayer& a, TopBarPlayer& b) { a.Swap(&b); }
+  inline void Swap(TopBarPlayer* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(TopBarPlayer* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  TopBarPlayer* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<TopBarPlayer>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const TopBarPlayer& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const TopBarPlayer& from) { TopBarPlayer::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(TopBarPlayer* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.ui.TopBarPlayer"; }
+
+  explicit TopBarPlayer(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  TopBarPlayer(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const TopBarPlayer& from);
+  TopBarPlayer(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, TopBarPlayer&& from) noexcept
+      : TopBarPlayer(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kNameFieldNumber = 2,
+    kHeroFieldNumber = 3,
+    kPortraitFieldNumber = 4,
+    kBadgeFieldNumber = 5,
+    kPlayerFieldNumber = 1,
+  };
+  // string name = 2;
+  void clear_name() ;
+  const ::std::string& name() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_name(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_name();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_name();
+  void set_allocated_name(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_name() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_name(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_name();
+
+  public:
+  // string hero = 3;
+  void clear_hero() ;
+  const ::std::string& hero() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_hero(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_hero();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_hero();
+  void set_allocated_hero(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_hero() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_hero(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_hero();
+
+  public:
+  // string portrait = 4;
+  void clear_portrait() ;
+  const ::std::string& portrait() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_portrait(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_portrait();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_portrait();
+  void set_allocated_portrait(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_portrait() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_portrait(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_portrait();
+
+  public:
+  // .modlock.wasm.ui.TopBarBadge badge = 5;
+  bool has_badge() const;
+  void clear_badge() ;
+  const ::modlock::wasm::ui::TopBarBadge& badge() const;
+  [[nodiscard]] ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NULLABLE release_badge();
+  ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NONNULL mutable_badge();
+  void set_allocated_badge(::modlock::wasm::ui::TopBarBadge* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_badge(::modlock::wasm::ui::TopBarBadge* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NULLABLE unsafe_arena_release_badge();
+
+  private:
+  const ::modlock::wasm::ui::TopBarBadge& _internal_badge() const;
+  ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NONNULL _internal_mutable_badge();
+
+  public:
+  // uint32 player = 1;
+  void clear_player() ;
+  ::uint32_t player() const;
+  void set_player(::uint32_t value);
+
+  private:
+  ::uint32_t _internal_player() const;
+  void _internal_set_player(::uint32_t value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.ui.TopBarPlayer)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<3, 5,
+                                   1, 53,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const TopBarPlayer& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr name_;
+    ::google::protobuf::internal::ArenaStringPtr hero_;
+    ::google::protobuf::internal::ArenaStringPtr portrait_;
+    ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NULLABLE badge_;
+    ::uint32_t player_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fui_2fui_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull TopBarPlayer_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API Row final : public ::google::protobuf::Message
@@ -8717,7 +9992,7 @@ class MODLOCK_API Range final : public ::google::protobuf::Message
     return *reinterpret_cast<const Range*>(
         &_Range_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 21;
+  static constexpr int kIndexInFileMessages = 26;
   friend void swap(Range& a, Range& b) { a.Swap(&b); }
   inline void Swap(Range* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -8950,7 +10225,7 @@ class MODLOCK_API Measured final : public ::google::protobuf::Message
     return *reinterpret_cast<const Measured*>(
         &_Measured_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 50;
+  static constexpr int kIndexInFileMessages = 55;
   friend void swap(Measured& a, Measured& b) { a.Swap(&b); }
   inline void Swap(Measured* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9162,7 +10437,7 @@ class MODLOCK_API Gradient final : public ::google::protobuf::Message
     return *reinterpret_cast<const Gradient*>(
         &_Gradient_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 29;
+  static constexpr int kIndexInFileMessages = 34;
   friend void swap(Gradient& a, Gradient& b) { a.Swap(&b); }
   inline void Swap(Gradient* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9376,7 +10651,7 @@ class MODLOCK_API Clip final : public ::google::protobuf::Message
     kRadial = 2,
     SHAPE_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 26;
+  static constexpr int kIndexInFileMessages = 31;
   friend void swap(Clip& a, Clip& b) { a.Swap(&b); }
   inline void Swap(Clip* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9861,7 +11136,7 @@ class MODLOCK_API UiPlacementEvent final : public ::google::protobuf::Message
     return *reinterpret_cast<const UiPlacementEvent*>(
         &_UiPlacementEvent_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 49;
+  static constexpr int kIndexInFileMessages = 54;
   friend void swap(UiPlacementEvent& a, UiPlacementEvent& b) { a.Swap(&b); }
   inline void Swap(UiPlacementEvent* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -10104,7 +11379,7 @@ class MODLOCK_API Style final : public ::google::protobuf::Message
     return *reinterpret_cast<const Style*>(
         &_Style_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 25;
+  static constexpr int kIndexInFileMessages = 30;
   friend void swap(Style& a, Style& b) { a.Swap(&b); }
   inline void Swap(Style* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -10930,7 +12205,7 @@ class MODLOCK_API TimelineStep final : public ::google::protobuf::Message
     return *reinterpret_cast<const TimelineStep*>(
         &_TimelineStep_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 13;
+  static constexpr int kIndexInFileMessages = 18;
   friend void swap(TimelineStep& a, TimelineStep& b) { a.Swap(&b); }
   inline void Swap(TimelineStep* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -11207,7 +12482,7 @@ class MODLOCK_API Cycle final : public ::google::protobuf::Message
     return *reinterpret_cast<const Cycle*>(
         &_Cycle_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 24;
+  static constexpr int kIndexInFileMessages = 29;
   friend void swap(Cycle& a, Cycle& b) { a.Swap(&b); }
   inline void Swap(Cycle* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -11761,7 +13036,7 @@ class MODLOCK_API Timeline final : public ::google::protobuf::Message
     return *reinterpret_cast<const Timeline*>(
         &_Timeline_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 12;
+  static constexpr int kIndexInFileMessages = 17;
   friend void swap(Timeline& a, Timeline& b) { a.Swap(&b); }
   inline void Swap(Timeline* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -12462,6 +13737,9 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
     kGameActionsFieldNumber = 45,
     kBindingsFieldNumber = 54,
     kTimelinesFieldNumber = 56,
+    kMinimapMarkersFieldNumber = 58,
+    kTopBarDisplayFieldNumber = 60,
+    kItemDisplayFieldNumber = 62,
     kSpeakingFieldNumber = 41,
     kDocumentTextFieldNumber = 44,
     kMeasureFieldNumber = 50,
@@ -12469,6 +13747,7 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
     kMenuFieldNumber = 42,
     kDocumentInputFieldNumber = 43,
     kListFieldNumber = 55,
+    kMinimapBoundsFieldNumber = 59,
     kItemFieldNumber = 32,
     kFreeCursorAsksFieldNumber = 33,
     kAbilityFieldNumber = 34,
@@ -12479,6 +13758,7 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
     kFollowsPlacementFieldNumber = 52,
     kFrameFieldNumber = 51,
     kOverShopFieldNumber = 57,
+    kUnsecuredSoulsFieldNumber = 61,
     kTextEntryFieldNumber = 19,
     kSliderFieldNumber = 20,
     kToggleFieldNumber = 21,
@@ -12997,6 +14277,57 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
   const ::modlock::wasm::ui::Timeline& timelines(int index) const;
   ::modlock::wasm::ui::Timeline* PROTOBUF_NONNULL add_timelines();
   const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::Timeline>& timelines() const;
+  // repeated .modlock.wasm.ui.MinimapMarker minimap_markers = 58;
+  int minimap_markers_size() const;
+  private:
+  int _internal_minimap_markers_size() const;
+
+  public:
+  void clear_minimap_markers() ;
+  ::modlock::wasm::ui::MinimapMarker* PROTOBUF_NONNULL mutable_minimap_markers(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::MinimapMarker>* PROTOBUF_NONNULL mutable_minimap_markers();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::MinimapMarker>& _internal_minimap_markers() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::MinimapMarker>* PROTOBUF_NONNULL _internal_mutable_minimap_markers();
+  public:
+  const ::modlock::wasm::ui::MinimapMarker& minimap_markers(int index) const;
+  ::modlock::wasm::ui::MinimapMarker* PROTOBUF_NONNULL add_minimap_markers();
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::MinimapMarker>& minimap_markers() const;
+  // repeated .modlock.wasm.ui.TopBarPlayer top_bar_display = 60;
+  int top_bar_display_size() const;
+  private:
+  int _internal_top_bar_display_size() const;
+
+  public:
+  void clear_top_bar_display() ;
+  ::modlock::wasm::ui::TopBarPlayer* PROTOBUF_NONNULL mutable_top_bar_display(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::TopBarPlayer>* PROTOBUF_NONNULL mutable_top_bar_display();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::TopBarPlayer>& _internal_top_bar_display() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::TopBarPlayer>* PROTOBUF_NONNULL _internal_mutable_top_bar_display();
+  public:
+  const ::modlock::wasm::ui::TopBarPlayer& top_bar_display(int index) const;
+  ::modlock::wasm::ui::TopBarPlayer* PROTOBUF_NONNULL add_top_bar_display();
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::TopBarPlayer>& top_bar_display() const;
+  // repeated .modlock.wasm.ui.ItemOverride item_display = 62;
+  int item_display_size() const;
+  private:
+  int _internal_item_display_size() const;
+
+  public:
+  void clear_item_display() ;
+  ::modlock::wasm::ui::ItemOverride* PROTOBUF_NONNULL mutable_item_display(int index);
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::ItemOverride>* PROTOBUF_NONNULL mutable_item_display();
+
+  private:
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::ItemOverride>& _internal_item_display() const;
+  ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::ItemOverride>* PROTOBUF_NONNULL _internal_mutable_item_display();
+  public:
+  const ::modlock::wasm::ui::ItemOverride& item_display(int index) const;
+  ::modlock::wasm::ui::ItemOverride* PROTOBUF_NONNULL add_item_display();
+  const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::ItemOverride>& item_display() const;
   // string speaking = 41;
   void clear_speaking() ;
   const ::std::string& speaking() const;
@@ -13102,6 +14433,21 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
   ::modlock::wasm::ui::List* PROTOBUF_NONNULL _internal_mutable_list();
 
   public:
+  // .modlock.wasm.ui.MinimapBounds minimap_bounds = 59;
+  bool has_minimap_bounds() const;
+  void clear_minimap_bounds() ;
+  const ::modlock::wasm::ui::MinimapBounds& minimap_bounds() const;
+  [[nodiscard]] ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NULLABLE release_minimap_bounds();
+  ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NONNULL mutable_minimap_bounds();
+  void set_allocated_minimap_bounds(::modlock::wasm::ui::MinimapBounds* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_minimap_bounds(::modlock::wasm::ui::MinimapBounds* PROTOBUF_NULLABLE value);
+  ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NULLABLE unsafe_arena_release_minimap_bounds();
+
+  private:
+  const ::modlock::wasm::ui::MinimapBounds& _internal_minimap_bounds() const;
+  ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NONNULL _internal_mutable_minimap_bounds();
+
+  public:
   // uint32 item = 32;
   void clear_item() ;
   ::uint32_t item() const;
@@ -13200,6 +14546,17 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
   private:
   bool _internal_over_shop() const;
   void _internal_set_over_shop(bool value);
+
+  public:
+  // optional int32 unsecured_souls = 61;
+  bool has_unsecured_souls() const;
+  void clear_unsecured_souls() ;
+  ::int32_t unsecured_souls() const;
+  void set_unsecured_souls(::int32_t value);
+
+  private:
+  ::int32_t _internal_unsecured_souls() const;
+  void _internal_set_unsecured_souls(::int32_t value);
 
   public:
   // .modlock.wasm.ui.TextEntry text_entry = 19;
@@ -13310,8 +14667,8 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
   inline bool has_input() const;
   inline void clear_has_input();
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<5, 57,
-                                   19, 197,
+  static const ::google::protobuf::internal::TcParseTable<5, 62,
+                                   23, 197,
                                    9>
       _table_;
 
@@ -13372,6 +14729,9 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
     ::google::protobuf::internal::CachedSize _game_actions_cached_byte_size_;
     ::google::protobuf::RepeatedPtrField< ::modlock::wasm::ui::Binding > bindings_;
     ::google::protobuf::RepeatedPtrField< ::modlock::wasm::ui::Timeline > timelines_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::ui::MinimapMarker > minimap_markers_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::ui::TopBarPlayer > top_bar_display_;
+    ::google::protobuf::RepeatedPtrField< ::modlock::wasm::ui::ItemOverride > item_display_;
     ::google::protobuf::internal::ArenaStringPtr speaking_;
     ::google::protobuf::internal::ArenaStringPtr document_text_;
     ::google::protobuf::internal::ArenaStringPtr measure_;
@@ -13379,6 +14739,7 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
     ::modlock::wasm::ui::Menu* PROTOBUF_NULLABLE menu_;
     ::modlock::wasm::ui::DocumentInput* PROTOBUF_NULLABLE document_input_;
     ::modlock::wasm::ui::List* PROTOBUF_NULLABLE list_;
+    ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NULLABLE minimap_bounds_;
     ::uint32_t item_;
     ::uint32_t free_cursor_asks_;
     ::uint32_t ability_;
@@ -13389,6 +14750,7 @@ class MODLOCK_API Node final : public ::google::protobuf::Message
     bool follows_placement_;
     int frame_;
     bool over_shop_;
+    ::int32_t unsecured_souls_;
     union InputUnion {
       constexpr InputUnion() : _constinit_{} {}
       ::google::protobuf::internal::ConstantInitialized _constinit_;
@@ -13463,7 +14825,7 @@ class MODLOCK_API Tree final : public ::google::protobuf::Message
     return *reinterpret_cast<const Tree*>(
         &_Tree_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 38;
+  static constexpr int kIndexInFileMessages = 43;
   friend void swap(Tree& a, Tree& b) { a.Swap(&b); }
   inline void Swap(Tree* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -13735,7 +15097,7 @@ class MODLOCK_API Change final : public ::google::protobuf::Message
     return *reinterpret_cast<const Change*>(
         &_Change_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 37;
+  static constexpr int kIndexInFileMessages = 42;
   friend void swap(Change& a, Change& b) { a.Swap(&b); }
   inline void Swap(Change* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -13992,7 +15354,7 @@ class MODLOCK_API UiRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const UiRequest*>(
         &_UiRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 51;
+  static constexpr int kIndexInFileMessages = 56;
   friend void swap(UiRequest& a, UiRequest& b) { a.Swap(&b); }
   inline void Swap(UiRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -14199,7 +15561,7 @@ class MODLOCK_API Screen final : public ::google::protobuf::Message
     return *reinterpret_cast<const Screen*>(
         &_Screen_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 40;
+  static constexpr int kIndexInFileMessages = 45;
   friend void swap(Screen& a, Screen& b) { a.Swap(&b); }
   inline void Swap(Screen* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -15175,7 +16537,7 @@ inline void Node::clear_item() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.item_ = 0u;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00000400U);
+                  0x00004000U);
 }
 inline ::uint32_t Node::item() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.item)
@@ -15183,7 +16545,7 @@ inline ::uint32_t Node::item() const {
 }
 inline void Node::set_item(::uint32_t value) {
   _internal_set_item(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00000400U);
+  SetHasBit(_impl_._has_bits_[1], 0x00004000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.item)
 }
 inline ::uint32_t Node::_internal_item() const {
@@ -15200,7 +16562,7 @@ inline void Node::clear_ability() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.ability_ = 0u;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00001000U);
+                  0x00010000U);
 }
 inline ::uint32_t Node::ability() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.ability)
@@ -15208,7 +16570,7 @@ inline ::uint32_t Node::ability() const {
 }
 inline void Node::set_ability(::uint32_t value) {
   _internal_set_ability(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00001000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00010000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.ability)
 }
 inline ::uint32_t Node::_internal_ability() const {
@@ -16478,7 +17840,7 @@ inline void Node::clear_free_cursor_asks() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.free_cursor_asks_ = 0u;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00000800U);
+                  0x00008000U);
 }
 inline ::uint32_t Node::free_cursor_asks() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.free_cursor_asks)
@@ -16486,7 +17848,7 @@ inline ::uint32_t Node::free_cursor_asks() const {
 }
 inline void Node::set_free_cursor_asks(::uint32_t value) {
   _internal_set_free_cursor_asks(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00000800U);
+  SetHasBit(_impl_._has_bits_[1], 0x00008000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.free_cursor_asks)
 }
 inline ::uint32_t Node::_internal_free_cursor_asks() const {
@@ -16693,7 +18055,7 @@ Node::_internal_mutable_ability_display() {
 
 // .modlock.wasm.ui.Clock clock = 39;
 inline bool Node::has_clock() const {
-  bool value = CheckHasBit(_impl_._has_bits_[1], 0x00000040U);
+  bool value = CheckHasBit(_impl_._has_bits_[1], 0x00000200U);
   PROTOBUF_ASSUME(!value || _impl_.clock_ != nullptr);
   return value;
 }
@@ -16701,7 +18063,7 @@ inline void Node::clear_clock() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (_impl_.clock_ != nullptr) _impl_.clock_->Clear();
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00000040U);
+                  0x00000200U);
 }
 inline const ::modlock::wasm::ui::Clock& Node::_internal_clock() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
@@ -16720,16 +18082,16 @@ inline void Node::unsafe_arena_set_allocated_clock(
   }
   _impl_.clock_ = reinterpret_cast<::modlock::wasm::ui::Clock*>(value);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000040U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000200U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.ui.Node.clock)
 }
 inline ::modlock::wasm::ui::Clock* PROTOBUF_NULLABLE Node::release_clock() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
 
-  ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
   ::modlock::wasm::ui::Clock* released = _impl_.clock_;
   _impl_.clock_ = nullptr;
   if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
@@ -16749,7 +18111,7 @@ inline ::modlock::wasm::ui::Clock* PROTOBUF_NULLABLE Node::unsafe_arena_release_
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:modlock.wasm.ui.Node.clock)
 
-  ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
   ::modlock::wasm::ui::Clock* temp = _impl_.clock_;
   _impl_.clock_ = nullptr;
   return temp;
@@ -16764,7 +18126,7 @@ inline ::modlock::wasm::ui::Clock* PROTOBUF_NONNULL Node::_internal_mutable_cloc
 }
 inline ::modlock::wasm::ui::Clock* PROTOBUF_NONNULL Node::mutable_clock()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000040U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000200U);
   ::modlock::wasm::ui::Clock* _msg = _internal_mutable_clock();
   // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.clock)
   return _msg;
@@ -16781,9 +18143,9 @@ inline void Node::set_allocated_clock(::modlock::wasm::ui::Clock* PROTOBUF_NULLA
     if (message_arena != submessage_arena) {
       value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
     }
-    SetHasBit(_impl_._has_bits_[1], 0x00000040U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000200U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
   }
 
   _impl_.clock_ = reinterpret_cast<::modlock::wasm::ui::Clock*>(value);
@@ -16820,7 +18182,7 @@ inline void Node::clear_speaking() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.speaking_.ClearToEmpty();
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00000008U);
+                  0x00000040U);
 }
 inline const ::std::string& Node::speaking() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -16830,13 +18192,13 @@ inline const ::std::string& Node::speaking() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void Node::set_speaking(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000040U);
   _impl_.speaking_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.speaking)
 }
 inline ::std::string* PROTOBUF_NONNULL Node::mutable_speaking()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000008U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000040U);
   ::std::string* _s = _internal_mutable_speaking();
   // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.speaking)
   return _s;
@@ -16856,10 +18218,10 @@ inline ::std::string* PROTOBUF_NONNULL Node::_internal_mutable_speaking() {
 inline ::std::string* PROTOBUF_NULLABLE Node::release_speaking() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:modlock.wasm.ui.Node.speaking)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000008U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000040U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000008U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
   auto* released = _impl_.speaking_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.speaking_.Set("", GetArena());
@@ -16869,9 +18231,9 @@ inline ::std::string* PROTOBUF_NULLABLE Node::release_speaking() {
 inline void Node::set_allocated_speaking(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000008U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000040U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000008U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000040U);
   }
   _impl_.speaking_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.speaking_.IsDefault()) {
@@ -16882,7 +18244,7 @@ inline void Node::set_allocated_speaking(::std::string* PROTOBUF_NULLABLE value)
 
 // .modlock.wasm.ui.Menu menu = 42;
 inline bool Node::has_menu() const {
-  bool value = CheckHasBit(_impl_._has_bits_[1], 0x00000080U);
+  bool value = CheckHasBit(_impl_._has_bits_[1], 0x00000400U);
   PROTOBUF_ASSUME(!value || _impl_.menu_ != nullptr);
   return value;
 }
@@ -16890,7 +18252,7 @@ inline void Node::clear_menu() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (_impl_.menu_ != nullptr) _impl_.menu_->Clear();
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00000080U);
+                  0x00000400U);
 }
 inline const ::modlock::wasm::ui::Menu& Node::_internal_menu() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
@@ -16909,16 +18271,16 @@ inline void Node::unsafe_arena_set_allocated_menu(
   }
   _impl_.menu_ = reinterpret_cast<::modlock::wasm::ui::Menu*>(value);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000080U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000400U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.ui.Node.menu)
 }
 inline ::modlock::wasm::ui::Menu* PROTOBUF_NULLABLE Node::release_menu() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
 
-  ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
   ::modlock::wasm::ui::Menu* released = _impl_.menu_;
   _impl_.menu_ = nullptr;
   if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
@@ -16938,7 +18300,7 @@ inline ::modlock::wasm::ui::Menu* PROTOBUF_NULLABLE Node::unsafe_arena_release_m
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:modlock.wasm.ui.Node.menu)
 
-  ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
   ::modlock::wasm::ui::Menu* temp = _impl_.menu_;
   _impl_.menu_ = nullptr;
   return temp;
@@ -16953,7 +18315,7 @@ inline ::modlock::wasm::ui::Menu* PROTOBUF_NONNULL Node::_internal_mutable_menu(
 }
 inline ::modlock::wasm::ui::Menu* PROTOBUF_NONNULL Node::mutable_menu()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000080U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000400U);
   ::modlock::wasm::ui::Menu* _msg = _internal_mutable_menu();
   // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.menu)
   return _msg;
@@ -16970,9 +18332,9 @@ inline void Node::set_allocated_menu(::modlock::wasm::ui::Menu* PROTOBUF_NULLABL
     if (message_arena != submessage_arena) {
       value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
     }
-    SetHasBit(_impl_._has_bits_[1], 0x00000080U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000400U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000400U);
   }
 
   _impl_.menu_ = reinterpret_cast<::modlock::wasm::ui::Menu*>(value);
@@ -16981,7 +18343,7 @@ inline void Node::set_allocated_menu(::modlock::wasm::ui::Menu* PROTOBUF_NULLABL
 
 // .modlock.wasm.ui.DocumentInput document_input = 43;
 inline bool Node::has_document_input() const {
-  bool value = CheckHasBit(_impl_._has_bits_[1], 0x00000100U);
+  bool value = CheckHasBit(_impl_._has_bits_[1], 0x00000800U);
   PROTOBUF_ASSUME(!value || _impl_.document_input_ != nullptr);
   return value;
 }
@@ -16989,7 +18351,7 @@ inline void Node::clear_document_input() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (_impl_.document_input_ != nullptr) _impl_.document_input_->Clear();
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00000100U);
+                  0x00000800U);
 }
 inline const ::modlock::wasm::ui::DocumentInput& Node::_internal_document_input() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
@@ -17008,16 +18370,16 @@ inline void Node::unsafe_arena_set_allocated_document_input(
   }
   _impl_.document_input_ = reinterpret_cast<::modlock::wasm::ui::DocumentInput*>(value);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000100U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000800U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.ui.Node.document_input)
 }
 inline ::modlock::wasm::ui::DocumentInput* PROTOBUF_NULLABLE Node::release_document_input() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
 
-  ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
   ::modlock::wasm::ui::DocumentInput* released = _impl_.document_input_;
   _impl_.document_input_ = nullptr;
   if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
@@ -17037,7 +18399,7 @@ inline ::modlock::wasm::ui::DocumentInput* PROTOBUF_NULLABLE Node::unsafe_arena_
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:modlock.wasm.ui.Node.document_input)
 
-  ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
   ::modlock::wasm::ui::DocumentInput* temp = _impl_.document_input_;
   _impl_.document_input_ = nullptr;
   return temp;
@@ -17052,7 +18414,7 @@ inline ::modlock::wasm::ui::DocumentInput* PROTOBUF_NONNULL Node::_internal_muta
 }
 inline ::modlock::wasm::ui::DocumentInput* PROTOBUF_NONNULL Node::mutable_document_input()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000100U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000800U);
   ::modlock::wasm::ui::DocumentInput* _msg = _internal_mutable_document_input();
   // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.document_input)
   return _msg;
@@ -17069,9 +18431,9 @@ inline void Node::set_allocated_document_input(::modlock::wasm::ui::DocumentInpu
     if (message_arena != submessage_arena) {
       value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
     }
-    SetHasBit(_impl_._has_bits_[1], 0x00000100U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000800U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000800U);
   }
 
   _impl_.document_input_ = reinterpret_cast<::modlock::wasm::ui::DocumentInput*>(value);
@@ -17083,7 +18445,7 @@ inline void Node::clear_document_text() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.document_text_.ClearToEmpty();
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00000010U);
+                  0x00000080U);
 }
 inline const ::std::string& Node::document_text() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -17093,13 +18455,13 @@ inline const ::std::string& Node::document_text() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void Node::set_document_text(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000080U);
   _impl_.document_text_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.document_text)
 }
 inline ::std::string* PROTOBUF_NONNULL Node::mutable_document_text()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000010U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000080U);
   ::std::string* _s = _internal_mutable_document_text();
   // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.document_text)
   return _s;
@@ -17119,10 +18481,10 @@ inline ::std::string* PROTOBUF_NONNULL Node::_internal_mutable_document_text() {
 inline ::std::string* PROTOBUF_NULLABLE Node::release_document_text() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:modlock.wasm.ui.Node.document_text)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000010U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000080U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000010U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
   auto* released = _impl_.document_text_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.document_text_.Set("", GetArena());
@@ -17132,9 +18494,9 @@ inline ::std::string* PROTOBUF_NULLABLE Node::release_document_text() {
 inline void Node::set_allocated_document_text(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000010U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000080U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000010U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000080U);
   }
   _impl_.document_text_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.document_text_.IsDefault()) {
@@ -17198,7 +18560,7 @@ inline void Node::clear_follows_overlay() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.follows_overlay_ = false;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00010000U);
+                  0x00100000U);
 }
 inline bool Node::follows_overlay() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.follows_overlay)
@@ -17206,7 +18568,7 @@ inline bool Node::follows_overlay() const {
 }
 inline void Node::set_follows_overlay(bool value) {
   _internal_set_follows_overlay(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00010000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00100000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.follows_overlay)
 }
 inline bool Node::_internal_follows_overlay() const {
@@ -17223,7 +18585,7 @@ inline void Node::clear_focus_order() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.focus_order_ = 0u;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00002000U);
+                  0x00020000U);
 }
 inline ::uint32_t Node::focus_order() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.focus_order)
@@ -17231,7 +18593,7 @@ inline ::uint32_t Node::focus_order() const {
 }
 inline void Node::set_focus_order(::uint32_t value) {
   _internal_set_focus_order(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00002000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00020000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.focus_order)
 }
 inline ::uint32_t Node::_internal_focus_order() const {
@@ -17248,7 +18610,7 @@ inline void Node::clear_initial_focus() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.initial_focus_ = false;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00004000U);
+                  0x00040000U);
 }
 inline bool Node::initial_focus() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.initial_focus)
@@ -17256,7 +18618,7 @@ inline bool Node::initial_focus() const {
 }
 inline void Node::set_initial_focus(bool value) {
   _internal_set_initial_focus(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00004000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00040000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.initial_focus)
 }
 inline bool Node::_internal_initial_focus() const {
@@ -17273,7 +18635,7 @@ inline void Node::clear_submits() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.submits_ = false;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00008000U);
+                  0x00080000U);
 }
 inline bool Node::submits() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.submits)
@@ -17281,7 +18643,7 @@ inline bool Node::submits() const {
 }
 inline void Node::set_submits(bool value) {
   _internal_set_submits(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00008000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00080000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.submits)
 }
 inline bool Node::_internal_submits() const {
@@ -17298,7 +18660,7 @@ inline void Node::clear_measure() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.measure_.ClearToEmpty();
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00000020U);
+                  0x00000100U);
 }
 inline const ::std::string& Node::measure() const
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
@@ -17308,13 +18670,13 @@ inline const ::std::string& Node::measure() const
 template <typename Arg_, typename... Args_>
 PROTOBUF_ALWAYS_INLINE void Node::set_measure(Arg_&& arg, Args_... args) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
-  SetHasBit(_impl_._has_bits_[1], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000100U);
   _impl_.measure_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.measure)
 }
 inline ::std::string* PROTOBUF_NONNULL Node::mutable_measure()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000020U);
+  SetHasBit(_impl_._has_bits_[1], 0x00000100U);
   ::std::string* _s = _internal_mutable_measure();
   // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.measure)
   return _s;
@@ -17334,10 +18696,10 @@ inline ::std::string* PROTOBUF_NONNULL Node::_internal_mutable_measure() {
 inline ::std::string* PROTOBUF_NULLABLE Node::release_measure() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:modlock.wasm.ui.Node.measure)
-  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000020U)) {
+  if (!CheckHasBit(_impl_._has_bits_[1], 0x00000100U)) {
     return nullptr;
   }
-  ClearHasBit(_impl_._has_bits_[1], 0x00000020U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
   auto* released = _impl_.measure_.Release();
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
     _impl_.measure_.Set("", GetArena());
@@ -17347,9 +18709,9 @@ inline ::std::string* PROTOBUF_NULLABLE Node::release_measure() {
 inline void Node::set_allocated_measure(::std::string* PROTOBUF_NULLABLE value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000020U);
+    SetHasBit(_impl_._has_bits_[1], 0x00000100U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000020U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00000100U);
   }
   _impl_.measure_.SetAllocated(value, GetArena());
   if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.measure_.IsDefault()) {
@@ -17363,7 +18725,7 @@ inline void Node::clear_frame() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.frame_ = 0;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00040000U);
+                  0x00400000U);
 }
 inline ::modlock::wasm::ui::Frame Node::frame() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.frame)
@@ -17371,7 +18733,7 @@ inline ::modlock::wasm::ui::Frame Node::frame() const {
 }
 inline void Node::set_frame(::modlock::wasm::ui::Frame value) {
   _internal_set_frame(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00040000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00400000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.frame)
 }
 inline ::modlock::wasm::ui::Frame Node::_internal_frame() const {
@@ -17388,7 +18750,7 @@ inline void Node::clear_follows_placement() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.follows_placement_ = false;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00020000U);
+                  0x00200000U);
 }
 inline bool Node::follows_placement() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.follows_placement)
@@ -17396,7 +18758,7 @@ inline bool Node::follows_placement() const {
 }
 inline void Node::set_follows_placement(bool value) {
   _internal_set_follows_placement(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00020000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00200000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.follows_placement)
 }
 inline bool Node::_internal_follows_placement() const {
@@ -17413,7 +18775,7 @@ inline void Node::clear_over_shop() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.over_shop_ = false;
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00080000U);
+                  0x00800000U);
 }
 inline bool Node::over_shop() const {
   // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.over_shop)
@@ -17421,7 +18783,7 @@ inline bool Node::over_shop() const {
 }
 inline void Node::set_over_shop(bool value) {
   _internal_set_over_shop(value);
-  SetHasBit(_impl_._has_bits_[1], 0x00080000U);
+  SetHasBit(_impl_._has_bits_[1], 0x00800000U);
   // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.over_shop)
 }
 inline bool Node::_internal_over_shop() const {
@@ -17491,7 +18853,7 @@ Node::_internal_mutable_bindings() {
 
 // .modlock.wasm.ui.List list = 55;
 inline bool Node::has_list() const {
-  bool value = CheckHasBit(_impl_._has_bits_[1], 0x00000200U);
+  bool value = CheckHasBit(_impl_._has_bits_[1], 0x00001000U);
   PROTOBUF_ASSUME(!value || _impl_.list_ != nullptr);
   return value;
 }
@@ -17499,7 +18861,7 @@ inline void Node::clear_list() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   if (_impl_.list_ != nullptr) _impl_.list_->Clear();
   ClearHasBit(_impl_._has_bits_[1],
-                  0x00000200U);
+                  0x00001000U);
 }
 inline const ::modlock::wasm::ui::List& Node::_internal_list() const {
   ::google::protobuf::internal::TSanRead(&_impl_);
@@ -17518,16 +18880,16 @@ inline void Node::unsafe_arena_set_allocated_list(
   }
   _impl_.list_ = reinterpret_cast<::modlock::wasm::ui::List*>(value);
   if (value != nullptr) {
-    SetHasBit(_impl_._has_bits_[1], 0x00000200U);
+    SetHasBit(_impl_._has_bits_[1], 0x00001000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
   }
   // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.ui.Node.list)
 }
 inline ::modlock::wasm::ui::List* PROTOBUF_NULLABLE Node::release_list() {
   ::google::protobuf::internal::TSanWrite(&_impl_);
 
-  ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
   ::modlock::wasm::ui::List* released = _impl_.list_;
   _impl_.list_ = nullptr;
   if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
@@ -17547,7 +18909,7 @@ inline ::modlock::wasm::ui::List* PROTOBUF_NULLABLE Node::unsafe_arena_release_l
   ::google::protobuf::internal::TSanWrite(&_impl_);
   // @@protoc_insertion_point(field_release:modlock.wasm.ui.Node.list)
 
-  ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
+  ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
   ::modlock::wasm::ui::List* temp = _impl_.list_;
   _impl_.list_ = nullptr;
   return temp;
@@ -17562,7 +18924,7 @@ inline ::modlock::wasm::ui::List* PROTOBUF_NONNULL Node::_internal_mutable_list(
 }
 inline ::modlock::wasm::ui::List* PROTOBUF_NONNULL Node::mutable_list()
     ABSL_ATTRIBUTE_LIFETIME_BOUND {
-  SetHasBit(_impl_._has_bits_[1], 0x00000200U);
+  SetHasBit(_impl_._has_bits_[1], 0x00001000U);
   ::modlock::wasm::ui::List* _msg = _internal_mutable_list();
   // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.list)
   return _msg;
@@ -17579,13 +18941,309 @@ inline void Node::set_allocated_list(::modlock::wasm::ui::List* PROTOBUF_NULLABL
     if (message_arena != submessage_arena) {
       value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
     }
-    SetHasBit(_impl_._has_bits_[1], 0x00000200U);
+    SetHasBit(_impl_._has_bits_[1], 0x00001000U);
   } else {
-    ClearHasBit(_impl_._has_bits_[1], 0x00000200U);
+    ClearHasBit(_impl_._has_bits_[1], 0x00001000U);
   }
 
   _impl_.list_ = reinterpret_cast<::modlock::wasm::ui::List*>(value);
   // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.Node.list)
+}
+
+// repeated .modlock.wasm.ui.MinimapMarker minimap_markers = 58;
+inline int Node::_internal_minimap_markers_size() const {
+  return _internal_minimap_markers().size();
+}
+inline int Node::minimap_markers_size() const {
+  return _internal_minimap_markers_size();
+}
+inline void Node::clear_minimap_markers() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.minimap_markers_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[1],
+                  0x00000008U);
+}
+inline ::modlock::wasm::ui::MinimapMarker* PROTOBUF_NONNULL Node::mutable_minimap_markers(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.minimap_markers)
+  return _internal_mutable_minimap_markers()->Mutable(index);
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::MinimapMarker>* PROTOBUF_NONNULL Node::mutable_minimap_markers()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[1], 0x00000008U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.ui.Node.minimap_markers)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_minimap_markers();
+}
+inline const ::modlock::wasm::ui::MinimapMarker& Node::minimap_markers(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.minimap_markers)
+  return _internal_minimap_markers().Get(index);
+}
+inline ::modlock::wasm::ui::MinimapMarker* PROTOBUF_NONNULL Node::add_minimap_markers()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::modlock::wasm::ui::MinimapMarker* _add =
+      _internal_mutable_minimap_markers()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBitForRepeated(_impl_._has_bits_[1], 0x00000008U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.ui.Node.minimap_markers)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::MinimapMarker>& Node::minimap_markers() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.ui.Node.minimap_markers)
+  return _internal_minimap_markers();
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::MinimapMarker>&
+Node::_internal_minimap_markers() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.minimap_markers_;
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::MinimapMarker>* PROTOBUF_NONNULL
+Node::_internal_mutable_minimap_markers() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.minimap_markers_;
+}
+
+// .modlock.wasm.ui.MinimapBounds minimap_bounds = 59;
+inline bool Node::has_minimap_bounds() const {
+  bool value = CheckHasBit(_impl_._has_bits_[1], 0x00002000U);
+  PROTOBUF_ASSUME(!value || _impl_.minimap_bounds_ != nullptr);
+  return value;
+}
+inline void Node::clear_minimap_bounds() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.minimap_bounds_ != nullptr) _impl_.minimap_bounds_->Clear();
+  ClearHasBit(_impl_._has_bits_[1],
+                  0x00002000U);
+}
+inline const ::modlock::wasm::ui::MinimapBounds& Node::_internal_minimap_bounds() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::wasm::ui::MinimapBounds* p = _impl_.minimap_bounds_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::ui::MinimapBounds&>(::modlock::wasm::ui::_MinimapBounds_default_instance_);
+}
+inline const ::modlock::wasm::ui::MinimapBounds& Node::minimap_bounds() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.minimap_bounds)
+  return _internal_minimap_bounds();
+}
+inline void Node::unsafe_arena_set_allocated_minimap_bounds(
+    ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.minimap_bounds_);
+  }
+  _impl_.minimap_bounds_ = reinterpret_cast<::modlock::wasm::ui::MinimapBounds*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[1], 0x00002000U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.ui.Node.minimap_bounds)
+}
+inline ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NULLABLE Node::release_minimap_bounds() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
+  ::modlock::wasm::ui::MinimapBounds* released = _impl_.minimap_bounds_;
+  _impl_.minimap_bounds_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NULLABLE Node::unsafe_arena_release_minimap_bounds() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.Node.minimap_bounds)
+
+  ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
+  ::modlock::wasm::ui::MinimapBounds* temp = _impl_.minimap_bounds_;
+  _impl_.minimap_bounds_ = nullptr;
+  return temp;
+}
+inline ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NONNULL Node::_internal_mutable_minimap_bounds() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.minimap_bounds_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::ui::MinimapBounds>(GetArena());
+    _impl_.minimap_bounds_ = reinterpret_cast<::modlock::wasm::ui::MinimapBounds*>(p);
+  }
+  return _impl_.minimap_bounds_;
+}
+inline ::modlock::wasm::ui::MinimapBounds* PROTOBUF_NONNULL Node::mutable_minimap_bounds()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[1], 0x00002000U);
+  ::modlock::wasm::ui::MinimapBounds* _msg = _internal_mutable_minimap_bounds();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.minimap_bounds)
+  return _msg;
+}
+inline void Node::set_allocated_minimap_bounds(::modlock::wasm::ui::MinimapBounds* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.minimap_bounds_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[1], 0x00002000U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[1], 0x00002000U);
+  }
+
+  _impl_.minimap_bounds_ = reinterpret_cast<::modlock::wasm::ui::MinimapBounds*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.Node.minimap_bounds)
+}
+
+// repeated .modlock.wasm.ui.TopBarPlayer top_bar_display = 60;
+inline int Node::_internal_top_bar_display_size() const {
+  return _internal_top_bar_display().size();
+}
+inline int Node::top_bar_display_size() const {
+  return _internal_top_bar_display_size();
+}
+inline void Node::clear_top_bar_display() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.top_bar_display_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[1],
+                  0x00000010U);
+}
+inline ::modlock::wasm::ui::TopBarPlayer* PROTOBUF_NONNULL Node::mutable_top_bar_display(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.top_bar_display)
+  return _internal_mutable_top_bar_display()->Mutable(index);
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::TopBarPlayer>* PROTOBUF_NONNULL Node::mutable_top_bar_display()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[1], 0x00000010U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.ui.Node.top_bar_display)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_top_bar_display();
+}
+inline const ::modlock::wasm::ui::TopBarPlayer& Node::top_bar_display(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.top_bar_display)
+  return _internal_top_bar_display().Get(index);
+}
+inline ::modlock::wasm::ui::TopBarPlayer* PROTOBUF_NONNULL Node::add_top_bar_display()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::modlock::wasm::ui::TopBarPlayer* _add =
+      _internal_mutable_top_bar_display()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBitForRepeated(_impl_._has_bits_[1], 0x00000010U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.ui.Node.top_bar_display)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::TopBarPlayer>& Node::top_bar_display() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.ui.Node.top_bar_display)
+  return _internal_top_bar_display();
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::TopBarPlayer>&
+Node::_internal_top_bar_display() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.top_bar_display_;
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::TopBarPlayer>* PROTOBUF_NONNULL
+Node::_internal_mutable_top_bar_display() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.top_bar_display_;
+}
+
+// optional int32 unsecured_souls = 61;
+inline bool Node::has_unsecured_souls() const {
+  bool value = CheckHasBit(_impl_._has_bits_[1], 0x01000000U);
+  return value;
+}
+inline void Node::clear_unsecured_souls() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.unsecured_souls_ = 0;
+  ClearHasBit(_impl_._has_bits_[1],
+                  0x01000000U);
+}
+inline ::int32_t Node::unsecured_souls() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.unsecured_souls)
+  return _internal_unsecured_souls();
+}
+inline void Node::set_unsecured_souls(::int32_t value) {
+  _internal_set_unsecured_souls(value);
+  SetHasBit(_impl_._has_bits_[1], 0x01000000U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.Node.unsecured_souls)
+}
+inline ::int32_t Node::_internal_unsecured_souls() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.unsecured_souls_;
+}
+inline void Node::_internal_set_unsecured_souls(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.unsecured_souls_ = value;
+}
+
+// repeated .modlock.wasm.ui.ItemOverride item_display = 62;
+inline int Node::_internal_item_display_size() const {
+  return _internal_item_display().size();
+}
+inline int Node::item_display_size() const {
+  return _internal_item_display_size();
+}
+inline void Node::clear_item_display() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.item_display_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[1],
+                  0x00000020U);
+}
+inline ::modlock::wasm::ui::ItemOverride* PROTOBUF_NONNULL Node::mutable_item_display(int index)
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.Node.item_display)
+  return _internal_mutable_item_display()->Mutable(index);
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::ItemOverride>* PROTOBUF_NONNULL Node::mutable_item_display()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[1], 0x00000020U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.ui.Node.item_display)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_item_display();
+}
+inline const ::modlock::wasm::ui::ItemOverride& Node::item_display(int index) const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.Node.item_display)
+  return _internal_item_display().Get(index);
+}
+inline ::modlock::wasm::ui::ItemOverride* PROTOBUF_NONNULL Node::add_item_display()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::modlock::wasm::ui::ItemOverride* _add =
+      _internal_mutable_item_display()->InternalAddWithArena(
+          ::google::protobuf::MessageLite::internal_visibility(), GetArena());
+  SetHasBitForRepeated(_impl_._has_bits_[1], 0x00000020U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.ui.Node.item_display)
+  return _add;
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::ItemOverride>& Node::item_display() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.ui.Node.item_display)
+  return _internal_item_display();
+}
+inline const ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::ItemOverride>&
+Node::_internal_item_display() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.item_display_;
+}
+inline ::google::protobuf::RepeatedPtrField<::modlock::wasm::ui::ItemOverride>* PROTOBUF_NONNULL
+Node::_internal_mutable_item_display() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.item_display_;
 }
 
 inline bool Node::has_input() const {
@@ -19478,6 +21136,1205 @@ inline ::uint32_t ShownAbility::_internal_upgrades() const {
 inline void ShownAbility::_internal_set_upgrades(::uint32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.upgrades_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// MinimapBounds
+
+// float min_x = 1;
+inline void MinimapBounds::clear_min_x() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.min_x_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline float MinimapBounds::min_x() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapBounds.min_x)
+  return _internal_min_x();
+}
+inline void MinimapBounds::set_min_x(float value) {
+  _internal_set_min_x(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapBounds.min_x)
+}
+inline float MinimapBounds::_internal_min_x() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.min_x_;
+}
+inline void MinimapBounds::_internal_set_min_x(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.min_x_ = value;
+}
+
+// float min_y = 2;
+inline void MinimapBounds::clear_min_y() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.min_y_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline float MinimapBounds::min_y() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapBounds.min_y)
+  return _internal_min_y();
+}
+inline void MinimapBounds::set_min_y(float value) {
+  _internal_set_min_y(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapBounds.min_y)
+}
+inline float MinimapBounds::_internal_min_y() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.min_y_;
+}
+inline void MinimapBounds::_internal_set_min_y(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.min_y_ = value;
+}
+
+// float max_x = 3;
+inline void MinimapBounds::clear_max_x() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.max_x_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline float MinimapBounds::max_x() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapBounds.max_x)
+  return _internal_max_x();
+}
+inline void MinimapBounds::set_max_x(float value) {
+  _internal_set_max_x(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapBounds.max_x)
+}
+inline float MinimapBounds::_internal_max_x() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.max_x_;
+}
+inline void MinimapBounds::_internal_set_max_x(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.max_x_ = value;
+}
+
+// float max_y = 4;
+inline void MinimapBounds::clear_max_y() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.max_y_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline float MinimapBounds::max_y() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapBounds.max_y)
+  return _internal_max_y();
+}
+inline void MinimapBounds::set_max_y(float value) {
+  _internal_set_max_y(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapBounds.max_y)
+}
+inline float MinimapBounds::_internal_max_y() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.max_y_;
+}
+inline void MinimapBounds::_internal_set_max_y(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.max_y_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// MinimapMarker
+
+// string id = 1;
+inline void MinimapMarker::clear_id() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.id_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& MinimapMarker::id() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapMarker.id)
+  return _internal_id();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void MinimapMarker::set_id(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapMarker.id)
+}
+inline ::std::string* PROTOBUF_NONNULL MinimapMarker::mutable_id()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_id();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.MinimapMarker.id)
+  return _s;
+}
+inline const ::std::string& MinimapMarker::_internal_id() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.id_.Get();
+}
+inline void MinimapMarker::_internal_set_id(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.id_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL MinimapMarker::_internal_mutable_id() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.id_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE MinimapMarker::release_id() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.MinimapMarker.id)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.id_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.id_.Set("", GetArena());
+  }
+  return released;
+}
+inline void MinimapMarker::set_allocated_id(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.id_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.id_.IsDefault()) {
+    _impl_.id_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.MinimapMarker.id)
+}
+
+// float x = 2;
+inline void MinimapMarker::clear_x() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.x_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline float MinimapMarker::x() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapMarker.x)
+  return _internal_x();
+}
+inline void MinimapMarker::set_x(float value) {
+  _internal_set_x(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapMarker.x)
+}
+inline float MinimapMarker::_internal_x() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.x_;
+}
+inline void MinimapMarker::_internal_set_x(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.x_ = value;
+}
+
+// float y = 3;
+inline void MinimapMarker::clear_y() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.y_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline float MinimapMarker::y() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapMarker.y)
+  return _internal_y();
+}
+inline void MinimapMarker::set_y(float value) {
+  _internal_set_y(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapMarker.y)
+}
+inline float MinimapMarker::_internal_y() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.y_;
+}
+inline void MinimapMarker::_internal_set_y(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.y_ = value;
+}
+
+// string image = 4;
+inline void MinimapMarker::clear_image() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.image_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::std::string& MinimapMarker::image() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapMarker.image)
+  return _internal_image();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void MinimapMarker::set_image(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  _impl_.image_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapMarker.image)
+}
+inline ::std::string* PROTOBUF_NONNULL MinimapMarker::mutable_image()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::std::string* _s = _internal_mutable_image();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.MinimapMarker.image)
+  return _s;
+}
+inline const ::std::string& MinimapMarker::_internal_image() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.image_.Get();
+}
+inline void MinimapMarker::_internal_set_image(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.image_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL MinimapMarker::_internal_mutable_image() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.image_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE MinimapMarker::release_image() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.MinimapMarker.image)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  auto* released = _impl_.image_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.image_.Set("", GetArena());
+  }
+  return released;
+}
+inline void MinimapMarker::set_allocated_image(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  _impl_.image_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.image_.IsDefault()) {
+    _impl_.image_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.MinimapMarker.image)
+}
+
+// fixed32 color = 5;
+inline void MinimapMarker::clear_color() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.color_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000010U);
+}
+inline ::uint32_t MinimapMarker::color() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapMarker.color)
+  return _internal_color();
+}
+inline void MinimapMarker::set_color(::uint32_t value) {
+  _internal_set_color(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapMarker.color)
+}
+inline ::uint32_t MinimapMarker::_internal_color() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.color_;
+}
+inline void MinimapMarker::_internal_set_color(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.color_ = value;
+}
+
+// float size = 6;
+inline void MinimapMarker::clear_size() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.size_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000020U);
+}
+inline float MinimapMarker::size() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapMarker.size)
+  return _internal_size();
+}
+inline void MinimapMarker::set_size(float value) {
+  _internal_set_size(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000020U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapMarker.size)
+}
+inline float MinimapMarker::_internal_size() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.size_;
+}
+inline void MinimapMarker::_internal_set_size(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.size_ = value;
+}
+
+// int32 z_index = 7;
+inline void MinimapMarker::clear_z_index() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.z_index_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000040U);
+}
+inline ::int32_t MinimapMarker::z_index() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.MinimapMarker.z_index)
+  return _internal_z_index();
+}
+inline void MinimapMarker::set_z_index(::int32_t value) {
+  _internal_set_z_index(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000040U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.MinimapMarker.z_index)
+}
+inline ::int32_t MinimapMarker::_internal_z_index() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.z_index_;
+}
+inline void MinimapMarker::_internal_set_z_index(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.z_index_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// TopBarBadge
+
+// string image = 1;
+inline void TopBarBadge::clear_image() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.image_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& TopBarBadge::image() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.TopBarBadge.image)
+  return _internal_image();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void TopBarBadge::set_image(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.image_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.TopBarBadge.image)
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarBadge::mutable_image()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_image();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.TopBarBadge.image)
+  return _s;
+}
+inline const ::std::string& TopBarBadge::_internal_image() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.image_.Get();
+}
+inline void TopBarBadge::_internal_set_image(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.image_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarBadge::_internal_mutable_image() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.image_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE TopBarBadge::release_image() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.TopBarBadge.image)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.image_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.image_.Set("", GetArena());
+  }
+  return released;
+}
+inline void TopBarBadge::set_allocated_image(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.image_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.image_.IsDefault()) {
+    _impl_.image_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.TopBarBadge.image)
+}
+
+// fixed32 color = 2;
+inline void TopBarBadge::clear_color() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.color_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline ::uint32_t TopBarBadge::color() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.TopBarBadge.color)
+  return _internal_color();
+}
+inline void TopBarBadge::set_color(::uint32_t value) {
+  _internal_set_color(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.TopBarBadge.color)
+}
+inline ::uint32_t TopBarBadge::_internal_color() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.color_;
+}
+inline void TopBarBadge::_internal_set_color(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.color_ = value;
+}
+
+// string text = 3;
+inline void TopBarBadge::clear_text() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.text_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::std::string& TopBarBadge::text() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.TopBarBadge.text)
+  return _internal_text();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void TopBarBadge::set_text(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  _impl_.text_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.TopBarBadge.text)
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarBadge::mutable_text()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::std::string* _s = _internal_mutable_text();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.TopBarBadge.text)
+  return _s;
+}
+inline const ::std::string& TopBarBadge::_internal_text() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.text_.Get();
+}
+inline void TopBarBadge::_internal_set_text(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.text_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarBadge::_internal_mutable_text() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.text_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE TopBarBadge::release_text() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.TopBarBadge.text)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  auto* released = _impl_.text_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.text_.Set("", GetArena());
+  }
+  return released;
+}
+inline void TopBarBadge::set_allocated_text(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  _impl_.text_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.text_.IsDefault()) {
+    _impl_.text_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.TopBarBadge.text)
+}
+
+// float size = 4;
+inline void TopBarBadge::clear_size() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.size_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline float TopBarBadge::size() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.TopBarBadge.size)
+  return _internal_size();
+}
+inline void TopBarBadge::set_size(float value) {
+  _internal_set_size(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.TopBarBadge.size)
+}
+inline float TopBarBadge::_internal_size() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.size_;
+}
+inline void TopBarBadge::_internal_set_size(float value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.size_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// TopBarPlayer
+
+// uint32 player = 1;
+inline void TopBarPlayer::clear_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = 0u;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000010U);
+}
+inline ::uint32_t TopBarPlayer::player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.TopBarPlayer.player)
+  return _internal_player();
+}
+inline void TopBarPlayer::set_player(::uint32_t value) {
+  _internal_set_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.TopBarPlayer.player)
+}
+inline ::uint32_t TopBarPlayer::_internal_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.player_;
+}
+inline void TopBarPlayer::_internal_set_player(::uint32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = value;
+}
+
+// string name = 2;
+inline void TopBarPlayer::clear_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& TopBarPlayer::name() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.TopBarPlayer.name)
+  return _internal_name();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void TopBarPlayer::set_name(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.TopBarPlayer.name)
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarPlayer::mutable_name()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_name();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.TopBarPlayer.name)
+  return _s;
+}
+inline const ::std::string& TopBarPlayer::_internal_name() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.name_.Get();
+}
+inline void TopBarPlayer::_internal_set_name(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarPlayer::_internal_mutable_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.name_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE TopBarPlayer::release_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.TopBarPlayer.name)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.name_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  return released;
+}
+inline void TopBarPlayer::set_allocated_name(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.name_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.name_.IsDefault()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.TopBarPlayer.name)
+}
+
+// string hero = 3;
+inline void TopBarPlayer::clear_hero() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.hero_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::std::string& TopBarPlayer::hero() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.TopBarPlayer.hero)
+  return _internal_hero();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void TopBarPlayer::set_hero(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  _impl_.hero_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.TopBarPlayer.hero)
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarPlayer::mutable_hero()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::std::string* _s = _internal_mutable_hero();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.TopBarPlayer.hero)
+  return _s;
+}
+inline const ::std::string& TopBarPlayer::_internal_hero() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.hero_.Get();
+}
+inline void TopBarPlayer::_internal_set_hero(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.hero_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarPlayer::_internal_mutable_hero() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.hero_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE TopBarPlayer::release_hero() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.TopBarPlayer.hero)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  auto* released = _impl_.hero_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.hero_.Set("", GetArena());
+  }
+  return released;
+}
+inline void TopBarPlayer::set_allocated_hero(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  _impl_.hero_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.hero_.IsDefault()) {
+    _impl_.hero_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.TopBarPlayer.hero)
+}
+
+// string portrait = 4;
+inline void TopBarPlayer::clear_portrait() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.portrait_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline const ::std::string& TopBarPlayer::portrait() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.TopBarPlayer.portrait)
+  return _internal_portrait();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void TopBarPlayer::set_portrait(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  _impl_.portrait_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.TopBarPlayer.portrait)
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarPlayer::mutable_portrait()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  ::std::string* _s = _internal_mutable_portrait();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.TopBarPlayer.portrait)
+  return _s;
+}
+inline const ::std::string& TopBarPlayer::_internal_portrait() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.portrait_.Get();
+}
+inline void TopBarPlayer::_internal_set_portrait(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.portrait_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL TopBarPlayer::_internal_mutable_portrait() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.portrait_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE TopBarPlayer::release_portrait() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.TopBarPlayer.portrait)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000004U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  auto* released = _impl_.portrait_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.portrait_.Set("", GetArena());
+  }
+  return released;
+}
+inline void TopBarPlayer::set_allocated_portrait(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  }
+  _impl_.portrait_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.portrait_.IsDefault()) {
+    _impl_.portrait_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.TopBarPlayer.portrait)
+}
+
+// .modlock.wasm.ui.TopBarBadge badge = 5;
+inline bool TopBarPlayer::has_badge() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000008U);
+  PROTOBUF_ASSUME(!value || _impl_.badge_ != nullptr);
+  return value;
+}
+inline void TopBarPlayer::clear_badge() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.badge_ != nullptr) _impl_.badge_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline const ::modlock::wasm::ui::TopBarBadge& TopBarPlayer::_internal_badge() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::modlock::wasm::ui::TopBarBadge* p = _impl_.badge_;
+  return p != nullptr ? *p : reinterpret_cast<const ::modlock::wasm::ui::TopBarBadge&>(::modlock::wasm::ui::_TopBarBadge_default_instance_);
+}
+inline const ::modlock::wasm::ui::TopBarBadge& TopBarPlayer::badge() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.TopBarPlayer.badge)
+  return _internal_badge();
+}
+inline void TopBarPlayer::unsafe_arena_set_allocated_badge(
+    ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.badge_);
+  }
+  _impl_.badge_ = reinterpret_cast<::modlock::wasm::ui::TopBarBadge*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:modlock.wasm.ui.TopBarPlayer.badge)
+}
+inline ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NULLABLE TopBarPlayer::release_badge() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  ::modlock::wasm::ui::TopBarBadge* released = _impl_.badge_;
+  _impl_.badge_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NULLABLE TopBarPlayer::unsafe_arena_release_badge() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.TopBarPlayer.badge)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  ::modlock::wasm::ui::TopBarBadge* temp = _impl_.badge_;
+  _impl_.badge_ = nullptr;
+  return temp;
+}
+inline ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NONNULL TopBarPlayer::_internal_mutable_badge() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.badge_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::modlock::wasm::ui::TopBarBadge>(GetArena());
+    _impl_.badge_ = reinterpret_cast<::modlock::wasm::ui::TopBarBadge*>(p);
+  }
+  return _impl_.badge_;
+}
+inline ::modlock::wasm::ui::TopBarBadge* PROTOBUF_NONNULL TopBarPlayer::mutable_badge()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  ::modlock::wasm::ui::TopBarBadge* _msg = _internal_mutable_badge();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.TopBarPlayer.badge)
+  return _msg;
+}
+inline void TopBarPlayer::set_allocated_badge(::modlock::wasm::ui::TopBarBadge* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.badge_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  }
+
+  _impl_.badge_ = reinterpret_cast<::modlock::wasm::ui::TopBarBadge*>(value);
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.TopBarPlayer.badge)
+}
+
+// -------------------------------------------------------------------
+
+// ItemOverride
+
+// string item = 1;
+inline void ItemOverride::clear_item() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.item_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& ItemOverride::item() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.ItemOverride.item)
+  return _internal_item();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ItemOverride::set_item(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.item_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.ItemOverride.item)
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::mutable_item()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_item();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.ItemOverride.item)
+  return _s;
+}
+inline const ::std::string& ItemOverride::_internal_item() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.item_.Get();
+}
+inline void ItemOverride::_internal_set_item(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.item_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::_internal_mutable_item() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.item_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE ItemOverride::release_item() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.ItemOverride.item)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.item_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.item_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ItemOverride::set_allocated_item(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.item_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.item_.IsDefault()) {
+    _impl_.item_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.ItemOverride.item)
+}
+
+// string css_class = 2;
+inline void ItemOverride::clear_css_class() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.css_class_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::std::string& ItemOverride::css_class() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.ItemOverride.css_class)
+  return _internal_css_class();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ItemOverride::set_css_class(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  _impl_.css_class_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.ItemOverride.css_class)
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::mutable_css_class()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::std::string* _s = _internal_mutable_css_class();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.ItemOverride.css_class)
+  return _s;
+}
+inline const ::std::string& ItemOverride::_internal_css_class() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.css_class_.Get();
+}
+inline void ItemOverride::_internal_set_css_class(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.css_class_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::_internal_mutable_css_class() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.css_class_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE ItemOverride::release_css_class() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.ItemOverride.css_class)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000002U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  auto* released = _impl_.css_class_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.css_class_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ItemOverride::set_allocated_css_class(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  _impl_.css_class_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.css_class_.IsDefault()) {
+    _impl_.css_class_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.ItemOverride.css_class)
+}
+
+// string image = 3;
+inline void ItemOverride::clear_image() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.image_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline const ::std::string& ItemOverride::image() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.ItemOverride.image)
+  return _internal_image();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ItemOverride::set_image(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  _impl_.image_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.ItemOverride.image)
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::mutable_image()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  ::std::string* _s = _internal_mutable_image();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.ItemOverride.image)
+  return _s;
+}
+inline const ::std::string& ItemOverride::_internal_image() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.image_.Get();
+}
+inline void ItemOverride::_internal_set_image(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.image_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::_internal_mutable_image() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.image_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE ItemOverride::release_image() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.ItemOverride.image)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000004U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  auto* released = _impl_.image_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.image_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ItemOverride::set_allocated_image(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000004U);
+  }
+  _impl_.image_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.image_.IsDefault()) {
+    _impl_.image_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.ItemOverride.image)
+}
+
+// string name = 4;
+inline void ItemOverride::clear_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline const ::std::string& ItemOverride::name() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.ItemOverride.name)
+  return _internal_name();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ItemOverride::set_name(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  _impl_.name_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.ItemOverride.name)
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::mutable_name()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  ::std::string* _s = _internal_mutable_name();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.ItemOverride.name)
+  return _s;
+}
+inline const ::std::string& ItemOverride::_internal_name() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.name_.Get();
+}
+inline void ItemOverride::_internal_set_name(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.name_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::_internal_mutable_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.name_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE ItemOverride::release_name() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.ItemOverride.name)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000008U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  auto* released = _impl_.name_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ItemOverride::set_allocated_name(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000008U);
+  }
+  _impl_.name_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.name_.IsDefault()) {
+    _impl_.name_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.ItemOverride.name)
+}
+
+// string description = 5;
+inline void ItemOverride::clear_description() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.description_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000010U);
+}
+inline const ::std::string& ItemOverride::description() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:modlock.wasm.ui.ItemOverride.description)
+  return _internal_description();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void ItemOverride::set_description(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  _impl_.description_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:modlock.wasm.ui.ItemOverride.description)
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::mutable_description()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  ::std::string* _s = _internal_mutable_description();
+  // @@protoc_insertion_point(field_mutable:modlock.wasm.ui.ItemOverride.description)
+  return _s;
+}
+inline const ::std::string& ItemOverride::_internal_description() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.description_.Get();
+}
+inline void ItemOverride::_internal_set_description(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.description_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL ItemOverride::_internal_mutable_description() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.description_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE ItemOverride::release_description() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:modlock.wasm.ui.ItemOverride.description)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000010U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
+  auto* released = _impl_.description_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.description_.Set("", GetArena());
+  }
+  return released;
+}
+inline void ItemOverride::set_allocated_description(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000010U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000010U);
+  }
+  _impl_.description_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.description_.IsDefault()) {
+    _impl_.description_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:modlock.wasm.ui.ItemOverride.description)
 }
 
 // -------------------------------------------------------------------

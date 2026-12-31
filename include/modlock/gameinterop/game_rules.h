@@ -54,6 +54,21 @@ class MODLOCK_API KothRules {
 MODLOCK_API std::expected<void* const*, std::string> ResolveCurrentGameRules(
     const ModuleImage& server);
 
+// MinimapBounds holds the active map's world-space minimap X/Y bounds from
+// CCitadelGameRules (m_vMinimapMins and m_vMinimapMaxs).
+struct MinimapBounds {
+  float min_x = 0;
+  float min_y = 0;
+  float max_x = 0;
+  float max_y = 0;
+};
+
+// ReadMinimapBounds reads the active world's minimap X/Y bounds from
+// CCitadelGameRules, failing when the rules or fields are unavailable or
+// degenerate.
+MODLOCK_API std::expected<MinimapBounds, std::string> ReadMinimapBounds(const ModuleImage& server,
+                                                                        void* schema_system);
+
 // NativeGameMode is the engine's ECitadelGameMode, as far as mods use it.
 enum class NativeGameMode : uint32_t {
   kStreetBrawl = 4,

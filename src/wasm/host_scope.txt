@@ -22,7 +22,7 @@ players: Chat CenterText Announce SetPlayerSetting AddMetric PlayerHandoff
     KeepItemQuality TrainAbility ReplaceAbility HoldModifier GiveModifier
     Teleport Zipline MovePlayer Steer Drive AdjustSouls AdjustAbilityPoints
     StartingSouls ResetHero Heal Sound RestoreHero ScreenEffect
-    ClearScreenEffect SilencePlayerVoice SetSquad SetObjectHidden
+    ClearScreenEffect SilencePlayerVoice SetSquad SetMinimapHidden SetObjectHidden
     ShowObjectOnlyTo RemoveBot BlockPlayerInput Press Ui StartConvarQuery
     SetEntityHidden ShowEntityOnlyTo Kill SetVelocity WatchMovement
     StepMovement WatchControllers

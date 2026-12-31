@@ -951,6 +951,13 @@ class SeatingCalls {
   // the player has a hero or free-for-all is on.
   virtual std::expected<void, std::string> SetSquad(const SetSquadRequest& request) = 0;
 
+  // SetMinimapHidden hides a player's hero icon on the minimap from chosen
+  // viewers, including their own team, or restores the game's normal minimap
+  // visibility when neither all nor hidden_from is set. The setting survives
+  // respawns and ends with the mod or when the player leaves.
+  virtual std::expected<void, std::string> SetMinimapHidden(
+      const SetMinimapHiddenRequest& request) = 0;
+
   // SetTeamSeating toggles automatic team seating for unassigned players
   // (overridden to on while free-for-all is active). When enabled, new players
   // are seated on the smaller team without a team screen or hero picker
@@ -1212,6 +1219,7 @@ inline constexpr CallPolicy kCallPolicies[] = {
     {"HoldModifierState", Reach::kWorld, "", ""},
     {"SetFreeForAll", Reach::kServer, "", ""},
     {"SetSquad", Reach::kPlayers, "player", ""},
+    {"SetMinimapHidden", Reach::kPlayers, "player", ""},
     {"SetTeamSeating", Reach::kMod, "", ""},
     {"CreateModel", Reach::kWorld, "", ""},
     {"CreateText", Reach::kWorld, "", ""},
@@ -2677,6 +2685,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the SetSquad request is malformed");
          }
          return detail::Answer(calls.seating->SetSquad(request));
+       }},
+      {"SetMinimapHidden",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.seating == nullptr) {
+           return detail::Absent(calls.absent, "SetMinimapHidden");
+         }
+         SetMinimapHiddenRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the SetMinimapHidden request is malformed");
+         }
+         return detail::Answer(calls.seating->SetMinimapHidden(request));
        }},
       {"SetTeamSeating",
        [](const HostCalls& calls, const std::string& bytes) {

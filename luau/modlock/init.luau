@@ -4149,6 +4149,11 @@ export type Player = {
 	-- that takes the hero over takes its squad over too. It may be called before
 	-- the player has a hero or free-for-all is on.
 	setSquad: (self: Player, squad: number) -> boolean,
+	-- setMinimapHidden hides a player's hero icon on the minimap from chosen
+	-- viewers, including their own team, or restores the game's normal minimap
+	-- visibility when neither all nor hidden_from is set. The setting survives
+	-- respawns and ends with the mod or when the player leaves.
+	setMinimapHidden: (self: Player, all: boolean, hiddenFrom: { number }?) -> boolean,
 	-- removeBot removes a bot the mod added.
 	removeBot: (self: Player) -> boolean,
 	-- blockInput withholds buttons from the player's hero until called
@@ -4671,6 +4676,14 @@ end
 -- the player has a hero or free-for-all is on.
 function Player.setSquad(self: Player, squad: number): boolean
 	return call("SetSquad", "SetSquadRequest", { player = self, squad = squad }) ~= nil
+end
+
+-- setMinimapHidden hides a player's hero icon on the minimap from chosen
+-- viewers, including their own team, or restores the game's normal minimap
+-- visibility when neither all nor hidden_from is set. The setting survives
+-- respawns and ends with the mod or when the player leaves.
+function Player.setMinimapHidden(self: Player, all: boolean, hiddenFrom: { number }?): boolean
+	return call("SetMinimapHidden", "SetMinimapHiddenRequest", { player = self, all = all, hiddenFrom = hiddenFrom }) ~= nil
 end
 
 -- removeBot removes a bot the mod added.
@@ -5992,6 +6005,11 @@ schema.SetSquadRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "squad", kind = "int32" },
 }
+schema.SetMinimapHiddenRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "all", kind = "bool" },
+	{ number = 3, name = "hiddenFrom", kind = "int32", repeated = true },
+}
 schema.SetTeamSeatingRequest = {
 	{ number = 1, name = "enabled", kind = "bool" },
 }
@@ -6652,6 +6670,11 @@ schema.Node = {
 	{ number = 57, name = "overShop", kind = "bool" },
 	{ number = 54, name = "bindings", kind = "message", repeated = true, message = "Binding" },
 	{ number = 55, name = "list", kind = "message", message = "List" },
+	{ number = 58, name = "minimapMarkers", kind = "message", repeated = true, message = "MinimapMarker" },
+	{ number = 59, name = "minimapBounds", kind = "message", message = "MinimapBounds" },
+	{ number = 60, name = "topBarDisplay", kind = "message", repeated = true, message = "TopBarPlayer" },
+	{ number = 61, name = "unsecuredSouls", kind = "int32", optional = true },
+	{ number = 62, name = "itemDisplay", kind = "message", repeated = true, message = "ItemOverride" },
 }
 schema.Node_VariablesEntry = {
 	{ number = 1, name = "key", kind = "string" },
@@ -6717,6 +6740,41 @@ schema.ShownAbility = {
 	{ number = 1, name = "ability", kind = "uint32" },
 	{ number = 2, name = "image", kind = "string" },
 	{ number = 3, name = "upgrades", kind = "uint32" },
+}
+schema.MinimapBounds = {
+	{ number = 1, name = "minX", kind = "float" },
+	{ number = 2, name = "minY", kind = "float" },
+	{ number = 3, name = "maxX", kind = "float" },
+	{ number = 4, name = "maxY", kind = "float" },
+}
+schema.MinimapMarker = {
+	{ number = 1, name = "id", kind = "string" },
+	{ number = 2, name = "x", kind = "float" },
+	{ number = 3, name = "y", kind = "float" },
+	{ number = 4, name = "image", kind = "string" },
+	{ number = 5, name = "color", kind = "fixed32" },
+	{ number = 6, name = "size", kind = "float" },
+	{ number = 7, name = "zIndex", kind = "int32" },
+}
+schema.TopBarBadge = {
+	{ number = 1, name = "image", kind = "string" },
+	{ number = 2, name = "color", kind = "fixed32" },
+	{ number = 3, name = "text", kind = "string" },
+	{ number = 4, name = "size", kind = "float" },
+}
+schema.TopBarPlayer = {
+	{ number = 1, name = "player", kind = "uint32", class = Player, key = "slot" },
+	{ number = 2, name = "name", kind = "string" },
+	{ number = 3, name = "hero", kind = "string" },
+	{ number = 4, name = "portrait", kind = "string" },
+	{ number = 5, name = "badge", kind = "message", message = "TopBarBadge" },
+}
+schema.ItemOverride = {
+	{ number = 1, name = "item", kind = "string" },
+	{ number = 2, name = "cssClass", kind = "string" },
+	{ number = 3, name = "image", kind = "string" },
+	{ number = 4, name = "name", kind = "string" },
+	{ number = 5, name = "description", kind = "string" },
 }
 schema.Cue = {
 	{ number = 1, name = "number", kind = "uint32" },

@@ -38,12 +38,16 @@ void Seating::AfterWorldEnding() {
 
 void Seating::AfterLeave(int32_t slot) {
   seat_failed_.erase(slot);
+  if (gameinterop::IsPlayerSlot(slot)) {
+    services_.SetMinimapHidden(slot, 0);
+  }
 }
 
 void Seating::AfterClear() {
   free_for_all_ = false;
   team_seating_ = false;
   ReleaseFreeForAll();
+  services_.ClearMinimapHidden();
   for (int32_t slot = 0; slot < gameinterop::kMaxPlayerSlots; ++slot) {
     gameinterop::SetSquad(slot, 0);
   }
@@ -122,6 +126,32 @@ std::expected<void, std::string> Seating::SetSquad(const wasm::SetSquadRequest& 
     GatherSquads();
     services_.RivalsFrame();
   }
+  return {};
+}
+
+std::expected<void, std::string> Seating::SetMinimapHidden(
+    const wasm::SetMinimapHiddenRequest& request) {
+  // Check the target slot and build the hidden viewer mask.
+  const auto slot = request.player();
+  const auto state = gameinterop::ConnectionTracker::StateForSlot(slot);
+  if (!state.occupied) {
+    return std::unexpected("no player holds this slot");
+  }
+  uint64_t mask = 0;
+  if (request.all()) {
+    mask = ~uint64_t{0};
+  } else {
+    for (const auto viewer : request.hidden_from()) {
+      if (!gameinterop::IsPlayerSlot(viewer)) {
+        return std::unexpected("no player has slot " + std::to_string(viewer));
+      }
+      mask |= uint64_t{1} << viewer;
+    }
+  }
+
+  // Apply the mask and push any due full updates on the same tick.
+  services_.SetMinimapHidden(slot, mask);
+  services_.RivalsFrame();
   return {};
 }
 

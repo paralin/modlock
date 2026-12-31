@@ -430,6 +430,45 @@ void GameServices::ShowRivals(bool enabled) {
   }
 }
 
+void GameServices::SetMinimapHidden(int32_t slot, uint64_t hidden_from_mask) {
+  if (hidden_from_mask != 0 && !views_tried_) {
+    views_tried_ = true;
+    auto engine = gameinterop::MappedModuleImage::ForModule(L"engine2.dll");
+    auto views =
+        engine
+            ? gameinterop::TeamViews::Install(*engine)
+            : std::expected<gameinterop::TeamViews, std::string>(std::unexpected(engine.error()));
+    if (views) {
+      views_ = std::move(*views);
+    } else {
+      std::cerr << "[modlock] minimap views: " << views.error()
+                << "; minimap hiding is unavailable\n";
+    }
+  }
+  if (views_) {
+    views_->SetMinimapHidden(slot, hidden_from_mask);
+  }
+}
+
+void GameServices::ClearMinimapHidden() {
+  if (views_) {
+    views_->ClearMinimapHidden();
+  }
+}
+
+std::optional<gameinterop::MinimapBounds> GameServices::MinimapBounds() {
+  auto image = Image();
+  auto schema = Schema();
+  if (!image || !schema) {
+    return std::nullopt;
+  }
+  auto bounds = gameinterop::ReadMinimapBounds(**image, *schema);
+  if (!bounds) {
+    return std::nullopt;
+  }
+  return *bounds;
+}
+
 void GameServices::RivalsFrame() {
   if (views_) {
     views_->Frame();

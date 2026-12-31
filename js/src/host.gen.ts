@@ -5722,6 +5722,16 @@ export class Player {
     return call('SetSquad', matchPb.SetSquadRequest.toBinary({ player: this.slot, squad: int32(squad) })) !== undefined
   }
 
+  /**
+   * setMinimapHidden hides a player's hero icon on the minimap from chosen
+   * viewers, including their own team, or restores the game's normal minimap
+   * visibility when neither all nor hidden_from is set. The setting survives
+   * respawns and ends with the mod or when the player leaves.
+   */
+  setMinimapHidden(all: boolean, hiddenFrom?: readonly number[]): boolean {
+    return call('SetMinimapHidden', matchPb.SetMinimapHiddenRequest.toBinary({ player: this.slot, all, hiddenFrom: hiddenFrom?.map((v) => int32(v)) })) !== undefined
+  }
+
   /** removeBot removes a bot the mod added. */
   removeBot(): boolean {
     return call('RemoveBot', playersPb.PlayerRequest.toBinary({ player: this.slot })) !== undefined

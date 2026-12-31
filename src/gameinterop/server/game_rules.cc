@@ -160,6 +160,42 @@ std::expected<void* const*, std::string> ResolveCurrentGameRules(const ModuleIma
   return reinterpret_cast<void* const*>(address);
 }
 
+std::expected<MinimapBounds, std::string> ReadMinimapBounds(const ModuleImage& server,
+                                                            void* schema_system) {
+  // Resolve the active game rules pointer and the two vector fields.
+  auto current = ResolveCurrentGameRules(server);
+  if (!current) {
+    return std::unexpected(current.error());
+  }
+  void* const rules = ReadAt<void*>(*current);
+  if (!rules) {
+    return std::unexpected("native game rules are not active");
+  }
+  auto mins_field =
+      SchemaFieldOf(schema_system, "server.dll", "CCitadelGameRules", "m_vMinimapMins");
+  auto maxs_field =
+      SchemaFieldOf(schema_system, "server.dll", "CCitadelGameRules", "m_vMinimapMaxs");
+  if (!mins_field || !maxs_field) {
+    return std::unexpected("minimap bounds fields are unavailable");
+  }
+  if (mins_field->size < sizeof(float) * 2 || maxs_field->size < sizeof(float) * 2) {
+    return std::unexpected("minimap bounds storage is too short");
+  }
+
+  // Read the X and Y bounds and check that they define a finite non-empty box.
+  MinimapBounds bounds;
+  bounds.min_x = ReadAt<float>(rules, mins_field->offset);
+  bounds.min_y = ReadAt<float>(rules, mins_field->offset + sizeof(float));
+  bounds.max_x = ReadAt<float>(rules, maxs_field->offset);
+  bounds.max_y = ReadAt<float>(rules, maxs_field->offset + sizeof(float));
+  if (!std::isfinite(bounds.min_x) || !std::isfinite(bounds.min_y) ||
+      !std::isfinite(bounds.max_x) || !std::isfinite(bounds.max_y) ||
+      bounds.max_x <= bounds.min_x || bounds.max_y <= bounds.min_y) {
+    return std::unexpected("minimap bounds are unset or degenerate");
+  }
+  return bounds;
+}
+
 std::expected<void, std::string> SetGameMode(NativeGameMode mode) {
   // Find the current rules and the mode's field.
   auto image = MappedModuleImage::ForModule(L"server.dll");

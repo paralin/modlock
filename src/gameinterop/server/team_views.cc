@@ -52,6 +52,10 @@ std::array<std::atomic<uint8_t>, TransmitSet::kEntityCount> g_owners;
 std::array<std::atomic<uint8_t>, kMaxPlayerSlots> g_teams;
 std::atomic<bool> g_enabled{false};
 
+// Viewer bitmasks of players whose hero icons are hidden on the minimap.
+std::array<std::atomic<uint64_t>, kMaxPlayerSlots> g_minimap_hidden{};
+std::atomic<bool> g_has_minimap_hidden{false};
+
 // PlayerList is one list of a team entity, as the engine thread last saw it.
 struct PlayerList {
   std::atomic<int32_t> count{0};
@@ -96,6 +100,17 @@ bool IsRival(int32_t viewer, uint8_t owner) {
   }
   const int32_t slot = owner - 1;
   return slot != viewer && !SameSquad(viewer, slot);
+}
+
+bool IsMinimapHidden(int32_t viewer, uint8_t owner) {
+  if (owner == kNobodys || owner == kTeamList || !IsPlayerSlot(viewer)) {
+    return false;
+  }
+  const int32_t slot = owner - 1;
+  if (!IsPlayerSlot(slot)) {
+    return false;
+  }
+  return (g_minimap_hidden[slot].load(std::memory_order_relaxed) & (uint64_t{1} << viewer)) != 0;
 }
 
 uint8_t OwnerAt(uint32_t index) {
@@ -260,14 +275,15 @@ bool WriteFieldsThunk(void* self, const void* handle, void* out, const void* ent
   const auto stock = [&] {
     return write(self, handle, out, entity, index, flags, chosen, recipient);
   };
-  if (!g_enabled.load(std::memory_order_relaxed) || !IsPlayerSlot(recipient) || !chosen ||
-      chosen->count < 0) {
+  const bool ffa = g_enabled.load(std::memory_order_relaxed);
+  const bool minimap_hidden = g_has_minimap_hidden.load(std::memory_order_relaxed);
+  if ((!ffa && !minimap_hidden) || !IsPlayerSlot(recipient) || !chosen || chosen->count < 0) {
     return stock();
   }
   const auto owner = OwnerAt(static_cast<uint32_t>(index));
-  const bool rivals = IsRival(recipient, owner);
+  const bool rivals = ffa && IsRival(recipient, owner);
   const int team = g_teams[recipient].load(std::memory_order_relaxed);
-  const bool viewed = rivals || owner == kTeamList || (g_entering && owner != kNobodys);
+  const bool viewed = owner == kTeamList || (ffa && (rivals || (g_entering && owner != kNobodys)));
   if (!viewed || !IsPlayingTeam(team)) {
     return stock();
   }
@@ -278,8 +294,10 @@ bool WriteFieldsThunk(void* self, const void* handle, void* out, const void* ent
   }
   thread_local ViewedFields view;
   const auto layout = g_layouts.Of(self, handle, fields, owner == kTeamList);
-  const auto is_rival = [&](uint32_t at) {
-    return IsRival(recipient, OwnerAt(at));
+  const auto hide_entry = [&](uint32_t at) {
+    const auto entry_owner = OwnerAt(at);
+    return (ffa && IsRival(recipient, entry_owner)) ||
+           (minimap_hidden && IsMinimapHidden(recipient, entry_owner));
   };
 
   // Give the writer a copy of the entity and of its list with the changes.
@@ -288,7 +306,7 @@ bool WriteFieldsThunk(void* self, const void* handle, void* out, const void* ent
   auto paths = chosen->Paths();
   thread_local ListedFields listed_players;
   bool replaced = false;
-  if (owner == kTeamList &&
+  if (ffa && owner == kTeamList &&
       (g_entering || NamesList(paths, layout.controllers) || NamesList(paths, layout.pawns))) {
     thread_local std::vector<uint32_t> controllers;
     thread_local std::vector<uint32_t> pawns;
@@ -303,7 +321,7 @@ bool WriteFieldsThunk(void* self, const void* handle, void* out, const void* ent
     }
   }
   if (!ViewTeams(SerializedFields(changed.data()), paths, layout, team, rivals, g_entering,
-                 is_rival, view) &&
+                 hide_entry, view) &&
       !replaced) {
     return stock();
   }
@@ -366,6 +384,10 @@ struct TeamViews::Impl {
       return;
     }
     g_enabled = false;
+    g_has_minimap_hidden = false;
+    for (auto& mask : g_minimap_hidden) {
+      mask.store(0, std::memory_order_relaxed);
+    }
     transmit.reset();
     write_fields.reset();
     write_enter.reset();
@@ -506,7 +528,9 @@ void TeamViews::Impl::TakeRoster(const void* entity, uint32_t index) {
 // encodes any of it, so an entity made in this frame is covered in its first
 // snapshot.
 void TeamViews::Impl::Pass(std::span<TransmitSet> sets) {
-  if (!g_enabled.load(std::memory_order_relaxed)) {
+  const bool ffa = g_enabled.load(std::memory_order_relaxed);
+  const bool minimap_hidden = g_has_minimap_hidden.load(std::memory_order_relaxed);
+  if (!ffa && !minimap_hidden) {
     return;
   }
   const auto entities = ResolveLiveEntitySystem();
@@ -564,12 +588,14 @@ void TeamViews::Impl::Pass(std::span<TransmitSet> sets) {
         const auto kind = KindOf(entity);
         if (kind == Kind::kTeam) {
           owner = kTeamList;
-          TakeRoster(entity, index + at);
+          if (ffa) {
+            TakeRoster(entity, index + at);
+          }
         } else if (kind == Kind::kController) {
           owner = OwnerOf(static_cast<int32_t>(index + at) - 1);
         } else if (pawn != pawns.end()) {
           owner = pawn->second;
-        } else {
+        } else if (ffa) {
           owner = FindOwner(*entities, entity);
         }
       }
@@ -610,6 +636,42 @@ void TeamViews::SetEnabled(bool enabled) {
   }
 #else
   (void)enabled;
+#endif
+}
+
+void TeamViews::SetMinimapHidden(int32_t slot, uint64_t hidden_from_mask) {
+#if defined(_WIN32)
+  if (!IsPlayerSlot(slot)) {
+    return;
+  }
+  const auto before = g_minimap_hidden[slot].exchange(hidden_from_mask, std::memory_order_relaxed);
+  bool any = false;
+  for (const auto& mask : g_minimap_hidden) {
+    if (mask.load(std::memory_order_relaxed) != 0) {
+      any = true;
+      break;
+    }
+  }
+  g_has_minimap_hidden.store(any, std::memory_order_relaxed);
+  if (const auto changed = before ^ hidden_from_mask; changed != 0) {
+    impl_->due |= changed;
+  }
+#else
+  (void)slot;
+  (void)hidden_from_mask;
+#endif
+}
+
+void TeamViews::ClearMinimapHidden() {
+#if defined(_WIN32)
+  uint64_t changed = 0;
+  for (auto& mask : g_minimap_hidden) {
+    changed |= mask.exchange(0, std::memory_order_relaxed);
+  }
+  g_has_minimap_hidden.store(false, std::memory_order_relaxed);
+  if (changed != 0) {
+    impl_->due |= changed;
+  }
 #endif
 }
 

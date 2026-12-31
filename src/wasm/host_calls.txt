@@ -33,7 +33,7 @@ input: BlockInput BlockPlayerInput Press WatchInput RemapInput Buttons
     WatchControllers
 projectiles: WatchProjectiles
 restores: RestoreHero RestoreNpcs
-seating: SetFreeForAll SetSquad SetTeamSeating
+seating: SetFreeForAll SetSquad SetMinimapHidden SetTeamSeating
 voice: SilenceVoice SilencePlayerVoice
 cues: HideCues
 effects: ServerCommand Chat CenterText Announce Heal Sound ScreenEffect

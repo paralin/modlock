@@ -1417,6 +1417,33 @@ export interface Node {
    */
   list?: List
   /**
+   * MinimapMarkers (root node only) draws custom markers on the game's
+   * minimap at world positions, at most 64 per tree.
+   */
+  minimapMarkers?: MinimapMarker[]
+  /**
+   * MinimapBounds (root node only) gives the world-space X and Y bounds of
+   * the map's minimap. When unset, the host stamps the active map's bounds
+   * and the renderer falls back to the standard map bounds.
+   */
+  minimapBounds?: MinimapBounds
+  /**
+   * TopBarDisplay (root node only) customizes players' portraits and badges
+   * on the game's top bar, at most one entry per player slot.
+   */
+  topBarDisplay?: TopBarPlayer[]
+  /**
+   * UnsecuredSouls (root node only) overrides the unsecured-souls readout
+   * under the player's souls. Unset leaves the game's own readout alone; zero
+   * hides it; a positive value shows that count.
+   */
+  unsecuredSouls?: number
+  /**
+   * ItemDisplay (root node only) replaces base items' icons, names and
+   * descriptions on HUD slots and item tooltips, at most 32 per tree.
+   */
+  itemDisplay?: ItemOverride[]
+  /**
    * Input is the control an input node draws and the value it holds. Each
    * change the player makes reaches the mod as a UiInputEvent, which the host
    * checks against the control: a slider's or a range's bounds and step, a
@@ -1496,6 +1523,11 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
     [55, 'list', 11, 0, List.codec],
     [56, 'timelines', 11, 1, Timeline.codec],
     [57, 'over_shop', 8],
+    [58, 'minimap_markers', 11, 1, MinimapMarker.codec],
+    [59, 'minimap_bounds', 11, 0, MinimapBounds.codec],
+    [60, 'top_bar_display', 11, 1, TopBarPlayer.codec],
+    [61, 'unsecured_souls', 5, 4],
+    [62, 'item_display', 11, 1, ItemOverride.codec],
   ],
   {
     decode: (r: BinaryReader, end: number, m: Node): Node => {
@@ -1724,6 +1756,31 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
             break
           case 57:
             m.overShop = r.bool()
+            break
+          case 58:
+            ;(m.minimapMarkers ??= []).push(
+              MinimapMarker.decode(r, r.delimited(), {}),
+            )
+            break
+          case 59:
+            m.minimapBounds = MinimapBounds.decode(
+              r,
+              r.delimited(),
+              m.minimapBounds ?? {},
+            )
+            break
+          case 60:
+            ;(m.topBarDisplay ??= []).push(
+              TopBarPlayer.decode(r, r.delimited(), {}),
+            )
+            break
+          case 61:
+            m.unsecuredSouls = r.int32()
+            break
+          case 62:
+            ;(m.itemDisplay ??= []).push(
+              ItemOverride.decode(r, r.delimited(), {}),
+            )
             break
           default:
             r.skip(t)
@@ -1978,6 +2035,26 @@ export const Node: MessageType<Node> = /* @__PURE__ */ createMessageType<Node>(
       {
         const v = m.overShop
         if (v) w.uint32(456).bool(v)
+      }
+      {
+        const a = m.minimapMarkers
+        if (a != null) for (const e of a) MinimapMarker.writeField(w, 58, e)
+      }
+      {
+        const v = m.minimapBounds
+        if (v != null) MinimapBounds.writeField(w, 59, v)
+      }
+      {
+        const a = m.topBarDisplay
+        if (a != null) for (const e of a) TopBarPlayer.writeField(w, 60, e)
+      }
+      {
+        const v = m.unsecuredSouls
+        if (v != null) w.uint32(488).int32(v)
+      }
+      {
+        const a = m.itemDisplay
+        if (a != null) for (const e of a) ItemOverride.writeField(w, 62, e)
       }
     },
   },
@@ -2740,6 +2817,482 @@ export const ShownAbility: MessageType<ShownAbility> =
         {
           const v = m.upgrades
           if (v) w.uint32(24).uint32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * MinimapBounds gives the world-space X and Y bounds of the map's minimap.
+ *
+ * @generated from message modlock.wasm.ui.MinimapBounds
+ */
+export interface MinimapBounds {
+  /**
+   * MinX is the west world coordinate of the minimap's left edge.
+   */
+  minX?: number
+  /**
+   * MinY is the south world coordinate of the minimap's bottom edge.
+   */
+  minY?: number
+  /**
+   * MaxX is the east world coordinate of the minimap's right edge.
+   */
+  maxX?: number
+  /**
+   * MaxY is the north world coordinate of the minimap's top edge.
+   */
+  maxY?: number
+}
+
+export const MinimapBounds: MessageType<MinimapBounds> =
+  /* @__PURE__ */ createMessageType<MinimapBounds>(
+    'modlock.wasm.ui.MinimapBounds',
+    () => [
+      [1, 'min_x', 2],
+      [2, 'min_y', 2],
+      [3, 'max_x', 2],
+      [4, 'max_y', 2],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: MinimapBounds,
+      ): MinimapBounds => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.minX = r.float()
+              break
+            case 2:
+              m.minY = r.float()
+              break
+            case 3:
+              m.maxX = r.float()
+              break
+            case 4:
+              m.maxY = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: MinimapBounds, w: Writer): void => {
+        {
+          const v = m.minX
+          if (v != null && v !== 0) w.uint32(13).float(v)
+        }
+        {
+          const v = m.minY
+          if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+        {
+          const v = m.maxX
+          if (v != null && v !== 0) w.uint32(29).float(v)
+        }
+        {
+          const v = m.maxY
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * MinimapMarker draws one custom marker on the game's minimap at a world
+ * position.
+ *
+ * @generated from message modlock.wasm.ui.MinimapMarker
+ */
+export interface MinimapMarker {
+  /**
+   * Id names the marker within the root's list so moving or recoloring it
+   * updates its panel in place.
+   */
+  id?: string
+  /**
+   * X is the marker's world X coordinate.
+   */
+  x?: number
+  /**
+   * Y is the marker's world Y coordinate.
+   */
+  y?: number
+  /**
+   * Image is the marker's icon path in the game's content, with "{addon}"
+   * expanded as Node.image does. Empty draws a solid circle.
+   */
+  image?: string
+  /**
+   * Color tints the image or fills the circle when image is empty, as
+   * 0xRRGGBBAA; zero keeps the image untinted or draws white.
+   */
+  color?: number
+  /**
+   * Size is the marker's width and height in layout pixels, from 4 to 128;
+   * zero defaults to 24.
+   */
+  size?: number
+  /**
+   * ZIndex sets the marker's stacking order on the minimap; zero defaults to
+   * 25, above players and objectives.
+   */
+  zIndex?: number
+}
+
+export const MinimapMarker: MessageType<MinimapMarker> =
+  /* @__PURE__ */ createMessageType<MinimapMarker>(
+    'modlock.wasm.ui.MinimapMarker',
+    () => [
+      [1, 'id', 9],
+      [2, 'x', 2],
+      [3, 'y', 2],
+      [4, 'image', 9],
+      [5, 'color', 7],
+      [6, 'size', 2],
+      [7, 'z_index', 5],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: MinimapMarker,
+      ): MinimapMarker => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.id = r.string()
+              break
+            case 2:
+              m.x = r.float()
+              break
+            case 3:
+              m.y = r.float()
+              break
+            case 4:
+              m.image = r.string()
+              break
+            case 5:
+              m.color = r.fixed32()
+              break
+            case 6:
+              m.size = r.float()
+              break
+            case 7:
+              m.zIndex = r.int32()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: MinimapMarker, w: Writer): void => {
+        {
+          const v = m.id
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.x
+          if (v != null && v !== 0) w.uint32(21).float(v)
+        }
+        {
+          const v = m.y
+          if (v != null && v !== 0) w.uint32(29).float(v)
+        }
+        {
+          const v = m.image
+          if (v) w.uint32(34).string(v)
+        }
+        {
+          const v = m.color
+          if (v) w.uint32(45).fixed32(v)
+        }
+        {
+          const v = m.size
+          if (v != null && v !== 0) w.uint32(53).float(v)
+        }
+        {
+          const v = m.zIndex
+          if (v) w.uint32(56).int32(v)
+        }
+      },
+    },
+  )
+
+/**
+ * TopBarBadge draws a small badge over a corner of a player's top-bar portrait.
+ *
+ * @generated from message modlock.wasm.ui.TopBarBadge
+ */
+export interface TopBarBadge {
+  /**
+   * Image is the badge's icon path in the game's content, with "{addon}"
+   * expanded as Node.image does. Empty draws a colored pill or dot.
+   */
+  image?: string
+  /**
+   * Color tints the image or fills the badge background, as 0xRRGGBBAA; zero
+   * keeps the image untinted or draws white.
+   */
+  color?: number
+  /**
+   * Text is an optional short label on the badge, at most 16 bytes.
+   */
+  text?: string
+  /**
+   * Size is the badge's icon or height in layout pixels, from 8 to 40; zero
+   * defaults to 20.
+   */
+  size?: number
+}
+
+export const TopBarBadge: MessageType<TopBarBadge> =
+  /* @__PURE__ */ createMessageType<TopBarBadge>(
+    'modlock.wasm.ui.TopBarBadge',
+    () => [
+      [1, 'image', 9],
+      [2, 'color', 7],
+      [3, 'text', 9],
+      [4, 'size', 2],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: TopBarBadge): TopBarBadge => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.image = r.string()
+              break
+            case 2:
+              m.color = r.fixed32()
+              break
+            case 3:
+              m.text = r.string()
+              break
+            case 4:
+              m.size = r.float()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: TopBarBadge, w: Writer): void => {
+        {
+          const v = m.image
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.color
+          if (v) w.uint32(21).fixed32(v)
+        }
+        {
+          const v = m.text
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.size
+          if (v != null && v !== 0) w.uint32(37).float(v)
+        }
+      },
+    },
+  )
+
+/**
+ * TopBarPlayer customizes one player's portrait on the game's top bar.
+ *
+ * @generated from message modlock.wasm.ui.TopBarPlayer
+ */
+export interface TopBarPlayer {
+  /**
+   * Player is the player's slot.
+   */
+  player?: number
+  /**
+   * Name is the player's name, which matches the player's top-bar row.
+   */
+  name?: string
+  /**
+   * Hero is the class name of the player's hero, such as hero_atlas, which
+   * matches a bot's row when it shows its hero name.
+   */
+  hero?: string
+  /**
+   * Portrait replaces the player's hero portrait on the top bar, a path in the
+   * game's content with "{addon}" expanded as Node.image does. Empty keeps the
+   * game's own portrait.
+   */
+  portrait?: string
+  /**
+   * Badge draws a small badge over the player's top-bar portrait when present.
+   */
+  badge?: TopBarBadge
+}
+
+export const TopBarPlayer: MessageType<TopBarPlayer> =
+  /* @__PURE__ */ createMessageType<TopBarPlayer>(
+    'modlock.wasm.ui.TopBarPlayer',
+    () => [
+      [1, 'player', 13],
+      [2, 'name', 9],
+      [3, 'hero', 9],
+      [4, 'portrait', 9],
+      [5, 'badge', 11, 0, TopBarBadge.codec],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: TopBarPlayer): TopBarPlayer => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.uint32()
+              break
+            case 2:
+              m.name = r.string()
+              break
+            case 3:
+              m.hero = r.string()
+              break
+            case 4:
+              m.portrait = r.string()
+              break
+            case 5:
+              m.badge = TopBarBadge.decode(r, r.delimited(), m.badge ?? {})
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: TopBarPlayer, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).uint32(v)
+        }
+        {
+          const v = m.name
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.hero
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.portrait
+          if (v) w.uint32(34).string(v)
+        }
+        {
+          const v = m.badge
+          if (v != null) TopBarBadge.writeField(w, 5, v)
+        }
+      },
+    },
+  )
+
+/**
+ * ItemOverride replaces a base item's icon, name and description on HUD slots
+ * and item tooltips.
+ *
+ * @generated from message modlock.wasm.ui.ItemOverride
+ */
+export interface ItemOverride {
+  /**
+   * Item is the base item's class name, such as upgrade_magic_carpet.
+   */
+  item?: string
+  /**
+   * CssClass is the base item's Panorama CSS class from abilities.vdata, used
+   * to match its inventory icon panel when set.
+   */
+  cssClass?: string
+  /**
+   * Image replaces the item's icon in inventory slots, active slots and the
+   * item tooltip, with "{addon}" expanded as Node.image does. Empty keeps the
+   * base item's icon.
+   */
+  image?: string
+  /**
+   * Name replaces the item's display name on the active item bar and in its
+   * tooltip. Empty keeps the base item's name.
+   */
+  name?: string
+  /**
+   * Description replaces the item's description body in its tooltip. Empty
+   * keeps the base item's tooltip body.
+   */
+  description?: string
+}
+
+export const ItemOverride: MessageType<ItemOverride> =
+  /* @__PURE__ */ createMessageType<ItemOverride>(
+    'modlock.wasm.ui.ItemOverride',
+    () => [
+      [1, 'item', 9],
+      [2, 'css_class', 9],
+      [3, 'image', 9],
+      [4, 'name', 9],
+      [5, 'description', 9],
+    ],
+    {
+      decode: (r: BinaryReader, end: number, m: ItemOverride): ItemOverride => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.item = r.string()
+              break
+            case 2:
+              m.cssClass = r.string()
+              break
+            case 3:
+              m.image = r.string()
+              break
+            case 4:
+              m.name = r.string()
+              break
+            case 5:
+              m.description = r.string()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: ItemOverride, w: Writer): void => {
+        {
+          const v = m.item
+          if (v) w.uint32(10).string(v)
+        }
+        {
+          const v = m.cssClass
+          if (v) w.uint32(18).string(v)
+        }
+        {
+          const v = m.image
+          if (v) w.uint32(26).string(v)
+        }
+        {
+          const v = m.name
+          if (v) w.uint32(34).string(v)
+        }
+        {
+          const v = m.description
+          if (v) w.uint32(42).string(v)
         }
       },
     },

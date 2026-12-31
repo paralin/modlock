@@ -85,6 +85,10 @@ class SetFreeForAllRequest;
 struct SetFreeForAllRequestDefaultTypeInternal;
 MODLOCK_API extern SetFreeForAllRequestDefaultTypeInternal _SetFreeForAllRequest_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SetFreeForAllRequest_class_data_;
+class SetMinimapHiddenRequest;
+struct SetMinimapHiddenRequestDefaultTypeInternal;
+MODLOCK_API extern SetMinimapHiddenRequestDefaultTypeInternal _SetMinimapHiddenRequest_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SetMinimapHiddenRequest_class_data_;
 class SetSquadRequest;
 struct SetSquadRequestDefaultTypeInternal;
 MODLOCK_API extern SetSquadRequestDefaultTypeInternal _SetSquadRequest_default_instance_;
@@ -214,7 +218,7 @@ class MODLOCK_API SetTeamSeatingRequest final : public ::google::protobuf::Messa
     return *reinterpret_cast<const SetTeamSeatingRequest*>(
         &_SetTeamSeatingRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 2;
+  static constexpr int kIndexInFileMessages = 3;
   friend void swap(SetTeamSeatingRequest& a, SetTeamSeatingRequest& b) { a.Swap(&b); }
   inline void Swap(SetTeamSeatingRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -551,6 +555,229 @@ class MODLOCK_API SetSquadRequest final : public ::google::protobuf::Message
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SetSquadRequest_class_data_;
 // -------------------------------------------------------------------
 
+class MODLOCK_API SetMinimapHiddenRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.SetMinimapHiddenRequest) */ {
+ public:
+  inline SetMinimapHiddenRequest() : SetMinimapHiddenRequest(nullptr) {}
+  ~SetMinimapHiddenRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(SetMinimapHiddenRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(SetMinimapHiddenRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR SetMinimapHiddenRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline SetMinimapHiddenRequest(const SetMinimapHiddenRequest& from) : SetMinimapHiddenRequest(nullptr, from) {}
+  inline SetMinimapHiddenRequest(SetMinimapHiddenRequest&& from) noexcept
+      : SetMinimapHiddenRequest(nullptr, ::std::move(from)) {}
+  inline SetMinimapHiddenRequest& operator=(const SetMinimapHiddenRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline SetMinimapHiddenRequest& operator=(SetMinimapHiddenRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const SetMinimapHiddenRequest& default_instance() {
+    return *reinterpret_cast<const SetMinimapHiddenRequest*>(
+        &_SetMinimapHiddenRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 2;
+  friend void swap(SetMinimapHiddenRequest& a, SetMinimapHiddenRequest& b) { a.Swap(&b); }
+  inline void Swap(SetMinimapHiddenRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(SetMinimapHiddenRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  SetMinimapHiddenRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<SetMinimapHiddenRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const SetMinimapHiddenRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const SetMinimapHiddenRequest& from) { SetMinimapHiddenRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(SetMinimapHiddenRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.SetMinimapHiddenRequest"; }
+
+  explicit SetMinimapHiddenRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  SetMinimapHiddenRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const SetMinimapHiddenRequest& from);
+  SetMinimapHiddenRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, SetMinimapHiddenRequest&& from) noexcept
+      : SetMinimapHiddenRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kHiddenFromFieldNumber = 3,
+    kPlayerFieldNumber = 1,
+    kAllFieldNumber = 2,
+  };
+  // repeated int32 hidden_from = 3;
+  int hidden_from_size() const;
+  private:
+  int _internal_hidden_from_size() const;
+
+  public:
+  void clear_hidden_from() ;
+  ::int32_t hidden_from(int index) const;
+  void set_hidden_from(int index, ::int32_t value);
+  void add_hidden_from(::int32_t value);
+  const ::google::protobuf::RepeatedField<::int32_t>& hidden_from() const;
+  ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL mutable_hidden_from();
+
+  private:
+  const ::google::protobuf::RepeatedField<::int32_t>& _internal_hidden_from() const;
+  ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL _internal_mutable_hidden_from();
+
+  public:
+  // int32 player = 1;
+  void clear_player() ;
+  ::int32_t player() const;
+  void set_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_player() const;
+  void _internal_set_player(::int32_t value);
+
+  public:
+  // bool all = 2;
+  void clear_all() ;
+  bool all() const;
+  void set_all(bool value);
+
+  private:
+  bool _internal_all() const;
+  void _internal_set_all(bool value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.SetMinimapHiddenRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 3,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const SetMinimapHiddenRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::RepeatedField<::int32_t> hidden_from_;
+    ::google::protobuf::internal::CachedSize _hidden_from_cached_byte_size_;
+    ::int32_t player_;
+    bool all_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull SetMinimapHiddenRequest_class_data_;
+// -------------------------------------------------------------------
+
 class MODLOCK_API SetFreeForAllRequest final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:modlock.wasm.SetFreeForAllRequest) */ {
  public:
@@ -796,7 +1023,7 @@ class MODLOCK_API RiftState final : public ::google::protobuf::Message
     return *reinterpret_cast<const RiftState*>(
         &_RiftState_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 9;
+  static constexpr int kIndexInFileMessages = 10;
   friend void swap(RiftState& a, RiftState& b) { a.Swap(&b); }
   inline void Swap(RiftState* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1046,7 +1273,7 @@ class MODLOCK_API PauseRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const PauseRequest*>(
         &_PauseRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 5;
+  static constexpr int kIndexInFileMessages = 6;
   friend void swap(PauseRequest& a, PauseRequest& b) { a.Swap(&b); }
   inline void Swap(PauseRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1236,7 +1463,7 @@ class MODLOCK_API MatchClockResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const MatchClockResponse*>(
         &_MatchClockResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 6;
+  static constexpr int kIndexInFileMessages = 7;
   friend void swap(MatchClockResponse& a, MatchClockResponse& b) { a.Swap(&b); }
   inline void Swap(MatchClockResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1426,7 +1653,7 @@ class MODLOCK_API HoldMatchClockRequest final : public ::google::protobuf::Messa
     return *reinterpret_cast<const HoldMatchClockRequest*>(
         &_HoldMatchClockRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 7;
+  static constexpr int kIndexInFileMessages = 8;
   friend void swap(HoldMatchClockRequest& a, HoldMatchClockRequest& b) { a.Swap(&b); }
   inline void Swap(HoldMatchClockRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1617,7 +1844,7 @@ class MODLOCK_API TeamAssignments final : public ::google::protobuf::Message
     return *reinterpret_cast<const TeamAssignments*>(
         &_TeamAssignments_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 4;
+  static constexpr int kIndexInFileMessages = 5;
   friend void swap(TeamAssignments& a, TeamAssignments& b) { a.Swap(&b); }
   inline void Swap(TeamAssignments* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1827,7 +2054,7 @@ class MODLOCK_API StartRiftRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const StartRiftRequest*>(
         &_StartRiftRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 10;
+  static constexpr int kIndexInFileMessages = 11;
   friend void swap(StartRiftRequest& a, StartRiftRequest& b) { a.Swap(&b); }
   inline void Swap(StartRiftRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2022,7 +2249,7 @@ class MODLOCK_API RiftResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const RiftResponse*>(
         &_RiftResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 8;
+  static constexpr int kIndexInFileMessages = 9;
   friend void swap(RiftResponse& a, RiftResponse& b) { a.Swap(&b); }
   inline void Swap(RiftResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2254,6 +2481,110 @@ inline ::int32_t SetSquadRequest::_internal_squad() const {
 inline void SetSquadRequest::_internal_set_squad(::int32_t value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.squad_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// SetMinimapHiddenRequest
+
+// int32 player = 1;
+inline void SetMinimapHiddenRequest::clear_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::int32_t SetMinimapHiddenRequest::player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.SetMinimapHiddenRequest.player)
+  return _internal_player();
+}
+inline void SetMinimapHiddenRequest::set_player(::int32_t value) {
+  _internal_set_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.SetMinimapHiddenRequest.player)
+}
+inline ::int32_t SetMinimapHiddenRequest::_internal_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.player_;
+}
+inline void SetMinimapHiddenRequest::_internal_set_player(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = value;
+}
+
+// bool all = 2;
+inline void SetMinimapHiddenRequest::clear_all() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.all_ = false;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline bool SetMinimapHiddenRequest::all() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.SetMinimapHiddenRequest.all)
+  return _internal_all();
+}
+inline void SetMinimapHiddenRequest::set_all(bool value) {
+  _internal_set_all(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.SetMinimapHiddenRequest.all)
+}
+inline bool SetMinimapHiddenRequest::_internal_all() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.all_;
+}
+inline void SetMinimapHiddenRequest::_internal_set_all(bool value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.all_ = value;
+}
+
+// repeated int32 hidden_from = 3;
+inline int SetMinimapHiddenRequest::_internal_hidden_from_size() const {
+  return _internal_hidden_from().size();
+}
+inline int SetMinimapHiddenRequest::hidden_from_size() const {
+  return _internal_hidden_from_size();
+}
+inline void SetMinimapHiddenRequest::clear_hidden_from() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.hidden_from_.Clear();
+  ClearHasBitForRepeated(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::int32_t SetMinimapHiddenRequest::hidden_from(int index) const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.SetMinimapHiddenRequest.hidden_from)
+  return _internal_hidden_from().Get(index);
+}
+inline void SetMinimapHiddenRequest::set_hidden_from(int index, ::int32_t value) {
+  _internal_mutable_hidden_from()->Set(index, value);
+  // @@protoc_insertion_point(field_set:modlock.wasm.SetMinimapHiddenRequest.hidden_from)
+}
+inline void SetMinimapHiddenRequest::add_hidden_from(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _internal_mutable_hidden_from()->Add(value);
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_add:modlock.wasm.SetMinimapHiddenRequest.hidden_from)
+}
+inline const ::google::protobuf::RepeatedField<::int32_t>& SetMinimapHiddenRequest::hidden_from() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_list:modlock.wasm.SetMinimapHiddenRequest.hidden_from)
+  return _internal_hidden_from();
+}
+inline ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL SetMinimapHiddenRequest::mutable_hidden_from()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBitForRepeated(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_mutable_list:modlock.wasm.SetMinimapHiddenRequest.hidden_from)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _internal_mutable_hidden_from();
+}
+inline const ::google::protobuf::RepeatedField<::int32_t>&
+SetMinimapHiddenRequest::_internal_hidden_from() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.hidden_from_;
+}
+inline ::google::protobuf::RepeatedField<::int32_t>* PROTOBUF_NONNULL
+SetMinimapHiddenRequest::_internal_mutable_hidden_from() {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return &_impl_.hidden_from_;
 }
 
 // -------------------------------------------------------------------

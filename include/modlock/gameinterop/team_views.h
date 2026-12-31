@@ -50,6 +50,13 @@ class MODLOCK_API TeamViews {
   // it changes, because a client keeps what it was sent until then.
   void SetEnabled(bool enabled);
 
+  // SetMinimapHidden sets which viewer slots do not see slot's hero on their
+  // minimap, including teammates. Zero restores normal minimap visibility.
+  void SetMinimapHidden(int32_t slot, uint64_t hidden_from_mask);
+
+  // ClearMinimapHidden restores normal minimap visibility for every player.
+  void ClearMinimapHidden();
+
   // Frame requests the full updates that became due since the last call: one
   // for a client whose player changed teams, one for a player who changed squads
   // and for each member of both squads, one for each client on a team that a

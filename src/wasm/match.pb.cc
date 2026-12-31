@@ -98,6 +98,34 @@ struct SetSquadRequestDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SetSquadRequestDefaultTypeInternal _SetSquadRequest_default_instance_;
 
+inline constexpr SetMinimapHiddenRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        hidden_from_{},
+        _hidden_from_cached_byte_size_{0},
+        player_{0},
+        all_{false} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR SetMinimapHiddenRequest::SetMinimapHiddenRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(SetMinimapHiddenRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct SetMinimapHiddenRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR SetMinimapHiddenRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~SetMinimapHiddenRequestDefaultTypeInternal() {}
+  union {
+    SetMinimapHiddenRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 SetMinimapHiddenRequestDefaultTypeInternal _SetMinimapHiddenRequest_default_instance_;
+
 inline constexpr SetFreeForAllRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -325,6 +353,15 @@ const ::uint32_t
         0,
         1,
         0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::SetMinimapHiddenRequest, _impl_._has_bits_),
+        6, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::SetMinimapHiddenRequest, _impl_.player_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::SetMinimapHiddenRequest, _impl_.all_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::SetMinimapHiddenRequest, _impl_.hidden_from_),
+        1,
+        2,
+        0,
+        0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::SetTeamSeatingRequest, _impl_._has_bits_),
         4, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::SetTeamSeatingRequest, _impl_.enabled_),
@@ -389,19 +426,21 @@ static const ::_pbi::MigrationSchema
     schemas[] ABSL_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
         {0, sizeof(::modlock::wasm::SetFreeForAllRequest)},
         {5, sizeof(::modlock::wasm::SetSquadRequest)},
-        {12, sizeof(::modlock::wasm::SetTeamSeatingRequest)},
-        {17, sizeof(::modlock::wasm::TeamAssignments_AssignmentsEntry_DoNotUse)},
-        {24, sizeof(::modlock::wasm::TeamAssignments)},
-        {31, sizeof(::modlock::wasm::PauseRequest)},
-        {36, sizeof(::modlock::wasm::MatchClockResponse)},
-        {41, sizeof(::modlock::wasm::HoldMatchClockRequest)},
-        {46, sizeof(::modlock::wasm::RiftResponse)},
-        {51, sizeof(::modlock::wasm::RiftState)},
-        {66, sizeof(::modlock::wasm::StartRiftRequest)},
+        {12, sizeof(::modlock::wasm::SetMinimapHiddenRequest)},
+        {21, sizeof(::modlock::wasm::SetTeamSeatingRequest)},
+        {26, sizeof(::modlock::wasm::TeamAssignments_AssignmentsEntry_DoNotUse)},
+        {33, sizeof(::modlock::wasm::TeamAssignments)},
+        {40, sizeof(::modlock::wasm::PauseRequest)},
+        {45, sizeof(::modlock::wasm::MatchClockResponse)},
+        {50, sizeof(::modlock::wasm::HoldMatchClockRequest)},
+        {55, sizeof(::modlock::wasm::RiftResponse)},
+        {60, sizeof(::modlock::wasm::RiftState)},
+        {75, sizeof(::modlock::wasm::StartRiftRequest)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::_SetFreeForAllRequest_default_instance_._instance,
     &::modlock::wasm::_SetSquadRequest_default_instance_._instance,
+    &::modlock::wasm::_SetMinimapHiddenRequest_default_instance_._instance,
     &::modlock::wasm::_SetTeamSeatingRequest_default_instance_._instance,
     &::modlock::wasm::_TeamAssignments_AssignmentsEntry_DoNotUse_default_instance_._instance,
     &::modlock::wasm::_TeamAssignments_default_instance_._instance,
@@ -419,23 +458,25 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "lin/modlock/src/geometry/geometry.proto\""
     "\'\n\024SetFreeForAllRequest\022\017\n\007enabled\030\001 \001(\010"
     "\"0\n\017SetSquadRequest\022\016\n\006player\030\001 \001(\005\022\r\n\005s"
-    "quad\030\002 \001(\005\"(\n\025SetTeamSeatingRequest\022\017\n\007e"
-    "nabled\030\001 \001(\010\"\237\001\n\017TeamAssignments\022C\n\013assi"
-    "gnments\030\001 \003(\0132..modlock.wasm.TeamAssignm"
-    "ents.AssignmentsEntry\022\023\n\013team_screen\030\002 \001"
-    "(\010\0322\n\020AssignmentsEntry\022\013\n\003key\030\001 \001(\004\022\r\n\005v"
-    "alue\030\002 \001(\005:\0028\001\"\036\n\014PauseRequest\022\016\n\006paused"
-    "\030\001 \001(\010\"%\n\022MatchClockResponse\022\017\n\007seconds\030"
-    "\001 \001(\002\"9\n\025HoldMatchClockRequest\022\024\n\007second"
-    "s\030\001 \001(\002H\000\210\001\001B\n\n\010_seconds\"6\n\014RiftResponse"
-    "\022&\n\005state\030\001 \001(\0132\027.modlock.wasm.RiftState"
-    "\"\220\001\n\tRiftState\022\024\n\014scoring_team\030\001 \001(\005\022\024\n\014"
-    "scoring_time\030\002 \001(\002\022\027\n\017cash_in_started\030\003 "
-    "\001(\002\022\024\n\014give_up_time\030\004 \001(\002\022\022\n\nnext_spawn\030"
-    "\005 \001(\002\022\024\n\014spawn_window\030\006 \001(\002\"<\n\020StartRift"
-    "Request\022(\n\010position\030\001 \001(\0132\026.modlock.geom"
-    "etry.Vec3B*Z(github.com/paralin/modlock/"
-    "src/wasm;wasmb\006proto3"
+    "quad\030\002 \001(\005\"K\n\027SetMinimapHiddenRequest\022\016\n"
+    "\006player\030\001 \001(\005\022\013\n\003all\030\002 \001(\010\022\023\n\013hidden_fro"
+    "m\030\003 \003(\005\"(\n\025SetTeamSeatingRequest\022\017\n\007enab"
+    "led\030\001 \001(\010\"\237\001\n\017TeamAssignments\022C\n\013assignm"
+    "ents\030\001 \003(\0132..modlock.wasm.TeamAssignment"
+    "s.AssignmentsEntry\022\023\n\013team_screen\030\002 \001(\010\032"
+    "2\n\020AssignmentsEntry\022\013\n\003key\030\001 \001(\004\022\r\n\005valu"
+    "e\030\002 \001(\005:\0028\001\"\036\n\014PauseRequest\022\016\n\006paused\030\001 "
+    "\001(\010\"%\n\022MatchClockResponse\022\017\n\007seconds\030\001 \001"
+    "(\002\"9\n\025HoldMatchClockRequest\022\024\n\007seconds\030\001"
+    " \001(\002H\000\210\001\001B\n\n\010_seconds\"6\n\014RiftResponse\022&\n"
+    "\005state\030\001 \001(\0132\027.modlock.wasm.RiftState\"\220\001"
+    "\n\tRiftState\022\024\n\014scoring_team\030\001 \001(\005\022\024\n\014sco"
+    "ring_time\030\002 \001(\002\022\027\n\017cash_in_started\030\003 \001(\002"
+    "\022\024\n\014give_up_time\030\004 \001(\002\022\022\n\nnext_spawn\030\005 \001"
+    "(\002\022\024\n\014spawn_window\030\006 \001(\002\"<\n\020StartRiftReq"
+    "uest\022(\n\010position\030\001 \001(\0132\026.modlock.geometr"
+    "y.Vec3B*Z(github.com/paralin/modlock/src"
+    "/wasm;wasmb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto_deps[1] = {
@@ -445,13 +486,13 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto = {
     false,
     false,
-    861,
+    938,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto,
     "github.com/paralin/modlock/src/wasm/match.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto_once,
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto_deps,
     1,
-    11,
+    12,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto::offsets,
@@ -998,6 +1039,365 @@ void SetSquadRequest::InternalSwap(SetSquadRequest* PROTOBUF_RESTRICT PROTOBUF_N
 }
 
 ::google::protobuf::Metadata SetSquadRequest::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class SetMinimapHiddenRequest::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<SetMinimapHiddenRequest>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_._has_bits_);
+};
+
+SetMinimapHiddenRequest::SetMinimapHiddenRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SetMinimapHiddenRequest_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.SetMinimapHiddenRequest)
+}
+PROTOBUF_NDEBUG_INLINE SetMinimapHiddenRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::modlock::wasm::SetMinimapHiddenRequest& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        hidden_from_{visibility, arena, from.hidden_from_},
+        _hidden_from_cached_byte_size_{0} {}
+
+SetMinimapHiddenRequest::SetMinimapHiddenRequest(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const SetMinimapHiddenRequest& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, SetMinimapHiddenRequest_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SetMinimapHiddenRequest* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::memcpy(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, player_),
+           reinterpret_cast<const char*>(&from._impl_) +
+               offsetof(Impl_, player_),
+           offsetof(Impl_, all_) -
+               offsetof(Impl_, player_) +
+               sizeof(Impl_::all_));
+
+  // @@protoc_insertion_point(copy_constructor:modlock.wasm.SetMinimapHiddenRequest)
+}
+PROTOBUF_NDEBUG_INLINE SetMinimapHiddenRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        hidden_from_{visibility, arena},
+        _hidden_from_cached_byte_size_{0} {}
+
+inline void SetMinimapHiddenRequest::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, player_),
+           0,
+           offsetof(Impl_, all_) -
+               offsetof(Impl_, player_) +
+               sizeof(Impl_::all_));
+}
+SetMinimapHiddenRequest::~SetMinimapHiddenRequest() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.SetMinimapHiddenRequest)
+  SharedDtor(*this);
+}
+inline void SetMinimapHiddenRequest::SharedDtor(MessageLite& self) {
+  SetMinimapHiddenRequest& this_ = static_cast<SetMinimapHiddenRequest&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL SetMinimapHiddenRequest::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) SetMinimapHiddenRequest(arena);
+}
+constexpr auto SetMinimapHiddenRequest::InternalNewImpl_() {
+  constexpr auto arena_bits = ::google::protobuf::internal::EncodePlacementArenaOffsets({
+      PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_.hidden_from_) +
+          decltype(SetMinimapHiddenRequest::_impl_.hidden_from_)::
+              InternalGetArenaOffset(
+                  ::google::protobuf::Message::internal_visibility()),
+  });
+  if (arena_bits.has_value()) {
+    return ::google::protobuf::internal::MessageCreator::ZeroInit(
+        sizeof(SetMinimapHiddenRequest), alignof(SetMinimapHiddenRequest), *arena_bits);
+  } else {
+    return ::google::protobuf::internal::MessageCreator(&SetMinimapHiddenRequest::PlacementNew_,
+                                 sizeof(SetMinimapHiddenRequest),
+                                 alignof(SetMinimapHiddenRequest));
+  }
+}
+constexpr auto SetMinimapHiddenRequest::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_SetMinimapHiddenRequest_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &SetMinimapHiddenRequest::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<SetMinimapHiddenRequest>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &SetMinimapHiddenRequest::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<SetMinimapHiddenRequest>(), &SetMinimapHiddenRequest::ByteSizeLong,
+              &SetMinimapHiddenRequest::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_._cached_size_),
+          false,
+      },
+      &SetMinimapHiddenRequest::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fmatch_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull SetMinimapHiddenRequest_class_data_ =
+        SetMinimapHiddenRequest::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+SetMinimapHiddenRequest::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&SetMinimapHiddenRequest_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(SetMinimapHiddenRequest_class_data_.tc_table);
+  return SetMinimapHiddenRequest_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<2, 3, 0, 0, 2>
+SetMinimapHiddenRequest::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_._has_bits_),
+    0, // no _extensions_
+    3, 24,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967288,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    3,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    SetMinimapHiddenRequest_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::SetMinimapHiddenRequest>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    {::_pbi::TcParser::MiniParse, {}},
+    // int32 player = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(SetMinimapHiddenRequest, _impl_.player_), 1>(),
+     {8, 1, 0,
+      PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_.player_)}},
+    // bool all = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(SetMinimapHiddenRequest, _impl_.all_), 2>(),
+     {16, 2, 0,
+      PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_.all_)}},
+    // repeated int32 hidden_from = 3;
+    {::_pbi::TcParser::FastV32P1,
+     {26, 0, 0,
+      PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_.hidden_from_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // int32 player = 1;
+    {PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_.player_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // bool all = 2;
+    {PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_.all_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+    // repeated int32 hidden_from = 3;
+    {PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_.hidden_from_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcRepeated | ::_fl::kPackedInt32)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void SetMinimapHiddenRequest::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.SetMinimapHiddenRequest)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+    _impl_.hidden_from_.Clear();
+  }
+  if (BatchCheckHasBit(cached_has_bits, 0x00000006U)) {
+    ::memset(&_impl_.player_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.all_) -
+        reinterpret_cast<char*>(&_impl_.player_)) + sizeof(_impl_.all_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL SetMinimapHiddenRequest::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const SetMinimapHiddenRequest& this_ = static_cast<const SetMinimapHiddenRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL SetMinimapHiddenRequest::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const SetMinimapHiddenRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.SetMinimapHiddenRequest)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // int32 player = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (this_._internal_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<1>(
+              stream, this_._internal_player(), target);
+    }
+  }
+
+  // bool all = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    if (this_._internal_all() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteBoolToArray(
+          2, this_._internal_all(), target);
+    }
+  }
+
+  // repeated int32 hidden_from = 3;
+  if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+    {
+      int byte_size = this_._impl_._hidden_from_cached_byte_size_.Get();
+      if (byte_size > 0) {
+        target = stream->WriteInt32Packed(
+            3, this_._internal_hidden_from(), byte_size, target);
+      }
+    }
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.SetMinimapHiddenRequest)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t SetMinimapHiddenRequest::ByteSizeLong(const MessageLite& base) {
+  const SetMinimapHiddenRequest& this_ = static_cast<const SetMinimapHiddenRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t SetMinimapHiddenRequest::ByteSizeLong() const {
+  const SetMinimapHiddenRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.SetMinimapHiddenRequest)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    // repeated int32 hidden_from = 3;
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      total_size +=
+          ::_pbi::WireFormatLite::Int32SizeWithPackedTagSize(
+              this_._internal_hidden_from(), 1,
+              this_._impl_._hidden_from_cached_byte_size_);
+    }
+    // int32 player = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (this_._internal_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_player());
+      }
+    }
+    // bool all = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (this_._internal_all() != 0) {
+        total_size += 2;
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void SetMinimapHiddenRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<SetMinimapHiddenRequest*>(&to_msg);
+  auto& from = static_cast<const SetMinimapHiddenRequest&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.SetMinimapHiddenRequest)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000007U)) {
+    if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
+      _this->_internal_mutable_hidden_from()->MergeFrom(from._internal_hidden_from());
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_player() != 0) {
+        _this->_impl_.player_ = from._impl_.player_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      if (from._internal_all() != 0) {
+        _this->_impl_.all_ = from._impl_.all_;
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void SetMinimapHiddenRequest::CopyFrom(const SetMinimapHiddenRequest& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.SetMinimapHiddenRequest)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void SetMinimapHiddenRequest::InternalSwap(SetMinimapHiddenRequest* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  _impl_.hidden_from_.InternalSwap(&other->_impl_.hidden_from_);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_.all_)
+      + sizeof(SetMinimapHiddenRequest::_impl_.all_)
+      - PROTOBUF_FIELD_OFFSET(SetMinimapHiddenRequest, _impl_.player_)>(
+          reinterpret_cast<char*>(&_impl_.player_),
+          reinterpret_cast<char*>(&other->_impl_.player_));
+}
+
+::google::protobuf::Metadata SetMinimapHiddenRequest::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================
