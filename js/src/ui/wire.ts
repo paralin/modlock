@@ -552,7 +552,7 @@ const colors = new Map<string, number>()
 const maxColors = 1024
 
 /** color encodes '#rrggbb' or '#rrggbbaa' as 0xRRGGBBAA. */
-function color(value: string | undefined): number | undefined {
+export function color(value: string | undefined): number | undefined {
   // No color, or the dense form, skips the cache.
   if (value === undefined) return undefined
   if (denseRecords) return parseColor(value)

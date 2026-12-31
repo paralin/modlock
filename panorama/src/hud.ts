@@ -6,8 +6,14 @@ import {
   type AbilityRow,
   type GameAction,
   type HudPart,
+  type ItemOverride,
+  type MinimapBounds,
+  type MinimapMarker,
   type Screen,
+  type TopBarPlayer,
 } from '../../src/wasm/ui/ui.pb.js'
+import { addonPlace } from './draw/layout/addon.js'
+import type { HudTweaksState } from './stock/hud-tweaks.js'
 
 /** Dispatch dispatches a Panorama event, as $.DispatchEvent does. */
 export type Dispatch = (event: string, ...values: unknown[]) => void
@@ -104,14 +110,37 @@ export interface ScreenHud {
    * in the order of their trees.
    */
   abilityRows: AbilityRow[]
+  /**
+   * tweaks holds the minimap markers, top-bar customizations, unsecured-souls
+   * readout, and item overrides requested by screen's roots.
+   */
+  tweaks: HudTweaksState
+}
+
+/**
+ * expandAddon substitutes "{addon}" in an image path with the tree's content
+ * addon name, or returns '' when the path names an addon that is unknown.
+ */
+function expandAddon(path: string | undefined, addon: string): string {
+  if (!path) return ''
+  if (!path.includes(addonPlace)) return path
+  return addon ? path.split(addonPlace).join(addon) : ''
 }
 
 /**
  * readScreenHud collects the HUD hiding, cursor, and host-report settings from
  * every tree's root node in screen in a single pass.
  */
-export function readScreenHud(screen: Screen | null): ScreenHud {
+export function readScreenHud(
+  screen: Screen | null,
+  addonOf?: (mod: string) => string | null,
+): ScreenHud {
   // Start with empty collections so a null screen clears every HUD request.
+  const minimapMarkers: MinimapMarker[] = []
+  let minimapBounds: MinimapBounds | undefined
+  const topBarDisplay: TopBarPlayer[] = []
+  let unsecuredSouls: number | undefined
+  const itemDisplay: ItemOverride[] = []
   const hud: ScreenHud = {
     hiddenParts: [],
     cursorFreed: false,
@@ -121,6 +150,11 @@ export function readScreenHud(screen: Screen | null): ScreenHud {
     placementMods: new Map(),
     abilityBarMods: [],
     abilityRows: [],
+    tweaks: {
+      minimapMarkers,
+      topBarDisplay,
+      itemDisplay,
+    },
   }
 
   // Gather each tree's root settings into the combined screen HUD state.
@@ -128,6 +162,7 @@ export function readScreenHud(screen: Screen | null): ScreenHud {
     const root = tree.nodes?.find((node) => (node.id ?? '') === '')
     if (!root) continue
     const mod = tree.mod ?? ''
+    const addon = tree.addon || addonOf?.(mod) || ''
 
     // Collect hidden HUD parts, cursor requests, and ability bar settings.
     hud.hiddenParts.push(...(root.hideHud ?? []))
@@ -135,6 +170,33 @@ export function readScreenHud(screen: Screen | null): ScreenHud {
     hud.cursorAsks += root.freeCursorAsks ?? 0
     if (root.abilityBarPresses) hud.abilityBarMods.push(mod)
     hud.abilityRows.push(...(root.abilityDisplay ?? []))
+
+    // Collect stock-HUD customizations with {addon} expanded in image paths.
+    if (root.minimapBounds) minimapBounds = root.minimapBounds
+    for (const marker of root.minimapMarkers ?? []) {
+      minimapMarkers.push({
+        ...marker,
+        image: expandAddon(marker.image, addon),
+      })
+    }
+    for (const entry of root.topBarDisplay ?? []) {
+      topBarDisplay.push({
+        ...entry,
+        portrait: expandAddon(entry.portrait, addon),
+        badge: entry.badge
+          ? { ...entry.badge, image: expandAddon(entry.badge.image, addon) }
+          : undefined,
+      })
+    }
+    if (root.unsecuredSouls !== undefined) {
+      unsecuredSouls = root.unsecuredSouls
+    }
+    for (const item of root.itemDisplay ?? []) {
+      itemDisplay.push({
+        ...item,
+        image: expandAddon(item.image, addon),
+      })
+    }
 
     // Record which mods follow game actions, stock overlays, and placement.
     for (const action of root.gameActions ?? []) {
@@ -149,5 +211,13 @@ export function readScreenHud(screen: Screen | null): ScreenHud {
     if (root.followsPlacement) hud.placementMods.set(mod, tree.generation ?? 0n)
   }
 
+  // Attach all collected stock-HUD overrides onto the returned ScreenHud.
+  hud.tweaks = {
+    minimapMarkers,
+    minimapBounds,
+    topBarDisplay,
+    unsecuredSouls,
+    itemDisplay,
+  }
   return hud
 }

@@ -10,14 +10,39 @@
 import type { AbilityRow, HudPart } from '../../src/wasm/ui/ui.pb.js'
 import { type AbilityHost, AbilityHud } from './stock/ability-hud.js'
 import { HudParts, WALK_SECONDS } from './stock/hud-parts.js'
+import {
+  emptyHudTweaks,
+  HudTweaks,
+  type HudTweaksState,
+} from './stock/hud-tweaks.js'
 import type { GuardPanel } from './stock/panel.js'
 import { finders } from './stock/parts.js'
 
 export { BAR_GATE, BAR_MARK, SAME_CLICK_SECONDS } from './stock/ability-hud.js'
 export { HIDDEN_MARK, hidePanel, restorePanel } from './stock/hide.js'
 export { ALL_MARK, HudParts, WALK_SECONDS } from './stock/hud-parts.js'
+export {
+  emptyHudTweaks,
+  hasHudTweaks,
+  HudTweaks,
+  type HudTweaksState,
+} from './stock/hud-tweaks.js'
+export {
+  ITEM_IMAGE_ID,
+  ITEM_NAME_ID,
+  TOOLTIP_DESC_ID,
+  TOOLTIP_IMAGE_ID,
+  TOOLTIP_NAME_ID,
+} from './stock/items.js'
+export { MINIMAP_MARKER_MARK } from './stock/minimap.js'
 export type { GuardPanel } from './stock/panel.js'
 export { type Finder, finders } from './stock/parts.js'
+export { SOULS_LABEL_ID, SOULS_MARK } from './stock/souls.js'
+export {
+  PORTRAIT_BADGE_ID,
+  PORTRAIT_IMAGE_ID,
+  TOPBAR_LAYOUT_MARK,
+} from './stock/top-bar.js'
 export type { Scope } from './stock/whole.js'
 
 /** GuardHost is the guard's clock, and what its ability bar and display reach. */
@@ -58,6 +83,8 @@ export class StockGuard {
   private readonly parts: HudParts
   /** abilities listens on the ability bar and draws the ability display. */
   private readonly abilities: AbilityHud
+  /** tweaks draws minimap markers, top-bar overrides, unsecured souls and items. */
+  private readonly tweaks: HudTweaks
 
   /**
    * The guard writes on hud's panels, on host's clock; HUD_PART_ALL leaves
@@ -78,21 +105,30 @@ export class StockGuard {
     this.abilities = new AbilityHud(hud, host, WALK_SECONDS, () =>
       this.allowed(),
     )
+    this.tweaks = new HudTweaks(
+      hud,
+      host,
+      () => host.now(),
+      WALK_SECONDS,
+      () => this.allowed(),
+    )
   }
 
   /**
    * screen takes a screen's claims, the mods whose roots ask for clicks on
-   * the ability bar, and the rows their roots show on Tab and the bar; null
-   * is a relay that ended.
+   * the ability bar, the rows their roots show on Tab and the bar, and the
+   * stock-HUD tweaks; null is a relay that ended.
    */
   screen(
     parts: Iterable<HudPart> | null,
     presses: readonly string[] = [],
     rows: readonly AbilityRow[] = [],
+    tweaks: HudTweaksState = emptyHudTweaks(),
   ): void {
     // Take the claims and renew the lease, then reconcile.
     this.claims = new Set([...(parts ?? [])].filter((part) => finders[part]))
     this.abilities.take(presses, rows)
+    this.tweaks.take(tweaks)
     this.titleAt = this.host.now()
     this.left = false
     this.tick()
@@ -141,13 +177,14 @@ export class StockGuard {
     for (const part of want) this.parts.hide(part)
     this.applied = new Set(want)
 
-    // Listen on the bar and draw the display's rows, or give them back.
+    // Listen on the bar, draw the display's rows and tweaks, or give them back.
     const abilities = this.abilities.apply()
+    const tweaked = this.tweaks.apply()
 
     // Tick while a part is hidden, to hide it again or give it back, and
-    // while a mod asks for the bar or rows are drawn, to reach panels the
+    // while a mod asks for the bar, rows or tweaks, to reach panels the
     // game rebuilt.
-    if ((this.applied.size !== 0 || abilities) && !this.ticking) {
+    if ((this.applied.size !== 0 || abilities || tweaked) && !this.ticking) {
       this.ticking = true
       this.host.Schedule(TICK_SECONDS, () => {
         this.ticking = false

@@ -175,6 +175,7 @@ new Bridge(
       screen ? hud.hiddenParts : null,
       hud.abilityBarMods,
       hud.abilityRows,
+      hud.tweaks,
     )
     cursor.set(hud.cursorFreed, hud.cursorAsks)
     if (screen && stock.allowed()) leave.hold()

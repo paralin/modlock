@@ -65,6 +65,11 @@ export type LayoutProps = types.LayoutProps
 export type FragmentProps = types.FragmentProps
 export type ShownAbility = types.ShownAbility
 export type AbilityRow = types.AbilityRow
+export type MinimapBounds = types.MinimapBounds
+export type MinimapMarker = types.MinimapMarker
+export type TopBarBadge = types.TopBarBadge
+export type TopBarRow = types.TopBarRow
+export type ItemDisplayOverride = types.ItemDisplayOverride
 export type AbilityBarHandler = types.AbilityBarHandler
 export type ActionHandler = types.ActionHandler
 export type OverlayHandler = types.OverlayHandler
@@ -293,6 +298,57 @@ function ui.abilityDisplay(viewer: Player, rows: { AbilityRow }?): boolean
 		table.insert(shown, row)
 	end
 	view.of(viewer).display = shown
+	return screen.draw(viewer)
+end
+
+-- minimapMarkers places custom markers on viewer's minimap at world
+-- coordinates. Passing an empty list or nil removes them.
+function ui.minimapMarkers(viewer: Player, markers: { MinimapMarker }?, bounds: MinimapBounds?): boolean
+	local shown = {}
+	for i, marker in markers or {} do
+		if i > 64 then
+			break
+		end
+		table.insert(shown, marker)
+	end
+	local current = view.of(viewer)
+	current.minimapMarkers = shown
+	current.minimapBounds = bounds
+	return screen.draw(viewer)
+end
+
+-- topBarDisplay customizes players' portraits and badges on viewer's top bar.
+-- Passing an empty list or nil restores stock portraits and removes badges.
+function ui.topBarDisplay(viewer: Player, rows: { TopBarRow }?): boolean
+	local shown = {}
+	for i, row in rows or {} do
+		if i > 64 then
+			break
+		end
+		table.insert(shown, row)
+	end
+	view.of(viewer).topBarDisplay = shown
+	return screen.draw(viewer)
+end
+
+-- unsecuredSouls overrides the unsecured-souls readout under viewer's souls.
+-- Pass 0 to hide the readout, or nil to restore the game's own readout.
+function ui.unsecuredSouls(viewer: Player, amount: number?): boolean
+	view.of(viewer).unsecuredSouls = amount
+	return screen.draw(viewer)
+end
+
+-- itemDisplay replaces base items' icons, names and descriptions in HUD slots
+-- and item tooltips for viewer.
+function ui.itemDisplay(viewer: Player, items: { ItemDisplayOverride }?): boolean
+	local shown = {}
+	for i, item in items or {} do
+		if i > 32 then
+			break
+		end
+		table.insert(shown, item)
+	end
+	view.of(viewer).itemDisplay = shown
 	return screen.draw(viewer)
 end
 

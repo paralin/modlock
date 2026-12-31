@@ -107,10 +107,13 @@ from ._interface.types import (
     HudPart,
     ImageProps,
     InputProps as InputProps,
+    ItemDisplayOverride as ItemDisplayOverride,
     LabelProps,
     LayoutProps,
     Length as Length,
     ListProps,
+    MinimapBounds as MinimapBounds,
+    MinimapMarker as MinimapMarker,
     Overflow as Overflow,
     OverlayHandler,
     Percent as Percent,
@@ -125,6 +128,8 @@ from ._interface.types import (
     Style as Style,
     TimelineStep,
     ToggleProps,
+    TopBarBadge as TopBarBadge,
+    TopBarRow as TopBarRow,
     Transition as Transition,
     pct as pct,
 )
@@ -361,6 +366,44 @@ def ability_display(viewer: Player, rows: Sequence[AbilityRow] = ()) -> bool:
     Rows match the Tab screen's by the player's name and else by the hero's,
     which a bot's row shows, so each row's player should have a hero."""
     _view.of(viewer).display = list(rows[:64])
+    return _screen.draw(viewer)
+
+
+def minimap_markers(
+    viewer: Player,
+    markers: Sequence[MinimapMarker] = (),
+    bounds: MinimapBounds | None = None,
+) -> bool:
+    """minimap_markers places custom icons or colored dots at world positions
+    on viewer's minimap, keeping each marker by id across updates. Without
+    markers they are removed; without bounds the host fills the active map's
+    minimap bounds."""
+    view = _view.of(viewer)
+    view.minimap_markers = list(markers[:64])
+    view.minimap_bounds = bounds
+    return _screen.draw(viewer)
+
+
+def top_bar_display(viewer: Player, rows: Sequence[TopBarRow] = ()) -> bool:
+    """top_bar_display replaces chosen players' portraits or adds corner badges
+    to their portraits on viewer's top bar. Without rows the game's own top bar
+    comes back."""
+    _view.of(viewer).top_bar_display = list(rows[:64])
+    return _screen.draw(viewer)
+
+
+def unsecured_souls(viewer: Player, amount: int | None = None) -> bool:
+    """unsecured_souls replaces the unsecured-souls number shown under viewer's
+    souls; pass None to restore the game's own count."""
+    _view.of(viewer).unsecured_souls = None if amount is None else max(0, int(amount))
+    return _screen.draw(viewer)
+
+
+def item_display(viewer: Player, overrides: Sequence[ItemDisplayOverride] = ()) -> bool:
+    """item_display replaces base game items' icons, names and descriptions in
+    viewer's HUD slots, Tab scoreboard and item tooltips. Without overrides the
+    game's own item display comes back."""
+    _view.of(viewer).item_display = list(overrides[:32])
     return _screen.draw(viewer)
 
 

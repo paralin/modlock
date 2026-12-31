@@ -523,3 +523,55 @@ class AbilityRow(TypedDict):
 
     player: Player
     abilities: Sequence[ShownAbility | None]
+
+
+class MinimapBounds(TypedDict):
+    """MinimapBounds maps world x and y coordinates to the minimap's edges."""
+
+    min_x: float
+    min_y: float
+    max_x: float
+    max_y: float
+
+
+class MinimapMarker(TypedDict, total=False):
+    """MinimapMarker places an icon or colored dot at a world position on the
+    game's minimap."""
+
+    id: Required[str]
+    x: Required[float]
+    y: Required[float]
+    image: str
+    color: str
+    size: float
+    z_index: int
+
+
+class TopBarBadge(TypedDict, total=False):
+    """TopBarBadge places an icon, dot or short label on a player's portrait in
+    the game's top bar."""
+
+    image: str
+    color: str
+    text: str
+    size: float
+
+
+class TopBarRow(TypedDict, total=False):
+    """TopBarRow overrides one player's portrait or adds a badge on the game's
+    top bar."""
+
+    player: Required[Player]
+    portrait: str
+    badge: TopBarBadge
+
+
+class ItemDisplayOverride(TypedDict, total=False):
+    """ItemDisplayOverride replaces one base game item's icon, title or
+    description in the HUD, Tab scoreboard and item tooltip."""
+
+    item: Required[str]
+    css_class: str
+    image: str
+    name: str
+    description: str

@@ -20,6 +20,8 @@ export interface Item {
   readonly imbue: boolean
   /** icon is the item's shop icon, as an image's src. */
   readonly icon: string
+  /** cssClass is the item's Panorama CSS class from abilities.vdata, or '' when none. */
+  readonly cssClass: string
 }
 
 /**

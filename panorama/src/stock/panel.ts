@@ -7,6 +7,7 @@ export interface GuardPanel {
   readonly paneltype: string
   visible: boolean
   hittest: boolean
+  text?: string
   readonly style: Record<string, string | null>
   IsValid(): boolean
   FindChild(id: string): GuardPanel | null
@@ -14,6 +15,7 @@ export interface GuardPanel {
   FindChildrenWithClassTraverse(name: string): GuardPanel[]
   GetChildCount(): number
   GetChild(index: number): GuardPanel | null
+  MoveChildAfter?(child: GuardPanel, after: GuardPanel): void
   BHasClass(name: string): boolean
   GetParent(): GuardPanel | null
   GetAttributeString(name: string, fallback: string): string
@@ -70,4 +72,14 @@ export function top(panel: GuardPanel): GuardPanel {
   let root = panel
   for (let up = root.GetParent(); up; up = up.GetParent()) root = up
   return root
+}
+
+/** rgbaColor formats a packed 0xRRGGBBAA color as a CSS rgba() string. */
+export function rgbaColor(value: number): string {
+  // Unpack each 8-bit channel from the big-endian RGBA word.
+  const red = (value >>> 24) & 0xff
+  const green = (value >>> 16) & 0xff
+  const blue = (value >>> 8) & 0xff
+  const alpha = (value & 0xff) / 255
+  return `rgba(${red}, ${green}, ${blue}, ${alpha.toFixed(3)})`
 }

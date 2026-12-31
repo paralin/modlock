@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <ranges>
 #include <set>
@@ -55,6 +56,19 @@ constexpr float kMaxRowHeight = 1000;
 // kMaxAbilities bounds an ability row's abilities, one for each slot the game's
 // ability bar shows.
 constexpr int kMaxAbilities = 4;
+
+// kMaxMinimapMarkers, kMaxItemOverrides and kMaxBadgeText bound the stock-HUD
+// overlays a root node may ask for.
+constexpr int kMaxMinimapMarkers = 64;
+constexpr int kMaxItemOverrides = 32;
+constexpr size_t kMaxBadgeText = 16;
+constexpr float kMaxWorldCoord = 1e6f;
+constexpr float kMinMarkerSize = 4;
+constexpr float kMaxMarkerSize = 128;
+constexpr int32_t kMaxMarkerZ = 1000;
+constexpr float kMinBadgeSize = 8;
+constexpr float kMaxBadgeSize = 40;
+constexpr int32_t kMaxUnsecuredSouls = 100000000;
 
 // kImageRoots lists where an image may come from: the game's own content.
 constexpr std::string_view kImageRoots[] = {"file://{images}/", "s2r://panorama/images/"};
@@ -297,6 +311,106 @@ std::expected<void, std::string> CheckAbilityDisplay(const ui::Node& node) {
   return {};
 }
 
+// CheckMinimapMarkers returns why a node's minimap markers or bounds cannot be
+// drawn: bounded count, distinct word ids, finite coordinates, content images,
+// and bounded sizes and stacking order.
+std::expected<void, std::string> CheckMinimapMarkers(const ui::Node& node) {
+  if (node.minimap_markers_size() > kMaxMinimapMarkers) {
+    return Refuse(node, "too many minimap markers");
+  }
+  std::unordered_set<std::string_view> seen;
+  for (const auto& marker : node.minimap_markers()) {
+    if (marker.id().empty() || !IsName(marker.id()) || !seen.insert(marker.id()).second) {
+      return Refuse(node, "minimap markers need distinct short ids");
+    }
+    if (!std::isfinite(marker.x()) || !std::isfinite(marker.y()) ||
+        std::abs(marker.x()) > kMaxWorldCoord || std::abs(marker.y()) > kMaxWorldCoord) {
+      return Refuse(node, "minimap marker coordinates are out of range");
+    }
+    if (!marker.image().empty() && !IsContentImage(marker.image())) {
+      return Refuse(node, "images come from the game's content");
+    }
+    if (marker.size() != 0 && (!std::isfinite(marker.size()) || marker.size() < kMinMarkerSize ||
+                               marker.size() > kMaxMarkerSize)) {
+      return Refuse(node, "minimap marker size is 4 to 128");
+    }
+    if (marker.z_index() < -kMaxMarkerZ || marker.z_index() > kMaxMarkerZ) {
+      return Refuse(node, "minimap marker z_index is out of range");
+    }
+  }
+  if (node.has_minimap_bounds()) {
+    const auto& bounds = node.minimap_bounds();
+    if (!std::isfinite(bounds.min_x()) || !std::isfinite(bounds.min_y()) ||
+        !std::isfinite(bounds.max_x()) || !std::isfinite(bounds.max_y()) ||
+        bounds.max_x() <= bounds.min_x() || bounds.max_y() <= bounds.min_y() ||
+        std::abs(bounds.min_x()) > kMaxWorldCoord || std::abs(bounds.min_y()) > kMaxWorldCoord ||
+        std::abs(bounds.max_x()) > kMaxWorldCoord || std::abs(bounds.max_y()) > kMaxWorldCoord) {
+      return Refuse(node, "minimap bounds must be finite and non-empty");
+    }
+  }
+  return {};
+}
+
+// CheckTopBarDisplay returns why a node's top-bar portrait overrides cannot be
+// drawn: bounded rows, valid player slots, short names, word heroes, content
+// images and bounded badges.
+std::expected<void, std::string> CheckTopBarDisplay(const ui::Node& node) {
+  if (node.top_bar_display_size() > gameinterop::kMaxPlayerSlots) {
+    return Refuse(node, "too many top bar rows");
+  }
+  for (const auto& row : node.top_bar_display()) {
+    if (row.player() >= static_cast<uint32_t>(gameinterop::kMaxPlayerSlots) ||
+        row.name().size() > kMaxName ||
+        (!row.hero().empty() && (row.hero().size() > kMaxName || !IsWord(row.hero(), "")))) {
+      return Refuse(node, "a top bar row names a player's slot, a short name and a hero");
+    }
+    if (!row.portrait().empty() && !IsContentImage(row.portrait())) {
+      return Refuse(node, "images come from the game's content");
+    }
+    if (row.has_badge()) {
+      const auto& badge = row.badge();
+      if (!badge.image().empty() && !IsContentImage(badge.image())) {
+        return Refuse(node, "images come from the game's content");
+      }
+      if (badge.text().size() > kMaxBadgeText) {
+        return Refuse(node, "top bar badge text is too long");
+      }
+      if (badge.size() != 0 && (!std::isfinite(badge.size()) || badge.size() < kMinBadgeSize ||
+                                badge.size() > kMaxBadgeSize)) {
+        return Refuse(node, "top bar badge size is 8 to 40");
+      }
+    }
+  }
+  return {};
+}
+
+// CheckHudOverrides returns why a node's unsecured-souls readout or custom item
+// overrides cannot be drawn.
+std::expected<void, std::string> CheckHudOverrides(const ui::Node& node) {
+  if (node.has_unsecured_souls() &&
+      (node.unsecured_souls() < 0 || node.unsecured_souls() > kMaxUnsecuredSouls)) {
+    return Refuse(node, "unsecured souls must be 0 to 100000000");
+  }
+  if (node.item_display_size() > kMaxItemOverrides) {
+    return Refuse(node, "too many item overrides");
+  }
+  for (const auto& item : node.item_display()) {
+    if (!IsWord(item.item(), "")) {
+      return Refuse(node, "an item override names a base item");
+    }
+    if (!item.css_class().empty() && !IsWord(item.css_class(), "-")) {
+      return Refuse(node, "an item override css_class is a word");
+    }
+    if (!item.image().empty() && !IsContentImage(item.image())) {
+      return Refuse(node, "images come from the game's content");
+    }
+    if (item.name().size() > kMaxName || item.description().size() > kMaxText) {
+      return Refuse(node, "item override text is too long");
+    }
+  }
+  return {};
+}
+
 // Placeholder returns the field an image names as "{field}", or an empty
 // view when it names none.
 std::string_view Placeholder(std::string_view image) {
@@ -515,7 +629,8 @@ bool IsName(std::string_view text) {
 std::expected<void, std::string> CheckNode(const ui::Node& node) {
   for (const auto check :
        {CheckFields, CheckStyle, CheckMenu, CheckDocument, CheckNodeText, CheckAbilityDisplay,
-        CheckBindings, CheckList, CheckTimelines, CheckInput}) {
+        CheckMinimapMarkers, CheckTopBarDisplay, CheckHudOverrides, CheckBindings, CheckList,
+        CheckTimelines, CheckInput}) {
     if (auto checked = check(node); !checked) {
       return checked;
     }

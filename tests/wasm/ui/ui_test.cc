@@ -238,6 +238,88 @@ TEST(UiTrees, ChecksTheAbilityDisplay) {
   EXPECT_TRUE(trees.Apply(3, plain));
 }
 
+TEST(UiTrees, ChecksHudOverrides) {
+  // Valid minimap markers, top bar overrides, unsecured souls and item
+  // overrides are accepted.
+  UiTrees trees;
+  auto valid = Set("", modlock::wasm::ui::KIND_PANEL);
+  auto* root = valid.mutable_set(0);
+  auto* marker = root->add_minimap_markers();
+  marker->set_id("objective.1");
+  marker->set_x(1024);
+  marker->set_y(-2048);
+  marker->set_image("file://{images}/hud/minimap/urn.psd");
+  marker->set_color(0xffaa00ffU);
+  marker->set_size(28);
+  marker->set_z_index(10);
+  auto* bounds = root->mutable_minimap_bounds();
+  bounds->set_min_x(-10752);
+  bounds->set_min_y(-10752);
+  bounds->set_max_x(10752);
+  bounds->set_max_y(10752);
+  auto* row = root->add_top_bar_display();
+  row->set_player(2);
+  row->set_name("Player One");
+  row->set_hero("hero_atlas");
+  row->set_portrait("file://{images}/{addon}/admin.png");
+  auto* badge = row->mutable_badge();
+  badge->set_image("file://{images}/{addon}/crown.png");
+  badge->set_color(0xffd24affU);
+  badge->set_text("VIP");
+  badge->set_size(18);
+  root->set_unsecured_souls(1250);
+  auto* item = root->add_item_display();
+  item->set_item("upgrade_ability_power_shard");
+  item->set_css_class("powerShard");
+  item->set_image("file://{images}/{addon}/relic.png");
+  item->set_name("Relic");
+  item->set_description("Activates a custom mod effect.");
+  EXPECT_TRUE(trees.Apply(3, valid));
+
+  // Invalid marker ids, web image URLs, duplicate marker ids, inverted bounds,
+  // negative unsecured souls and bad item names or css classes are refused.
+  auto bad_marker_id = valid;
+  bad_marker_id.mutable_set(0)->mutable_minimap_markers(0)->set_id("a;b");
+  EXPECT_FALSE(trees.Apply(3, bad_marker_id));
+
+  auto dup_marker = valid;
+  *dup_marker.mutable_set(0)->add_minimap_markers() = valid.set(0).minimap_markers(0);
+  EXPECT_FALSE(trees.Apply(3, dup_marker));
+
+  auto web_marker = valid;
+  web_marker.mutable_set(0)->mutable_minimap_markers(0)->set_image("https://example.com/m.png");
+  EXPECT_FALSE(trees.Apply(3, web_marker));
+
+  auto bad_bounds = valid;
+  bad_bounds.mutable_set(0)->mutable_minimap_bounds()->set_max_x(-10752);
+  EXPECT_FALSE(trees.Apply(3, bad_bounds));
+
+  auto bad_slot = valid;
+  bad_slot.mutable_set(0)->mutable_top_bar_display(0)->set_player(64);
+  EXPECT_FALSE(trees.Apply(3, bad_slot));
+
+  auto bad_badge_text = valid;
+  bad_badge_text.mutable_set(0)->mutable_top_bar_display(0)->mutable_badge()->set_text(
+      std::string(33, 'x'));
+  EXPECT_FALSE(trees.Apply(3, bad_badge_text));
+
+  auto negative_souls = valid;
+  negative_souls.mutable_set(0)->set_unsecured_souls(-1);
+  EXPECT_FALSE(trees.Apply(3, negative_souls));
+
+  auto bad_item = valid;
+  bad_item.mutable_set(0)->mutable_item_display(0)->set_item("bad item");
+  EXPECT_FALSE(trees.Apply(3, bad_item));
+
+  auto bad_css = valid;
+  bad_css.mutable_set(0)->mutable_item_display(0)->set_css_class("bad class");
+  EXPECT_FALSE(trees.Apply(3, bad_css));
+
+  auto web_item = valid;
+  web_item.mutable_set(0)->mutable_item_display(0)->set_image("https://example.com/i.png");
+  EXPECT_FALSE(trees.Apply(3, web_item));
+}
+
 TEST(UiTrees, RefusesWhatCannotBeDrawn) {
   // Track a button.
   UiTrees trees;

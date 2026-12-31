@@ -49,13 +49,16 @@ VARIABLES
   game,     \* where the client is: the mod's server, the hideout, any other game
   listed,   \* the server lists the player and the relay delivers its titles
   claims,   \* the last screen the renderer read claims game parts, the
-            \* ability bar's clicks (a root's ability_bar_presses) or the
-            \* drawing of replaced abilities (a root's ability_display)
+            \* ability bar's clicks (a root's ability_bar_presses), the
+            \* drawing of replaced abilities (a root's ability_display), or
+            \* stock-HUD tweaks (minimap markers, top-bar layout/portraits/
+            \* badges, unsecured-souls readout, item overrides)
   late,     \* a claiming screen sent before the player left is still on its way
   fresh,    \* a title arrived within the lease (30 s)
   left,     \* a disconnect or shutdown event fired since the last screen
   hidden,   \* the renderer's writes stand on the game's panels: hidden
-            \* parts, and Tab and bar icons the ability display drew
+            \* parts, Tab and bar icons the ability display drew, and stock-HUD
+            \* tweak panels or marked styles
   memory,   \* the running script remembers hiding them
   handlers, \* click handlers on the ability bar and hover handlers on the
             \* display's covers over Tab's icons, by the script that left them

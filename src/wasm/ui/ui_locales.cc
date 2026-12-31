@@ -16,6 +16,18 @@ bool HasModLocaleToken(const ui::Node& node, const LocaleCatalog& locales) {
       return true;
     }
   }
+  for (const auto& row : node.top_bar_display()) {
+    if (row.has_badge() && row.badge().text().starts_with('#') &&
+        locales.HasKey(row.badge().text())) {
+      return true;
+    }
+  }
+  for (const auto& item : node.item_display()) {
+    if ((item.name().starts_with('#') && locales.HasKey(item.name())) ||
+        (item.description().starts_with('#') && locales.HasKey(item.description()))) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -32,6 +44,21 @@ void ResolveNodeLocales(ui::Node& node, const LocaleCatalog& locales, std::strin
       const std::string_view fallback = binding.has_text() ? binding.text() : std::string_view{};
       binding.set_text(locales.Resolve(language, binding.token(), binding.variables(), fallback));
       binding.clear_token();
+    }
+  }
+  for (auto& row : *node.mutable_top_bar_display()) {
+    if (row.has_badge() && row.badge().text().starts_with('#') &&
+        locales.HasKey(row.badge().text())) {
+      row.mutable_badge()->set_text(
+          locales.Resolve(language, row.badge().text(), node.variables()));
+    }
+  }
+  for (auto& item : *node.mutable_item_display()) {
+    if (item.name().starts_with('#') && locales.HasKey(item.name())) {
+      item.set_name(locales.Resolve(language, item.name(), node.variables()));
+    }
+    if (item.description().starts_with('#') && locales.HasKey(item.description())) {
+      item.set_description(locales.Resolve(language, item.description(), node.variables()));
     }
   }
 }

@@ -189,6 +189,30 @@ std::expected<void, std::string> WasmPlugin::ApplyUi(const wasm::ui::UiRequest& 
   if (previous != ui_.DocumentControl(slot)) {
     host_.documents.Cancel(slot, previous);
   }
+  const auto& base = stamped ? *stamped : request.change();
+  bool needs_bounds = false;
+  for (const auto& node : base.set()) {
+    if (node.id().empty() && node.minimap_markers_size() > 0 && !node.has_minimap_bounds()) {
+      needs_bounds = true;
+      break;
+    }
+  }
+  if (needs_bounds) {
+    if (const auto bounds = game_.MinimapBounds()) {
+      if (!stamped) {
+        stamped = request.change();
+      }
+      for (auto& node : *stamped->mutable_set()) {
+        if (node.id().empty() && node.minimap_markers_size() > 0 && !node.has_minimap_bounds()) {
+          auto* out = node.mutable_minimap_bounds();
+          out->set_min_x(bounds->min_x);
+          out->set_min_y(bounds->min_y);
+          out->set_max_x(bounds->max_x);
+          out->set_max_y(bounds->max_y);
+        }
+      }
+    }
+  }
   ShowUi(slot, stamped ? *stamped : request.change());
   return {};
 }

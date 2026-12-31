@@ -123,6 +123,11 @@ func render(previous *screen, v *view, root Node, display []*uipb.AbilityRow, sh
 		Frame:             frame(v.hudFrame),
 		OverShop:          v.overShop,
 		AbilityDisplay:    display,
+		MinimapMarkers:    wireMinimapMarkers(v.minimapMarkers),
+		MinimapBounds:     wireMinimapBounds(v.minimapBounds),
+		TopBarDisplay:     wireTopBarRows(v.topBarDisplay),
+		UnsecuredSouls:    v.unsecuredSouls,
+		ItemDisplay:       wireItemOverrides(v.itemDisplay),
 	})
 
 	// A route's id holds a colon, which no element's id does.

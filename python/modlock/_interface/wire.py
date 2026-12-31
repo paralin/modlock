@@ -245,6 +245,11 @@ def _edges(value: Edges | None) -> dict[str, float] | None:
 _HEX = re.compile(r"[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
 
 
+def color(value: str | None) -> int | None:
+    """color encodes "#rrggbb" or "#rrggbbaa" as 0xRRGGBBAA."""
+    return _color(value)
+
+
 def _color(value: str | None) -> int | None:
     """_color encodes "#rrggbb" or "#rrggbbaa" as 0xRRGGBBAA."""
     digits = None if value is None else value.removeprefix("#")

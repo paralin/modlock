@@ -107,6 +107,90 @@ class AbilityDisplayTest(unittest.TestCase):
         self.assertEqual(root()["ability_display"], [])
 
 
+class HudOverridesTest(unittest.TestCase):
+    """HudOverridesTest checks minimap markers, top-bar overrides, unsecured
+    souls and item overrides on the root node."""
+
+    def test_overrides_set_and_clear(self) -> None:
+        """Each HUD override encodes onto the root node and clears when reset."""
+        # Seat two players so top_bar_display fills names and heroes.
+        connect(seat(0, "Ada", 1), seat(3, "Bebop", 2))
+        viewer, other = modlock.Player(0), modlock.Player(3)
+
+        # Apply each override on viewer's screen.
+        self.assertTrue(
+            ui.minimap_markers(
+                viewer,
+                [
+                    {
+                        "id": "beacon",
+                        "x": 512,
+                        "y": -256,
+                        "image": "file://{images}/{addon}/beacon.png",
+                        "color": "#ffaa00",
+                        "size": 28,
+                        "z_index": 5,
+                    }
+                ],
+                {"min_x": -10752, "min_y": -10752, "max_x": 10752, "max_y": 10752},
+            )
+        )
+        self.assertTrue(
+            ui.top_bar_display(
+                viewer,
+                [
+                    {
+                        "player": other,
+                        "portrait": "file://{images}/{addon}/admin.png",
+                        "badge": {"color": "#ffd24a", "text": "VIP", "size": 18},
+                    }
+                ],
+            )
+        )
+        self.assertTrue(ui.unsecured_souls(viewer, 1250))
+        self.assertTrue(
+            ui.item_display(
+                viewer,
+                [
+                    {
+                        "item": "upgrade_ability_power_shard",
+                        "css_class": "powerShard",
+                        "image": "file://{images}/{addon}/relic.png",
+                        "name": "Relic",
+                        "description": "Triggers a custom effect.",
+                    }
+                ],
+            )
+        )
+
+        # Verify every field encoded cleanly onto the root node.
+        node = root()
+        self.assertEqual(len(node["minimap_markers"]), 1)
+        self.assertEqual(node["minimap_markers"][0]["id"], "beacon")
+        self.assertEqual(node["minimap_markers"][0]["color"], 0xFFAA00FF)
+        self.assertEqual(node["minimap_bounds"]["max_x"], 10752)
+        self.assertEqual(node["top_bar_display"][0]["player"], other)
+        self.assertEqual(node["top_bar_display"][0]["hero"], "hero_bebop")
+        self.assertEqual(node["top_bar_display"][0]["badge"]["text"], "VIP")
+        self.assertEqual(node["unsecured_souls"], 1250)
+        self.assertEqual(node["item_display"][0]["css_class"], "powerShard")
+
+        # Clearing every override removes it from the root node.
+        self.assertTrue(ui.minimap_markers(viewer))
+        self.assertTrue(ui.top_bar_display(viewer))
+        self.assertTrue(ui.unsecured_souls(viewer, None))
+        self.assertTrue(ui.item_display(viewer))
+        cleared = root()
+        self.assertEqual(cleared["minimap_markers"], [])
+        self.assertEqual(
+            cleared.get("minimap_bounds"),
+            {"min_x": 0.0, "min_y": 0.0, "max_x": 0.0, "max_y": 0.0},
+        )
+        self.assertEqual(cleared["top_bar_display"], [])
+        self.assertIsNone(cleared.get("unsecured_souls"))
+        self.assertEqual(cleared["item_display"], [])
+
+
 class LeaveTest(unittest.TestCase):
     """LeaveTest checks what the library keeps of a player who leaves."""
 

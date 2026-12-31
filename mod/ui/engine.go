@@ -39,6 +39,16 @@ type view struct {
 	overShop bool
 	// display is the abilities shown on Tab's rows and the ability bar.
 	display []AbilityRow
+	// minimapMarkers are custom markers on the game's minimap.
+	minimapMarkers []MinimapMarker
+	// minimapBounds overrides world bounds for minimap projection.
+	minimapBounds *MinimapBounds
+	// topBarDisplay customizes top-bar portraits and badges.
+	topBarDisplay []TopBarRow
+	// unsecuredSouls overrides the unsecured-souls readout when non-nil.
+	unsecuredSouls *int32
+	// itemDisplay overrides base items' icons, names and descriptions.
+	itemDisplay []ItemOverride
 	// notices are the toasts showing, oldest first.
 	notices []notice
 	// windows holds the window the player's screen shows of each list, by

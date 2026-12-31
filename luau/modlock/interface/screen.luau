@@ -140,6 +140,84 @@ local function followed(actions: { [GameAction]: ActionHandler }): { GameAction 
 	return list
 end
 
+-- minimapMarkerRows encodes custom minimap markers for the wire.
+local function minimapMarkerRows(markers: { types.MinimapMarker }): { Node }
+	local encoded: { Node } = {}
+	for _, marker in markers do
+		table.insert(encoded, {
+			id = marker.id,
+			x = marker.x,
+			y = marker.y,
+			image = marker.image or "",
+			color = wire.color(marker.color) or 0,
+			size = marker.size or 0,
+			zIndex = marker.zIndex or 0,
+		})
+	end
+	return encoded
+end
+
+-- topBarRows encodes top-bar portrait and badge overrides with live names.
+local function topBarRows(rows: { types.TopBarRow }): { Node }
+	-- Index active players' names and hero names once.
+	if #rows == 0 then
+		return {}
+	end
+	local names: { [number]: string } = {}
+	for _, connection in modlock.players() do
+		names[connection.player.slot] = connection.name
+	end
+	local heroNames: { [number]: string } = {}
+	for _, hero in modlock.heroes do
+		heroNames[hero.id] = hero.name
+	end
+
+	-- Encode each row's player, hero name, portrait override and badge.
+	local encoded: { Node } = {}
+	for _, row in rows do
+		local slot = row.player.slot
+		local pawn = row.player:pawn()
+		local name = names[slot] or ""
+		local cut = utf8.offset(name, 33)
+		if cut then
+			name = string.sub(name, 1, cut - 1)
+		end
+		local hero = if pawn ~= nil then heroNames[pawn.hero] else nil
+		local badge: Node? = nil
+		if row.badge ~= nil then
+			badge = {
+				image = row.badge.image or "",
+				color = wire.color(row.badge.color) or 0,
+				text = row.badge.text or "",
+				size = row.badge.size or 0,
+			}
+		end
+		table.insert(encoded, {
+			player = row.player,
+			name = name,
+			hero = hero or "",
+			portrait = row.portrait or "",
+			badge = badge,
+		})
+	end
+	return encoded
+end
+
+-- itemOverrideRows encodes custom item overrides for the wire.
+local function itemOverrideRows(items: { types.ItemDisplayOverride }): { Node }
+	local encoded: { Node } = {}
+	for _, entry in items do
+		table.insert(encoded, {
+			item = entry.item,
+			cssClass = entry.cssClass or "",
+			image = entry.image or "",
+			name = entry.name or "",
+			description = entry.description or "",
+		})
+	end
+	return encoded
+end
+
 -- render lays the view out as nodes, keeping the ids of elements that stayed
 -- in place since previous, beside a node for each route.
 local function render(previous: Screen?, current: View, display: { Node }): Screen
@@ -167,6 +245,11 @@ local function render(previous: Screen?, current: View, display: { Node }): Scre
 		frame = if current.hudFrame then "hud" else "screen",
 		overShop = current.overShop,
 		abilityDisplay = display,
+		minimapMarkers = minimapMarkerRows(current.minimapMarkers),
+		minimapBounds = current.minimapBounds,
+		topBarDisplay = topBarRows(current.topBarDisplay),
+		unsecuredSouls = current.unsecuredSouls,
+		itemDisplay = itemOverrideRows(current.itemDisplay),
 	})
 
 	-- A route's id holds a colon, which no element's id does.

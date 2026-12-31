@@ -12,8 +12,12 @@ import type {
   AbilityRow,
   ActionHandler,
   HudPart,
+  ItemDisplayOverride,
+  MinimapBounds,
+  MinimapMarker,
   OverlayHandler,
   PlacementHandler,
+  TopBarRow,
 } from './screen-types.js'
 import type { Style } from './style-types.js'
 
@@ -46,6 +50,16 @@ export interface View {
   readonly overShop: boolean
   /** display is the abilities shown on Tab's rows and the ability bar. */
   readonly display: readonly AbilityRow[]
+  /** minimapMarkers are the custom markers shown on the game's minimap. */
+  readonly minimapMarkers: readonly MinimapMarker[]
+  /** minimapBounds overrides the map's world bounds for minimap projection. */
+  readonly minimapBounds: MinimapBounds | undefined
+  /** topBarDisplay customizes players' portraits and badges on the top bar. */
+  readonly topBarDisplay: readonly TopBarRow[]
+  /** unsecuredSouls overrides the unsecured-souls readout when defined. */
+  readonly unsecuredSouls: number | undefined
+  /** itemDisplay overrides base items' icons, names and descriptions. */
+  readonly itemDisplay: readonly ItemDisplayOverride[]
   notices: readonly Notice[]
 }
 
@@ -88,6 +102,11 @@ export function view(player: Player): View {
       hudFrame: false,
       overShop: false,
       display: [],
+      minimapMarkers: [],
+      minimapBounds: undefined,
+      topBarDisplay: [],
+      unsecuredSouls: undefined,
+      itemDisplay: [],
       notices: [],
     }
   )

@@ -1585,6 +1585,7 @@ Buying costs souls. Grants bypass the shop.
 
 <Only lang="ts">
 
+- `player.setMinimapHidden(all: boolean, hiddenFrom?: readonly number[]): boolean`
 - `player.setSetting(key: string, value: string): boolean`
 - `player.addMetric(name: string, value: number, label?: string): boolean`
 
@@ -1592,6 +1593,7 @@ Buying costs souls. Grants bypass the shop.
 
 <Only lang="luau">
 
+- `player:setMinimapHidden(all: boolean, hiddenFrom: { number }?): boolean`
 - `player:setSetting(key: string, value: string): boolean`
 - `player:addMetric(name: string, value: number, label: string?): boolean`
 
@@ -1599,6 +1601,7 @@ Buying costs souls. Grants bypass the shop.
 
 <Only lang="python">
 
+- `player.set_minimap_hidden(all: bool, hidden_from: list[int] | None = None) -> bool`
 - `player.set_setting(key: str, value: str) -> bool`
 - `player.add_metric(name: str, value: float, label: str | None = None) -> bool`
 
@@ -1606,12 +1609,13 @@ Buying costs souls. Grants bypass the shop.
 
 <Only lang="go">
 
+- `p.SetMinimapHidden(all bool, hiddenFrom []int32) error`
 - `p.SetSetting(key, value string) error`
 - `p.AddMetric(name string, value float64, label *string) error`
 
 </Only>
 
-[Settings, metrics and scoreboards](/guides/data)
+`setMinimapHidden` hides a player's hero icon on the minimap from every other player (`all = true`) or from specific viewer slots (`hiddenFrom`), including teammates; pass `false` and no slots to restore normal visibility. [Settings, metrics and scoreboards](/guides/data)
 
 </div>
 

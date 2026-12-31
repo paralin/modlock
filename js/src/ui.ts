@@ -118,9 +118,13 @@ import type {
   AbilityRow,
   ActionHandler,
   HudPart,
+  ItemDisplayOverride,
+  MinimapBounds,
+  MinimapMarker,
   OverlayHandler,
   PlacementHandler,
   Timeline,
+  TopBarRow,
 } from './ui/screen-types.js'
 import { fragment } from './ui/place.js'
 import {
@@ -398,6 +402,68 @@ export function abilityDisplay(
   rows: readonly AbilityRow[] = [],
 ): boolean {
   return redraw(viewer, { ...view(viewer), display: rows.slice(0, 64) }, [])
+}
+
+/**
+ * minimapMarkers places custom markers on viewer's minimap at world
+ * coordinates. Updating a marker with the same id moves or recolors it in
+ * place; calling with an empty list removes all markers. Optional bounds
+ * override the map's world bounds for projection.
+ */
+export function minimapMarkers(
+  viewer: Player,
+  markers: readonly MinimapMarker[] = [],
+  bounds?: MinimapBounds,
+): boolean {
+  return redraw(
+    viewer,
+    {
+      ...view(viewer),
+      minimapMarkers: markers.slice(0, 64),
+      minimapBounds: bounds,
+    },
+    [],
+  )
+}
+
+/**
+ * topBarDisplay customizes players' portraits and corner badges on viewer's
+ * top bar. Calling with an empty list restores the game's own portraits and
+ * removes badges.
+ */
+export function topBarDisplay(
+  viewer: Player,
+  rows: readonly TopBarRow[] = [],
+): boolean {
+  return redraw(
+    viewer,
+    { ...view(viewer), topBarDisplay: rows.slice(0, 64) },
+    [],
+  )
+}
+
+/**
+ * unsecuredSouls sets the unsecured-souls readout under viewer's souls. Pass
+ * 0 to hide the readout, or undefined to restore the game's own readout.
+ */
+export function unsecuredSouls(viewer: Player, amount?: number): boolean {
+  return redraw(viewer, { ...view(viewer), unsecuredSouls: amount }, [])
+}
+
+/**
+ * itemDisplay swaps base items' icons, names and descriptions in HUD item
+ * slots, active slots, Tab scoreboard and item tooltips for viewer. Calling
+ * with an empty list restores the stock item presentation.
+ */
+export function itemDisplay(
+  viewer: Player,
+  items: readonly ItemDisplayOverride[] = [],
+): boolean {
+  return redraw(
+    viewer,
+    { ...view(viewer), itemDisplay: items.slice(0, 32) },
+    [],
+  )
 }
 
 /**

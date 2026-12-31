@@ -14,8 +14,12 @@ type AbilityRow = types.AbilityRow
 type ActionHandler = types.ActionHandler
 type Child = types.Child
 type HudPart = types.HudPart
+type ItemDisplayOverride = types.ItemDisplayOverride
+type MinimapBounds = types.MinimapBounds
+type MinimapMarker = types.MinimapMarker
 type OverlayHandler = types.OverlayHandler
 type PlacementHandler = types.PlacementHandler
+type TopBarRow = types.TopBarRow
 type ListWindow = list.ListWindow
 type Node = wire.Node
 
@@ -81,6 +85,16 @@ export type View = {
 	overShop: boolean,
 	-- display is the abilities shown on Tab's rows and the ability bar.
 	display: { AbilityRow },
+	-- minimapMarkers are custom markers on the game's minimap.
+	minimapMarkers: { MinimapMarker },
+	-- minimapBounds overrides world bounds for minimap projection.
+	minimapBounds: MinimapBounds?,
+	-- topBarDisplay customizes top-bar portraits and badges.
+	topBarDisplay: { TopBarRow },
+	-- unsecuredSouls overrides the unsecured-souls readout when non-nil.
+	unsecuredSouls: number?,
+	-- itemDisplay overrides base items' icons, names and descriptions.
+	itemDisplay: { ItemDisplayOverride },
 	-- notices are the toasts showing, oldest first.
 	notices: { Notice },
 	-- windows holds the window the player's screen shows of each list, by
@@ -109,6 +123,9 @@ function view.of(player: Player): View
 		hudFrame = false,
 		overShop = false,
 		display = {},
+		minimapMarkers = {},
+		topBarDisplay = {},
+		itemDisplay = {},
 		notices = {},
 		windows = {},
 	}

@@ -114,6 +114,68 @@ export interface AbilityRow {
   readonly abilities: readonly (ShownAbility | undefined)[]
 }
 
+/** MinimapBounds gives the world-space X and Y bounds of a map's minimap. */
+export interface MinimapBounds {
+  readonly minX: number
+  readonly minY: number
+  readonly maxX: number
+  readonly maxY: number
+}
+
+/** MinimapMarker draws one custom marker on the game's minimap at world (x, y). */
+export interface MinimapMarker {
+  /** id names the marker so updates move or recolor it in place. */
+  readonly id: string
+  /** x is the world X coordinate. */
+  readonly x: number
+  /** y is the world Y coordinate. */
+  readonly y: number
+  /** image is a content image path (supporting "{addon}"); omit for a colored dot. */
+  readonly image?: string
+  /** color tints the image or fills the dot, as '#rrggbb' or '#rrggbbaa'. */
+  readonly color?: string
+  /** size is the marker's width and height in layout pixels (4 to 128; default 24). */
+  readonly size?: number
+  /** zIndex is the stacking order on the minimap (default 25). */
+  readonly zIndex?: number
+}
+
+/** TopBarBadge draws a small badge over a corner of a player's top-bar portrait. */
+export interface TopBarBadge {
+  /** image is a content image path (supporting "{addon}"); omit for a dot or pill. */
+  readonly image?: string
+  /** color tints the image or fills the badge background, as '#rrggbb' or '#rrggbbaa'. */
+  readonly color?: string
+  /** text is optional short text on the badge, at most 16 bytes. */
+  readonly text?: string
+  /** size is the badge's size in layout pixels (8 to 40; default 20). */
+  readonly size?: number
+}
+
+/** TopBarRow customizes one player's portrait and badge on the game's top bar. */
+export interface TopBarRow {
+  /** player is whose top-bar portrait the row customizes. */
+  readonly player: Player
+  /** portrait replaces the player's hero portrait (supporting "{addon}"). */
+  readonly portrait?: string
+  /** badge draws a small badge over the player's portrait. */
+  readonly badge?: TopBarBadge
+}
+
+/** ItemDisplayOverride replaces a base item's icon, name and description on the HUD. */
+export interface ItemDisplayOverride {
+  /** item is the base item's class name, such as 'upgrade_magic_carpet'. */
+  readonly item: string
+  /** cssClass overrides the base item's Panorama CSS class when not in the stock item table. */
+  readonly cssClass?: string
+  /** image replaces the item's icon (supporting "{addon}"). */
+  readonly image?: string
+  /** name replaces the item's display name on the active bar and tooltip. */
+  readonly name?: string
+  /** description replaces the item's description body in its tooltip. */
+  readonly description?: string
+}
+
 /**
  * TimelineStep is one moment of a timeline, at seconds from its start, 0 to
  * 60. From then on the elements whose measure the step names take its look:

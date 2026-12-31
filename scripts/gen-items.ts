@@ -51,8 +51,9 @@ for (const block of vdata.split(/^\t(?=[A-Za-z0-9_]+ = *$)/m)) {
   // An active item casts; an imbuing one strengthens an ability it is put on.
   const active = !/PASSIVE/.test(field('m_eAbilityActivation') ?? '')
   const imbue = /IMBUE/.test(field('m_TargetAbilityEffectsToApply') ?? '')
+  const cssClass = field('m_strCSSClass')?.replaceAll('"', '') ?? ''
   rows.push(
-    `  { name: '${name}', id: ${itemId(name)}, slot: '${slot}', tier: ${tier}, active: ${active}, imbue: ${imbue}, icon: '${icon}' },`,
+    `  { name: '${name}', id: ${itemId(name)}, slot: '${slot}', tier: ${tier}, active: ${active}, imbue: ${imbue}, icon: '${icon}', cssClass: '${cssClass}' },`,
   )
 }
 if (rows.length < 100) {

@@ -11,8 +11,12 @@ from .types import (
     AbilityRow,
     ActionHandler,
     HudPart,
+    ItemDisplayOverride,
+    MinimapBounds,
+    MinimapMarker,
     OverlayHandler,
     PlacementHandler,
+    TopBarRow,
 )
 
 
@@ -59,6 +63,16 @@ class View:
     over_shop: bool = False
     # display is the abilities shown on Tab's rows and the ability bar.
     display: list[AbilityRow] = field(default_factory=lambda: list[AbilityRow]())
+    # minimap_markers are the custom markers drawn on the game's minimap.
+    minimap_markers: list[MinimapMarker] = field(default_factory=lambda: list[MinimapMarker]())
+    # minimap_bounds overrides the map bounds when the mod supplies them.
+    minimap_bounds: MinimapBounds | None = None
+    # top_bar_display overrides player portraits and badges on the game's top bar.
+    top_bar_display: list[TopBarRow] = field(default_factory=lambda: list[TopBarRow]())
+    # unsecured_souls overrides the game's unsecured-souls readout when set.
+    unsecured_souls: int | None = None
+    # item_display overrides base items' icons, names and descriptions.
+    item_display: list[ItemDisplayOverride] = field(default_factory=lambda: list[ItemDisplayOverride]())
     notices: list[Notice] = field(default_factory=lambda: list[Notice]())
     # windows holds the window the player's screen shows of each list, by
     # the list's node id: the place of the first row, how many, and the key

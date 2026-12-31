@@ -274,6 +274,46 @@ Show a viewer the abilities you list for each player on the Tab screen and the v
 </div>
 
 <div className="api-entry">
+<span data-only="ts">`minimapMarkers`</span>
+<span data-only="luau">`ui.minimapMarkers`</span>
+<span data-only="python">`ui.minimap_markers`</span>
+<span data-only="go">`ui.MinimapMarkers`</span>
+
+Place custom icons or colored dots at world `(x, y)` positions on a viewer's minimap, keyed by `id` so markers can move, resize and recolor across updates. When you omit `bounds`, the host fills in the active map's minimap bounds automatically. Passing an empty list removes the markers.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`topBarDisplay`</span>
+<span data-only="luau">`ui.topBarDisplay`</span>
+<span data-only="python">`ui.top_bar_display`</span>
+<span data-only="go">`ui.TopBarDisplay`</span>
+
+Override a player's portrait image or attach a corner badge (icon, colored dot or short text) on the game's top bar. Teams with more than six players automatically widen the top bar outward so extra portraits do not overlap team souls. Passing an empty list restores the game's own portraits.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`unsecuredSouls`</span>
+<span data-only="luau">`ui.unsecuredSouls`</span>
+<span data-only="python">`ui.unsecured_souls`</span>
+<span data-only="go">`ui.UnsecuredSouls`</span>
+
+Replace the unsecured-souls number shown under a player's souls readout. Passing no amount (or `null` / `None` / `nil`) restores the game's own readout.
+
+</div>
+
+<div className="api-entry">
+<span data-only="ts">`itemDisplay`</span>
+<span data-only="luau">`ui.itemDisplay`</span>
+<span data-only="python">`ui.item_display`</span>
+<span data-only="go">`ui.ItemDisplay`</span>
+
+Replace a base game item's icon, name and description in the HUD inventory slots, active item bar, Tab scoreboard and item tooltip. Passing an empty list restores the game's own display.
+
+</div>
+
+<div className="api-entry">
 <span data-only="ts">`cursorFree`</span>
 <span data-only="luau">`ui.cursorFree`</span>
 <span data-only="python">`ui.cursor_free`</span>
@@ -536,7 +576,7 @@ width, or leave out the child's.
 | `sound`, `disabled`     | `button`        | The game plays `sound` on each press, and drops presses while `disabled` is set.                                                                                                                                                                                                                           |
 | `scaling`               | `image`         | `'fit'`, `'cover'`, `'stretch'`, `'fitWidth'`, `'fitHeight'`, `'none'`.                                                                                                                                                                                                                                    |
 | `src`                   | `image`         | A game picture, or one of the mod's own pictures with `{addon}` in place of its addon, such as `'file://{images}/{addon}/mark.png'`.                                                                                                                                                                       |
-| `<hero hero={15} look>` |                 | The game's picture of a hero, with `look` set to `small`, `card`, `icon`, `vertical`, `topBar` or `minimap`.                                                                                                                                                                                              |
+| `<hero hero={15} look>` |                 | The game's picture of a hero, with `look` set to `small`, `card`, `icon`, `vertical`, `topBar` or `minimap`.                                                                                                                                                                                               |
 | `token`, `variables`    | `label`         | The game's own text, such as `#Citadel_HeroName_Haze`, in the player's language.                                                                                                                                                                                                                           |
 | `clock`                 | `label`, `Text` | `{ seconds, up?, paused?, format?, run? }`. The player's game counts the time down to zero, or up, and shows it as `'minutes'`, `'seconds'` or `'tenths'`. The mod draws the clock once. A change to it, such as a new `run`, starts it again from `seconds`. With a `token`, the clock fills `{s:clock}`. |
 | `<avatar steamId>`      |                 | A player's Steam picture, for an entry of `players()`.                                                                                                                                                                                                                                                     |

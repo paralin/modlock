@@ -31,12 +31,16 @@ import {
   hide,
   hideHud,
   hideHudForAll,
+  itemDisplay,
   itemId,
   jsx,
+  minimapMarkers,
   sheet,
   show,
   showChatLines,
+  topBarDisplay,
   uiSound,
+  unsecuredSouls,
   playTimeline,
   cancelTimeline,
   useDenseUiRecords,
@@ -927,4 +931,110 @@ test('a follow outlives hide and ends only through its own call', () => {
   const ended = sent.at(-1)!.change!.set![0]!
   expect(ended.followsOverlay ?? false).toBe(false)
   expect(ended.followsPlacement ?? false).toBe(false)
+})
+
+test('minimap markers, top bar, unsecured souls and item overrides reach the root node', () => {
+  // Two players are seated so topBarDisplay resolves their names and heroes.
+  keepPlayers(
+    [
+      [2, 'Ada'],
+      [3, 'Bebop'],
+    ].map(([slot, name]) =>
+      Connection.of({
+        player: Player.of(slot as number),
+        name: name as string,
+        ready: true,
+      }),
+    ),
+  )
+  const viewer = Player.of(2)
+  const other = Player.of(3)
+
+  // Set custom minimap markers with explicit bounds, top bar overrides,
+  // unsecured souls and an item override whose cssClass fills from items.gen.
+  minimapMarkers(
+    viewer,
+    [
+      {
+        id: 'beacon',
+        x: 512,
+        y: -256,
+        image: 'file://{images}/{addon}/beacon.png',
+        color: '#ffaa00',
+        size: 28,
+        zIndex: 5,
+      },
+    ],
+    { minX: -10752, minY: -10752, maxX: 10752, maxY: 10752 },
+  )
+  topBarDisplay(viewer, [
+    {
+      player: other,
+      portrait: 'file://{images}/{addon}/admin.png',
+      badge: { color: '#ffd24a', text: 'VIP', size: 18 },
+    },
+  ])
+  unsecuredSouls(viewer, 1250)
+  itemDisplay(viewer, [
+    {
+      item: 'upgrade_ability_power_shard',
+      image: 'file://{images}/{addon}/relic.png',
+      name: 'Relic',
+      description: 'Triggers a custom effect.',
+    },
+  ])
+
+  const root = sent.at(-1)!.change!.set!.find((node) => !node.id)!
+  expect(root.minimapMarkers).toEqual([
+    {
+      id: 'beacon',
+      x: 512,
+      y: -256,
+      image: 'file://{images}/{addon}/beacon.png',
+      color: 0xffaa00ff,
+      size: 28,
+      zIndex: 5,
+    },
+  ])
+  expect(root.minimapBounds).toEqual({
+    minX: -10752,
+    minY: -10752,
+    maxX: 10752,
+    maxY: 10752,
+  })
+  expect(root.topBarDisplay).toEqual([
+    {
+      player: 3,
+      name: 'Bebop',
+      hero: 'hero_bebop',
+      portrait: 'file://{images}/{addon}/admin.png',
+      badge: {
+        color: 0xffd24aff,
+        text: 'VIP',
+        size: 18,
+      },
+    },
+  ])
+  expect(root.unsecuredSouls).toBe(1250)
+  expect(root.itemDisplay).toEqual([
+    {
+      item: 'upgrade_ability_power_shard',
+      cssClass: 'powerShard',
+      image: 'file://{images}/{addon}/relic.png',
+      name: 'Relic',
+      description: 'Triggers a custom effect.',
+    },
+  ])
+
+  // Clearing each override removes it from the root node.
+  minimapMarkers(viewer, [])
+  topBarDisplay(viewer, [])
+  unsecuredSouls(viewer)
+  itemDisplay(viewer, [])
+  const cleared = sent.at(-1)!.change!.set!.find((node) => !node.id)!
+  expect(cleared.minimapMarkers ?? []).toEqual([])
+  expect(cleared.minimapBounds).toBeUndefined()
+  expect(cleared.topBarDisplay ?? []).toEqual([])
+  expect(cleared.unsecuredSouls).toBeUndefined()
+  expect(cleared.itemDisplay ?? []).toEqual([])
 })

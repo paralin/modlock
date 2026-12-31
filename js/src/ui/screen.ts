@@ -7,8 +7,11 @@ import {
   type Change,
   Frame,
   type HudPart as WireHudPart,
+  type ItemOverride as WireItemOverride,
   Kind,
+  type MinimapMarker as WireMinimapMarker,
   type Node,
+  type TopBarPlayer as WireTopBarPlayer,
   UiRequest,
 } from '../../../src/wasm/ui/ui.pb.js'
 import { chatLines } from '../chat.js'
@@ -16,10 +19,17 @@ import { heroes } from '../heroes.js'
 import type { Player } from '../host.gen.js'
 import { call } from '../host.js'
 import { itemId } from '../item-id.js'
+import { item } from '../items.js'
 import { players } from '../players.js'
 import { speakers } from '../speakers.js'
 import type { Child } from './element-types.js'
-import type { AbilityRow, HudPart } from './screen-types.js'
+import type {
+  AbilityRow,
+  HudPart,
+  ItemDisplayOverride,
+  MinimapMarker,
+  TopBarRow,
+} from './screen-types.js'
 import {
   diff,
   type Handlers,
@@ -34,7 +44,7 @@ import { Layout } from './layout.js'
 import { place } from './place.js'
 import { everyone, notices, type View, view, views } from './view.js'
 import { fillLists, keepWindow, trimWindows } from './window.js'
-import { gameActions, hudParts, isElement } from './wire.js'
+import { color, gameActions, hudParts, isElement } from './wire.js'
 
 /** screens holds each player's interface by slot. */
 const screens = new Map<number, Screen>()
@@ -216,6 +226,11 @@ function compose(
     frame: current.hudFrame ? Frame.HUD : Frame.SCREEN,
     overShop: current.overShop,
     abilityDisplay: displayRows(player, current.display),
+    minimapMarkers: wireMinimapMarkers(current.minimapMarkers),
+    minimapBounds: current.minimapBounds,
+    topBarDisplay: wireTopBarRows(current.topBarDisplay),
+    unsecuredSouls: current.unsecuredSouls,
+    itemDisplay: wireItemOverrides(current.itemDisplay),
   }
   screen.root = entryOf(root)
   return screen
@@ -274,6 +289,57 @@ function displayRows(
       })),
     }
   })
+}
+
+/** wireMinimapMarkers encodes custom minimap markers for the wire. */
+function wireMinimapMarkers(
+  markers: readonly MinimapMarker[],
+): WireMinimapMarker[] {
+  return markers.map((marker) => ({
+    id: marker.id,
+    x: marker.x,
+    y: marker.y,
+    image: marker.image ?? '',
+    color: color(marker.color) ?? 0,
+    size: marker.size ?? 0,
+    zIndex: marker.zIndex ?? 0,
+  }))
+}
+
+/** wireTopBarRows encodes top-bar portrait and badge overrides with live names. */
+function wireTopBarRows(rows: readonly TopBarRow[]): WireTopBarPlayer[] {
+  if (rows.length === 0) return []
+  const names = new Map(players().map((c) => [c.player.slot, c.name]))
+  return rows.map((row) => {
+    const hero = row.player.pawn()?.hero
+    return {
+      player: row.player.slot,
+      name: (names.get(row.player.slot) ?? '').slice(0, 32),
+      hero: heroes.find((each) => each.id === hero)?.name ?? '',
+      portrait: row.portrait ?? '',
+      badge: row.badge
+        ? {
+            image: row.badge.image ?? '',
+            color: color(row.badge.color) ?? 0,
+            text: row.badge.text ?? '',
+            size: row.badge.size ?? 0,
+          }
+        : undefined,
+    }
+  })
+}
+
+/** wireItemOverrides encodes item overrides, auto-filling cssClass from items. */
+function wireItemOverrides(
+  overrides: readonly ItemDisplayOverride[],
+): WireItemOverride[] {
+  return overrides.map((entry) => ({
+    item: entry.item,
+    cssClass: entry.cssClass ?? item(entry.item)?.cssClass ?? '',
+    image: entry.image ?? '',
+    name: entry.name ?? '',
+    description: entry.description ?? '',
+  }))
 }
 
 /** send asks the host to apply change to the player in slot. */

@@ -687,6 +687,82 @@ export type AbilityRow = {
 	[number]: never,
 }
 
+-- MinimapBounds gives the world-space X and Y bounds of a map's minimap.
+export type MinimapBounds = {
+	-- minX is the west world coordinate.
+	minX: number,
+	-- minY is the south world coordinate.
+	minY: number,
+	-- maxX is the east world coordinate.
+	maxX: number,
+	-- maxY is the north world coordinate.
+	maxY: number,
+	-- A key of another name is a mistake.
+	[number]: never,
+}
+
+-- MinimapMarker draws one custom marker on the game's minimap at world (x, y).
+export type MinimapMarker = {
+	-- id names the marker so updates move or recolor it in place.
+	id: string,
+	-- x is the world X coordinate.
+	x: number,
+	-- y is the world Y coordinate.
+	y: number,
+	-- image is a content image path (supporting "{addon}"); nil draws a dot.
+	image: string?,
+	-- color tints the image or fills the dot as "#rrggbb" or "#rrggbbaa".
+	color: string?,
+	-- size is the marker's width and height in pixels (4 to 128).
+	size: number?,
+	-- zIndex is the stacking order on the minimap.
+	zIndex: number?,
+	-- A key of another name is a mistake.
+	[number]: never,
+}
+
+-- TopBarBadge draws a small badge over a corner of a player's top-bar portrait.
+export type TopBarBadge = {
+	-- image is a content image path (supporting "{addon}").
+	image: string?,
+	-- color tints the image or fills the badge background.
+	color: string?,
+	-- text is an optional short label on the badge.
+	text: string?,
+	-- size is the badge's size in pixels (8 to 40).
+	size: number?,
+	-- A key of another name is a mistake.
+	[number]: never,
+}
+
+-- TopBarRow customizes one player's portrait and badge on the game's top bar.
+export type TopBarRow = {
+	-- player is whose top-bar portrait the row customizes.
+	player: Player,
+	-- portrait replaces the player's hero portrait (supporting "{addon}").
+	portrait: string?,
+	-- badge draws a small badge over the player's portrait.
+	badge: TopBarBadge?,
+	-- A key of another name is a mistake.
+	[number]: never,
+}
+
+-- ItemDisplayOverride replaces a base item's icon, name and description.
+export type ItemDisplayOverride = {
+	-- item is the base item's class name, such as "upgrade_magic_carpet".
+	item: string,
+	-- cssClass is the base item's Panorama CSS class from abilities.vdata.
+	cssClass: string?,
+	-- image replaces the item's icon (supporting "{addon}").
+	image: string?,
+	-- name replaces the item's display name on the active bar and tooltip.
+	name: string?,
+	-- description replaces the item's description body in its tooltip.
+	description: string?,
+	-- A key of another name is a mistake.
+	[number]: never,
+}
+
 -- AbilityBarHandler takes a click on the ability in slot, 0 to 3.
 export type AbilityBarHandler = (player: Player, slot: number) -> ()
 

@@ -146,6 +146,9 @@ local function color(value: string?): number?
 	return tonumber(if #hex == 6 then hex .. "ff" else hex, 16)
 end
 
+-- color exposes color parsing for other interface modules.
+wire.color = color
+
 -- length encodes a length as its wire case.
 local function length(value: Length?): Node?
 	if value == nil then

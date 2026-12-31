@@ -13,9 +13,16 @@ from .. import (
 )
 from .element import Child, Element, Parent
 from .place import Layout, Screen, place
-from .types import AbilityRow, Style, Transition
+from .types import (
+    AbilityRow,
+    ItemDisplayOverride,
+    MinimapMarker,
+    Style,
+    TopBarRow,
+    Transition,
+)
 from .view import Notice, View, of, views
-from .wire import item_id
+from .wire import color, item_id
 
 # screens holds each player's interface by slot.
 screens: dict[int, Screen] = {}
@@ -65,9 +72,10 @@ def draw(player: Player) -> bool:
     root = (view.root, bool(view.notices) and _notices(view.notices))
     previous = screens.get(player.slot)
     display = _display_rows(player, view.display)
+    top_bar = _top_bar_rows(view.top_bar_display)
 
     def render(previous: Screen | None) -> Screen:
-        return _render(previous, root, view, display)
+        return _render(previous, root, view, display, top_bar)
 
     following = render(previous)
     change = _diff(previous, following)
@@ -134,6 +142,66 @@ def _display_rows(viewer: Player, rows: Sequence[AbilityRow]) -> list[dict[str, 
     return encoded
 
 
+def _top_bar_rows(rows: Sequence[TopBarRow]) -> list[dict[str, Any]]:
+    """_top_bar_rows puts top-bar portrait and badge overrides on the wire with
+    each player's current name and hero."""
+    if not rows:
+        return []
+    names = {connection.player.slot: connection.name for connection in players()}
+    encoded: list[dict[str, Any]] = []
+    for row in rows:
+        pawn = row["player"].pawn()
+        hero = None if pawn is None else _HERO_NAMES.get(pawn.hero)
+        badge = row.get("badge")
+        encoded.append(
+            {
+                "player": row["player"],
+                "name": names.get(row["player"].slot, "")[:32],
+                "hero": hero or "",
+                "portrait": row.get("portrait", ""),
+                "badge": None
+                if badge is None
+                else {
+                    "image": badge.get("image", ""),
+                    "color": color(badge.get("color")) or 0,
+                    "text": badge.get("text", ""),
+                    "size": badge.get("size", 0),
+                },
+            }
+        )
+    return encoded
+
+
+def _minimap_markers(markers: Sequence[MinimapMarker]) -> list[dict[str, Any]]:
+    """_minimap_markers encodes custom minimap markers for the root node."""
+    return [
+        {
+            "id": marker["id"],
+            "x": marker["x"],
+            "y": marker["y"],
+            "image": marker.get("image", ""),
+            "color": color(marker.get("color")) or 0,
+            "size": marker.get("size", 0),
+            "z_index": marker.get("z_index", 0),
+        }
+        for marker in markers
+    ]
+
+
+def _item_overrides(overrides: Sequence[ItemDisplayOverride]) -> list[dict[str, Any]]:
+    """_item_overrides encodes base item HUD overrides for the root node."""
+    return [
+        {
+            "item": override["item"],
+            "css_class": override.get("css_class", ""),
+            "image": override.get("image", ""),
+            "name": override.get("name", ""),
+            "description": override.get("description", ""),
+        }
+        for override in overrides
+    ]
+
+
 def _notices(stack: list[Notice]) -> Element:
     """_notices stacks the notices at the lower left, newest at the bottom,
     clear of the game's health, weapon and spirit stats and the status icons
@@ -146,7 +214,13 @@ def _notices(stack: list[Notice]) -> Element:
     return Parent("panel", {"style": _NOTICES, "exit": _NOTICE_EXIT})[labels]
 
 
-def _render(previous: Screen | None, root: Child, view: View, display: list[dict[str, Any]]) -> Screen:
+def _render(
+    previous: Screen | None,
+    root: Child,
+    view: View,
+    display: list[dict[str, Any]],
+    top_bar: list[dict[str, Any]],
+) -> Screen:
     """_render lays root out as nodes, keeping the ids of elements that stayed
     in place, beside a node for each route."""
     # The root is the full-screen panel the elements hang from, and it lists
@@ -171,6 +245,11 @@ def _render(previous: Screen | None, root: Child, view: View, display: list[dict
             "frame": "hud" if view.hud_frame else "screen",
             "over_shop": view.over_shop,
             "ability_display": display,
+            "minimap_markers": _minimap_markers(view.minimap_markers),
+            "minimap_bounds": None if view.minimap_bounds is None else dict(view.minimap_bounds),
+            "top_bar_display": top_bar,
+            "unsecured_souls": view.unsecured_souls,
+            "item_display": _item_overrides(view.item_display),
         }
     )
 
