@@ -269,7 +269,7 @@ type Manifest struct {
 	// Language is the source language, set in a source project.
 	Language Manifest_Language `protobuf:"varint,4,opt,name=language,proto3" json:"language,omitempty"`
 	// Runtime is the module that runs the built mod. A script mod's source
-	// project sets RUNTIME_WASM to publish a module compiled with scriptc
+	// project sets RUNTIME_WASM to publish a module compiled with BloodJS AOT
 	// instead of a bundle for QuickJS.
 	Runtime Manifest_Runtime `protobuf:"varint,5,opt,name=runtime,proto3" json:"runtime,omitempty"`
 	// Entry is the built mod's entry file, relative to mod.json.

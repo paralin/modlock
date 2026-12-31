@@ -25,8 +25,8 @@ const host: Transport = (call) => bridge.hostCall(call)
 // Compare a drawn interface with the last one natively where the host can.
 if (bridge.equal) compareWith(bridge.equal)
 
-// Each Call the host delivers binds the bridge again, as the scriptc entry
-// does, so a transport bound during one event lasts only until the next.
+// Each Call the host delivers binds the bridge again, so a transport bound
+// during one event lasts only until the next.
 bind(host)
 bridge.event = (call) => {
   bind(host)

@@ -89,12 +89,12 @@ func TestWriteMissingScriptConfig(t *testing.T) {
 // directory of the library and nothing else, and that an install over an older
 // library removes the files and directories the new one lacks.
 func TestInstallDeclarations(t *testing.T) {
-	// A built library holds more than declarations, scriptc's source included,
-	// and the project holds what an older library installed.
+	// A built library holds more than declarations, and the project holds what
+	// an older library installed.
 	library, dir := t.TempDir(), t.TempDir()
 	installed := filepath.Join(dir, libraryDir)
 	for root, names := range map[string][]string{
-		library:   {"index.js", "index.d.ts", "kit/index.js", "kit/index.d.ts", "hud/text.d.ts", "hud/deep/tone.d.ts", "preview/index.html", "scriptc/js/src/globals.d.ts"},
+		library:   {"index.js", "index.d.ts", "kit/index.js", "kit/index.d.ts", "hud/text.d.ts", "hud/deep/tone.d.ts", "preview/index.html"},
 		installed: {"index.d.ts", "index.js", "kit/gone.d.ts", "hud/old/gone.d.ts", "gone/index.d.ts"},
 	} {
 		for _, name := range names {
@@ -126,20 +126,5 @@ func TestInstallDeclarations(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(installed, "index.d.ts")); err != nil || string(data) != library+"index.d.ts" {
 		t.Fatalf("index.d.ts = %q, %v; want the library's", data, err)
-	}
-}
-
-func TestUseScriptcCompilerDefault(t *testing.T) {
-	t.Setenv("MODLOCK_WASM_COMPILER", "")
-	if useScriptcCompiler() {
-		t.Fatal("default release compiler should be BloodJS, not scriptc")
-	}
-	t.Setenv("MODLOCK_WASM_COMPILER", "bloodjs")
-	if useScriptcCompiler() {
-		t.Fatal("MODLOCK_WASM_COMPILER=bloodjs should select BloodJS")
-	}
-	t.Setenv("MODLOCK_WASM_COMPILER", "scriptc")
-	if !useScriptcCompiler() {
-		t.Fatal("MODLOCK_WASM_COMPILER=scriptc should opt back into scriptc")
 	}
 }

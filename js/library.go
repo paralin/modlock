@@ -1,11 +1,9 @@
 // Package js builds the modlock library that TypeScript and JavaScript mods
 // import: one ES module holding the calls into the game and its protobuf
 // runtime, the entity classes, the console and the game-mode kit as modules
-// that import the first, and their declarations. Beside them it keeps the
-// library's TypeScript source and the protobuf runtime's, which scriptc
-// compiles with a mod. It also bundles the renderer that draws mods'
-// interfaces in the player's game, the preview page that draws them in a
-// browser, and Modlock Studio's page.
+// that import the first, and their declarations. It also bundles the renderer
+// that draws mods' interfaces in the player's game, the preview page that draws
+// them in a browser, and Modlock Studio's page.
 //
 // A script project installs only the declarations, so editors and the type
 // checker see one modlock package and neither compiler mistakes it for an
@@ -111,14 +109,6 @@ const (
 	jsxRuntime = "export { Fragment, jsx, jsxs } from './index.js'\n"
 	jsxTypes   = "export { Fragment, JSX, jsx, jsxs } from './index.js'\n"
 )
-
-// Scriptc is the directory of the built library that holds the source scriptc
-// compiles: the library under js/src and the generated messages it imports,
-// as in the Modlock source, and the protobuf runtime under protobuf-es-lite.
-const Scriptc = "scriptc"
-
-// ScriptcProtobuf is the protobuf runtime's source directory under Scriptc.
-const ScriptcProtobuf = "protobuf-es-lite"
 
 // modulePath is the Modlock module path.
 const modulePath = "github.com/paralin/modlock"
@@ -460,23 +450,11 @@ func Build(ctx context.Context, source, out string) error {
 			return err
 		}
 	}
-
-	// Keep the library's source and the protobuf runtime's for scriptc.
-	err = walkSources(source, func(name string, data []byte) error {
-		if !strings.HasPrefix(name, "js/src/") && !isMessage(name) {
-			return nil
-		}
-		return write(filepath.Join(out, Scriptc, filepath.FromSlash(name)), data)
-	})
-	if err != nil {
-		return err
-	}
-	return copyTree(filepath.Join(protobuf, "src"), filepath.Join(out, Scriptc, ScriptcProtobuf))
+	return nil
 }
 
 // Declarations returns the declarations of the library built in dir, in every
-// directory, by their slash paths under dir. It skips the source under
-// Scriptc, which only that compiler reads.
+// directory, by their slash paths under dir.
 func Declarations(dir string) (map[string][]byte, error) {
 	files := map[string][]byte{}
 	root := os.DirFS(dir)
@@ -484,8 +462,6 @@ func Declarations(dir string) (map[string][]byte, error) {
 		switch {
 		case err != nil:
 			return err
-		case entry.IsDir() && name == Scriptc:
-			return fs.SkipDir
 		case entry.IsDir() || !strings.HasSuffix(name, declarationSuffix):
 			return nil
 		}

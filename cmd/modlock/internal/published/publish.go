@@ -268,12 +268,12 @@ func publishPlaytest(c *cli.Context, out *output.Printer, opened *project.Projec
 }
 
 // checkRuntime refuses a build that runs on another runtime than the mod
-// asks for, as a RUNTIME_WASM mod scriptc could not compile does, unless the
-// author allows the fallback. The build has already printed why.
+// asks for, as a RUNTIME_WASM mod BloodJS AOT could not compile does, unless
+// the author allows the fallback. The build has already printed why.
 func checkRuntime(asked, built wasm.Manifest_Runtime, allowFallback bool) error {
 	if asked != wasm.Manifest_RUNTIME_WASM || built == asked || allowFallback {
 		return nil
 	}
 	return errors.New("the mod asks for RUNTIME_WASM, but this build runs on QuickJS, as the warning above says; " +
-		"fix what scriptc reports, or publish on QuickJS with --allow-fallback")
+		"fix what the compiler reports, or publish on QuickJS with --allow-fallback")
 }

@@ -66,7 +66,7 @@ let usesSource: Promise<boolean> | undefined
  * library resolves modlock and each path under it. A project that maps
  * modlock to its own TypeScript source, as the library's suite does, bundles
  * that source, with its QuickJS entry for modlock itself, so the project and
- * the library share one module graph as in its scriptc build. Any other
+ * the library share one module graph. Any other
  * project gets the built library, ahead of tsconfig paths that may name
  * only its types.
  *

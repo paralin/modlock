@@ -13,7 +13,7 @@ import (
 
 // TestAssemble checks that @modlock/modlock ships the declarations of every
 // directory with the modules they declare, and nothing the library keeps for
-// the game, the pages or scriptc, and that the packages depend on one another
+// the game or the pages, and that the packages depend on one another
 // at the release's version.
 func TestAssemble(t *testing.T) {
 	// Lay out a built library and a release's command lines.
@@ -25,7 +25,7 @@ func TestAssemble(t *testing.T) {
 	}
 	kept := []string{
 		"layout.js", "preview/index.html", "preview/layout.js", "renderer.js",
-		"scriptc/js/src/globals.d.ts", "scriptc/js/src/index.ts", "studio/studio.js",
+		"studio/studio.js",
 	}
 	for _, name := range slices.Concat(shipped, kept) {
 		writeFile(t, filepath.Join(library, filepath.FromSlash(name)), name)

@@ -1,5 +1,5 @@
-// Package binaryen installs Binaryen and optimizes WebAssembly modules with
-// its wasm-opt.
+// Package binaryen installs Binaryen tools (wasm-opt, wasm-merge) into the user
+// cache for BloodJS direct AOT WebAssembly builds.
 package binaryen
 
 import (
@@ -11,7 +11,7 @@ import (
 	"github.com/pkg/errors"
 )
 
-// Version is the Binaryen release that optimizes modules.
+// Version is the Binaryen release that provides wasm-opt and wasm-merge.
 const Version = "version_133"
 
 // archives maps each system to the release asset holding its tools and the

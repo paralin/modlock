@@ -54,8 +54,8 @@ type TwinBuild struct {
 // Start, so the calls the top level makes belong to that event's comparison.
 //
 // A line a build writes to its standard output counts as a Log call, as the
-// sandbox logs both alike: QuickJS's console makes Log calls, while a scriptc
-// module's console writes its standard output.
+// sandbox logs both alike: QuickJS's console makes Log calls, while a
+// WebAssembly module's console writes its standard output.
 //
 // Two scripts compare their Log calls without the text. A line may hold an
 // error's stack, whose positions and names belong to the bundle and not to the
@@ -102,9 +102,8 @@ func NewTwin(ctx context.Context, reference, candidate TwinBuild, answer func(*w
 		t.answer = func(*wasm.Call) *wasm.Reply { return &wasm.Reply{} }
 	}
 
-	// scriptc's Date.now adds nanoseconds in floating point and rounds up in
-	// the last fraction of a microsecond before a millisecond, which frame
-	// steps of 1/60 s hit every time, so the clock reads whole milliseconds.
+	// Truncate the shared clock to whole milliseconds so both runtimes observe
+	// identical Date.now values across 1/60 s frame steps.
 	clock := func() time.Time { return t.now.Truncate(time.Millisecond) }
 	var seed [32]byte
 	options := func(calls func(*wasm.Call) *wasm.Reply) Options {
@@ -308,8 +307,8 @@ func (t *Twin) replay(call *wasm.Call) *wasm.Reply {
 // compare walks the event's calls in order and describes the first place the
 // two lists part, or reports ok when they match. A run of consecutive
 // ServerCommand calls compares as a multiset: a mod applies a set of console
-// variables by iterating an object, whose key order scriptc does not keep,
-// and the game applies them all before its next frame either way.
+// variables by iterating an object, and the game applies them all before its
+// next frame either way.
 func (t *Twin) compare() (reference, candidate string, ok bool) {
 	i, j := 0, 0
 	for i < len(t.recorded) && j < len(t.made) {

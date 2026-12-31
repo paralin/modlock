@@ -20,7 +20,7 @@ const twinFrames = 300
 // defaultMap is the world a mod that names no map starts in.
 const defaultMap = "dl_midtown"
 
-// checkTwin runs the mod's scriptc module and its QuickJS bundle in lockstep
+// checkTwin runs the mod's WebAssembly module and its QuickJS bundle in lockstep
 // in the sandbox, through Start, its player, its world and twinFrames frames,
 // prints how many events both builds handled the same, and returns why the
 // module cannot ship: the first event on which it behaves differently from the

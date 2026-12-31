@@ -28,7 +28,6 @@
     "src/spot.ts",
     "src/kit/index.ts",
     "src/quickjs.ts",
-    "src/scriptc.ts",
     "src/worker.ts"
   ],
   "include": ["src/events/*.ts", "src/hud/*.ts", "src/kit/*.ts", "src/ui/*.ts"]

@@ -36,31 +36,15 @@ keeps builds fast. If frame handlers run too slowly, try setting `"runtime":
 "RUNTIME_WASM"` in `mod.json`.
 
 With that setting, `modlock publish` compiles the mod to WebAssembly ahead of
-time using [scriptc](https://scriptc.dev). Modlock downloads the compiler on
-first use.
+time using [BloodJS](https://github.com/s4wave/BloodJS) direct AOT.
 
-The WebAssembly build runs about 2.5× faster than the QuickJS
-bundle, but compilation takes about a minute and uses a few gigabytes of
-memory. Try it locally with `modlock build --release` before publishing.
-
-In the WebAssembly build, a file with `.wasm` before its extension overrides the
-module of the same name (`bench.wasm.ts` replaces `bench.ts`, and `hud.wasm.tsx`
-replaces `hud.tsx`).
-
-Stub out code such as a test harness only if `scriptc` cannot compile it and the published mod never runs it.
-
-The override exports the same symbols from a smaller module, and the QuickJS bundle
-still uses the original module.
-
-Your `tsconfig.json` must include the override file. It does by default, unless
-you list `files` explicitly. An override cannot import the module it replaces,
-because that import path resolves to the override itself.
+The WebAssembly build runs faster than the QuickJS bundle and compiles in
+seconds. Try it locally with `modlock build --release` before publishing.
 
 Modlock falls back to QuickJS in two cases. If either happens, `modlock
 publish` will upload the QuickJS bundle only if you pass `--allow-fallback`.
 
-- `scriptc` cannot compile part of the mod. The build lists each unsupported
-  construct and its location.
+- BloodJS cannot compile part of the mod. The build prints the compiler error.
 - The two builds diverge in behavior. The build prints the first event where
   the two runtimes diverge in their calls or return values, along with the calls
   or values that differ.
@@ -71,8 +55,7 @@ five seconds of frames. Both runs use a shared clock and receive identical
 random bytes. Each event runs in QuickJS first, and whenever the WebAssembly
 build makes the same host call, it receives the response QuickJS received.
 Consecutive server commands are compared as a set since their relative order
-does not affect game state. The equivalence check compiles QuickJS using
-`scriptc`'s bundled Zig toolchain once per `scriptc` version.
+does not affect game state.
 
 `modlock build --release` runs the same session on the QuickJS bundle itself,
 against the one `modlock build` makes, because the two come from different

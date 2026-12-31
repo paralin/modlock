@@ -231,11 +231,6 @@ For either approach, set `MODLOCK_FRAME_BUDGET` to `all` or include your
 mod's name in the list. Without a budget, `late()` always returns `false`
 and `pace` never waits. The whole task will run in the frame it starts.
 
-Tasks use async code, which scriptc cannot compile. If your TypeScript mod
-starts a task or calls a worker, the build falls back to QuickJS even if you
-select [WebAssembly](/languages/typescript#two-runtimes). The synchronous
-`late()` function works in both runtimes.
-
 ## Move computation to a worker
 
 Work that does not read game state, such as decoding a large table or searching
