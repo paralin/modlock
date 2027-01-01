@@ -1080,8 +1080,22 @@ signatures {
 signatures {
   id: "team.dazzling-orb-target"
   modules: GAME_MODULE_SERVER
-  pattern: "0F B6 82 ?? ?? ?? ?? 38 87 ?? ?? ?? ?? 75 ?? BA 2E 01 00 00"
-  shape: "at +0x7 cmp [candidate RDI+m_iTeamNum], al, the team of caster RDX; a match drops the candidate"
+  pattern: "0F B6 83 ?? ?? ?? ?? 41 3B 07 75 ?? BA 2E 01 00 00"
+  shape: "at +0x7 cmp eax, [R15], where RBX is the candidate, RCX its caster's CEntityIdentity (or null), and [R15] the caster's team; a match drops the candidate"
+}
+
+signatures {
+  id: "team.dazzling-orb-target-first"
+  modules: GAME_MODULE_SERVER
+  pattern: "44 38 A7 ?? ?? ?? ?? 75 ?? BA 2E 01 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 07 48 8B CF FF 90 ?? ?? ?? ?? 83 F8 04 0F 85 ?? ?? ?? ?? 48 8B 87 ?? ?? ?? ?? 83 B8 ?? ?? ?? ?? 04 0F 85 ?? ?? ?? ?? 44 8B 44 24"
+  shape: "at +0x16 test al, al after checking modifier state 0x12e on same-team candidate RDI, with modifier saved at [RBP+0x30]; zero drops the candidate"
+}
+
+signatures {
+  id: "team.dazzling-orb-target-second"
+  modules: GAME_MODULE_SERVER
+  pattern: "44 38 A7 ?? ?? ?? ?? 75 ?? BA 2E 01 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 07 48 8B CF FF 90 ?? ?? ?? ?? 83 F8 04 0F 85 ?? ?? ?? ?? 48 8B 87 ?? ?? ?? ?? 83 B8 ?? ?? ?? ?? 04 0F 85 ?? ?? ?? ?? 4C 8B 4C 24"
+  shape: "at +0x16 test al, al after checking modifier state 0x12e on same-team candidate RDI, with modifier saved at [RBP+0x30]; zero drops the candidate"
 }
 
 # Whom Nurse Harrow's leeches may hunt, leap at and bite.

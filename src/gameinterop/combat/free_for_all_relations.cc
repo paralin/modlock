@@ -442,6 +442,10 @@ void* HeroIn(const Context& context, const attack_sites::Operand& operand) {
       return EntityAt(object, kModifierCaster);
     case attack_sites::Holds::kEntry:
       return ReadEntry(context, context.*operand.reg, operand.path);
+    case attack_sites::Holds::kModifierEntry: {
+      auto* const modifier = ReadEntry(context, context.*operand.reg, operand.path);
+      return modifier != nullptr ? EntityAt(modifier, kModifierCaster) : nullptr;
+    }
   }
   return nullptr;
 }

@@ -22,8 +22,8 @@ using Context = safetyhook::Context;
 using Register = uintptr_t Context::*;
 
 // Holds is what a register points at: a hero, an ability it owns, a modifier it
-// cast, or the start of the path to a hero that no register holds.
-enum class Holds { kHero, kAbility, kModifier, kEntry };
+// cast, or the start of the path to a hero or modifier that no register holds.
+enum class Holds { kHero, kAbility, kModifier, kEntry, kModifierEntry };
 
 struct Operand {
   Register reg;
@@ -252,9 +252,23 @@ inline constexpr PairSite kPairSites[] = {
      &Context::rax,
      Answer::kDiffer,
      "Celeste's orb hits a rival without its burst"},
-    // cmp [rdi+?], al
-    {{"team.dazzling-orb-target", 7, "38 87"},
-     {&Context::rdx},
+    // cmp eax, [r15]
+    {{"team.dazzling-orb-target", 7, "41 3B 07"},
+     {&Context::rcx, Holds::kEntry, {.field = 0}},
+     {&Context::rbx},
+     &Context::rax,
+     Answer::kDiffer,
+     "Celeste's orb never bounces to a rival"},
+    // test al, al (first inlined bounce search; modifier saved at [rbp+0x30])
+    {{"team.dazzling-orb-target-first", 0x16, "84 C0"},
+     {&Context::rbp, Holds::kModifierEntry, {.field = 0x30}},
+     {&Context::rdi},
+     &Context::rax,
+     Answer::kDiffer,
+     "Celeste's orb never bounces to a rival"},
+    // test al, al (second inlined bounce search; modifier saved at [rbp+0x30])
+    {{"team.dazzling-orb-target-second", 0x16, "84 C0"},
+     {&Context::rbp, Holds::kModifierEntry, {.field = 0x30}},
      {&Context::rdi},
      &Context::rax,
      Answer::kDiffer,
