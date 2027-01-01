@@ -243,5 +243,7 @@ const strays = new Strays()
 onFrame(({ timeSeconds }) => strays.sweep(timeSeconds))
 ```
 
-The sweep leaves a stray's abilities in place, because killing a live hero's
-ability entities has crashed the server.
+The sweep leaves a stray hero's abilities attached. Destroying a live hero's
+ability entity directly leaves its modifiers in the hero's modifier list, which
+crashes the server on the next frame. Modlock rejects `Kill`, `KillHierarchy`,
+and `removeEntity` on attached abilities.

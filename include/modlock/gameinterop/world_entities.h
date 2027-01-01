@@ -62,6 +62,9 @@ class MODLOCK_API WorldEntities {
       size_t scene_parent = 0;
       size_t transmit = 0;
       size_t transmit_owned = 0;
+      size_t owner = 0;
+      size_t ability_component = 0;
+      size_t abilities = 0;
     };
 
     Offsets offsets;

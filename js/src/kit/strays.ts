@@ -164,10 +164,11 @@ function ownHero(
 }
 
 /**
- * killStray kills a stray hero pawn if it stands and keeps its respawn out of
- * reach. Its abilities stay: killing ability entities on a live hero pawn
- * has ended the server process. A pawn the forced death leaves standing is
- * reported once; the sweep does not try it again.
+ * killStray kills a stray hero pawn if it stands and holds its respawn past
+ * any session. The pawn keeps its abilities: destroying an attached ability
+ * entity directly leaves freed modifiers in CModifierProperty::m_vecModifiers
+ * and crashes the server on the next frame. A pawn the forced death leaves
+ * standing is reported once; the sweep does not try it again.
  */
 function killStray(entity: number): void {
   // Release any bystander hold, which makes the hero invulnerable.

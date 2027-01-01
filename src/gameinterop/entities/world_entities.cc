@@ -123,6 +123,9 @@ std::expected<WorldEntities::Calls, std::string> WorldEntities::ResolveCalls(
       {"CBaseEntity", "m_NetworkTransmitComponent", sizeof(uint8_t), &offsets.transmit},
       {"CNetworkTransmitComponent", "m_nTransmitStateOwnedCounter", sizeof(uint8_t),
        &offsets.transmit_owned},
+      {"CBaseEntity", "m_hOwnerEntity", sizeof(uint32_t), &offsets.owner},
+      {"CCitadelPlayerPawn", "m_CCitadelAbilityComponent", 24, &offsets.ability_component},
+      {"CCitadelAbilityComponent", "m_vecAbilities", 24, &offsets.abilities},
   };
   if (auto resolved = ResolveSchemaOffsets(schema_system, "server.dll", fields); !resolved) {
     return std::unexpected(resolved.error());

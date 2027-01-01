@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <iterator>
+#include <span>
 #include <string_view>
 #include <type_traits>
 #include <variant>
@@ -7,6 +8,7 @@
 
 #include "gameinterop/finite.h"
 #include "gameinterop/live_memory.h"
+#include "gameinterop/utl_vector.h"
 #include "modlock/gameinterop/entity_abi.h"
 #include "modlock/gameinterop/world_entities.h"
 
@@ -73,6 +75,45 @@ std::expected<void, std::string> CheckText(const EntityKeyValue& pair) {
                            std::to_string(WorldEntities::kMaxKeyValueText) + " can be networked");
   }
   return {};
+}
+
+// SameInput compares a Source 2 entity input name case-insensitively in ASCII.
+bool SameInput(std::string_view left, std::string_view right) {
+  return std::ranges::equal(left, right, [](char a, char b) {
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; };
+    return lower(a) == lower(b);
+  });
+}
+
+// AttachedAbilityError returns an error when entity is still listed in its
+// owning hero pawn's m_vecAbilities. Destroying it without unequipping and
+// detaching it first leaves freed modifiers in CModifierProperty::m_vecModifiers
+// and crashes the server on the next frame.
+std::string AttachedAbilityError(void* system, uint32_t handle, void* entity,
+                                 const WorldEntities::Calls::Offsets& offsets) {
+  if (offsets.owner == 0 || offsets.ability_component == 0 || offsets.abilities == 0) {
+    return {};
+  }
+  const uint32_t owner_handle = ReadAt<uint32_t>(entity, offsets.owner);
+  if (owner_handle == kInvalidEHandleIndex) {
+    return {};
+  }
+  void* owner = EntityInstance(system, owner_handle);
+  if (!owner || DesignerName(owner) != "player") {
+    return {};
+  }
+  const auto vector = ReadUtlVector<uint32_t>(
+      static_cast<const uint8_t*>(owner) + offsets.ability_component + offsets.abilities,
+      kMaxAbilities);
+  if (!vector) {
+    return {};
+  }
+  const std::span<const uint32_t> handles(vector->data, vector->count);
+  if (std::ranges::find(handles, handle) == handles.end()) {
+    return {};
+  }
+  return std::string(DesignerName(entity)) +
+         " is attached to a hero; destroying it directly crashes the server";
 }
 
 }  // namespace
@@ -234,6 +275,12 @@ std::expected<bool, std::string> WorldEntities::FireInput(uint32_t handle, const
   if (!entity) {
     return false;
   }
+  if (SameInput(input, "Kill") || SameInput(input, "KillHierarchy")) {
+    if (const auto error = AttachedAbilityError(*system, handle, entity, calls_.offsets);
+        !error.empty()) {
+      return std::unexpected(error);
+    }
+  }
   void* cause = nullptr;
   if (activator) {
     cause = EntityInstance(*system, *activator);
@@ -310,6 +357,10 @@ std::expected<bool, std::string> WorldEntities::RemoveEntity(uint32_t handle) {
   void* entity = EntityInstance(*system, handle);
   if (!entity) {
     return false;
+  }
+  if (const auto error = AttachedAbilityError(*system, handle, entity, calls_.offsets);
+      !error.empty()) {
+    return std::unexpected(error);
   }
   calls_.remove(entity);
   return true;
