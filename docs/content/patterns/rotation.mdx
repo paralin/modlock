@@ -243,7 +243,8 @@ const strays = new Strays()
 onFrame(({ timeSeconds }) => strays.sweep(timeSeconds))
 ```
 
-The sweep leaves a stray hero's abilities attached. Destroying a live hero's
-ability entity directly leaves its modifiers in the hero's modifier list, which
-crashes the server on the next frame. Modlock rejects `Kill`, `KillHierarchy`,
-and `removeEntity` on attached abilities.
+The sweep leaves a stray hero's abilities attached. Destroying an ability
+entity directly leaves its modifiers in the hero's modifier list, which crashes
+the server on the next frame, so Modlock runs `RemoveItem` when you send `Kill`
+or `KillHierarchy` or call `removeEntity` on an attached ability, and unequips
+and removes a hero's abilities before removing a hero pawn.

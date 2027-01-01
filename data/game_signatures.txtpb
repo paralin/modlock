@@ -69,6 +69,21 @@ signatures {
   shape: "void RemoveItem(CCitadelAbilityComponent*, CCitadelBaseAbility*, uint8)"
 }
 
+# The two ability-component teardown calls clearhero runs before removing a hero pawn.
+signatures {
+  id: "abilities.unequip"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 55 56 57 41 57 48 83 EC 28 45 33 FF 40 32 FF 48 8B E9 41 8B F7 44 39 B9"
+  shape: "void UnequipAbilities(CCitadelAbilityComponent*)"
+}
+
+signatures {
+  id: "abilities.remove-all"
+  modules: GAME_MODULE_SERVER
+  pattern: "40 53 48 83 EC 30 48 89 6C 24 40 48 8B D9 8B A9 ?? ?? ?? ?? 8B C5 48 89 74 24 48 4C 89 74 24 28 4C 89 7C 24 20 45 33 FF"
+  shape: "void RemoveAllAbilities(CCitadelAbilityComponent*)"
+}
+
 signatures {
   id: "ability.select-slot"
   modules: GAME_MODULE_SERVER

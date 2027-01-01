@@ -85,35 +85,57 @@ bool SameInput(std::string_view left, std::string_view right) {
   });
 }
 
-// AttachedAbilityError returns an error when entity is still listed in its
-// owning hero pawn's m_vecAbilities. Destroying it without unequipping and
-// detaching it first leaves freed modifiers in CModifierProperty::m_vecModifiers
-// and crashes the server on the next frame.
-std::string AttachedAbilityError(void* system, uint32_t handle, void* entity,
-                                 const WorldEntities::Calls::Offsets& offsets) {
+// AttachedAbilityOwner returns the owning hero pawn when entity is still
+// listed in that pawn's m_vecAbilities, or nullptr otherwise.
+void* AttachedAbilityOwner(void* system, uint32_t handle, void* entity,
+                           const WorldEntities::Calls::Offsets& offsets) {
   if (offsets.owner == 0 || offsets.ability_component == 0 || offsets.abilities == 0) {
-    return {};
+    return nullptr;
   }
   const uint32_t owner_handle = ReadAt<uint32_t>(entity, offsets.owner);
   if (owner_handle == kInvalidEHandleIndex) {
-    return {};
+    return nullptr;
   }
   void* owner = EntityInstance(system, owner_handle);
   if (!owner || DesignerName(owner) != "player") {
-    return {};
+    return nullptr;
   }
   const auto vector = ReadUtlVector<uint32_t>(
       static_cast<const uint8_t*>(owner) + offsets.ability_component + offsets.abilities,
       kMaxAbilities);
   if (!vector) {
-    return {};
+    return nullptr;
   }
   const std::span<const uint32_t> handles(vector->data, vector->count);
-  if (std::ranges::find(handles, handle) == handles.end()) {
-    return {};
+  return std::ranges::find(handles, handle) != handles.end() ? owner : nullptr;
+}
+
+// DestroyAttachedAbility removes entity through RemoveItem when available, so
+// its slot, handle vectors and modifiers are torn down instead of crashing
+// CModifierProperty::m_vecModifiers on the next frame.
+std::expected<bool, std::string> DestroyAttachedAbility(void* owner, void* entity,
+                                                        const WorldEntities::Calls& calls) {
+  if (!calls.remove_item || calls.offsets.ability_component == 0) {
+    return std::unexpected(std::string(DesignerName(entity)) +
+                           " is attached to a hero; destroying it directly crashes the server");
   }
-  return std::string(DesignerName(entity)) +
-         " is attached to a hero; destroying it directly crashes the server";
+  void* component = static_cast<uint8_t*>(owner) + calls.offsets.ability_component;
+  return calls.remove_item(component, entity, 0);
+}
+
+// RemoveHeroPawn runs clearhero's teardown (unequip, then UTIL_Remove every
+// ability and empty the component vectors) before removing the pawn itself in
+// the same frame, so neither modifiers nor clients keep dangling children.
+std::expected<bool, std::string> RemoveHeroPawn(void* entity, const WorldEntities::Calls& calls) {
+  if (!calls.unequip_abilities || !calls.remove_all_abilities ||
+      calls.offsets.ability_component == 0) {
+    return std::unexpected("cannot remove a hero pawn without the ability teardown signatures");
+  }
+  void* component = static_cast<uint8_t*>(entity) + calls.offsets.ability_component;
+  calls.unequip_abilities(component);
+  calls.remove_all_abilities(component);
+  calls.remove(entity);
+  return true;
 }
 
 }  // namespace
@@ -129,6 +151,28 @@ std::expected<size_t, std::string> WorldEntities::Remove(std::string_view design
   size_t removed = 0;
   for (void* entity : EntityInstances(*system)) {
     if (DesignerName(entity) != designer_name) {
+      continue;
+    }
+    if (const auto handle = ReferenceHandleOf(entity)) {
+      if (void* owner = AttachedAbilityOwner(*system, *handle, entity, calls_.offsets)) {
+        auto done = DestroyAttachedAbility(owner, entity, calls_);
+        if (!done) {
+          return std::unexpected(done.error());
+        }
+        if (*done) {
+          ++removed;
+        }
+        continue;
+      }
+    }
+    if (designer_name == "player") {
+      auto done = RemoveHeroPawn(entity, calls_);
+      if (!done) {
+        return std::unexpected(done.error());
+      }
+      if (*done) {
+        ++removed;
+      }
       continue;
     }
     calls_.remove(entity);
@@ -276,9 +320,8 @@ std::expected<bool, std::string> WorldEntities::FireInput(uint32_t handle, const
     return false;
   }
   if (SameInput(input, "Kill") || SameInput(input, "KillHierarchy")) {
-    if (const auto error = AttachedAbilityError(*system, handle, entity, calls_.offsets);
-        !error.empty()) {
-      return std::unexpected(error);
+    if (void* owner = AttachedAbilityOwner(*system, handle, entity, calls_.offsets)) {
+      return DestroyAttachedAbility(owner, entity, calls_);
     }
   }
   void* cause = nullptr;
@@ -358,9 +401,11 @@ std::expected<bool, std::string> WorldEntities::RemoveEntity(uint32_t handle) {
   if (!entity) {
     return false;
   }
-  if (const auto error = AttachedAbilityError(*system, handle, entity, calls_.offsets);
-      !error.empty()) {
-    return std::unexpected(error);
+  if (void* owner = AttachedAbilityOwner(*system, handle, entity, calls_.offsets)) {
+    return DestroyAttachedAbility(owner, entity, calls_);
+  }
+  if (DesignerName(entity) == "player") {
+    return RemoveHeroPawn(entity, calls_);
   }
   calls_.remove(entity);
   return true;

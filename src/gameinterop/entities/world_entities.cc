@@ -101,9 +101,20 @@ std::expected<WorldEntities::Calls, std::string> WorldEntities::ResolveCalls(
       {"entity.set-abs-angles", &calls.set_angles},
       {"entity.set-abs-velocity", &calls.set_velocity},
   };
-  auto resolved = ResolveSignatures(server, signatures);
-  if (!resolved) {
+  if (auto resolved = ResolveSignatures(server, signatures); !resolved) {
     return std::unexpected(resolved.error());
+  }
+
+  // Optional ability teardown calls for safe Kill/RemoveEntity on abilities and heroes.
+  if (auto remove_item = ResolveSignature(server, "ability.remove-item")) {
+    calls.remove_item = reinterpret_cast<decltype(calls.remove_item)>(*remove_item);
+  }
+  if (auto unequip = ResolveSignature(server, "abilities.unequip")) {
+    calls.unequip_abilities = reinterpret_cast<decltype(calls.unequip_abilities)>(*unequip);
+  }
+  if (auto remove_all = ResolveSignature(server, "abilities.remove-all")) {
+    calls.remove_all_abilities =
+        reinterpret_cast<decltype(calls.remove_all_abilities)>(*remove_all);
   }
 
   // Resolve each field the NPCs read and write, with its minimum width.

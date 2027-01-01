@@ -165,10 +165,11 @@ function ownHero(
 
 /**
  * killStray kills a stray hero pawn if it stands and holds its respawn past
- * any session. The pawn keeps its abilities: destroying an attached ability
- * entity directly leaves freed modifiers in CModifierProperty::m_vecModifiers
- * and crashes the server on the next frame. A pawn the forced death leaves
- * standing is reported once; the sweep does not try it again.
+ * any session. Modlock handles attached abilities through RemoveItem and strips
+ * a hero pawn's abilities before removing it, so Kill and removeEntity stay
+ * safe without leaving freed modifiers in CModifierProperty::m_vecModifiers.
+ * A pawn the forced death leaves standing is reported once; the sweep does not
+ * try it again.
  */
 function killStray(entity: number): void {
   // Release any bystander hold, which makes the hero invulnerable.

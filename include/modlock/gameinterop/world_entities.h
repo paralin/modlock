@@ -44,6 +44,11 @@ class MODLOCK_API WorldEntities {
     void (*set_origin)(void* entity, const float* position) = nullptr;
     void (*set_angles)(void* entity, const float* angles) = nullptr;
     void (*set_velocity)(void* entity, const float* velocity) = nullptr;
+    // Optional teardown calls that let Kill and RemoveEntity safely tear down
+    // attached abilities and hero pawns instead of leaving freed modifiers.
+    bool (*remove_item)(void* component, void* ability, uint8_t flag) = nullptr;
+    void (*unequip_abilities)(void* component) = nullptr;
+    void (*remove_all_abilities)(void* component) = nullptr;
 
     // Offsets are the schema field offsets WorldEntities reads and writes.
     struct Offsets {
