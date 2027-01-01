@@ -105,6 +105,19 @@ std::expected<uint32_t, std::string> Camera::CreateMount(
   }
   const uint32_t mount = model->object();
 
+  // Transmit the mount past the game's culling rules, as CreateCamera does, so
+  // the client keeps receiving its pose while the camera moves behind walls.
+  auto entities = world_.Entities();
+  auto sent = entities ? (*entities)->TransmitAlways(mount)
+                       : std::expected<bool, std::string>(std::unexpected(entities.error()));
+  if (!sent || !*sent) {
+    entities::EntityRequest removal;
+    removal.set_entity(mount);
+    static_cast<void>(world_.RemoveEntity(removal));
+    return std::unexpected(sent ? "the entity camera mount did not survive its spawn"
+                                : sent.error());
+  }
+
   // Send it to the cameras' player alone, and put the cameras on it.
   entities::ShowEntityOnlyToRequest audience;
   audience.set_entity(mount);
