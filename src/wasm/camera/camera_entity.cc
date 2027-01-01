@@ -4,6 +4,7 @@
 
 #include "modlock/gameinterop/connection_tracker.h"
 #include "modlock/gameinterop/entity_abi.h"
+#include "modlock/gameinterop/game_rules.h"
 #include "modlock/gameinterop/native_memory.h"
 #include "wasm/camera/camera.h"
 #include "wasm/game/game.h"
@@ -29,7 +30,7 @@ constexpr uint32_t kAtControls = 0x40;
 
 // kMountModel is the model that a player's cameras ride, one of the game's own
 // and among its smallest, and kMountScale makes it smaller than a pixel.
-constexpr std::string_view kMountModel = "models/dev/zipline_cylinder.vmdl";
+constexpr std::string_view kMountModel = gameinterop::kEntityCameraMountModel;
 constexpr float kMountScale = 0.001F;
 
 // kDefaultFov is the field of view of a camera whose request gives none.

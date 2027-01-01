@@ -6,12 +6,18 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "modlock/export.h"
 #include "modlock/gameinterop/game_symbols.h"
 
 namespace modlock::gameinterop {
+
+// kEntityCameraMountModel is the model that a player's entity cameras ride,
+// precached before the first world builds so clients do not assert SetModel
+// to a nonresident asset.
+inline constexpr std::string_view kEntityCameraMountModel = "models/dev/zipline_cylinder.vmdl";
 
 // KothState contains observed native fields, not an inferred round winner.
 struct KothState {

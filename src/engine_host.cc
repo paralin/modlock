@@ -244,6 +244,15 @@ std::expected<void, std::string> EngineHost::Open(const std::filesystem::path& g
     std::cerr << "[modlock] modifier slots: " << slots.error()
               << "; a client may lose an effect that a hero gets back at once\n";
   }
+
+  // Precache the entity camera mount model before the first world builds so
+  // clients do not assert SetModel to a nonresident asset when a mod opens
+  // an entity camera.
+  if (auto precached = Precache({}, {std::string(gameinterop::kEntityCameraMountModel)});
+      !precached) {
+    std::cerr << "[modlock] entity camera mount precache unavailable: " << precached.error()
+              << '\n';
+  }
   impl_->opened = true;
   return {};
 }
