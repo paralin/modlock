@@ -106,8 +106,11 @@ std::expected<WorldEntities::Calls, std::string> WorldEntities::ResolveCalls(
   }
 
   // Optional ability teardown calls for safe Kill/RemoveEntity on abilities and heroes.
-  if (auto remove_item = ResolveSignature(server, "ability.remove-item")) {
-    calls.remove_item = reinterpret_cast<decltype(calls.remove_item)>(*remove_item);
+  if (auto find_slot = ResolveSignature(server, "ability.find-slot")) {
+    calls.find_slot = reinterpret_cast<decltype(calls.find_slot)>(*find_slot);
+  }
+  if (auto detach_slot = ResolveSignature(server, "ability.detach-slot")) {
+    calls.detach_slot = reinterpret_cast<decltype(calls.detach_slot)>(*detach_slot);
   }
   if (auto unequip = ResolveSignature(server, "abilities.unequip")) {
     calls.unequip_abilities = reinterpret_cast<decltype(calls.unequip_abilities)>(*unequip);
@@ -140,6 +143,17 @@ std::expected<WorldEntities::Calls, std::string> WorldEntities::ResolveCalls(
   };
   if (auto resolved = ResolveSchemaOffsets(schema_system, "server.dll", fields); !resolved) {
     return std::unexpected(resolved.error());
+  }
+  if (const auto slot =
+          SchemaFieldOf(schema_system, "server.dll", "CCitadelBaseAbility", "m_eAbilitySlot");
+      slot && slot->size >= sizeof(uint16_t)) {
+    offsets.ability_slot = slot->offset;
+  }
+  // Build 6711 removed m_vecThinkableAbilities; drop from it only when present.
+  if (const auto thinkable = SchemaFieldOf(schema_system, "server.dll", "CCitadelAbilityComponent",
+                                           "m_vecThinkableAbilities");
+      thinkable && thinkable->size >= 24) {
+    offsets.thinkable_abilities = thinkable->offset;
   }
   return calls;
 }

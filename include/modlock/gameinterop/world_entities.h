@@ -46,7 +46,10 @@ class MODLOCK_API WorldEntities {
     void (*set_velocity)(void* entity, const float* velocity) = nullptr;
     // Optional teardown calls that let Kill and RemoveEntity safely tear down
     // attached abilities and hero pawns instead of leaving freed modifiers.
-    bool (*remove_item)(void* component, void* ability, uint8_t flag) = nullptr;
+    // RemoveItem is intentionally not used here because it calls virtual slot
+    // +0xbf0, which only exists on CCitadel_Item subclasses.
+    int32_t (*find_slot)(void* table, uint16_t* slot) = nullptr;
+    void (*detach_slot)(void* table, int32_t entry) = nullptr;
     void (*unequip_abilities)(void* component) = nullptr;
     void (*remove_all_abilities)(void* component) = nullptr;
 
@@ -70,6 +73,8 @@ class MODLOCK_API WorldEntities {
       size_t owner = 0;
       size_t ability_component = 0;
       size_t abilities = 0;
+      size_t thinkable_abilities = 0;
+      size_t ability_slot = 0;
     };
 
     Offsets offsets;

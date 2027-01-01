@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <iterator>
 #include <span>
 #include <string_view>
@@ -110,17 +112,65 @@ void* AttachedAbilityOwner(void* system, uint32_t handle, void* entity,
   return std::ranges::find(handles, handle) != handles.end() ? owner : nullptr;
 }
 
-// DestroyAttachedAbility removes entity through RemoveItem when available, so
-// its slot, handle vectors and modifiers are torn down instead of crashing
-// CModifierProperty::m_vecModifiers on the next frame.
-std::expected<bool, std::string> DestroyAttachedAbility(void* owner, void* entity,
+// kSlotTableOffset is where CCitadelAbilityComponent keeps its slot table,
+// which find-slot and detach-slot take. The table has no schema.
+constexpr size_t kSlotTableOffset = 0x30;
+
+// DropHandle removes handle from the UtlVector at address, which vector was
+// read from.
+void DropHandle(void* address, UtlVector<uint32_t> vector, uint32_t handle) {
+  const std::span handles(vector.data, vector.count);
+  const auto found = std::ranges::find(handles, handle);
+  if (found == handles.end()) {
+    return;
+  }
+  std::shift_left(found, handles.end(), 1);
+  WriteAt(address, offsetof(UtlVector<uint32_t>, count), vector.count - 1);
+}
+
+// DestroyAttachedAbility detaches entity from its owning hero's slot table and
+// ability vectors, replicates the change, and queues UTIL_Remove. We do not
+// call ability.remove-item because RemoveItem calls virtual slot +0xbf0, which
+// only exists on CCitadel_Item subclasses; on hero abilities that slot lands on
+// the secondary +0x4b0 base's deleting destructor thunk and crashes the server.
+std::expected<bool, std::string> DestroyAttachedAbility(void* owner, uint32_t handle, void* entity,
                                                         const WorldEntities::Calls& calls) {
-  if (!calls.remove_item || calls.offsets.ability_component == 0) {
+  const auto& offsets = calls.offsets;
+  if (!calls.find_slot || !calls.detach_slot || offsets.ability_component == 0 ||
+      offsets.abilities == 0 || offsets.ability_slot == 0) {
     return std::unexpected(std::string(DesignerName(entity)) +
                            " is attached to a hero; destroying it directly crashes the server");
   }
-  void* component = static_cast<uint8_t*>(owner) + calls.offsets.ability_component;
-  return calls.remove_item(component, entity, 0);
+  auto* component = static_cast<uint8_t*>(owner) + offsets.ability_component;
+  const std::array<size_t, 2> vector_offsets = {offsets.abilities, offsets.thinkable_abilities};
+  std::array<UtlVector<uint32_t>, 2> vectors{};
+  for (size_t i = 0; i < vector_offsets.size(); ++i) {
+    if (vector_offsets[i] == 0) {
+      continue;
+    }
+    auto vector = ReadUtlVector<uint32_t>(component + vector_offsets[i], kMaxAbilities);
+    if (!vector) {
+      return std::unexpected("native ability vector is invalid");
+    }
+    vectors[i] = *vector;
+  }
+  if (!CanNotifyEntityStateChanged(owner)) {
+    return std::unexpected("native ability removal could not be replicated");
+  }
+  uint16_t slot = ReadAt<uint16_t>(entity, offsets.ability_slot);
+  const int32_t entry = calls.find_slot(component + kSlotTableOffset, &slot);
+  if (entry >= 0) {
+    calls.detach_slot(component + kSlotTableOffset, entry);
+  }
+  for (size_t i = 0; i < vector_offsets.size(); ++i) {
+    if (vector_offsets[i] == 0) {
+      continue;
+    }
+    DropHandle(component + vector_offsets[i], vectors[i], handle);
+  }
+  (void)NotifyEntityStateChanged(owner);
+  calls.remove(entity);
+  return true;
 }
 
 // RemoveHeroPawn runs clearhero's teardown (unequip, then UTIL_Remove every
@@ -155,7 +205,7 @@ std::expected<size_t, std::string> WorldEntities::Remove(std::string_view design
     }
     if (const auto handle = ReferenceHandleOf(entity)) {
       if (void* owner = AttachedAbilityOwner(*system, *handle, entity, calls_.offsets)) {
-        auto done = DestroyAttachedAbility(owner, entity, calls_);
+        auto done = DestroyAttachedAbility(owner, *handle, entity, calls_);
         if (!done) {
           return std::unexpected(done.error());
         }
@@ -321,7 +371,7 @@ std::expected<bool, std::string> WorldEntities::FireInput(uint32_t handle, const
   }
   if (SameInput(input, "Kill") || SameInput(input, "KillHierarchy")) {
     if (void* owner = AttachedAbilityOwner(*system, handle, entity, calls_.offsets)) {
-      return DestroyAttachedAbility(owner, entity, calls_);
+      return DestroyAttachedAbility(owner, handle, entity, calls_);
     }
   }
   void* cause = nullptr;
@@ -402,7 +452,7 @@ std::expected<bool, std::string> WorldEntities::RemoveEntity(uint32_t handle) {
     return false;
   }
   if (void* owner = AttachedAbilityOwner(*system, handle, entity, calls_.offsets)) {
-    return DestroyAttachedAbility(owner, entity, calls_);
+    return DestroyAttachedAbility(owner, handle, entity, calls_);
   }
   if (DesignerName(entity) == "player") {
     return RemoveHeroPawn(entity, calls_);
