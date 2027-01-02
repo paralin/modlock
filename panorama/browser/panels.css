@@ -12,6 +12,10 @@
   --margin-bottom: 0px;
   --max-width: 100000px;
   --max-height: 100000px;
+  /* What room.ts finds of the room a parent's flow has for it. */
+  --room: 100000px;
+  --moved-x: 0px;
+  --moved-y: 0px;
   --around-x: 0px;
   --around-y: 0px;
   --out-x: 0px;
@@ -391,6 +395,35 @@
   flex-shrink: 1e32;
 }
 
+/* A least height takes no room from the children before it. */
+:is(.flow-down, .flow-up):not(.free-y) > .floored.sized-height {
+  flex-basis: max(var(--height), var(--min-height));
+  min-height: 0 !important;
+}
+
+/* The room a row has lost lies after its last child, and each child stays where
+   it would be with that room. */
+.loses::after {
+  content: '';
+  flex: 0 0 var(--lost);
+}
+.loses > .p,
+.flow-right-wrap > .p,
+.flow-left-wrap > .p {
+  left: var(--moved-x);
+  top: var(--moved-y);
+}
+
+/* A row that wraps cuts each child to the room under its line's top. */
+:is(.flow-right-wrap, .flow-left-wrap):not(.free-y) > .p {
+  max-height: min(var(--max-height), var(--room));
+}
+
+/* One wholly outside a parent that lets its children out is not drawn. */
+.p.unseen {
+  visibility: hidden;
+}
+
 /* A child aligned along the flow goes to that place in the room left over when
    no other follows it. */
 .flow-right > [data-ha='right']:last-child,
@@ -473,13 +506,14 @@
   flex: 0 1 auto;
 }
 
-/* A panel that lets its own children out is not cut to its parent's room, nor is
-   a share of the parent to the room inside the parent's padding. */
-.p.out-x:not(.p-Label) {
+/* A panel that lets its own children out is not cut to its parent's room unless
+   it has a length of its own, nor is a share of the parent cut to the room inside
+   the parent's padding. */
+.p.out-x:not(.p-Label):is(.part-width, :not(.sized-width, .grow-width)) {
   --out-x: 100000px;
   max-width: var(--max-width);
 }
-.p.out-y:not(.p-Label) {
+.p.out-y:not(.p-Label):is(.part-height, :not(.sized-height, .grow-height)) {
   --out-y: 100000px;
   max-height: var(--max-height);
 }

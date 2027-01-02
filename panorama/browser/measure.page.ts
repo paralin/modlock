@@ -39,7 +39,8 @@ function build(described: Described): DomPanel {
 /**
  * report returns the box of each panel under root by its id, as its left, top,
  * width and height, how it cuts what reaches past it and is masked, whether it
- * draws apart from what is behind it, and which panel shows at its center.
+ * draws apart from what is behind it, whether it is drawn at all, and which panel
+ * shows at its center.
  */
 function report(root: HTMLElement): Record<string, string> {
   // Bring the page into the window, where a point can be found, then measure.
@@ -58,10 +59,11 @@ function report(root: HTMLElement): Record<string, string> {
       .join(' ')
 
     // Then read how it is cut, masked and layered.
-    const { overflowX, maskImage, isolation, willChange } =
+    const { overflowX, maskImage, isolation, willChange, visibility } =
       getComputedStyle(each)
     found[`${id} cut`] = overflowX
     found[`${id} mask`] = maskImage
+    found[`${id} drawn`] = visibility
     found[`${id} layer`] = `${isolation} ${willChange}`
   }
   return found

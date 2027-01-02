@@ -2,7 +2,7 @@ import type { Panel } from '../../src/draw.js'
 import { backgroundSize, imagePath } from '../style/image.js'
 import { keepSheets } from '../style/loaded-sheets.js'
 import { camel } from '../style/names.js'
-import { takePadding } from '../style/padding.js'
+import { joined } from '../style/room.js'
 import { setPaint } from '../style/paint.js'
 import { PanelStyle } from '../style/panel-style.js'
 import { bubble } from './bubble.js'
@@ -548,7 +548,7 @@ export class DomPanel implements Panel {
 
   SetParent(parent: DomPanel) {
     parent.element.append(this.element)
-    takePadding(this.element)
+    joined(this.element)
   }
 
   // Moving an element ends its running transitions, even to where it already
@@ -556,13 +556,13 @@ export class DomPanel implements Panel {
   MoveChildBefore(child: DomPanel, before: DomPanel) {
     if (child.element.nextSibling === before.element) return
     this.element.insertBefore(child.element, before.element)
-    takePadding(child.element)
+    joined(child.element)
   }
 
   MoveChildAfter(child: DomPanel, after: DomPanel) {
     if (after.element.nextSibling === child.element) return
     after.element.after(child.element)
-    takePadding(child.element)
+    joined(child.element)
   }
 
   AddClass(name: string) {
@@ -780,7 +780,7 @@ export class DomPanel implements Panel {
     const top = this.top().element
     keepSheets(this.element, top)
     top.append(this.element)
-    takePadding(this.element)
+    joined(this.element)
   }
 }
 

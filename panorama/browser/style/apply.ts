@@ -9,6 +9,7 @@ import { mask } from './mask.js'
 import { camel, kebab } from './names.js'
 import { padding, share as shareOf } from './padding.js'
 import { setPaint } from './paint.js'
+import { arrange, hideOutside } from './room.js'
 
 /** weights maps Panorama's font weights to CSS's. */
 const weights: Record<string, string> = {
@@ -133,11 +134,21 @@ export function applyStyle(
   property: string,
   value: string,
 ): void {
+  // Write it as its own writer does, or as it is.
   const name = camel(property)
   const write = writers.get(name)
   if (write) write(element, value, name)
   else element.style.setProperty(kebab(name), value)
+
+  // Room that changes for the panel changes for what lies beside it.
+  if (!arranged.test(name)) return
+  arrange(element)
+  if (element.parentElement) arrange(element.parentElement)
 }
+
+/** arranged matches the properties that change the room panels have. */
+const arranged =
+  /^(flowChildren|width|height|overflow|verticalAlign|visibility|padding.*|margin.*|ignoreParentFlow)$/
 
 /** toggle writes a property as a class the element holds while it is on. */
 function toggle(className: string, on: string): Writer {
@@ -198,6 +209,7 @@ function size(element: HTMLElement, value: string, name: string): void {
     part ? shareOf(Number(part[1]), name === 'width' ? 'x' : 'y') : own,
   )
   element.classList.toggle(`sized-${name}`, own !== '')
+  if (name === 'height') style.setProperty('--height', style.height)
 }
 
 /** maximum keeps a greatest size for panels.css, beside the parent's room. */
@@ -234,6 +246,7 @@ function overflow(element: HTMLElement, value: string): void {
   element.classList.toggle('free-y', free(y))
   element.classList.toggle('out-x', map(x) === 'visible')
   element.classList.toggle('out-y', map(y) === 'visible')
+  hideOutside(element, map(x) === 'visible' || map(y) === 'visible')
 }
 
 /**
@@ -383,6 +396,8 @@ function lineHeight(element: HTMLElement, value: string): void {
 function minHeight(element: HTMLElement, value: string): void {
   element.style.minHeight = value
   element.dataset.minHeight = value
+  element.style.setProperty('--min-height', value)
+  element.classList.toggle('floored', value !== '')
 }
 
 /** fontWeight writes one of Panorama's named weights as CSS's number. */

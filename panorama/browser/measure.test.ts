@@ -121,6 +121,69 @@ test.skipIf(!chrome && !process.env.CI)(
         panel('p', { ...size('90%', '100%'), overflow: 'noclip' }),
       ),
 
+      // A share of a row that lets its children out has the width of one cut to
+      // its parent's padding, in the place of one that is not.
+      lost: panel(
+        'o',
+        padded,
+        panel(
+          'p',
+          {
+            ...size('100%', '30px'),
+            flowChildren: 'right',
+            overflow: 'noclip',
+          },
+          panel('a', { ...share, margin: '0px 4px' }),
+          panel('b', { ...share, margin: '0px 4px' }),
+          panel('c', { ...share, margin: '0px 4px' }),
+          panel('d', { ...share, margin: '0px 4px' }),
+        ),
+      ),
+      upper: panel(
+        'o',
+        padded,
+        panel(
+          'p',
+          { ...size('30px', '100%'), flowChildren: 'down', overflow: 'noclip' },
+          panel('f', size('20px', 'fill-parent-flow(1.0)')),
+          side,
+        ),
+      ),
+
+      // A child of a row that wraps lies in all the room under its line's top.
+      wrapped: panel(
+        'o',
+        { ...size('150px', '100px'), flowChildren: 'right-wrap' },
+        ...['a', 'b', 'c'].map((id) =>
+          panel(id, {
+            ...size('30px', '30px'),
+            margin: '12px',
+            verticalAlign: 'center',
+          }),
+        ),
+      ),
+
+      // A least height takes nothing from the children before it.
+      floored: panel(
+        'o',
+        { ...size('100px', '100px'), flowChildren: 'down' },
+        panel('a', size('40px', '80px')),
+        panel('b', { ...size('40px', '50px'), minHeight: '40px' }),
+      ),
+
+      // A child wholly outside a parent that lets its children out is not drawn.
+      outside: panel(
+        'o',
+        {
+          ...size('100px', '100px'),
+          flowChildren: 'down',
+          overflow: 'noclip',
+        },
+        panel('a', size('40px', '50px')),
+        panel('b', { ...size('40px', '50px'), marginLeft: '90px' }),
+        panel('c', size('40px', '50px')),
+      ),
+
       // A panel cuts its children by what it draws itself.
       bare: panel('o', size('80px', '40px')),
       filled: panel('o', {
@@ -293,6 +356,22 @@ test.skipIf(!chrome && !process.env.CI)(
     expect(at.half?.p).toBe('34 10 100 20')
     expect(at.whole?.p).toBe('34 10 148 20')
     expect(at.out?.p).toBe('34 10 180 100')
+
+    expect(at.lost).toMatchObject({
+      a: '38 10 29 20',
+      b: '88 10 29 20',
+      c: '138 10 29 20',
+      d: '188 10 29 20',
+    })
+    expect(at.upper).toMatchObject({ f: '34 10 20 48', side: '34 80 30 30' })
+    expect(at.wrapped).toMatchObject({
+      a: '12 35 30 30',
+      b: '66 35 30 30',
+      c: '12 66 30 22',
+    })
+    expect(at.floored).toMatchObject({ a: '0 0 40 80', b: '0 80 40 20' })
+    const drawn = ['a', 'b', 'c'].map((id) => at.outside?.[`${id} drawn`])
+    expect(drawn).toEqual(['visible', 'visible', 'hidden'])
 
     // Then how each cuts, and whether its mask hides it.
     const cuts = [at.bare, at.filled, at.faded, at.turned]
