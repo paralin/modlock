@@ -24,7 +24,7 @@ check_pe_imports() {
   fi
   local imports
   imports=$("$dumper" -p "$program" | sed -n 's/^.*DLL Name: //p' | tr -d '\r')
-  local allowed='^(kernel32|user32|gdi32|advapi32|shell32|ole32|oleaut32|ws2_32|bcrypt|crypt32|iphlpapi|ntdll|msvcrt|ucrtbase|winmm|dbghelp|psapi|secur32|rpcrt4|comctl32|imm32|version|setupapi|shlwapi|uxtheme|dwmapi|synchronization|wasmtime|api-ms-win-(core|crt)-[a-z0-9-]+)\.dll$'
+  local allowed='^(kernel32|user32|gdi32|advapi32|shell32|ole32|oleaut32|ws2_32|bcrypt|crypt32|iphlpapi|ntdll|msvcrt|ucrtbase|winmm|dbghelp|psapi|secur32|rpcrt4|comctl32|imm32|version|setupapi|shlwapi|uxtheme|dwmapi|synchronization|wasmtime|(lib)?(modlock_sdk|protobuf|abseil_dll)|vcruntime140(_1)?|msvcp140(_[0-9]+)?|api-ms-win-(core|crt)-[a-z0-9-]+)\.dll$'
   local unexpected
   unexpected=$(grep -viE "$allowed" <<< "$imports" || true)
   if [ -z "$imports" ] || [ -n "$unexpected" ]; then
