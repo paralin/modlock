@@ -88,3 +88,41 @@ func (a *Archive) ReadFile(name string) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// ReadPrefix reads at most maxBytes of the file name: its preload bytes, then
+// only as many bytes from the directory file or numbered part as needed to
+// reach maxBytes (or the full file when shorter).
+func (a *Archive) ReadPrefix(name string, maxBytes int64) ([]byte, error) {
+	// Find the file and bound the read to its stored length.
+	file, ok := a.entries[strings.ToLower(name)]
+	if !ok {
+		return nil, errors.Errorf("%s holds no %s", a.path, name)
+	}
+	if maxBytes <= 0 {
+		return nil, nil
+	}
+	total := int64(len(file.preload)) + int64(file.length)
+	want := min(total, maxBytes)
+	if want <= int64(len(file.preload)) {
+		return slices.Clone(file.preload[:want]), nil
+	}
+
+	// Open the part holding the file's data and read only the needed prefix.
+	part, offset := a.path, a.dataStart+int64(file.offset)
+	if file.archive != embedded {
+		part = fmt.Sprintf("%s_%03d.vpk", strings.TrimSuffix(a.path, "_dir.vpk"), file.archive)
+		offset = int64(file.offset)
+	}
+	f, err := os.Open(part)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	rest := want - int64(len(file.preload))
+	data := make([]byte, want)
+	copy(data, file.preload)
+	if _, err := io.ReadFull(io.NewSectionReader(f, offset, rest), data[len(file.preload):]); err != nil {
+		return nil, errors.Wrapf(err, "read prefix of %s from %s", name, part)
+	}
+	return data, nil
+}

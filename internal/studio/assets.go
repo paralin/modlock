@@ -308,7 +308,11 @@ func (a *Assets) material(name string) *Material {
 	return out
 }
 
-// readTexture reads a texture's header and locates its mips.
+// texturePrefixBytes bounds the initial VPK prefix read for .vtex_c headers
+// and low-resolution mips (up to 256 KiB payload plus resource header overhead).
+const texturePrefixBytes int64 = 400_000
+
+// readTexture reads a texture's full file, header, and mips.
 func (a *Assets) readTexture(name string) (*texture.Texture, error) {
 	data, err := a.archiveOf(name).ReadFile(name)
 	if err != nil {
@@ -317,12 +321,27 @@ func (a *Assets) readTexture(name string) (*texture.Texture, error) {
 	return texture.Read(data)
 }
 
+// readTexturePrefix reads at most texturePrefixBytes of a texture, which
+// suffices for the header and smallest-first mips up to 256 KiB without
+// loading multi-MB top mips from disk.
+func (a *Assets) readTexturePrefix(name string) (*texture.Texture, error) {
+	data, err := a.archiveOf(name).ReadPrefix(name, texturePrefixBytes)
+	if err != nil {
+		return nil, err
+	}
+	return texture.Read(data)
+}
+
 // texture answers a texture's header.
 func (a *Assets) texture(w http.ResponseWriter, r *http.Request) {
-	t, err := a.readTexture(r.PathValue("name"))
+	name := r.PathValue("name")
+	t, err := a.readTexturePrefix(name)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
-		return
+		t, err = a.readTexture(name)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
 	}
 	_, served := t.MipSize(0)
 	writeMessage(w, &Texture{
@@ -343,9 +362,17 @@ func (a *Assets) texture(w http.ResponseWriter, r *http.Request) {
 // smallest, smallest first as the file stores them: one range of the file,
 // read in place.
 func (a *Assets) mips(w http.ResponseWriter, r *http.Request) {
-	// Read the header.
+	// Try the bounded prefix read first; fall back to full ReadFile if the
+	// requested mip range extends past texturePrefixBytes.
 	from, _ := strconv.Atoi(r.PathValue("from"))
-	t, err := a.readTexture(r.PathValue("name"))
+	name := r.PathValue("name")
+	if t, err := a.readTexturePrefix(name); err == nil {
+		if stored, err := t.Stored(from); err == nil {
+			writeBytes(w, "application/octet-stream", stored)
+			return
+		}
+	}
+	t, err := a.readTexture(name)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
