@@ -18,6 +18,10 @@ import (
 // to the faces each language uses.
 const fontsDir = "panorama/fonts"
 
+// gapFamily is the family the English client draws a character with that its
+// text face lacks.
+const gapFamily = "Noto Sans JP"
+
 // fonts serves the game's own faces from the local install to the page, so
 // text measures and wraps as it does in the game, or, without an install,
 // stand-in faces whose metrics match the game's. The faces stay on this
@@ -75,7 +79,7 @@ func (f *fonts) serve(w http.ResponseWriter, request *http.Request, name string)
 // each family that fonts.conf assigns another in English, the same faces
 // under that family's name, as Panorama draws text in English. A character
 // those faces lack, such as the percent sign in Retail Demo, draws in the
-// family's own face nearest in weight.
+// nearest weight of gapFamily, as Pango picks it.
 func fontFaces(dir fs.FS) []byte {
 	// Read each face's family, weight and style.
 	entries, _ := fs.ReadDir(dir, ".")
@@ -111,9 +115,9 @@ func fontFaces(dir fs.FS) []byte {
 			if !sameFamily(each.family, alias.to) {
 				continue
 			}
-			if own, ok := nearestFace(faces, alias.from, each); ok && each.ranges != "" {
-				own.weight = each.weight
-				writeFace(&css, own, alias.from, "")
+			if gap, ok := nearestFace(faces, gapFamily, each.weight); ok && each.ranges != "" {
+				gap.weight, gap.italic = each.weight, each.italic
+				writeFace(&css, gap, alias.from, "")
 			}
 			writeFace(&css, each, alias.from, each.ranges)
 		}
@@ -121,16 +125,16 @@ func fontFaces(dir fs.FS) []byte {
 	return css.Bytes()
 }
 
-// nearestFace returns the face of family in like's style whose weight is
-// nearest to like's, and whether the family has one.
-func nearestFace(faces []face, family string, like face) (face, bool) {
+// nearestFace returns the face of family whose weight is nearest to weight,
+// and whether the family has one.
+func nearestFace(faces []face, family string, weight uint16) (face, bool) {
 	var nearest face
 	var found bool
 	distance := func(each face) int {
-		return max(int(each.weight), int(like.weight)) - min(int(each.weight), int(like.weight))
+		return max(int(each.weight), int(weight)) - min(int(each.weight), int(weight))
 	}
 	for _, each := range faces {
-		if !sameFamily(each.family, family) || each.italic != like.italic {
+		if !sameFamily(each.family, family) {
 			continue
 		}
 		if !found || distance(each) < distance(nearest) {
@@ -141,7 +145,8 @@ func nearestFace(faces []face, family string, like face) (face, bool) {
 }
 
 // writeFace writes the @font-face rules that draw each in family, for the
-// characters in ranges, a CSS unicode-range, or all of them. Panorama
+// characters in ranges, a CSS unicode-range, or all of them, with the height
+// of the game's line. Panorama
 // finds a family as fontconfig does, ignoring case and spaces, so a sheet's
 // VALVEPulp draws in the face named VALVE Pulp; a browser ignores only case,
 // so a family with spaces is written again without them.
@@ -157,13 +162,17 @@ func writeFace(css *bytes.Buffer, each face, family, ranges string) {
 	if each.italic {
 		style = "italic"
 	}
+	var line string
+	if each.ascent != 0 {
+		line = fmt.Sprintf(" ascent-override: %.2f%%; descent-override: %.2f%%; line-gap-override: 0%%;", 100*each.ascent, 100*each.descent)
+	}
 	if ranges != "" {
 		ranges = " unicode-range: " + ranges + ";"
 	}
 	for _, name := range names {
 		if cssName(name) {
-			fmt.Fprintf(css, "@font-face { font-family: %q; src: url(%q); font-weight: %d; font-style: %s;%s }\n",
-				name, each.file, each.weight, style, ranges)
+			fmt.Fprintf(css, "@font-face { font-family: %q; src: url(%q); font-weight: %d; font-style: %s;%s%s }\n",
+				name, each.file, each.weight, style, line, ranges)
 		}
 	}
 }

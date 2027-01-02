@@ -3,6 +3,7 @@ package preview
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -49,13 +50,14 @@ func TestFontFacesNameTheGameFamilies(t *testing.T) {
 	}
 }
 
-// TestReplacedFamilyFillsTheGaps checks a character the replacement face lacks
-// draws in the replaced family's own nearest face, as in the game.
-func TestReplacedFamilyFillsTheGaps(t *testing.T) {
+// TestNotoFillsTheGaps checks a character the replacement face lacks draws in
+// the nearest weight of Noto Sans JP, as in the game.
+func TestNotoFillsTheGaps(t *testing.T) {
 	faces := fstest.MapFS{
-		"retaildemo-medium.otf": {Data: openType("Retail Demo", "", 500, false, "09AZ")},
-		"radiance-regular.otf":  {Data: openType("Radiance", "", 400, false, "!~")},
-		"radiance-bold.otf":     {Data: openType("Radiance", "", 700, false, "!~")},
+		"retaildemo-medium.otf":  {Data: openType("Retail Demo", "", 500, false, "09AZ")},
+		"radiance-medium.otf":    {Data: openType("Radiance", "", 500, false, "!~")},
+		"notosansjp-regular.ttf": {Data: openType("Noto Sans JP", "", 400, false, "!~")},
+		"notosansjp-bold.ttf":    {Data: openType("Noto Sans JP", "", 700, false, "!~")},
 		"fonts.conf": {Data: []byte(`<fontconfig><match>
 	<test name="family"><string>Radiance</string></test>
 	<test name="lang"><string>en-us</string></test>
@@ -65,11 +67,46 @@ func TestReplacedFamilyFillsTheGaps(t *testing.T) {
 
 	// The browser reads the last rule first, so the one that fills the gaps
 	// comes before it, at the replacement's weight.
-	want := `@font-face { font-family: "Radiance"; src: url("radiance-regular.otf"); font-weight: 500; font-style: normal; }
+	want := `@font-face { font-family: "Radiance"; src: url("notosansjp-regular.ttf"); font-weight: 500; font-style: normal; }
 @font-face { font-family: "Radiance"; src: url("retaildemo-medium.otf"); font-weight: 500; font-style: normal; unicode-range: U+30-39, U+41-5A; }
 `
 	if css := string(fontFaces(faces)); !strings.HasSuffix(css, want) {
 		t.Errorf("faces are\n%s\nwant them to end\n%s", css, want)
+	}
+}
+
+// TestFaceLineFollowsTheGame checks a face's line against the height the game
+// gives it, for the metrics of Retail Demo, VALVE Pulp, which asks for its
+// typographic ones, and Black Han Sans, which has a line gap.
+func TestFaceLineFollowsTheGame(t *testing.T) {
+	for name, test := range map[string]struct {
+		selection                                      uint16
+		typoAscent, typoDescent, winAscent, winDescent int16
+		gap                                            int16
+		ascent, descent                                float64
+	}{
+		"Retail Demo":    {0, 750, -250, 1023, 304, 0, 1.023, 0.304},
+		"VALVE Pulp":     {1 << 7, 900, -200, 900, 200, 200, 0.9, 0.3},
+		"Black Han Sans": {0, 790, -210, 953, 75, 250, 0.953, 0.325},
+	} {
+		// Lay the metrics out as the tables hold them.
+		os2, head, hhea := make([]byte, 78), make([]byte, 54), make([]byte, 36)
+		binary.BigEndian.PutUint16(os2[62:], test.selection)
+		binary.BigEndian.PutUint16(os2[68:], uint16(test.typoAscent))
+		binary.BigEndian.PutUint16(os2[70:], uint16(test.typoDescent))
+		binary.BigEndian.PutUint16(os2[74:], uint16(test.winAscent))
+		binary.BigEndian.PutUint16(os2[76:], uint16(test.winDescent))
+		binary.BigEndian.PutUint16(head[18:], 1000)
+		binary.BigEndian.PutUint16(hhea[8:], uint16(test.gap))
+		ascent, descent := faceLine(os2, head, hhea)
+		if math.Abs(ascent-test.ascent) > 1e-9 || math.Abs(descent-test.descent) > 1e-9 {
+			t.Errorf("%s reaches %g above and %g below, want %g and %g", name, ascent, descent, test.ascent, test.descent)
+		}
+	}
+
+	// A face without the tables keeps the browser's own line.
+	if ascent, descent := faceLine(nil, nil, nil); ascent != 0 || descent != 0 {
+		t.Errorf("no tables reach %g above and %g below", ascent, descent)
 	}
 }
 

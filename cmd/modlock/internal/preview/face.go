@@ -27,6 +27,9 @@ type face struct {
 	// ranges is the CSS unicode-range of the characters the face draws, or
 	// empty when its table of them has no form this package reads.
 	ranges string
+	// ascent and descent are how far the game's line reaches above and below
+	// the baseline, per unit of font size, or 0 when the face does not say.
+	ascent, descent float64
 }
 
 // readFaceFile reads the family, weight and style of the face file name in
@@ -56,7 +59,8 @@ func readFaceFile(dir fs.FS, name string) (face, error) {
 
 // readFace reads an OpenType face's family from its name table, preferring
 // the typographic family that groups its weights, its weight and italic style
-// from its OS/2 table and the characters it draws from its cmap table.
+// from its OS/2 table, the characters it draws from its cmap table and the
+// height of its line.
 func readFace(r io.ReaderAt) (face, error) {
 	// Find the name and OS/2 tables in the table directory.
 	var header [12]byte
@@ -100,6 +104,11 @@ func readFace(r io.ReaderAt) (face, error) {
 			each.weight = weight
 		}
 		each.italic = binary.BigEndian.Uint16(os2[62:])&1 != 0
+		head, headErr := table("head")
+		hhea, hheaErr := table("hhea")
+		if headErr == nil && hheaErr == nil {
+			each.ascent, each.descent = faceLine(os2, head, hhea)
+		}
 	}
 
 	// The characters come from cmap.
@@ -107,6 +116,31 @@ func readFace(r io.ReaderAt) (face, error) {
 		each.ranges = faceRanges(cmap)
 	}
 	return each, nil
+}
+
+// faceLine returns how far the game's line reaches above and below a face's
+// baseline, per unit of font size, or zeros when a table is too short. The
+// game's FreeType takes the Windows ascent and descent and adds the line gap
+// below. A face that asks for its typographic metrics instead gets those, with
+// what its Windows metrics have over one em added below.
+func faceLine(os2, head, hhea []byte) (ascent, descent float64) {
+	// Read the metrics, in the face's own units.
+	if len(os2) < 78 || len(head) < 20 || len(hhea) < 10 {
+		return 0, 0
+	}
+	signed := func(data []byte) float64 { return float64(int16(binary.BigEndian.Uint16(data))) }
+	em := float64(binary.BigEndian.Uint16(head[18:]))
+	if em == 0 {
+		return 0, 0
+	}
+	winAscent := float64(binary.BigEndian.Uint16(os2[74:]))
+	winDescent := float64(binary.BigEndian.Uint16(os2[76:]))
+
+	// Bit 7 of fsSelection asks for the typographic metrics.
+	if binary.BigEndian.Uint16(os2[62:])&(1<<7) == 0 {
+		return winAscent / em, (winDescent + signed(hhea[8:])) / em
+	}
+	return signed(os2[68:]) / em, (winAscent + winDescent - em - signed(os2[70:])) / em
 }
 
 // faceRanges returns the CSS unicode-range of the characters in a cmap table's
