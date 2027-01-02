@@ -29,13 +29,12 @@ the same path, the preview shows yours.
 The preview lays out panels and blends colors as the game does. Check these in
 the game before you finish a design, because the preview only comes close:
 
-- translucent colors over the live world or over panels of different brightness
-- `hue-rotation` and `blur`
-- `fill-parent-flow` children in a row with `overflow: noclip` inside a parent
-  with padding, which the game draws narrower than the room they take
-- text that only just fits its box, since a line can differ by a few pixels
-- a child that lies wholly outside a parent with `overflow: noclip`, which the
-  game does not draw
+- translucent colors over the live world, which the preview does not have.
+  In Chrome, choose a picture of the game as the backdrop to see them blend as
+  the game's do. Other browsers only come close
+- `opacity` on a panel whose children cover panels of different brightness, and
+  translucent pictures, which the browser blends a little darker or lighter
+- text that only just fits its box, since a line can differ by a pixel or two
 
 To preview a layout on its own, open `/layout/<mod>/<path>` on the preview
 server. Use your mod's slug or full addon name for `<mod>` and the layout's
