@@ -15,8 +15,8 @@ type Config struct {
 	// unless overridden by MODLOCK_HOST.
 	Version string
 	// WithoutGame runs the mods in modlock-host with no game, on its own frame
-	// clock and with a stand-in player. Host.Port, Launch, Interface, Relay
-	// and Renderer are unused, since no game joins.
+	// clock and with a stand-in player. Host.Port, Launch, Interface, Relay,
+	// Renderer and Preflight are unused, since no game joins.
 	WithoutGame bool
 	// Host is how the host runs the mods.
 	Host host.Config
@@ -45,6 +45,10 @@ type Config struct {
 	// Renderer is the built renderer, which the session mounts in the game so
 	// it draws the interfaces, or nil to leave the game unchanged.
 	Renderer *mount.Renderer
+	// Preflight runs before the session mounts its package in the game, with
+	// the installation directory, when the session has a game. It reports
+	// what it finds and never blocks the session.
+	Preflight func(gameDir string)
 	// Events receives each host event, on one goroutine.
 	Events func(*control.HostEvent)
 }

@@ -104,6 +104,16 @@ func Unmount(gameDir string) error {
 	})
 }
 
+// Foreign returns the entries in the installation's gameinfo.gi that other mod
+// tools added, or nil when the file cannot be read.
+func Foreign(gameDir string) []string {
+	source, err := os.ReadFile(infoPath(gameDir))
+	if err != nil {
+		return nil
+	}
+	return gameinfo.Foreign(source)
+}
+
 // edit rewrites the installation's gameinfo.gi with change, as it reads now,
 // and leaves the file untouched when change returns it unchanged. A running
 // game holds the file for a moment when it reloads its search paths, as it

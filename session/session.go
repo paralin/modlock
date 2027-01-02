@@ -110,6 +110,9 @@ func Start(ctx context.Context, config Config) (*Session, error) {
 	screens := NewScreens(0)
 	var served *Served
 	if game != nil {
+		if config.Preflight != nil {
+			config.Preflight(game.Dir)
+		}
 		screens = NewScreens(steam.Account())
 		served = startInterface(config, game.Dir, screens)
 	}
