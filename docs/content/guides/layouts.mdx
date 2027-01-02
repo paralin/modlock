@@ -233,7 +233,8 @@ The game draws interfaces with the renderer in
   package between `// MODLOCK DEV` markers in `gameinfo.gi`, ahead of other
   mounted content, and remove it when the session ends. The game reads the
   package at startup, so a game that was already running shows the interfaces
-  only after a restart.
+  only after a restart. [Using Modlock with other mod managers](/guides/other-mod-managers)
+  describes the block and how it coexists with VPK mods.
 - A press runs the console command `modlockpress <mod> <node>` in the player's
   game. `pressCommand` in `panorama/src/wire/commands.ts` builds that command,
   and a host with its own renderer calls it to press the same way. The server

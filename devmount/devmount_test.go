@@ -64,6 +64,29 @@ func TestMountReplacesWholeFile(t *testing.T) {
 	}
 }
 
+// TestForeign reads the installation's gameinfo.gi and leaves a missing one
+// without entries.
+func TestForeign(t *testing.T) {
+	gameDir, info := installation(t)
+	if got := Foreign(gameDir); len(got) != 0 {
+		t.Fatalf("stock installation named %q", got)
+	}
+	const foreign = "// Deadlock Mod Manager - Start\n\"GameInfo\" { FileSystem { SearchPaths { Game citadel/addons\n// HYPERLINE PANORAMA BEGIN\nGame citadel/hyperline/ab\n// HYPERLINE PANORAMA END\nGame citadel } } }\n"
+	if err := os.WriteFile(info, []byte(foreign), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Deadlock Mod Manager", "citadel/addons", "HYPERLINE PANORAMA"}
+	if got := Foreign(gameDir); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("Foreign() = %q, want %q", got, want)
+	}
+	if err := os.Remove(info); err != nil {
+		t.Fatal(err)
+	}
+	if got := Foreign(gameDir); len(got) != 0 {
+		t.Fatalf("missing file named %q", got)
+	}
+}
+
 // TestClearStale walks a mount through its owners: a live session keeps it,
 // a session that ended without unmounting leaves it for ClearStale, and a
 // clean installation is left untouched.

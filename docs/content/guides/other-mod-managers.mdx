@@ -1,0 +1,173 @@
+---
+title: Using Modlock with other mod managers
+description: What Modlock writes to Deadlock's gameinfo.gi, how it restores it, and how it shares the game with VPK mods from Deadlock Mod Manager and Hyperline.
+---
+
+`modlock dev`, `modlock play` and the MCP tools mount a small package in your
+Deadlock installation while a session runs. Other mod managers, such as
+Deadlock Mod Manager (DMM) and Hyperline, use the same `gameinfo.gi` and
+`game/citadel/addons`. This page lists what Modlock changes, when it restores
+it, and what to expect when VPK mods are already installed.
+
+## What Modlock writes
+
+### The package directory
+
+While a session runs, Modlock writes its package under
+`game/citadel/modlock_dev/<hash>/` in the Deadlock installation. `<hash>` is
+the first 16 hex digits of a SHA-256 over the package's file names and
+contents. The directory holds `pak01_dir.vpk` with Modlock's renderer and the
+mods' content addons, plus any map archives the mod ships loose beside it.
+
+A session holds a shared lock on `game/citadel/modlock_dev/session.lock` for as
+long as it runs.
+
+### `gameinfo.gi`
+
+Modlock edits `game/citadel/gameinfo.gi` in the file's own line endings. It
+inserts one block inside the first `SearchPaths` section, ahead of every other
+`Game` path and ahead of comments directly above the first one, so in the
+stock file it comes after `Game_Language` and before the first `Game` path:
+
+```text
+// MODLOCK DEV BEGIN
+Game    citadel/modlock_dev/<hash>
+Mod     "citadel"
+Write   "citadel"
+// MODLOCK DEV END
+```
+
+The `Game` line names the session's package. The `Mod` and `Write` lines repeat
+the Mod and Write paths the file already names, or, when it names none, its
+first `Game` path. If the first Mod path is a folder inside the game directory,
+such as `citadel/addons`, the block also names the game's own directory
+(`citadel`) as a second Mod path, so a dedicated server can read its default
+key bindings.
+
+Modlock leaves every other byte of `gameinfo.gi` alone. That includes blocks
+and paths other tools wrote, such as Hyperline's `HYPERLINE` blocks and DMM's
+`citadel/dmm_localization_default` and `citadel/addons` paths. The other tools'
+lines stay where they are, after the Modlock block. Mounting again removes a
+previous Modlock block first, so a block left by an interrupted session is
+replaced rather than duplicated.
+
+### `addons` and launch options
+
+Modlock does not write, remove or reorder anything in `game/citadel/addons`.
+VPK files another manager installed there, such as DMM's `pak01`-`pak04`, stay
+as that manager left them. Modlock's own package lives separately under
+`citadel/modlock_dev`.
+
+`modlock dev` and `modlock play` launch Deadlock through Steam with
+`-console -condebug` and `+connect 127.0.0.1:<port>` (or the port `--port`
+chooses). With `--vconsole`, they add `-insecure -vconport <port>`; without
+`--vconsole`, Modlock never passes `-insecure`. The MCP `client_launch` tool
+always opens the developer console for the assistant, so it starts the game
+with `-insecure` and `-vconport <port>`, joining the dev server with `+connect`
+when one runs.
+
+A game started with `-insecure` cannot join matchmaking until you quit it and
+start it again without the tool's options.
+
+## When Modlock restores `gameinfo.gi`
+
+When a session ends cleanly, through normal exit of `modlock dev` or
+`modlock play`, `dev_stop` in MCP, or the game server exiting, Modlock unmounts
+before stopping the host. It removes the marker lines and the `Game`, `Mod` and
+`Write` lines between them, as `gameinfo.gi` reads at that moment. Lines other
+tools wrote, and any changes another program made during the session, stay.
+
+In a test with DMM-enabled VPK mods and existing Hyperline and DMM blocks in
+`gameinfo.gi`, `client_quit` followed by `dev_stop` restored `gameinfo.gi`
+byte-for-byte (the SHA-256 matched the hash from before the session) and left
+`citadel/addons` untouched. `client_quit` only quits the client and restores
+the console variables the tools changed; call `dev_stop` (or stop the CLI
+session) to unmount the package.
+
+If Modlock or its host is killed, or the computer loses power, it cannot run
+the cleanup and the `MODLOCK DEV` block can remain in `gameinfo.gi`. Modlock
+writes `gameinfo.gi` atomically (to a temporary file, then renames it over the
+old one), so the file is never left half written. The next Modlock session
+replaces the stale block before mounting its own. If you will not start another
+session, remove the block lines between `// MODLOCK DEV BEGIN` and
+`// MODLOCK DEV END` yourself, then restart Deadlock so it reads the file again.
+
+## What stays on disk and how to clean it
+
+After a clean stop, the session's package directory and lock file remain:
+
+```text
+game/citadel/modlock_dev/<hash>/pak01_dir.vpk
+game/citadel/modlock_dev/session.lock
+```
+
+`gameinfo.gi` no longer references the package, so the game does not load it.
+The next session with different content creates a new `<hash>` directory and
+prunes the older package directories while no other session holds the lock; it
+keeps the current package and `session.lock`.
+
+To remove the leftovers by hand, close Deadlock and stop every Modlock session,
+make sure `gameinfo.gi` has no `MODLOCK DEV` block, then delete
+`game/citadel/modlock_dev`. This is separate from `game/citadel/addons`, so it
+does not touch DMM's or Hyperline's files.
+
+## With DMM VPK mods
+
+In a live test, DMM had enabled `BoxRun`, `MapList`, `Jump School Map` and
+`Jump Control` in `game/citadel/addons`, with Hyperline and DMM blocks already
+in `gameinfo.gi`. A Modlock dev session mounted its block, then the MCP
+`client_launch` started Deadlock with `-insecure` and the developer console and
+joined the local server. Running `map boxrun_midtown` through the client
+console loaded the BoxRun VPK map: the client log reported BoxRun's routes and
+crate table, and its menu and ghost appeared. VPK map mods can therefore load
+alongside a Modlock dev session, including with an insecure client.
+
+Because the Modlock block is ahead of every other `Game` path, files in the
+Modlock package win when two packages provide the same path. VPK addons added
+by another manager remain in `SearchPaths` and can be loaded by name, such as a
+map from `citadel/addons`.
+
+DMM's own `Launch modded` action is separate. In a DMM-only test it added
+`Game citadel/dmm_localization_default` and `Game citadel/addons` to
+`gameinfo.gi`. Do not run DMM's `Launch modded` while a Modlock session is
+active; Modlock was tested with DMM's VPK addons installed, not with both
+launchers driving the game at once.
+
+## Preflight warning for foreign blocks
+
+<Callout title="Check gameinfo.gi first">
+  Before a game session mounts its package, Modlock checks `gameinfo.gi` and
+  prints one warning if it finds entries from other mod tools. It still starts,
+  puts its own block ahead of them, and leaves them in place. Quit DMM's
+  `Launch modded` and other launchers before starting a Modlock session.
+</Callout>
+
+The preflight runs once before a real game session mounts the Modlock package
+(`modlock dev`, `modlock play` and MCP `dev_start`). It looks for:
+
+- Other tools' blocks with `// NAME BEGIN` markers, such as Hyperline's
+  `HYPERLINE STARTUP` and `HYPERLINE PANORAMA` blocks.
+- DMM's wrapper comments, `// Deadlock Mod Manager - Start` and
+  `// Deadlock Mod Manager - End`.
+- DMM's Game paths in the first `SearchPaths` section:
+  `Game citadel/dmm_localization_default` and `Game citadel/addons`.
+
+When it finds any of them, it prints one warning listing what it found:
+
+```text
+gameinfo.gi also has entries from other mod tools (Deadlock Mod Manager, HYPERLINE STARTUP, citadel/addons, HYPERLINE PANORAMA); Modlock puts its block ahead of them and leaves them in place
+```
+
+The warning does not block or change the session, and the entries are not
+removed. A clean `gameinfo.gi`, or one Modlock cannot read, starts without a
+warning. A stale `// MODLOCK DEV BEGIN` block from a crashed session is not
+listed: the next session replaces it.
+
+You can still look at `game/citadel/gameinfo.gi` yourself before your first
+session. Modlock places its block ahead of the first `Game` path and ahead of
+other tools' blocks, preserves their lines, and removes only its own lines when
+it unmounts. You do not need to delete foreign blocks to start a session. If
+`gameinfo.gi` has only one of the `MODLOCK DEV` markers, or more than one pair,
+or the markers are out of order, Modlock leaves the file unchanged and reports
+an error; repair the markers and start again. Keeping a copy of `gameinfo.gi`
+before the first session makes it easy to compare afterward.

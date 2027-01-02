@@ -10,6 +10,7 @@ import (
 
 	modcli "github.com/paralin/modlock/cli"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
+	"github.com/paralin/modlock/devmount"
 	"github.com/paralin/modlock/session"
 	"github.com/paralin/modlock/session/host"
 	"github.com/paralin/modlock/session/mount"
@@ -85,12 +86,24 @@ func (s *start) session(ctx context.Context, log *os.File) (*session.Session, er
 		Interface: ui,
 		Relay:     s.options.UIRelay,
 		Renderer:  renderer,
+		Preflight: s.warnForeignGameinfo,
 		Events:    services.events,
 
 		VConsole:      s.options.VConsole,
 		VConsolePort:  int(s.options.VConsolePort),
 		VConsoleReady: s.showVConsole,
 	})
+}
+
+// warnForeignGameinfo warns when gameinfo.gi already has blocks or paths from
+// other mod tools. Modlock leaves them in place and mounts its own block ahead
+// of them. It runs once, before a game session mounts its package.
+func (s *start) warnForeignGameinfo(gameDir string) {
+	foreign := devmount.Foreign(gameDir)
+	if len(foreign) == 0 {
+		return
+	}
+	s.out.Mark(output.Warning, "gameinfo.gi also has entries from other mod tools ("+strings.Join(foreign, ", ")+"); Modlock puts its block ahead of them and leaves them in place")
 }
 
 // describe prints where the started session's parts are and how to join it.
