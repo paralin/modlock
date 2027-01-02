@@ -133,6 +133,7 @@ void Roster::FillPawn(int32_t slot, const gameinterop::PawnObserver::Sample& sam
     pawn->set_souls((*sample.currencies)[0]);
     pawn->set_ability_points((*sample.currencies)[1]);
     pawn->set_ability_unlocks((*sample.currencies)[2]);
+    pawn->set_unsecured_souls((*sample.currencies)[3]);
   }
 
   // Copy the pawn's eye and velocity when the sample has them.

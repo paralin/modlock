@@ -604,6 +604,10 @@ message TopBarPlayer {
 
   // Badge draws a small badge over the player's top-bar portrait when present.
   TopBarBadge badge = 5;
+
+  // Badges draws additional small badges side-by-side over the player's
+  // top-bar portrait, at most 4 in total including badge.
+  repeated TopBarBadge badges = 6;
 }
 
 // ItemOverride replaces a base item's icon, name and description on HUD slots
@@ -628,6 +632,13 @@ message ItemOverride {
   // Description replaces the item's description body in its tooltip. Empty
   // keeps the base item's tooltip body.
   string description = 5;
+
+  // HideTier hides the base item's tier badge, tier bonus and broker tier
+  // label in its tooltip.
+  bool hide_tier = 6;
+
+  // HidePrice hides the base item's soul cost in its tooltip.
+  bool hide_price = 7;
 }
 
 // Cue is one sound played to one player.

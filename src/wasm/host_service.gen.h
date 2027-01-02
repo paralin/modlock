@@ -681,6 +681,15 @@ class HeroesCalls {
   virtual std::expected<void, std::string> AdjustSouls(
       const players::AdjustSoulsRequest& request) = 0;
 
+  // AdjustUnsecuredSouls gives the player delta unsecured souls, or takes
+  // them when delta is negative, updating total souls alongside them unless
+  // keep_total is set. With keep_total set, a positive delta converts secured
+  // souls into unsecured souls and a negative delta secures them back without
+  // changing total souls. Fails without changing anything if the player holds
+  // fewer souls or unsecured souls than requested.
+  virtual std::expected<void, std::string> AdjustUnsecuredSouls(
+      const players::AdjustUnsecuredSoulsRequest& request) = 0;
+
   // AdjustAbilityPoints gives the player ability points and ability unlocks,
   // or takes them when negative, as Pawn.ability_points and
   // Pawn.ability_unlocks read them. A spend larger than the player holds
@@ -1193,6 +1202,7 @@ inline constexpr CallPolicy kCallPolicies[] = {
     {"Steer", Reach::kPlayers, "player", ""},
     {"Drive", Reach::kPlayers, "player", ""},
     {"AdjustSouls", Reach::kPlayers, "player", ""},
+    {"AdjustUnsecuredSouls", Reach::kPlayers, "player", ""},
     {"AdjustAbilityPoints", Reach::kPlayers, "player", ""},
     {"StartingSouls", Reach::kPlayers, "player", ""},
     {"ResetHero", Reach::kPlayers, "player", ""},
@@ -2322,6 +2332,17 @@ inline Reply Dispatch(const HostCalls& calls, const Call& call) {
            return detail::Fail("the AdjustSouls request is malformed");
          }
          return detail::Answer(calls.heroes->AdjustSouls(request));
+       }},
+      {"AdjustUnsecuredSouls",
+       [](const HostCalls& calls, const std::string& bytes) {
+         if (calls.heroes == nullptr) {
+           return detail::Absent(calls.absent, "AdjustUnsecuredSouls");
+         }
+         players::AdjustUnsecuredSoulsRequest request;
+         if (!request.ParseFromString(bytes)) {
+           return detail::Fail("the AdjustUnsecuredSouls request is malformed");
+         }
+         return detail::Answer(calls.heroes->AdjustUnsecuredSouls(request));
        }},
       {"AdjustAbilityPoints",
        [](const HostCalls& calls, const std::string& bytes) {

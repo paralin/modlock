@@ -3138,6 +3138,11 @@ export interface TopBarPlayer {
    * Badge draws a small badge over the player's top-bar portrait when present.
    */
   badge?: TopBarBadge
+  /**
+   * Badges draws additional small badges side-by-side over the player's
+   * top-bar portrait, at most 4 in total including badge.
+   */
+  badges?: TopBarBadge[]
 }
 
 export const TopBarPlayer: MessageType<TopBarPlayer> =
@@ -3149,6 +3154,7 @@ export const TopBarPlayer: MessageType<TopBarPlayer> =
       [3, 'hero', 9],
       [4, 'portrait', 9],
       [5, 'badge', 11, 0, TopBarBadge.codec],
+      [6, 'badges', 11, 1, TopBarBadge.codec],
     ],
     {
       decode: (r: BinaryReader, end: number, m: TopBarPlayer): TopBarPlayer => {
@@ -3170,6 +3176,9 @@ export const TopBarPlayer: MessageType<TopBarPlayer> =
               break
             case 5:
               m.badge = TopBarBadge.decode(r, r.delimited(), m.badge ?? {})
+              break
+            case 6:
+              ;(m.badges ??= []).push(TopBarBadge.decode(r, r.delimited(), {}))
               break
             default:
               r.skip(t)
@@ -3197,6 +3206,10 @@ export const TopBarPlayer: MessageType<TopBarPlayer> =
         {
           const v = m.badge
           if (v != null) TopBarBadge.writeField(w, 5, v)
+        }
+        {
+          const a = m.badges
+          if (a != null) for (const e of a) TopBarBadge.writeField(w, 6, e)
         }
       },
     },
@@ -3234,6 +3247,15 @@ export interface ItemOverride {
    * keeps the base item's tooltip body.
    */
   description?: string
+  /**
+   * HideTier hides the base item's tier badge, tier bonus and broker tier
+   * label in its tooltip.
+   */
+  hideTier?: boolean
+  /**
+   * HidePrice hides the base item's soul cost in its tooltip.
+   */
+  hidePrice?: boolean
 }
 
 export const ItemOverride: MessageType<ItemOverride> =
@@ -3245,6 +3267,8 @@ export const ItemOverride: MessageType<ItemOverride> =
       [3, 'image', 9],
       [4, 'name', 9],
       [5, 'description', 9],
+      [6, 'hide_tier', 8],
+      [7, 'hide_price', 8],
     ],
     {
       decode: (r: BinaryReader, end: number, m: ItemOverride): ItemOverride => {
@@ -3266,6 +3290,12 @@ export const ItemOverride: MessageType<ItemOverride> =
               break
             case 5:
               m.description = r.string()
+              break
+            case 6:
+              m.hideTier = r.bool()
+              break
+            case 7:
+              m.hidePrice = r.bool()
               break
             default:
               r.skip(t)
@@ -3293,6 +3323,14 @@ export const ItemOverride: MessageType<ItemOverride> =
         {
           const v = m.description
           if (v) w.uint32(42).string(v)
+        }
+        {
+          const v = m.hideTier
+          if (v) w.uint32(48).bool(v)
+        }
+        {
+          const v = m.hidePrice
+          if (v) w.uint32(56).bool(v)
         }
       },
     },

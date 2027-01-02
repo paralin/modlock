@@ -186,6 +186,10 @@ export function readScreenHud(
         badge: entry.badge
           ? { ...entry.badge, image: expandAddon(entry.badge.image, addon) }
           : undefined,
+        badges: entry.badges?.map((badge) => ({
+          ...badge,
+          image: expandAddon(badge.image, addon),
+        })),
       })
     }
     if (root.unsecuredSouls !== undefined) {

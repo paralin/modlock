@@ -15,6 +15,8 @@ type TopBarRow struct {
 	Portrait string
 	// Badge draws a small badge over the player's portrait when non-nil.
 	Badge *TopBarBadge
+	// Badges draws additional small badges side-by-side over the portrait (at most 4 total).
+	Badges []TopBarBadge
 }
 
 // TopBarDisplay customizes players' portraits and badges on viewer's top bar.
@@ -55,14 +57,25 @@ func wireTopBarRows(rows []TopBarRow) []*uipb.TopBarPlayer {
 			}
 		}
 		if row.Badge != nil {
-			entry.Badge = &uipb.TopBarBadge{
-				Image: row.Badge.Image,
-				Color: color(row.Badge.Color),
-				Text:  row.Badge.Text,
-				Size:  row.Badge.Size,
+			entry.Badge = wireTopBarBadge(*row.Badge)
+		}
+		if len(row.Badges) > 0 {
+			entry.Badges = make([]*uipb.TopBarBadge, len(row.Badges))
+			for j, badge := range row.Badges {
+				entry.Badges[j] = wireTopBarBadge(badge)
 			}
 		}
 		out[i] = entry
 	}
 	return out
+}
+
+// wireTopBarBadge encodes one top-bar portrait badge for the wire.
+func wireTopBarBadge(badge TopBarBadge) *uipb.TopBarBadge {
+	return &uipb.TopBarBadge{
+		Image: badge.Image,
+		Color: color(badge.Color),
+		Text:  badge.Text,
+		Size:  badge.Size,
+	}
 }

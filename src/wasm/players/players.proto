@@ -418,6 +418,10 @@ message Pawn {
 
   // AbilityUnlocks is the ability unlocks the player holds unspent.
   int32 ability_unlocks = 20;
+
+  // UnsecuredSouls is the unsecured portion of the player's souls, dropped on
+  // death and secured over time.
+  int32 unsecured_souls = 21;
 }
 
 // PlayerScore is one player's scoreboard counters since the match began, as
@@ -746,6 +750,25 @@ message AdjustSoulsRequest {
 
   // Silent hides the game's souls notice.
   optional bool silent = 3;
+}
+
+// AdjustUnsecuredSoulsRequest changes one player's unsecured souls.
+message AdjustUnsecuredSoulsRequest {
+  // Player is the target player slot.
+  int32 player = 1;
+
+  // Delta adds unsecured souls, or removes them when negative.
+  int32 delta = 2;
+
+  // Silent hides the game's souls notice when total souls also change.
+  optional bool silent = 3;
+
+  // KeepTotal changes only how many of the player's existing souls are
+  // unsecured, converting secured souls to unsecured when delta is positive
+  // and securing unsecured souls when delta is negative, without changing
+  // total souls. When false, total souls change by delta alongside unsecured
+  // souls.
+  optional bool keep_total = 4;
 }
 
 // AdjustAbilityPointsRequest changes one player's unspent ability points and

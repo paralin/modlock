@@ -240,6 +240,24 @@ std::expected<void, std::string> Heroes::AdjustSouls(const players::AdjustSoulsR
   return {};
 }
 
+std::expected<void, std::string> Heroes::AdjustUnsecuredSouls(
+    const players::AdjustUnsecuredSoulsRequest& request) {
+  // Adjust the live player's unsecured souls.
+  auto currency = services_.Currency();
+  if (!currency) {
+    return std::unexpected(currency.error());
+  }
+  if (auto pawn = players_.LivePawn(request.player()); !pawn) {
+    return std::unexpected(pawn.error());
+  }
+  auto adjusted = players_.Observer().AdjustUnsecuredSouls(
+      request.player(), request.delta(), request.silent(), request.keep_total(), *currency);
+  if (!adjusted) {
+    return std::unexpected(adjusted.error());
+  }
+  return {};
+}
+
 std::expected<void, std::string> Heroes::AdjustAbilityPoints(
     const players::AdjustAbilityPointsRequest& request) {
   // Check that the live player holds every spend before changing either.

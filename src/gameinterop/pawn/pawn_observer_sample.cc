@@ -126,12 +126,12 @@ std::optional<std::array<float, 3>> ReadEyePosition(const EntityLayout& layout,
 }
 
 // ReadCurrencies reads the pawn's currencies when their field resolved.
-std::optional<std::array<int32_t, 3>> ReadCurrencies(const EntityLayout& layout,
+std::optional<std::array<int32_t, 4>> ReadCurrencies(const EntityLayout& layout,
                                                      const unsigned char* pawn) {
   if (!layout.currencies) {
     return std::nullopt;
   }
-  std::array<int32_t, 3> currencies{};
+  std::array<int32_t, 4> currencies{};
   std::memcpy(currencies.data(), pawn + *layout.currencies, sizeof(currencies));
   return currencies;
 }

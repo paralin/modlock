@@ -3840,6 +3840,11 @@ export interface Pawn {
   readonly abilityPoints: number
   /** abilityUnlocks is the ability unlocks the player holds unspent. */
   readonly abilityUnlocks: number
+  /**
+   * unsecuredSouls is the unsecured portion of the player's souls, dropped on
+   * death and secured over time.
+   */
+  readonly unsecuredSouls: number
 }
 
 /** fromPawn decodes a Pawn. */
@@ -3865,6 +3870,7 @@ function fromPawn(message: playersPb.Pawn): Pawn {
     effectiveMaxHealth: message.effectiveMaxHealth,
     abilityPoints: message.abilityPoints ?? 0,
     abilityUnlocks: message.abilityUnlocks ?? 0,
+    unsecuredSouls: message.unsecuredSouls ?? 0,
   }
 }
 
@@ -5624,6 +5630,18 @@ export class Player {
    */
   adjustSouls(delta: number, silent?: boolean): boolean {
     return call('AdjustSouls', playersPb.AdjustSoulsRequest.toBinary({ player: this.slot, delta: int32(delta), silent })) !== undefined
+  }
+
+  /**
+   * adjustUnsecuredSouls gives the player delta unsecured souls, or takes
+   * them when delta is negative, updating total souls alongside them unless
+   * keep_total is set. With keep_total set, a positive delta converts secured
+   * souls into unsecured souls and a negative delta secures them back without
+   * changing total souls. Fails without changing anything if the player holds
+   * fewer souls or unsecured souls than requested.
+   */
+  adjustUnsecuredSouls(delta: number, silent?: boolean, keepTotal?: boolean): boolean {
+    return call('AdjustUnsecuredSouls', playersPb.AdjustUnsecuredSoulsRequest.toBinary({ player: this.slot, delta: int32(delta), silent, keepTotal })) !== undefined
   }
 
   /**

@@ -156,7 +156,9 @@ class MODLOCK_API PawnObserver {
     int32_t health = 0;
     int32_t max_health = 0;
     int32_t level = 0;
-    std::optional<std::array<int32_t, 3>> currencies;
+    // Currencies holds EGold, EAbilityPoints, EAbilityUnlocks and
+    // EDeathPenaltyGold (unsecured souls) when resolved.
+    std::optional<std::array<int32_t, 4>> currencies;
     // SpentSouls is the total souls the hero has spent. Native progression
     // counts it with the wallet's souls.
     std::optional<int32_t> spent_souls;
@@ -330,12 +332,19 @@ class MODLOCK_API PawnObserver {
   std::expected<void, std::string> SetPreparationFrozen(int32_t slot, bool frozen);
 
   // AdjustCurrency adds delta of one currency to the slot's wallet, or spends
-  // -delta: 0 is souls, 1 ability points and 2 ability unlocks, as Sample's
-  // currencies holds them. A spend larger than the balance fails without
-  // changing it. A visible soul grant plays the native pickup feedback; a
-  // silent one does not.
+  // -delta: 0 is souls, 1 ability points, 2 ability unlocks and 3 unsecured
+  // souls, as Sample's currencies holds them. A spend larger than the balance
+  // fails without changing it. A visible soul grant plays the native pickup
+  // feedback; a silent one does not.
   std::expected<Sample, std::string> AdjustCurrency(int32_t slot, uint32_t currency, int32_t delta,
                                                     bool silent, ModifyCurrency modify);
+
+  // AdjustUnsecuredSouls adds delta unsecured souls to the slot, or removes
+  // -delta. When keep_total is false, total souls change by delta alongside
+  // unsecured souls; when keep_total is true, only unsecured souls change,
+  // converting secured souls to unsecured or securing them back.
+  std::expected<Sample, std::string> AdjustUnsecuredSouls(int32_t slot, int32_t delta, bool silent,
+                                                          bool keep_total, ModifyCurrency modify);
   // HoldLevelSouls brings the slot's souls into the band in which the game's
   // own progression keeps the hero at level: from the souls the level needs
   // up to, not including, those the next level needs. Progression counts the

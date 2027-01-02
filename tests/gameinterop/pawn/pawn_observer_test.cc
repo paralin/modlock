@@ -446,7 +446,7 @@ TEST(PawnObserver, ResolvesAddressedSlotZeroControllerAndPawn) {
   fixture.image.SetIdentity(4, decoy.data(), 3, 0);
 
   // Give the pawn a wallet.
-  const std::array<int32_t, 3> currencies{20000, 17, 2};
+  const std::array<int32_t, 4> currencies{20000, 17, 2, 500};
   std::memcpy(pawn.data() + 0x80, currencies.data(), sizeof(currencies));
 
   // The scoreboard lives on the owning controller at index 1, not on the
@@ -551,7 +551,44 @@ TEST(PawnObserver, ResolvesAddressedSlotZeroControllerAndPawn) {
   EXPECT_EQ((*spent->currencies)[1], 27);
   EXPECT_FALSE(observer.AdjustCurrency(0, 2, -5, true, ability_grant));
   EXPECT_EQ((*observer.Observe()->currencies)[2], 4);
-  EXPECT_FALSE(observer.AdjustCurrency(0, 3, 1, true, ability_grant));
+  EXPECT_FALSE(observer.AdjustCurrency(0, 4, 1, true, ability_grant));
+
+  // AdjustUnsecuredSouls adds and removes both total and unsecured souls when
+  // keep_total is false, and converts between secured and unsecured souls when
+  // keep_total is true.
+  const auto unsecured_modify =
+      +[](void* entity, uint32_t type, int32_t amount, uint32_t source, uint8_t /*silent*/,
+          uint8_t /*force_gain*/, uint8_t /*spend_only*/, void* /*ability*/,
+          void* /*source_entity*/) {
+        auto* address = static_cast<unsigned char*>(entity) + 0x80 + type * sizeof(int32_t);
+        int32_t current;
+        std::memcpy(&current, address, sizeof(current));
+        if (type == 3 && amount < 0) {
+          EXPECT_EQ(source, 9u);
+        }
+        current += amount;
+        std::memcpy(address, &current, sizeof(current));
+      };
+  auto added_unsecured = observer.AdjustUnsecuredSouls(0, 400, true, false, unsecured_modify);
+  ASSERT_TRUE(added_unsecured);
+  EXPECT_EQ((*added_unsecured->currencies)[0], 20400);
+  EXPECT_EQ((*added_unsecured->currencies)[3], 900);
+  auto converted = observer.AdjustUnsecuredSouls(0, 300, true, true, unsecured_modify);
+  ASSERT_TRUE(converted);
+  EXPECT_EQ((*converted->currencies)[0], 20400);
+  EXPECT_EQ((*converted->currencies)[3], 1200);
+  auto secured = observer.AdjustUnsecuredSouls(0, -200, true, true, unsecured_modify);
+  ASSERT_TRUE(secured);
+  EXPECT_EQ((*secured->currencies)[0], 20400);
+  EXPECT_EQ((*secured->currencies)[3], 1000);
+  auto deposited = observer.AdjustUnsecuredSouls(0, -600, true, false, unsecured_modify);
+  ASSERT_TRUE(deposited);
+  EXPECT_EQ((*deposited->currencies)[0], 19800);
+  EXPECT_EQ((*deposited->currencies)[3], 400);
+  EXPECT_FALSE(observer.AdjustUnsecuredSouls(0, -500, true, true, unsecured_modify));
+  EXPECT_FALSE(observer.AdjustUnsecuredSouls(0, 19500, true, true, unsecured_modify));
+  EXPECT_EQ((*observer.Observe()->currencies)[0], 19800);
+  EXPECT_EQ((*observer.Observe()->currencies)[3], 400);
 
   // The sample carries the score, identity and health.
   ASSERT_TRUE(sample->score);

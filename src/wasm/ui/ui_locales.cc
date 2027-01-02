@@ -21,6 +21,11 @@ bool HasModLocaleToken(const ui::Node& node, const LocaleCatalog& locales) {
         locales.HasKey(row.badge().text())) {
       return true;
     }
+    for (const auto& badge : row.badges()) {
+      if (badge.text().starts_with('#') && locales.HasKey(badge.text())) {
+        return true;
+      }
+    }
   }
   for (const auto& item : node.item_display()) {
     if ((item.name().starts_with('#') && locales.HasKey(item.name())) ||
@@ -51,6 +56,11 @@ void ResolveNodeLocales(ui::Node& node, const LocaleCatalog& locales, std::strin
         locales.HasKey(row.badge().text())) {
       row.mutable_badge()->set_text(
           locales.Resolve(language, row.badge().text(), node.variables()));
+    }
+    for (auto& badge : *row.mutable_badges()) {
+      if (badge.text().starts_with('#') && locales.HasKey(badge.text())) {
+        badge.set_text(locales.Resolve(language, badge.text(), node.variables()));
+      }
     }
   }
   for (auto& item : *node.mutable_item_display()) {

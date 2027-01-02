@@ -28,6 +28,7 @@ import type {
   HudPart,
   ItemDisplayOverride,
   MinimapMarker,
+  TopBarBadge,
   TopBarRow,
 } from './screen-types.js'
 import {
@@ -306,6 +307,16 @@ function wireMinimapMarkers(
   }))
 }
 
+/** wireTopBarBadge encodes one top-bar portrait badge for the wire. */
+function wireTopBarBadge(badge: TopBarBadge) {
+  return {
+    image: badge.image ?? '',
+    color: color(badge.color) ?? 0,
+    text: badge.text ?? '',
+    size: badge.size ?? 0,
+  }
+}
+
 /** wireTopBarRows encodes top-bar portrait and badge overrides with live names. */
 function wireTopBarRows(rows: readonly TopBarRow[]): WireTopBarPlayer[] {
   if (rows.length === 0) return []
@@ -317,14 +328,8 @@ function wireTopBarRows(rows: readonly TopBarRow[]): WireTopBarPlayer[] {
       name: (names.get(row.player.slot) ?? '').slice(0, 32),
       hero: heroes.find((each) => each.id === hero)?.name ?? '',
       portrait: row.portrait ?? '',
-      badge: row.badge
-        ? {
-            image: row.badge.image ?? '',
-            color: color(row.badge.color) ?? 0,
-            text: row.badge.text ?? '',
-            size: row.badge.size ?? 0,
-          }
-        : undefined,
+      badge: row.badge ? wireTopBarBadge(row.badge) : undefined,
+      badges: row.badges?.map(wireTopBarBadge),
     }
   })
 }
@@ -339,6 +344,8 @@ function wireItemOverrides(
     image: entry.image ?? '',
     name: entry.name ?? '',
     description: entry.description ?? '',
+    hideTier: entry.hideTier ?? false,
+    hidePrice: entry.hidePrice ?? false,
   }))
 }
 

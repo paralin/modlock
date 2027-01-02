@@ -289,7 +289,7 @@ Place custom icons or colored dots at world `(x, y)` positions on a viewer's min
 <span data-only="python">`ui.top_bar_display`</span>
 <span data-only="go">`ui.TopBarDisplay`</span>
 
-Override a player's portrait image or attach a corner badge (icon, colored dot or short text) on the game's top bar. Teams with more than six players automatically widen the top bar outward so extra portraits do not overlap team souls. Passing an empty list restores the game's own portraits.
+Override a player's portrait image or attach up to four corner badges (icon, colored dot or short text) side-by-side on the game's top bar. Teams with more than six players automatically widen the top bar outward so extra portraits do not overlap team souls. Passing an empty list restores the game's own portraits.
 
 </div>
 
@@ -309,7 +309,7 @@ Replace the unsecured-souls number shown under a player's souls readout. Passing
 <span data-only="python">`ui.item_display`</span>
 <span data-only="go">`ui.ItemDisplay`</span>
 
-Replace a base game item's icon, name and description in the HUD inventory slots, active item bar, Tab scoreboard and item tooltip. Passing an empty list restores the game's own display.
+Replace a base game item's icon, name and description in the HUD inventory slots (including Broker extra slots), active item bar, Tab scoreboard and item tooltip, and optionally hide the base item's tier indicators and soul price in its tooltip. Passing an empty list restores the game's own display.
 
 </div>
 

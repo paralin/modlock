@@ -75,6 +75,10 @@ class AdjustSoulsRequest;
 struct AdjustSoulsRequestDefaultTypeInternal;
 MODLOCK_API extern AdjustSoulsRequestDefaultTypeInternal _AdjustSoulsRequest_default_instance_;
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AdjustSoulsRequest_class_data_;
+class AdjustUnsecuredSoulsRequest;
+struct AdjustUnsecuredSoulsRequestDefaultTypeInternal;
+MODLOCK_API extern AdjustUnsecuredSoulsRequestDefaultTypeInternal _AdjustUnsecuredSoulsRequest_default_instance_;
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AdjustUnsecuredSoulsRequest_class_data_;
 class BotOptions;
 struct BotOptionsDefaultTypeInternal;
 MODLOCK_API extern BotOptionsDefaultTypeInternal _BotOptions_default_instance_;
@@ -833,7 +837,7 @@ class MODLOCK_API TimerTarget final : public ::google::protobuf::Message
     return *reinterpret_cast<const TimerTarget*>(
         &_TimerTarget_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 44;
+  static constexpr int kIndexInFileMessages = 45;
   friend void swap(TimerTarget& a, TimerTarget& b) { a.Swap(&b); }
   inline void Swap(TimerTarget* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1087,7 +1091,7 @@ class MODLOCK_API StartingSoulsRequest final : public ::google::protobuf::Messag
     return *reinterpret_cast<const StartingSoulsRequest*>(
         &_StartingSoulsRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 37;
+  static constexpr int kIndexInFileMessages = 38;
   friend void swap(StartingSoulsRequest& a, StartingSoulsRequest& b) { a.Swap(&b); }
   inline void Swap(StartingSoulsRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1289,7 +1293,7 @@ class MODLOCK_API StartConvarQueryRequest final : public ::google::protobuf::Mes
     return *reinterpret_cast<const StartConvarQueryRequest*>(
         &_StartConvarQueryRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 47;
+  static constexpr int kIndexInFileMessages = 48;
   friend void swap(StartConvarQueryRequest& a, StartConvarQueryRequest& b) { a.Swap(&b); }
   inline void Swap(StartConvarQueryRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1508,7 +1512,7 @@ class MODLOCK_API SetStaminaRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const SetStaminaRequest*>(
         &_SetStaminaRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 40;
+  static constexpr int kIndexInFileMessages = 41;
   friend void swap(SetStaminaRequest& a, SetStaminaRequest& b) { a.Swap(&b); }
   inline void Swap(SetStaminaRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2166,7 +2170,7 @@ class MODLOCK_API ResetHeroRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const ResetHeroRequest*>(
         &_ResetHeroRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 38;
+  static constexpr int kIndexInFileMessages = 39;
   friend void swap(ResetHeroRequest& a, ResetHeroRequest& b) { a.Swap(&b); }
   inline void Swap(ResetHeroRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3229,7 +3233,7 @@ class MODLOCK_API HealRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const HealRequest*>(
         &_HealRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 39;
+  static constexpr int kIndexInFileMessages = 40;
   friend void swap(HealRequest& a, HealRequest& b) { a.Swap(&b); }
   inline void Swap(HealRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3634,7 +3638,7 @@ class MODLOCK_API EquipmentTarget final : public ::google::protobuf::Message
     return *reinterpret_cast<const EquipmentTarget*>(
         &_EquipmentTarget_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 43;
+  static constexpr int kIndexInFileMessages = 44;
   friend void swap(EquipmentTarget& a, EquipmentTarget& b) { a.Swap(&b); }
   inline void Swap(EquipmentTarget* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3849,7 +3853,7 @@ class MODLOCK_API ConvarQueryStarted final : public ::google::protobuf::Message
     return *reinterpret_cast<const ConvarQueryStarted*>(
         &_ConvarQueryStarted_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 48;
+  static constexpr int kIndexInFileMessages = 49;
   friend void swap(ConvarQueryStarted& a, ConvarQueryStarted& b) { a.Swap(&b); }
   inline void Swap(ConvarQueryStarted* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5644,7 +5648,7 @@ class MODLOCK_API BotResponse final : public ::google::protobuf::Message
     return *reinterpret_cast<const BotResponse*>(
         &_BotResponse_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 46;
+  static constexpr int kIndexInFileMessages = 47;
   friend void swap(BotResponse& a, BotResponse& b) { a.Swap(&b); }
   inline void Swap(BotResponse* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -5777,6 +5781,234 @@ class MODLOCK_API BotResponse final : public ::google::protobuf::Message
 };
 
 MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull BotResponse_class_data_;
+// -------------------------------------------------------------------
+
+class MODLOCK_API AdjustUnsecuredSoulsRequest final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:modlock.wasm.players.AdjustUnsecuredSoulsRequest) */ {
+ public:
+  inline AdjustUnsecuredSoulsRequest() : AdjustUnsecuredSoulsRequest(nullptr) {}
+  ~AdjustUnsecuredSoulsRequest() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(AdjustUnsecuredSoulsRequest* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(AdjustUnsecuredSoulsRequest));
+  }
+#endif
+
+  template <typename = void>
+  explicit PROTOBUF_CONSTEXPR AdjustUnsecuredSoulsRequest(::google::protobuf::internal::ConstantInitialized);
+
+  inline AdjustUnsecuredSoulsRequest(const AdjustUnsecuredSoulsRequest& from) : AdjustUnsecuredSoulsRequest(nullptr, from) {}
+  inline AdjustUnsecuredSoulsRequest(AdjustUnsecuredSoulsRequest&& from) noexcept
+      : AdjustUnsecuredSoulsRequest(nullptr, ::std::move(from)) {}
+  inline AdjustUnsecuredSoulsRequest& operator=(const AdjustUnsecuredSoulsRequest& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline AdjustUnsecuredSoulsRequest& operator=(AdjustUnsecuredSoulsRequest&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL mutable_unknown_fields()
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  static const AdjustUnsecuredSoulsRequest& default_instance() {
+    return *reinterpret_cast<const AdjustUnsecuredSoulsRequest*>(
+        &_AdjustUnsecuredSoulsRequest_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 36;
+  friend void swap(AdjustUnsecuredSoulsRequest& a, AdjustUnsecuredSoulsRequest& b) { a.Swap(&b); }
+  inline void Swap(AdjustUnsecuredSoulsRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(AdjustUnsecuredSoulsRequest* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  AdjustUnsecuredSoulsRequest* PROTOBUF_NONNULL New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<AdjustUnsecuredSoulsRequest>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const AdjustUnsecuredSoulsRequest& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const AdjustUnsecuredSoulsRequest& from) { AdjustUnsecuredSoulsRequest::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  ::size_t ByteSizeLong() const final;
+  ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  int GetCachedSize() const { return _impl_._cached_size_.Get(); }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(AdjustUnsecuredSoulsRequest* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "modlock.wasm.players.AdjustUnsecuredSoulsRequest"; }
+
+  explicit AdjustUnsecuredSoulsRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  AdjustUnsecuredSoulsRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const AdjustUnsecuredSoulsRequest& from);
+  AdjustUnsecuredSoulsRequest(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, AdjustUnsecuredSoulsRequest&& from) noexcept
+      : AdjustUnsecuredSoulsRequest(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kPlayerFieldNumber = 1,
+    kDeltaFieldNumber = 2,
+    kSilentFieldNumber = 3,
+    kKeepTotalFieldNumber = 4,
+  };
+  // int32 player = 1;
+  void clear_player() ;
+  ::int32_t player() const;
+  void set_player(::int32_t value);
+
+  private:
+  ::int32_t _internal_player() const;
+  void _internal_set_player(::int32_t value);
+
+  public:
+  // int32 delta = 2;
+  void clear_delta() ;
+  ::int32_t delta() const;
+  void set_delta(::int32_t value);
+
+  private:
+  ::int32_t _internal_delta() const;
+  void _internal_set_delta(::int32_t value);
+
+  public:
+  // optional bool silent = 3;
+  bool has_silent() const;
+  void clear_silent() ;
+  bool silent() const;
+  void set_silent(bool value);
+
+  private:
+  bool _internal_silent() const;
+  void _internal_set_silent(bool value);
+
+  public:
+  // optional bool keep_total = 4;
+  bool has_keep_total() const;
+  void clear_keep_total() ;
+  bool keep_total() const;
+  void set_keep_total(bool value);
+
+  private:
+  bool _internal_keep_total() const;
+  void _internal_set_keep_total(bool value);
+
+  public:
+  // @@protoc_insertion_point(class_scope:modlock.wasm.players.AdjustUnsecuredSoulsRequest)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<2, 4,
+                                   0, 0,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const AdjustUnsecuredSoulsRequest& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::int32_t player_;
+    ::int32_t delta_;
+    bool silent_;
+    bool keep_total_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto;
+};
+
+MODLOCK_API extern const ::google::protobuf::internal::ClassDataFull AdjustUnsecuredSoulsRequest_class_data_;
 // -------------------------------------------------------------------
 
 class MODLOCK_API AdjustSoulsRequest final : public ::google::protobuf::Message
@@ -6049,7 +6281,7 @@ class MODLOCK_API AdjustAbilityPointsRequest final : public ::google::protobuf::
     return *reinterpret_cast<const AdjustAbilityPointsRequest*>(
         &_AdjustAbilityPointsRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 36;
+  static constexpr int kIndexInFileMessages = 37;
   friend void swap(AdjustAbilityPointsRequest& a, AdjustAbilityPointsRequest& b) { a.Swap(&b); }
   inline void Swap(AdjustAbilityPointsRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -7805,6 +8037,7 @@ class MODLOCK_API Pawn final : public ::google::protobuf::Message
     kEffectiveMaxHealthFieldNumber = 18,
     kAbilityPointsFieldNumber = 19,
     kAbilityUnlocksFieldNumber = 20,
+    kUnsecuredSoulsFieldNumber = 21,
   };
   // .modlock.geometry.Vec3 position = 6;
   bool has_position() const;
@@ -8045,11 +8278,21 @@ class MODLOCK_API Pawn final : public ::google::protobuf::Message
   void _internal_set_ability_unlocks(::int32_t value);
 
   public:
+  // int32 unsecured_souls = 21;
+  void clear_unsecured_souls() ;
+  ::int32_t unsecured_souls() const;
+  void set_unsecured_souls(::int32_t value);
+
+  private:
+  ::int32_t _internal_unsecured_souls() const;
+  void _internal_set_unsecured_souls(::int32_t value);
+
+  public:
   // @@protoc_insertion_point(class_scope:modlock.wasm.players.Pawn)
  private:
   class _Internal;
   friend class ::google::protobuf::internal::TcParser;
-  static const ::google::protobuf::internal::TcParseTable<5, 20,
+  static const ::google::protobuf::internal::TcParseTable<5, 21,
                                    7, 0,
                                    2>
       _table_;
@@ -8091,6 +8334,7 @@ class MODLOCK_API Pawn final : public ::google::protobuf::Message
     ::int32_t effective_max_health_;
     ::int32_t ability_points_;
     ::int32_t ability_unlocks_;
+    ::int32_t unsecured_souls_;
     PROTOBUF_TSAN_DECLARE_MEMBER
   };
   union { Impl_ _impl_; };
@@ -8392,7 +8636,7 @@ class MODLOCK_API HeroTarget final : public ::google::protobuf::Message
     return *reinterpret_cast<const HeroTarget*>(
         &_HeroTarget_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 42;
+  static constexpr int kIndexInFileMessages = 43;
   friend void swap(HeroTarget& a, HeroTarget& b) { a.Swap(&b); }
   inline void Swap(HeroTarget* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9491,7 +9735,7 @@ class MODLOCK_API BotOptions final : public ::google::protobuf::Message
     kHeroId = 4,
     HERO_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 45;
+  static constexpr int kIndexInFileMessages = 46;
   friend void swap(BotOptions& a, BotOptions& b) { a.Swap(&b); }
   inline void Swap(BotOptions* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -9757,7 +10001,7 @@ class MODLOCK_API RestoreHeroRequest final : public ::google::protobuf::Message
     return *reinterpret_cast<const RestoreHeroRequest*>(
         &_RestoreHeroRequest_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 41;
+  static constexpr int kIndexInFileMessages = 42;
   friend void swap(RestoreHeroRequest& a, RestoreHeroRequest& b) { a.Swap(&b); }
   inline void Swap(RestoreHeroRequest* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -14723,6 +14967,31 @@ inline void Pawn::_internal_set_ability_unlocks(::int32_t value) {
   _impl_.ability_unlocks_ = value;
 }
 
+// int32 unsecured_souls = 21;
+inline void Pawn::clear_unsecured_souls() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.unsecured_souls_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00100000U);
+}
+inline ::int32_t Pawn::unsecured_souls() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.Pawn.unsecured_souls)
+  return _internal_unsecured_souls();
+}
+inline void Pawn::set_unsecured_souls(::int32_t value) {
+  _internal_set_unsecured_souls(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00100000U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.Pawn.unsecured_souls)
+}
+inline ::int32_t Pawn::_internal_unsecured_souls() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.unsecured_souls_;
+}
+inline void Pawn::_internal_set_unsecured_souls(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.unsecured_souls_ = value;
+}
+
 // -------------------------------------------------------------------
 
 // PlayerScore
@@ -18140,6 +18409,118 @@ inline bool AdjustSoulsRequest::_internal_silent() const {
 inline void AdjustSoulsRequest::_internal_set_silent(bool value) {
   ::google::protobuf::internal::TSanWrite(&_impl_);
   _impl_.silent_ = value;
+}
+
+// -------------------------------------------------------------------
+
+// AdjustUnsecuredSoulsRequest
+
+// int32 player = 1;
+inline void AdjustUnsecuredSoulsRequest::clear_player() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline ::int32_t AdjustUnsecuredSoulsRequest::player() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.AdjustUnsecuredSoulsRequest.player)
+  return _internal_player();
+}
+inline void AdjustUnsecuredSoulsRequest::set_player(::int32_t value) {
+  _internal_set_player(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.AdjustUnsecuredSoulsRequest.player)
+}
+inline ::int32_t AdjustUnsecuredSoulsRequest::_internal_player() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.player_;
+}
+inline void AdjustUnsecuredSoulsRequest::_internal_set_player(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.player_ = value;
+}
+
+// int32 delta = 2;
+inline void AdjustUnsecuredSoulsRequest::clear_delta() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.delta_ = 0;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline ::int32_t AdjustUnsecuredSoulsRequest::delta() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.AdjustUnsecuredSoulsRequest.delta)
+  return _internal_delta();
+}
+inline void AdjustUnsecuredSoulsRequest::set_delta(::int32_t value) {
+  _internal_set_delta(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.AdjustUnsecuredSoulsRequest.delta)
+}
+inline ::int32_t AdjustUnsecuredSoulsRequest::_internal_delta() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.delta_;
+}
+inline void AdjustUnsecuredSoulsRequest::_internal_set_delta(::int32_t value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.delta_ = value;
+}
+
+// optional bool silent = 3;
+inline bool AdjustUnsecuredSoulsRequest::has_silent() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000004U);
+  return value;
+}
+inline void AdjustUnsecuredSoulsRequest::clear_silent() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.silent_ = false;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000004U);
+}
+inline bool AdjustUnsecuredSoulsRequest::silent() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.AdjustUnsecuredSoulsRequest.silent)
+  return _internal_silent();
+}
+inline void AdjustUnsecuredSoulsRequest::set_silent(bool value) {
+  _internal_set_silent(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000004U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.AdjustUnsecuredSoulsRequest.silent)
+}
+inline bool AdjustUnsecuredSoulsRequest::_internal_silent() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.silent_;
+}
+inline void AdjustUnsecuredSoulsRequest::_internal_set_silent(bool value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.silent_ = value;
+}
+
+// optional bool keep_total = 4;
+inline bool AdjustUnsecuredSoulsRequest::has_keep_total() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000008U);
+  return value;
+}
+inline void AdjustUnsecuredSoulsRequest::clear_keep_total() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.keep_total_ = false;
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000008U);
+}
+inline bool AdjustUnsecuredSoulsRequest::keep_total() const {
+  // @@protoc_insertion_point(field_get:modlock.wasm.players.AdjustUnsecuredSoulsRequest.keep_total)
+  return _internal_keep_total();
+}
+inline void AdjustUnsecuredSoulsRequest::set_keep_total(bool value) {
+  _internal_set_keep_total(value);
+  SetHasBit(_impl_._has_bits_[0], 0x00000008U);
+  // @@protoc_insertion_point(field_set:modlock.wasm.players.AdjustUnsecuredSoulsRequest.keep_total)
+}
+inline bool AdjustUnsecuredSoulsRequest::_internal_keep_total() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.keep_total_;
+}
+inline void AdjustUnsecuredSoulsRequest::_internal_set_keep_total(bool value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.keep_total_ = value;
 }
 
 // -------------------------------------------------------------------

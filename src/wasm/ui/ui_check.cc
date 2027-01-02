@@ -61,6 +61,7 @@ constexpr int kMaxAbilities = 4;
 // overlays a root node may ask for.
 constexpr int kMaxMinimapMarkers = 64;
 constexpr int kMaxItemOverrides = 32;
+constexpr int kMaxTopBarBadges = 4;
 constexpr size_t kMaxBadgeText = 16;
 constexpr float kMaxWorldCoord = 1e6f;
 constexpr float kMinMarkerSize = 4;
@@ -351,6 +352,22 @@ std::expected<void, std::string> CheckMinimapMarkers(const ui::Node& node) {
   return {};
 }
 
+// CheckTopBarBadge returns why one top-bar portrait badge cannot be drawn.
+std::expected<void, std::string> CheckTopBarBadge(const ui::Node& node,
+                                                  const ui::TopBarBadge& badge) {
+  if (!badge.image().empty() && !IsContentImage(badge.image())) {
+    return Refuse(node, "images come from the game's content");
+  }
+  if (badge.text().size() > kMaxBadgeText) {
+    return Refuse(node, "top bar badge text is too long");
+  }
+  if (badge.size() != 0 && (!std::isfinite(badge.size()) || badge.size() < kMinBadgeSize ||
+                            badge.size() > kMaxBadgeSize)) {
+    return Refuse(node, "top bar badge size is 8 to 40");
+  }
+  return {};
+}
+
 // CheckTopBarDisplay returns why a node's top-bar portrait overrides cannot be
 // drawn: bounded rows, valid player slots, short names, word heroes, content
 // images and bounded badges.
@@ -367,17 +384,18 @@ std::expected<void, std::string> CheckTopBarDisplay(const ui::Node& node) {
     if (!row.portrait().empty() && !IsContentImage(row.portrait())) {
       return Refuse(node, "images come from the game's content");
     }
+    const int badge_count = (row.has_badge() ? 1 : 0) + row.badges_size();
+    if (badge_count > kMaxTopBarBadges) {
+      return Refuse(node, "too many top bar badges");
+    }
     if (row.has_badge()) {
-      const auto& badge = row.badge();
-      if (!badge.image().empty() && !IsContentImage(badge.image())) {
-        return Refuse(node, "images come from the game's content");
+      if (auto ok = CheckTopBarBadge(node, row.badge()); !ok) {
+        return ok;
       }
-      if (badge.text().size() > kMaxBadgeText) {
-        return Refuse(node, "top bar badge text is too long");
-      }
-      if (badge.size() != 0 && (!std::isfinite(badge.size()) || badge.size() < kMinBadgeSize ||
-                                badge.size() > kMaxBadgeSize)) {
-        return Refuse(node, "top bar badge size is 8 to 40");
+    }
+    for (const auto& badge : row.badges()) {
+      if (auto ok = CheckTopBarBadge(node, badge); !ok) {
+        return ok;
       }
     }
   }

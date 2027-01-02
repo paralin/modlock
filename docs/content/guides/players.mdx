@@ -277,6 +277,8 @@ player.respawn()
 player.teleport({ x: 0, y: 0, z: 256 }, { pitch: 0, yaw: 90, roll: 0 })
 player.freeze(true)
 player.adjustSouls(500)
+player.adjustUnsecuredSouls(250) // adds 250 unsecured (and total) souls
+player.adjustUnsecuredSouls(100, true, true) // turns 100 normal souls into unsecured
 player.heal(250)
 ```
 
@@ -286,6 +288,8 @@ player:respawn()
 player:teleport({ x = 0, y = 0, z = 256 }, { pitch = 0, yaw = 90, roll = 0 })
 player:freeze(true)
 player:adjustSouls(500)
+player:adjustUnsecuredSouls(250) -- adds 250 unsecured (and total) souls
+player:adjustUnsecuredSouls(100, true, true) -- turns 100 normal souls into unsecured
 player:heal(250)
 ```
 
@@ -295,6 +299,8 @@ player.respawn()
 player.teleport(modlock.Vector(0, 0, 256), modlock.Angles(0, 90, 0))
 player.freeze(True)
 player.adjust_souls(500)
+player.adjust_unsecured_souls(250)  # adds 250 unsecured (and total) souls
+player.adjust_unsecured_souls(100, True, True)  # turns 100 normal souls into unsecured
 player.heal(250)
 ```
 
@@ -304,6 +310,9 @@ _ = p.Respawn()
 _ = p.Teleport(&mod.Vector{Z: 256}, &mod.Angles{Yaw: 90}, nil)
 _ = p.Freeze(nil) // nil freezes; pass a pointer to false to release
 _ = p.AdjustSouls(500, nil)
+keep := true
+_ = p.AdjustUnsecuredSouls(250, nil, nil)
+_ = p.AdjustUnsecuredSouls(100, &keep, &keep)
 _ = p.Heal(250)
 ```
 

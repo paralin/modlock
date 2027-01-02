@@ -1495,6 +1495,11 @@ export interface Pawn {
    * AbilityUnlocks is the ability unlocks the player holds unspent.
    */
   abilityUnlocks?: number
+  /**
+   * UnsecuredSouls is the unsecured portion of the player's souls, dropped on
+   * death and secured over time.
+   */
+  unsecuredSouls?: number
 }
 
 export const Pawn: MessageType<Pawn> = /* @__PURE__ */ createMessageType<Pawn>(
@@ -1520,6 +1525,7 @@ export const Pawn: MessageType<Pawn> = /* @__PURE__ */ createMessageType<Pawn>(
     [18, 'effective_max_health', 5, 4],
     [19, 'ability_points', 5],
     [20, 'ability_unlocks', 5],
+    [21, 'unsecured_souls', 5],
   ],
   {
     decode: (r: BinaryReader, end: number, m: Pawn): Pawn => {
@@ -1598,6 +1604,9 @@ export const Pawn: MessageType<Pawn> = /* @__PURE__ */ createMessageType<Pawn>(
             break
           case 20:
             m.abilityUnlocks = r.int32()
+            break
+          case 21:
+            m.unsecuredSouls = r.int32()
             break
           default:
             r.skip(t)
@@ -1685,6 +1694,10 @@ export const Pawn: MessageType<Pawn> = /* @__PURE__ */ createMessageType<Pawn>(
       {
         const v = m.abilityUnlocks
         if (v) w.uint32(160).int32(v)
+      }
+      {
+        const v = m.unsecuredSouls
+        if (v) w.uint32(168).int32(v)
       }
     },
   },
@@ -3272,6 +3285,92 @@ export const AdjustSoulsRequest: MessageType<AdjustSoulsRequest> =
         {
           const v = m.silent
           if (v != null) w.uint32(24).bool(v)
+        }
+      },
+    },
+  )
+
+/**
+ * AdjustUnsecuredSoulsRequest changes one player's unsecured souls.
+ *
+ * @generated from message modlock.wasm.players.AdjustUnsecuredSoulsRequest
+ */
+export interface AdjustUnsecuredSoulsRequest {
+  /**
+   * Player is the target player slot.
+   */
+  player?: number
+  /**
+   * Delta adds unsecured souls, or removes them when negative.
+   */
+  delta?: number
+  /**
+   * Silent hides the game's souls notice when total souls also change.
+   */
+  silent?: boolean
+  /**
+   * KeepTotal changes only how many of the player's existing souls are
+   * unsecured, converting secured souls to unsecured when delta is positive
+   * and securing unsecured souls when delta is negative, without changing
+   * total souls. When false, total souls change by delta alongside unsecured
+   * souls.
+   */
+  keepTotal?: boolean
+}
+
+export const AdjustUnsecuredSoulsRequest: MessageType<AdjustUnsecuredSoulsRequest> =
+  /* @__PURE__ */ createMessageType<AdjustUnsecuredSoulsRequest>(
+    'modlock.wasm.players.AdjustUnsecuredSoulsRequest',
+    () => [
+      [1, 'player', 5],
+      [2, 'delta', 5],
+      [3, 'silent', 8, 4],
+      [4, 'keep_total', 8, 4],
+    ],
+    {
+      decode: (
+        r: BinaryReader,
+        end: number,
+        m: AdjustUnsecuredSoulsRequest,
+      ): AdjustUnsecuredSoulsRequest => {
+        while (r.pos < end) {
+          const t = r.tag()
+          if ((t & 7) === 4) return m
+          switch (t >>> 3) {
+            case 1:
+              m.player = r.int32()
+              break
+            case 2:
+              m.delta = r.int32()
+              break
+            case 3:
+              m.silent = r.bool()
+              break
+            case 4:
+              m.keepTotal = r.bool()
+              break
+            default:
+              r.skip(t)
+          }
+        }
+        return m
+      },
+      encode: (m: AdjustUnsecuredSoulsRequest, w: Writer): void => {
+        {
+          const v = m.player
+          if (v) w.uint32(8).int32(v)
+        }
+        {
+          const v = m.delta
+          if (v) w.uint32(16).int32(v)
+        }
+        {
+          const v = m.silent
+          if (v != null) w.uint32(24).bool(v)
+        }
+        {
+          const v = m.keepTotal
+          if (v != null) w.uint32(32).bool(v)
         }
       },
     },

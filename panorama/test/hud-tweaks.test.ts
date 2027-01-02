@@ -184,6 +184,13 @@ test('widens the top bar for 7 players per team and draws portraits and badges',
             text: '1.2k',
             size: 18,
           },
+          badges: [
+            {
+              color: 0xffd24aff,
+              text: 'HUNTED',
+              size: 18,
+            },
+          ],
         },
       ],
     }),
@@ -202,10 +209,13 @@ test('widens the top bar for 7 players per team and draws portraits and badges',
   const hunted = team1[0]!
   const badgePanel = hunted.row.FindChildTraverse(PORTRAIT_BADGE_ID)
   expect(badgePanel).not.toBeNull()
-  expect(badgePanel?.FindChild('ModlockBadgeImage')?.image).toBe(
+  const firstBadge = badgePanel?.FindChild(`${PORTRAIT_BADGE_ID}_0`)
+  const secondBadge = badgePanel?.FindChild(`${PORTRAIT_BADGE_ID}_1`)
+  expect(firstBadge?.FindChild('ModlockBadgeImage')?.image).toBe(
     'file://{images}/puppeteers-1/hunted.png',
   )
-  expect(badgePanel?.FindChild('ModlockBadgeText')?.text).toBe('1.2k')
+  expect(firstBadge?.FindChild('ModlockBadgeText')?.text).toBe('1.2k')
+  expect(secondBadge?.FindChild('ModlockBadgeText')?.text).toBe('HUNTED')
 
   // Entering the hideout restores stock widths, portraits, and removes badges.
   hud.game.classes.push(CONNECTED_TO_HIDEOUT)
@@ -256,7 +266,8 @@ test('overrides unsecured souls readout and restores stock visibility', () => {
 })
 
 test('swaps custom item icons, active slot names, and tooltips and restores them', () => {
-  // Build an inventory CitadelModIcon, an ActiveAbilitiesMenu slot, and a TooltipManager tooltip.
+  // Build an inventory CitadelModIcon, a Christmas Broker slot, an
+  // ActiveAbilitiesMenu slot, and a TooltipManager tooltip.
   const hud = gameHud()
   const invIcon = new FakePanel('CitadelModIcon', 'ModIcon0')
   invIcon.classes.push('magicCarpet')
@@ -264,6 +275,15 @@ test('swaps custom item icons, active slot names, and tooltips and restores them
   hud.items.children.push(invIcon)
   const modBg = hud.add(invIcon, 'mod_icon_background')
   const modOwnImg = hud.add(modBg, 'ModIconImage')
+
+  const brokerPanel = hud.add(hud.items, 'ModPurchasedPanelChristmasBroker')
+  const brokerIcons = hud.add(brokerPanel, 'ModIconsContainer')
+  const brokerIcon = new FakePanel('CitadelModIcon', 'BrokerMod0')
+  brokerIcon.classes.push('magicCarpet')
+  brokerIcon.parent = brokerIcons
+  brokerIcons.children.push(brokerIcon)
+  const brokerBg = hud.add(brokerIcon, 'mod_icon_background')
+  const brokerOwnImg = hud.add(brokerBg, 'ModIconImage')
 
   const activeMenu = hud.add(hud.abilities, 'ActiveAbilitiesMenu')
   const activeSlot = new FakePanel('DraggableAbilityIcon', 'slot_item_1')
@@ -282,6 +302,11 @@ test('swaps custom item icons, active slot names, and tooltips and restores them
   const tipHeader = hud.add(tip, 'HeaderContents')
   const tipImage = hud.add(tipHeader, 'ModImage', 'mod_icon')
   const tipName = hud.add(tipHeader, 'ModName', 'ModName')
+  const tipCost = hud.add(tipHeader, '', 'ModCostContainer')
+  const tipBrokerTier = hud.add(tipHeader, '', 'ModBrokerTierLabel')
+  const tipTier = hud.add(tip, 'TierContainer')
+  const tipTierBonus = hud.add(tip, 'TierBonusContainer')
+  const tipBrokerIcon = hud.add(tip, 'Xmas2026BrokerIcon')
   const tipAttr = hud.add(tip, '', 'AttributesContainer')
   const tipSections = hud.add(tipAttr, 'SectionsContainer')
 
@@ -306,6 +331,8 @@ test('swaps custom item icons, active slot names, and tooltips and restores them
           image: 'file://{images}/{addon}/puppet_orb.png',
           name: 'Puppet Orb',
           description: 'Spend team souls to haunt a lane.',
+          hideTier: true,
+          hidePrice: true,
         },
       ],
     }),
@@ -313,6 +340,10 @@ test('swaps custom item icons, active slot names, and tooltips and restores them
 
   expect(modOwnImg.style.opacity).toBe('0')
   expect(modBg.FindChild(ITEM_IMAGE_ID)?.image).toBe(
+    'file://{images}/puppeteers-1/puppet_orb.png',
+  )
+  expect(brokerOwnImg.style.opacity).toBe('0')
+  expect(brokerBg.FindChild(ITEM_IMAGE_ID)?.image).toBe(
     'file://{images}/puppeteers-1/puppet_orb.png',
   )
   expect(activeOwnImg.style.opacity).toBe('0')
@@ -328,6 +359,11 @@ test('swaps custom item icons, active slot names, and tooltips and restores them
   )
   expect(tipName.style.visibility).toBe('collapse')
   expect(tip.FindChildTraverse(TOOLTIP_NAME_ID)?.text).toBe('Puppet Orb')
+  expect(tipCost.style.visibility).toBe('collapse')
+  expect(tipBrokerTier.style.visibility).toBe('collapse')
+  expect(tipTier.style.visibility).toBe('collapse')
+  expect(tipTierBonus.style.visibility).toBe('collapse')
+  expect(tipBrokerIcon.style.visibility).toBe('collapse')
   expect(tipSections.style.visibility).toBe('collapse')
   expect(tip.FindChildTraverse(TOOLTIP_DESC_ID)?.text).toBe(
     'Spend team souls to haunt a lane.',
@@ -338,13 +374,20 @@ test('swaps custom item icons, active slot names, and tooltips and restores them
   runScheduled()
   expect(tipImage.style.opacity).toBeNull()
   expect(tipName.style.visibility).toBeNull()
+  expect(tipCost.style.visibility).toBeNull()
+  expect(tipBrokerTier.style.visibility).toBeNull()
+  expect(tipTier.style.visibility).toBeNull()
+  expect(tipTierBonus.style.visibility).toBeNull()
+  expect(tipBrokerIcon.style.visibility).toBeNull()
   expect(tipSections.style.visibility).toBeNull()
   expect(tip.FindChildTraverse(TOOLTIP_NAME_ID)).toBeNull()
 
-  // Leaving restores the inventory and active slots too.
+  // Leaving restores the inventory, broker and active slots too.
   stock.leave()
   expect(modOwnImg.style.opacity).toBeNull()
   expect(modBg.FindChild(ITEM_IMAGE_ID)).toBeNull()
+  expect(brokerOwnImg.style.opacity).toBeNull()
+  expect(brokerBg.FindChild(ITEM_IMAGE_ID)).toBeNull()
   expect(activeOwnImg.style.opacity).toBeNull()
   expect(activeOwnName.style.visibility).toBeNull()
 })

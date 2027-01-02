@@ -192,12 +192,25 @@ local function topBarRows(rows: { types.TopBarRow }): { Node }
 				size = row.badge.size or 0,
 			}
 		end
+		local badges: { Node }? = nil
+		if row.badges ~= nil then
+			badges = {}
+			for _, itemBadge in row.badges do
+				table.insert(badges, {
+					image = itemBadge.image or "",
+					color = wire.color(itemBadge.color) or 0,
+					text = itemBadge.text or "",
+					size = itemBadge.size or 0,
+				})
+			end
+		end
 		table.insert(encoded, {
 			player = row.player,
 			name = name,
 			hero = hero or "",
 			portrait = row.portrait or "",
 			badge = badge,
+			badges = badges,
 		})
 	end
 	return encoded
@@ -213,6 +226,8 @@ local function itemOverrideRows(items: { types.ItemDisplayOverride }): { Node }
 			image = entry.image or "",
 			name = entry.name or "",
 			description = entry.description or "",
+			hideTier = entry.hideTier or false,
+			hidePrice = entry.hidePrice or false,
 		})
 	end
 	return encoded

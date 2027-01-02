@@ -152,7 +152,7 @@ export interface TopBarBadge {
   readonly size?: number
 }
 
-/** TopBarRow customizes one player's portrait and badge on the game's top bar. */
+/** TopBarRow customizes one player's portrait and badges on the game's top bar. */
 export interface TopBarRow {
   /** player is whose top-bar portrait the row customizes. */
   readonly player: Player
@@ -160,6 +160,8 @@ export interface TopBarRow {
   readonly portrait?: string
   /** badge draws a small badge over the player's portrait. */
   readonly badge?: TopBarBadge
+  /** badges draws additional small badges side-by-side over the portrait (at most 4 total). */
+  readonly badges?: readonly TopBarBadge[]
 }
 
 /** ItemDisplayOverride replaces a base item's icon, name and description on the HUD. */
@@ -174,6 +176,10 @@ export interface ItemDisplayOverride {
   readonly name?: string
   /** description replaces the item's description body in its tooltip. */
   readonly description?: string
+  /** hideTier hides the base item's tier badge, tier bonus and broker tier label in its tooltip. */
+  readonly hideTier?: boolean
+  /** hidePrice hides the base item's soul cost in its tooltip. */
+  readonly hidePrice?: boolean
 }
 
 /**

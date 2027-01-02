@@ -693,6 +693,34 @@ struct BotResponseDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 BotResponseDefaultTypeInternal _BotResponse_default_instance_;
 
+inline constexpr AdjustUnsecuredSoulsRequest::Impl_::Impl_(
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        player_{0},
+        delta_{0},
+        silent_{false},
+        keep_total_{false} {}
+
+template <typename>
+PROTOBUF_CONSTEXPR AdjustUnsecuredSoulsRequest::AdjustUnsecuredSoulsRequest(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(AdjustUnsecuredSoulsRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(::_pbi::ConstantInitialized()) {
+}
+struct AdjustUnsecuredSoulsRequestDefaultTypeInternal {
+  PROTOBUF_CONSTEXPR AdjustUnsecuredSoulsRequestDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~AdjustUnsecuredSoulsRequestDefaultTypeInternal() {}
+  union {
+    AdjustUnsecuredSoulsRequest _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT MODLOCK_API
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 AdjustUnsecuredSoulsRequestDefaultTypeInternal _AdjustUnsecuredSoulsRequest_default_instance_;
+
 inline constexpr AdjustSoulsRequest::Impl_::Impl_(
     ::_pbi::ConstantInitialized) noexcept
       : _cached_size_{0},
@@ -951,7 +979,8 @@ inline constexpr Pawn::Impl_::Impl_(
         carrying_urn_{false},
         effective_max_health_{0},
         ability_points_{0},
-        ability_unlocks_{0} {}
+        ability_unlocks_{0},
+        unsecured_souls_{0} {}
 
 template <typename>
 PROTOBUF_CONSTEXPR Pawn::Pawn(::_pbi::ConstantInitialized)
@@ -1533,7 +1562,7 @@ const ::uint32_t
         0,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::Pawn, _impl_._has_bits_),
-        23, // hasbit index offset
+        24, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::Pawn, _impl_.entity_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::Pawn, _impl_.hero_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::Pawn, _impl_.team_),
@@ -1554,6 +1583,7 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::Pawn, _impl_.effective_max_health_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::Pawn, _impl_.ability_points_),
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::Pawn, _impl_.ability_unlocks_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::Pawn, _impl_.unsecured_souls_),
         7,
         8,
         9,
@@ -1574,6 +1604,7 @@ const ::uint32_t
         17,
         18,
         19,
+        20,
         0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::PlayerScore, _impl_._has_bits_),
         11, // hasbit index offset
@@ -1781,6 +1812,17 @@ const ::uint32_t
         1,
         2,
         0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::AdjustUnsecuredSoulsRequest, _impl_._has_bits_),
+        7, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::AdjustUnsecuredSoulsRequest, _impl_.player_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::AdjustUnsecuredSoulsRequest, _impl_.delta_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::AdjustUnsecuredSoulsRequest, _impl_.silent_),
+        PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::AdjustUnsecuredSoulsRequest, _impl_.keep_total_),
+        0,
+        1,
+        2,
+        3,
+        0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::AdjustAbilityPointsRequest, _impl_._has_bits_),
         6, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::modlock::wasm::players::AdjustAbilityPointsRequest, _impl_.player_),
@@ -1928,38 +1970,39 @@ static const ::_pbi::MigrationSchema
         {108, sizeof(::modlock::wasm::players::PawnsResponse)},
         {113, sizeof(::modlock::wasm::players::PlayerPawn)},
         {120, sizeof(::modlock::wasm::players::Pawn)},
-        {163, sizeof(::modlock::wasm::players::PlayerScore)},
-        {182, sizeof(::modlock::wasm::players::SelectHeroRequest)},
-        {195, sizeof(::modlock::wasm::players::HeroResponse)},
-        {200, sizeof(::modlock::wasm::players::WatchRequest)},
-        {209, sizeof(::modlock::wasm::players::FreeCameraRequest)},
-        {218, sizeof(::modlock::wasm::players::EntityCameraRequest)},
-        {237, sizeof(::modlock::wasm::players::MoveEntityCameraRequest)},
-        {248, sizeof(::modlock::wasm::players::CameraValue)},
-        {253, sizeof(::modlock::wasm::players::CameraMotion)},
-        {261, sizeof(::modlock::wasm::players::CameraHold)},
-        {266, sizeof(::modlock::wasm::players::CameraApproach)},
-        {281, sizeof(::modlock::wasm::players::CameraSpring)},
-        {292, sizeof(::modlock::wasm::players::CameraLerp)},
-        {305, sizeof(::modlock::wasm::players::CameraLag)},
-        {318, sizeof(::modlock::wasm::players::CameraOptions)},
-        {339, sizeof(::modlock::wasm::players::ClearCameraRequest)},
-        {346, sizeof(::modlock::wasm::players::ChangeTeamRequest)},
-        {353, sizeof(::modlock::wasm::players::FreezeRequest)},
-        {360, sizeof(::modlock::wasm::players::AdjustSoulsRequest)},
-        {369, sizeof(::modlock::wasm::players::AdjustAbilityPointsRequest)},
-        {378, sizeof(::modlock::wasm::players::StartingSoulsRequest)},
-        {385, sizeof(::modlock::wasm::players::ResetHeroRequest)},
-        {392, sizeof(::modlock::wasm::players::HealRequest)},
-        {399, sizeof(::modlock::wasm::players::SetStaminaRequest)},
-        {406, sizeof(::modlock::wasm::players::RestoreHeroRequest)},
-        {413, sizeof(::modlock::wasm::players::HeroTarget)},
-        {438, sizeof(::modlock::wasm::players::EquipmentTarget)},
-        {447, sizeof(::modlock::wasm::players::TimerTarget)},
-        {462, sizeof(::modlock::wasm::players::BotOptions)},
-        {477, sizeof(::modlock::wasm::players::BotResponse)},
-        {482, sizeof(::modlock::wasm::players::StartConvarQueryRequest)},
-        {491, sizeof(::modlock::wasm::players::ConvarQueryStarted)},
+        {165, sizeof(::modlock::wasm::players::PlayerScore)},
+        {184, sizeof(::modlock::wasm::players::SelectHeroRequest)},
+        {197, sizeof(::modlock::wasm::players::HeroResponse)},
+        {202, sizeof(::modlock::wasm::players::WatchRequest)},
+        {211, sizeof(::modlock::wasm::players::FreeCameraRequest)},
+        {220, sizeof(::modlock::wasm::players::EntityCameraRequest)},
+        {239, sizeof(::modlock::wasm::players::MoveEntityCameraRequest)},
+        {250, sizeof(::modlock::wasm::players::CameraValue)},
+        {255, sizeof(::modlock::wasm::players::CameraMotion)},
+        {263, sizeof(::modlock::wasm::players::CameraHold)},
+        {268, sizeof(::modlock::wasm::players::CameraApproach)},
+        {283, sizeof(::modlock::wasm::players::CameraSpring)},
+        {294, sizeof(::modlock::wasm::players::CameraLerp)},
+        {307, sizeof(::modlock::wasm::players::CameraLag)},
+        {320, sizeof(::modlock::wasm::players::CameraOptions)},
+        {341, sizeof(::modlock::wasm::players::ClearCameraRequest)},
+        {348, sizeof(::modlock::wasm::players::ChangeTeamRequest)},
+        {355, sizeof(::modlock::wasm::players::FreezeRequest)},
+        {362, sizeof(::modlock::wasm::players::AdjustSoulsRequest)},
+        {371, sizeof(::modlock::wasm::players::AdjustUnsecuredSoulsRequest)},
+        {382, sizeof(::modlock::wasm::players::AdjustAbilityPointsRequest)},
+        {391, sizeof(::modlock::wasm::players::StartingSoulsRequest)},
+        {398, sizeof(::modlock::wasm::players::ResetHeroRequest)},
+        {405, sizeof(::modlock::wasm::players::HealRequest)},
+        {412, sizeof(::modlock::wasm::players::SetStaminaRequest)},
+        {419, sizeof(::modlock::wasm::players::RestoreHeroRequest)},
+        {426, sizeof(::modlock::wasm::players::HeroTarget)},
+        {451, sizeof(::modlock::wasm::players::EquipmentTarget)},
+        {460, sizeof(::modlock::wasm::players::TimerTarget)},
+        {475, sizeof(::modlock::wasm::players::BotOptions)},
+        {490, sizeof(::modlock::wasm::players::BotResponse)},
+        {495, sizeof(::modlock::wasm::players::StartConvarQueryRequest)},
+        {504, sizeof(::modlock::wasm::players::ConvarQueryStarted)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::players::_RestoredEvent_default_instance_._instance,
@@ -1998,6 +2041,7 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::modlock::wasm::players::_ChangeTeamRequest_default_instance_._instance,
     &::modlock::wasm::players::_FreezeRequest_default_instance_._instance,
     &::modlock::wasm::players::_AdjustSoulsRequest_default_instance_._instance,
+    &::modlock::wasm::players::_AdjustUnsecuredSoulsRequest_default_instance_._instance,
     &::modlock::wasm::players::_AdjustAbilityPointsRequest_default_instance_._instance,
     &::modlock::wasm::players::_StartingSoulsRequest_default_instance_._instance,
     &::modlock::wasm::players::_ResetHeroRequest_default_instance_._instance,
@@ -2053,7 +2097,7 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "\n\005pawns\030\001 \003(\0132 .modlock.wasm.players.Pla"
     "yerPawn\"F\n\nPlayerPawn\022\016\n\006player\030\001 \001(\005\022(\n"
     "\004pawn\030\002 \001(\0132\032.modlock.wasm.players.Pawn\""
-    "\324\005\n\004Pawn\022\016\n\006entity\030\001 \001(\r\022\014\n\004hero\030\002 \001(\r\022\014"
+    "\355\005\n\004Pawn\022\016\n\006entity\030\001 \001(\r\022\014\n\004hero\030\002 \001(\r\022\014"
     "\n\004team\030\003 \001(\005\022\016\n\006health\030\004 \001(\005\022\022\n\nmax_heal"
     "th\030\005 \001(\005\022(\n\010position\030\006 \001(\0132\026.modlock.geo"
     "metry.Vec3\0221\n\neye_angles\030\007 \001(\0132\035.modlock"
@@ -2068,84 +2112,88 @@ const char descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwa
     "oreH\003\210\001\001\0224\n\017camera_position\030\021 \001(\0132\026.modl"
     "ock.geometry.Vec3H\004\210\001\001\022!\n\024effective_max_"
     "health\030\022 \001(\005H\005\210\001\001\022\026\n\016ability_points\030\023 \001("
-    "\005\022\027\n\017ability_unlocks\030\024 \001(\005B\n\n\010_staminaB\016"
-    "\n\014_max_staminaB\017\n\r_carrying_urnB\010\n\006_scor"
-    "eB\022\n\020_camera_positionB\027\n\025_effective_max_"
-    "health\"\236\001\n\013PlayerScore\022\r\n\005kills\030\001 \001(\005\022\016\n"
-    "\006deaths\030\002 \001(\005\022\017\n\007assists\030\003 \001(\005\022\021\n\tlast_h"
-    "its\030\004 \001(\005\022\016\n\006denies\030\005 \001(\005\022\023\n\013hero_damage"
-    "\030\006 \001(\005\022\024\n\014hero_healing\030\007 \001(\005\022\021\n\tnet_wort"
-    "h\030\010 \001(\005\"a\n\021SelectHeroRequest\022\016\n\006player\030\001"
-    " \001(\005\022\023\n\thero_name\030\002 \001(\tH\000\022\021\n\007hero_id\030\003 \001"
-    "(\rH\000\022\014\n\004team\030\004 \001(\005B\006\n\004hero\"\034\n\014HeroRespon"
-    "se\022\014\n\004hero\030\001 \001(\r\"L\n\014WatchRequest\022\016\n\006play"
-    "er\030\001 \001(\005\022\016\n\006target\030\002 \001(\r\022\022\n\005chase\030\003 \001(\010H"
-    "\000\210\001\001B\010\n\006_chase\"|\n\021FreeCameraRequest\022\016\n\006p"
-    "layer\030\001 \001(\005\022(\n\010position\030\002 \001(\0132\026.modlock."
-    "geometry.Vec3\022-\n\006facing\030\003 \001(\0132\035.modlock."
-    "geometry.EulerAngles\"\242\002\n\023EntityCameraReq"
-    "uest\022\016\n\006player\030\001 \001(\005\022(\n\010position\030\002 \001(\0132\026"
-    ".modlock.geometry.Vec3\022-\n\006facing\030\003 \001(\0132\035"
-    ".modlock.geometry.EulerAngles\022\020\n\003fov\030\004 \001"
-    "(\002H\000\210\001\001\022\023\n\006z_near\030\005 \001(\002H\001\210\001\001\022\022\n\005z_far\030\006 "
-    "\001(\002H\002\210\001\001\022\022\n\005blend\030\007 \001(\010H\003\210\001\001\022\032\n\rkeep_con"
-    "trols\030\010 \001(\010H\004\210\001\001B\006\n\004_fovB\t\n\007_z_nearB\010\n\006_"
-    "z_farB\010\n\006_blendB\020\n\016_keep_controls\"\276\001\n\027Mo"
-    "veEntityCameraRequest\022\016\n\006player\030\001 \001(\005\022-\n"
-    "\010position\030\002 \001(\0132\026.modlock.geometry.Vec3H"
-    "\000\210\001\001\0222\n\006facing\030\003 \001(\0132\035.modlock.geometry."
-    "EulerAnglesH\001\210\001\001\022\020\n\003fov\030\004 \001(\002H\002\210\001\001B\013\n\t_p"
-    "ositionB\t\n\007_facingB\006\n\004_fov\"T\n\013CameraValu"
-    "e\022\020\n\006number\030\001 \001(\002H\000\022*\n\010position\030\002 \001(\0132\026."
-    "modlock.geometry.Vec3H\000B\007\n\005value\"\234\002\n\014Cam"
-    "eraMotion\0220\n\004hold\030\001 \001(\0132 .modlock.wasm.p"
-    "layers.CameraHoldH\000\0228\n\010approach\030\002 \001(\0132$."
-    "modlock.wasm.players.CameraApproachH\000\0224\n"
-    "\006spring\030\003 \001(\0132\".modlock.wasm.players.Cam"
-    "eraSpringH\000\0220\n\004lerp\030\004 \001(\0132 .modlock.wasm"
-    ".players.CameraLerpH\000\022.\n\003lag\030\005 \001(\0132\037.mod"
-    "lock.wasm.players.CameraLagH\000B\010\n\006motion\""
-    "0\n\nCameraHold\022\025\n\010duration\030\001 \001(\002H\000\210\001\001B\013\n\t"
-    "_duration\"\243\002\n\016CameraApproach\0225\n\005value\030\001 "
-    "\001(\0132!.modlock.wasm.players.CameraValueH\000"
-    "\210\001\001\022\022\n\005speed\030\002 \001(\002H\001\210\001\001\022\032\n\rdefault_speed"
-    "\030\003 \001(\002H\002\210\001\001\022\031\n\014acceleration\030\004 \001(\002H\003\210\001\001\022\031"
-    "\n\014min_duration\030\005 \001(\002H\004\210\001\001\022\032\n\rchase_defau"
-    "lt\030\006 \001(\010H\005\210\001\001B\010\n\006_valueB\010\n\006_speedB\020\n\016_de"
-    "fault_speedB\017\n\r_accelerationB\017\n\r_min_dur"
-    "ationB\020\n\016_chase_default\"\305\001\n\014CameraSpring"
-    "\0225\n\005value\030\001 \001(\0132!.modlock.wasm.players.C"
-    "ameraValueH\000\210\001\001\022\025\n\010strength\030\002 \001(\002H\001\210\001\001\022\026"
-    "\n\tmin_speed\030\003 \001(\002H\002\210\001\001\022\031\n\014max_duration\030\004"
-    " \001(\002H\003\210\001\001B\010\n\006_valueB\013\n\t_strengthB\014\n\n_min"
-    "_speedB\017\n\r_max_duration\"\312\001\n\nCameraLerp\0220"
-    "\n\005start\030\001 \001(\0132!.modlock.wasm.players.Cam"
-    "eraValue\022.\n\003end\030\002 \001(\0132!.modlock.wasm.pla"
-    "yers.CameraValue\022\021\n\004bias\030\003 \001(\002H\000\210\001\001\022\021\n\004g"
-    "ain\030\004 \001(\002H\001\210\001\001\022\025\n\010duration\030\005 \001(\002H\002\210\001\001B\007\n"
-    "\005_biasB\007\n\005_gainB\013\n\t_duration\"\361\001\n\tCameraL"
-    "ag\022\031\n\014min_duration\030\001 \001(\002H\000\210\001\001\022\025\n\010lag_tim"
-    "e\030\002 \001(\002H\001\210\001\001\022\026\n\tmax_speed\030\003 \001(\002H\002\210\001\001\022\034\n\017"
-    "spring_strength\030\004 \001(\002H\003\210\001\001\022\"\n\025keep_targe"
-    "t_on_screen\030\005 \001(\010H\004\210\001\001B\017\n\r_min_durationB"
-    "\013\n\t_lag_timeB\014\n\n_max_speedB\022\n\020_spring_st"
-    "rengthB\030\n\026_keep_target_on_screen\"\315\002\n\rCam"
-    "eraOptions\022\016\n\006player\030\001 \001(\005\022\024\n\007context\030\002 "
-    "\001(\tH\000\210\001\001\0220\n\005param\030\003 \001(\0162!.modlock.wasm.p"
-    "layers.CameraParam\0222\n\006motion\030\004 \001(\0132\".mod"
-    "lock.wasm.players.CameraMotion\022\022\n\005delay\030"
-    "\005 \001(\002H\001\210\001\001\022\025\n\010relative\030\006 \001(\010H\002\210\001\001\022\025\n\010pri"
-    "ority\030\007 \001(\rH\003\210\001\001\022\023\n\006shared\030\010 \001(\010H\004\210\001\001\022\023\n"
-    "\006target\030\t \001(\rH\005\210\001\001B\n\n\010_contextB\010\n\006_delay"
-    "B\013\n\t_relativeB\013\n\t_priorityB\t\n\007_sharedB\t\n"
-    "\007_target\"F\n\022ClearCameraRequest\022\016\n\006player"
-    "\030\001 \001(\005\022\024\n\007context\030\002 \001(\tH\000\210\001\001B\n\n\010_context"
-    "\"1\n\021ChangeTeamRequest\022\016\n\006player\030\001 \001(\005\022\014\n"
-    "\004team\030\002 \001(\005\"\?\n\rFreezeRequest\022\016\n\006player\030\001"
-    " \001(\005\022\023\n\006frozen\030\002 \001(\010H\000\210\001\001B\t\n\007_frozen\"S\n\022"
-    "AdjustSoulsRequest\022\016\n\006player\030\001 \001(\005\022\r\n\005de"
-    "lta\030\002 \001(\005\022\023\n\006silent\030\003 \001(\010H\000\210\001\001B\t\n\007_silen"
-    "t\"M\n\032AdjustAbilityPointsRequest\022\016\n\006playe"
+    "\005\022\027\n\017ability_unlocks\030\024 \001(\005\022\027\n\017unsecured_"
+    "souls\030\025 \001(\005B\n\n\010_staminaB\016\n\014_max_staminaB"
+    "\017\n\r_carrying_urnB\010\n\006_scoreB\022\n\020_camera_po"
+    "sitionB\027\n\025_effective_max_health\"\236\001\n\013Play"
+    "erScore\022\r\n\005kills\030\001 \001(\005\022\016\n\006deaths\030\002 \001(\005\022\017"
+    "\n\007assists\030\003 \001(\005\022\021\n\tlast_hits\030\004 \001(\005\022\016\n\006de"
+    "nies\030\005 \001(\005\022\023\n\013hero_damage\030\006 \001(\005\022\024\n\014hero_"
+    "healing\030\007 \001(\005\022\021\n\tnet_worth\030\010 \001(\005\"a\n\021Sele"
+    "ctHeroRequest\022\016\n\006player\030\001 \001(\005\022\023\n\thero_na"
+    "me\030\002 \001(\tH\000\022\021\n\007hero_id\030\003 \001(\rH\000\022\014\n\004team\030\004 "
+    "\001(\005B\006\n\004hero\"\034\n\014HeroResponse\022\014\n\004hero\030\001 \001("
+    "\r\"L\n\014WatchRequest\022\016\n\006player\030\001 \001(\005\022\016\n\006tar"
+    "get\030\002 \001(\r\022\022\n\005chase\030\003 \001(\010H\000\210\001\001B\010\n\006_chase\""
+    "|\n\021FreeCameraRequest\022\016\n\006player\030\001 \001(\005\022(\n\010"
+    "position\030\002 \001(\0132\026.modlock.geometry.Vec3\022-"
+    "\n\006facing\030\003 \001(\0132\035.modlock.geometry.EulerA"
+    "ngles\"\242\002\n\023EntityCameraRequest\022\016\n\006player\030"
+    "\001 \001(\005\022(\n\010position\030\002 \001(\0132\026.modlock.geomet"
+    "ry.Vec3\022-\n\006facing\030\003 \001(\0132\035.modlock.geomet"
+    "ry.EulerAngles\022\020\n\003fov\030\004 \001(\002H\000\210\001\001\022\023\n\006z_ne"
+    "ar\030\005 \001(\002H\001\210\001\001\022\022\n\005z_far\030\006 \001(\002H\002\210\001\001\022\022\n\005ble"
+    "nd\030\007 \001(\010H\003\210\001\001\022\032\n\rkeep_controls\030\010 \001(\010H\004\210\001"
+    "\001B\006\n\004_fovB\t\n\007_z_nearB\010\n\006_z_farB\010\n\006_blend"
+    "B\020\n\016_keep_controls\"\276\001\n\027MoveEntityCameraR"
+    "equest\022\016\n\006player\030\001 \001(\005\022-\n\010position\030\002 \001(\013"
+    "2\026.modlock.geometry.Vec3H\000\210\001\001\0222\n\006facing\030"
+    "\003 \001(\0132\035.modlock.geometry.EulerAnglesH\001\210\001"
+    "\001\022\020\n\003fov\030\004 \001(\002H\002\210\001\001B\013\n\t_positionB\t\n\007_fac"
+    "ingB\006\n\004_fov\"T\n\013CameraValue\022\020\n\006number\030\001 \001"
+    "(\002H\000\022*\n\010position\030\002 \001(\0132\026.modlock.geometr"
+    "y.Vec3H\000B\007\n\005value\"\234\002\n\014CameraMotion\0220\n\004ho"
+    "ld\030\001 \001(\0132 .modlock.wasm.players.CameraHo"
+    "ldH\000\0228\n\010approach\030\002 \001(\0132$.modlock.wasm.pl"
+    "ayers.CameraApproachH\000\0224\n\006spring\030\003 \001(\0132\""
+    ".modlock.wasm.players.CameraSpringH\000\0220\n\004"
+    "lerp\030\004 \001(\0132 .modlock.wasm.players.Camera"
+    "LerpH\000\022.\n\003lag\030\005 \001(\0132\037.modlock.wasm.playe"
+    "rs.CameraLagH\000B\010\n\006motion\"0\n\nCameraHold\022\025"
+    "\n\010duration\030\001 \001(\002H\000\210\001\001B\013\n\t_duration\"\243\002\n\016C"
+    "ameraApproach\0225\n\005value\030\001 \001(\0132!.modlock.w"
+    "asm.players.CameraValueH\000\210\001\001\022\022\n\005speed\030\002 "
+    "\001(\002H\001\210\001\001\022\032\n\rdefault_speed\030\003 \001(\002H\002\210\001\001\022\031\n\014"
+    "acceleration\030\004 \001(\002H\003\210\001\001\022\031\n\014min_duration\030"
+    "\005 \001(\002H\004\210\001\001\022\032\n\rchase_default\030\006 \001(\010H\005\210\001\001B\010"
+    "\n\006_valueB\010\n\006_speedB\020\n\016_default_speedB\017\n\r"
+    "_accelerationB\017\n\r_min_durationB\020\n\016_chase"
+    "_default\"\305\001\n\014CameraSpring\0225\n\005value\030\001 \001(\013"
+    "2!.modlock.wasm.players.CameraValueH\000\210\001\001"
+    "\022\025\n\010strength\030\002 \001(\002H\001\210\001\001\022\026\n\tmin_speed\030\003 \001"
+    "(\002H\002\210\001\001\022\031\n\014max_duration\030\004 \001(\002H\003\210\001\001B\010\n\006_v"
+    "alueB\013\n\t_strengthB\014\n\n_min_speedB\017\n\r_max_"
+    "duration\"\312\001\n\nCameraLerp\0220\n\005start\030\001 \001(\0132!"
+    ".modlock.wasm.players.CameraValue\022.\n\003end"
+    "\030\002 \001(\0132!.modlock.wasm.players.CameraValu"
+    "e\022\021\n\004bias\030\003 \001(\002H\000\210\001\001\022\021\n\004gain\030\004 \001(\002H\001\210\001\001\022"
+    "\025\n\010duration\030\005 \001(\002H\002\210\001\001B\007\n\005_biasB\007\n\005_gain"
+    "B\013\n\t_duration\"\361\001\n\tCameraLag\022\031\n\014min_durat"
+    "ion\030\001 \001(\002H\000\210\001\001\022\025\n\010lag_time\030\002 \001(\002H\001\210\001\001\022\026\n"
+    "\tmax_speed\030\003 \001(\002H\002\210\001\001\022\034\n\017spring_strength"
+    "\030\004 \001(\002H\003\210\001\001\022\"\n\025keep_target_on_screen\030\005 \001"
+    "(\010H\004\210\001\001B\017\n\r_min_durationB\013\n\t_lag_timeB\014\n"
+    "\n_max_speedB\022\n\020_spring_strengthB\030\n\026_keep"
+    "_target_on_screen\"\315\002\n\rCameraOptions\022\016\n\006p"
+    "layer\030\001 \001(\005\022\024\n\007context\030\002 \001(\tH\000\210\001\001\0220\n\005par"
+    "am\030\003 \001(\0162!.modlock.wasm.players.CameraPa"
+    "ram\0222\n\006motion\030\004 \001(\0132\".modlock.wasm.playe"
+    "rs.CameraMotion\022\022\n\005delay\030\005 \001(\002H\001\210\001\001\022\025\n\010r"
+    "elative\030\006 \001(\010H\002\210\001\001\022\025\n\010priority\030\007 \001(\rH\003\210\001"
+    "\001\022\023\n\006shared\030\010 \001(\010H\004\210\001\001\022\023\n\006target\030\t \001(\rH\005"
+    "\210\001\001B\n\n\010_contextB\010\n\006_delayB\013\n\t_relativeB\013"
+    "\n\t_priorityB\t\n\007_sharedB\t\n\007_target\"F\n\022Cle"
+    "arCameraRequest\022\016\n\006player\030\001 \001(\005\022\024\n\007conte"
+    "xt\030\002 \001(\tH\000\210\001\001B\n\n\010_context\"1\n\021ChangeTeamR"
+    "equest\022\016\n\006player\030\001 \001(\005\022\014\n\004team\030\002 \001(\005\"\?\n\r"
+    "FreezeRequest\022\016\n\006player\030\001 \001(\005\022\023\n\006frozen\030"
+    "\002 \001(\010H\000\210\001\001B\t\n\007_frozen\"S\n\022AdjustSoulsRequ"
+    "est\022\016\n\006player\030\001 \001(\005\022\r\n\005delta\030\002 \001(\005\022\023\n\006si"
+    "lent\030\003 \001(\010H\000\210\001\001B\t\n\007_silent\"\204\001\n\033AdjustUns"
+    "ecuredSoulsRequest\022\016\n\006player\030\001 \001(\005\022\r\n\005de"
+    "lta\030\002 \001(\005\022\023\n\006silent\030\003 \001(\010H\000\210\001\001\022\027\n\nkeep_t"
+    "otal\030\004 \001(\010H\001\210\001\001B\t\n\007_silentB\r\n\013_keep_tota"
+    "l\"M\n\032AdjustAbilityPointsRequest\022\016\n\006playe"
     "r\030\001 \001(\005\022\016\n\006points\030\002 \001(\005\022\017\n\007unlocks\030\003 \001(\005"
     "\"5\n\024StartingSoulsRequest\022\016\n\006player\030\001 \001(\005"
     "\022\r\n\005souls\030\002 \001(\005\"1\n\020ResetHeroRequest\022\016\n\006p"
@@ -2330,13 +2378,13 @@ static ::absl::once_flag descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto = {
     false,
     false,
-    12261,
+    12421,
     descriptor_table_protodef_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto,
     "github.com/paralin/modlock/src/wasm/players/players.proto",
     &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto_once,
     descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto_deps,
     1,
-    49,
+    50,
     schemas,
     file_default_instances,
     TableStruct_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto::offsets,
@@ -7599,9 +7647,9 @@ Pawn::Pawn(
                offsetof(Impl_, entity_),
            reinterpret_cast<const char*>(&from._impl_) +
                offsetof(Impl_, entity_),
-           offsetof(Impl_, ability_unlocks_) -
+           offsetof(Impl_, unsecured_souls_) -
                offsetof(Impl_, entity_) +
-               sizeof(Impl_::ability_unlocks_));
+               sizeof(Impl_::unsecured_souls_));
 
   // @@protoc_insertion_point(copy_constructor:modlock.wasm.players.Pawn)
 }
@@ -7615,9 +7663,9 @@ inline void Pawn::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
   ::memset(reinterpret_cast<char*>(&_impl_) +
                offsetof(Impl_, position_),
            0,
-           offsetof(Impl_, ability_unlocks_) -
+           offsetof(Impl_, unsecured_souls_) -
                offsetof(Impl_, position_) +
-               sizeof(Impl_::ability_unlocks_));
+               sizeof(Impl_::unsecured_souls_));
 }
 Pawn::~Pawn() {
   // @@protoc_insertion_point(destructor:modlock.wasm.players.Pawn)
@@ -7683,16 +7731,16 @@ Pawn::GetClassData() const {
   return Pawn_class_data_.base();
 }
 PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
-const ::_pbi::TcParseTable<5, 20, 7, 0, 2>
+const ::_pbi::TcParseTable<5, 21, 7, 0, 2>
 Pawn::_table_ = {
   {
     PROTOBUF_FIELD_OFFSET(Pawn, _impl_._has_bits_),
     0, // no _extensions_
-    20, 248,  // max_field_number, fast_idx_mask
+    21, 248,  // max_field_number, fast_idx_mask
     offsetof(decltype(_table_), field_lookup_table),
-    4293918720,  // skipmap
+    4292870144,  // skipmap
     offsetof(decltype(_table_), field_entries),
-    20,  // num_field_entries
+    21,  // num_field_entries
     7,  // num_aux_entries
     offsetof(decltype(_table_), aux_entries),
     Pawn_class_data_.base(),
@@ -7783,7 +7831,10 @@ Pawn::_table_ = {
     {::_pbi::TcParser::FastV32S2,
      {416, 19, 0,
       PROTOBUF_FIELD_OFFSET(Pawn, _impl_.ability_unlocks_)}},
-    {::_pbi::TcParser::MiniParse, {}},
+    // int32 unsecured_souls = 21;
+    {::_pbi::TcParser::FastV32S2,
+     {424, 20, 0,
+      PROTOBUF_FIELD_OFFSET(Pawn, _impl_.unsecured_souls_)}},
     {::_pbi::TcParser::MiniParse, {}},
     {::_pbi::TcParser::MiniParse, {}},
     {::_pbi::TcParser::MiniParse, {}},
@@ -7837,6 +7888,8 @@ Pawn::_table_ = {
     {PROTOBUF_FIELD_OFFSET(Pawn, _impl_.ability_points_), _Internal::kHasBitsOffset + 18, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
     // int32 ability_unlocks = 20;
     {PROTOBUF_FIELD_OFFSET(Pawn, _impl_.ability_unlocks_), _Internal::kHasBitsOffset + 19, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // int32 unsecured_souls = 21;
+    {PROTOBUF_FIELD_OFFSET(Pawn, _impl_.unsecured_souls_), _Internal::kHasBitsOffset + 20, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
   }},
   {{
       {::_pbi::TcParser::GetTable<::modlock::geometry::Vec3>()},
@@ -7894,10 +7947,10 @@ PROTOBUF_NOINLINE void Pawn::Clear() {
         reinterpret_cast<char*>(&_impl_.souls_) -
         reinterpret_cast<char*>(&_impl_.hero_)) + sizeof(_impl_.souls_));
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x000f0000U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x001f0000U)) {
     ::memset(&_impl_.carrying_urn_, 0, static_cast<::size_t>(
-        reinterpret_cast<char*>(&_impl_.ability_unlocks_) -
-        reinterpret_cast<char*>(&_impl_.carrying_urn_)) + sizeof(_impl_.ability_unlocks_));
+        reinterpret_cast<char*>(&_impl_.unsecured_souls_) -
+        reinterpret_cast<char*>(&_impl_.carrying_urn_)) + sizeof(_impl_.unsecured_souls_));
   }
   _impl_._has_bits_.Clear();
   _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
@@ -8080,6 +8133,15 @@ PROTOBUF_NOINLINE void Pawn::Clear() {
     }
   }
 
+  // int32 unsecured_souls = 21;
+  if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+    if (this_._internal_unsecured_souls() != 0) {
+      target = stream->EnsureSpace(target);
+      target = ::_pbi::WireFormatLite::WriteInt32ToArray(
+          21, this_._internal_unsecured_souls(), target);
+    }
+  }
+
   if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
     target =
         ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
@@ -8195,7 +8257,7 @@ PROTOBUF_NOINLINE void Pawn::Clear() {
       }
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x000e0000U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x001e0000U)) {
     // optional int32 effective_max_health = 18;
     if (CheckHasBit(cached_has_bits, 0x00020000U)) {
       total_size += 2 + ::_pbi::WireFormatLite::Int32Size(
@@ -8213,6 +8275,13 @@ PROTOBUF_NOINLINE void Pawn::Clear() {
       if (this_._internal_ability_unlocks() != 0) {
         total_size += 2 + ::_pbi::WireFormatLite::Int32Size(
                                         this_._internal_ability_unlocks());
+      }
+    }
+    // int32 unsecured_souls = 21;
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+      if (this_._internal_unsecured_souls() != 0) {
+        total_size += 2 + ::_pbi::WireFormatLite::Int32Size(
+                                        this_._internal_unsecured_souls());
       }
     }
   }
@@ -8336,7 +8405,7 @@ void Pawn::MergeImpl(::google::protobuf::MessageLite& to_msg,
       }
     }
   }
-  if (BatchCheckHasBit(cached_has_bits, 0x000f0000U)) {
+  if (BatchCheckHasBit(cached_has_bits, 0x001f0000U)) {
     if (CheckHasBit(cached_has_bits, 0x00010000U)) {
       _this->_impl_.carrying_urn_ = from._impl_.carrying_urn_;
     }
@@ -8351,6 +8420,11 @@ void Pawn::MergeImpl(::google::protobuf::MessageLite& to_msg,
     if (CheckHasBit(cached_has_bits, 0x00080000U)) {
       if (from._internal_ability_unlocks() != 0) {
         _this->_impl_.ability_unlocks_ = from._impl_.ability_unlocks_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00100000U)) {
+      if (from._internal_unsecured_souls() != 0) {
+        _this->_impl_.unsecured_souls_ = from._impl_.unsecured_souls_;
       }
     }
   }
@@ -8372,8 +8446,8 @@ void Pawn::InternalSwap(Pawn* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
   _internal_metadata_.InternalSwap(&other->_internal_metadata_);
   swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
   ::google::protobuf::internal::memswap<
-      PROTOBUF_FIELD_OFFSET(Pawn, _impl_.ability_unlocks_)
-      + sizeof(Pawn::_impl_.ability_unlocks_)
+      PROTOBUF_FIELD_OFFSET(Pawn, _impl_.unsecured_souls_)
+      + sizeof(Pawn::_impl_.unsecured_souls_)
       - PROTOBUF_FIELD_OFFSET(Pawn, _impl_.position_)>(
           reinterpret_cast<char*>(&_impl_.position_),
           reinterpret_cast<char*>(&other->_impl_.position_));
@@ -15228,6 +15302,332 @@ void AdjustSoulsRequest::InternalSwap(AdjustSoulsRequest* PROTOBUF_RESTRICT PROT
 }
 
 ::google::protobuf::Metadata AdjustSoulsRequest::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class AdjustUnsecuredSoulsRequest::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<AdjustUnsecuredSoulsRequest>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_._has_bits_);
+};
+
+AdjustUnsecuredSoulsRequest::AdjustUnsecuredSoulsRequest(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, AdjustUnsecuredSoulsRequest_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:modlock.wasm.players.AdjustUnsecuredSoulsRequest)
+}
+AdjustUnsecuredSoulsRequest::AdjustUnsecuredSoulsRequest(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const AdjustUnsecuredSoulsRequest& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, AdjustUnsecuredSoulsRequest_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(from._impl_) {
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+PROTOBUF_NDEBUG_INLINE AdjustUnsecuredSoulsRequest::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0} {}
+
+inline void AdjustUnsecuredSoulsRequest::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  ::memset(reinterpret_cast<char*>(&_impl_) +
+               offsetof(Impl_, player_),
+           0,
+           offsetof(Impl_, keep_total_) -
+               offsetof(Impl_, player_) +
+               sizeof(Impl_::keep_total_));
+}
+AdjustUnsecuredSoulsRequest::~AdjustUnsecuredSoulsRequest() {
+  // @@protoc_insertion_point(destructor:modlock.wasm.players.AdjustUnsecuredSoulsRequest)
+  SharedDtor(*this);
+}
+inline void AdjustUnsecuredSoulsRequest::SharedDtor(MessageLite& self) {
+  AdjustUnsecuredSoulsRequest& this_ = static_cast<AdjustUnsecuredSoulsRequest&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL AdjustUnsecuredSoulsRequest::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) AdjustUnsecuredSoulsRequest(arena);
+}
+constexpr auto AdjustUnsecuredSoulsRequest::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::ZeroInit(sizeof(AdjustUnsecuredSoulsRequest),
+                                            alignof(AdjustUnsecuredSoulsRequest));
+}
+constexpr auto AdjustUnsecuredSoulsRequest::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_AdjustUnsecuredSoulsRequest_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // OnDemandRegisterArenaDtor
+          nullptr,  // IsInitialized
+          &AdjustUnsecuredSoulsRequest::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<AdjustUnsecuredSoulsRequest>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &AdjustUnsecuredSoulsRequest::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<AdjustUnsecuredSoulsRequest>(), &AdjustUnsecuredSoulsRequest::ByteSizeLong,
+              &AdjustUnsecuredSoulsRequest::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_._cached_size_),
+          false,
+      },
+      &AdjustUnsecuredSoulsRequest::kDescriptorMethods,
+      &descriptor_table_github_2ecom_2fparalin_2fmodlock_2fsrc_2fwasm_2fplayers_2fplayers_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull AdjustUnsecuredSoulsRequest_class_data_ =
+        AdjustUnsecuredSoulsRequest::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+AdjustUnsecuredSoulsRequest::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&AdjustUnsecuredSoulsRequest_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(AdjustUnsecuredSoulsRequest_class_data_.tc_table);
+  return AdjustUnsecuredSoulsRequest_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<2, 4, 0, 0, 2>
+AdjustUnsecuredSoulsRequest::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_._has_bits_),
+    0, // no _extensions_
+    4, 24,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967280,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    4,  // num_field_entries
+    0,  // num_aux_entries
+    offsetof(decltype(_table_), field_names),  // no aux_entries
+    AdjustUnsecuredSoulsRequest_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::modlock::wasm::players::AdjustUnsecuredSoulsRequest>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // optional bool keep_total = 4;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(AdjustUnsecuredSoulsRequest, _impl_.keep_total_), 3>(),
+     {32, 3, 0,
+      PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.keep_total_)}},
+    // int32 player = 1;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AdjustUnsecuredSoulsRequest, _impl_.player_), 0>(),
+     {8, 0, 0,
+      PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.player_)}},
+    // int32 delta = 2;
+    {::_pbi::TcParser::SingularVarintNoZag1<::uint32_t, offsetof(AdjustUnsecuredSoulsRequest, _impl_.delta_), 1>(),
+     {16, 1, 0,
+      PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.delta_)}},
+    // optional bool silent = 3;
+    {::_pbi::TcParser::SingularVarintNoZag1<bool, offsetof(AdjustUnsecuredSoulsRequest, _impl_.silent_), 2>(),
+     {24, 2, 0,
+      PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.silent_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // int32 player = 1;
+    {PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.player_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // int32 delta = 2;
+    {PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.delta_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kInt32)},
+    // optional bool silent = 3;
+    {PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.silent_), _Internal::kHasBitsOffset + 2, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+    // optional bool keep_total = 4;
+    {PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.keep_total_), _Internal::kHasBitsOffset + 3, 0, (0 | ::_fl::kFcOptional | ::_fl::kBool)},
+  }},
+  // no aux_entries
+  {{
+  }},
+};
+PROTOBUF_NOINLINE void AdjustUnsecuredSoulsRequest::Clear() {
+// @@protoc_insertion_point(message_clear_start:modlock.wasm.players.AdjustUnsecuredSoulsRequest)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    ::memset(&_impl_.player_, 0, static_cast<::size_t>(
+        reinterpret_cast<char*>(&_impl_.keep_total_) -
+        reinterpret_cast<char*>(&_impl_.player_)) + sizeof(_impl_.keep_total_));
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL AdjustUnsecuredSoulsRequest::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const AdjustUnsecuredSoulsRequest& this_ = static_cast<const AdjustUnsecuredSoulsRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL AdjustUnsecuredSoulsRequest::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const AdjustUnsecuredSoulsRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:modlock.wasm.players.AdjustUnsecuredSoulsRequest)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // int32 player = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (this_._internal_player() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<1>(
+              stream, this_._internal_player(), target);
+    }
+  }
+
+  // int32 delta = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    if (this_._internal_delta() != 0) {
+      target =
+          ::google::protobuf::internal::WireFormatLite::WriteInt32ToArrayWithField<2>(
+              stream, this_._internal_delta(), target);
+    }
+  }
+
+  // optional bool silent = 3;
+  if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteBoolToArray(
+        3, this_._internal_silent(), target);
+  }
+
+  // optional bool keep_total = 4;
+  if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+    target = stream->EnsureSpace(target);
+    target = ::_pbi::WireFormatLite::WriteBoolToArray(
+        4, this_._internal_keep_total(), target);
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:modlock.wasm.players.AdjustUnsecuredSoulsRequest)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t AdjustUnsecuredSoulsRequest::ByteSizeLong(const MessageLite& base) {
+  const AdjustUnsecuredSoulsRequest& this_ = static_cast<const AdjustUnsecuredSoulsRequest&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t AdjustUnsecuredSoulsRequest::ByteSizeLong() const {
+  const AdjustUnsecuredSoulsRequest& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:modlock.wasm.players.AdjustUnsecuredSoulsRequest)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  total_size += ::absl::popcount(0x0000000cU & cached_has_bits) * 2;
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    // int32 player = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (this_._internal_player() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_player());
+      }
+    }
+    // int32 delta = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (this_._internal_delta() != 0) {
+        total_size += ::_pbi::WireFormatLite::Int32SizePlusOne(
+            this_._internal_delta());
+      }
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void AdjustUnsecuredSoulsRequest::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<AdjustUnsecuredSoulsRequest*>(&to_msg);
+  auto& from = static_cast<const AdjustUnsecuredSoulsRequest&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(class_specific_merge_from_start:modlock.wasm.players.AdjustUnsecuredSoulsRequest)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x0000000fU)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (from._internal_player() != 0) {
+        _this->_impl_.player_ = from._impl_.player_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      if (from._internal_delta() != 0) {
+        _this->_impl_.delta_ = from._impl_.delta_;
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000004U)) {
+      _this->_impl_.silent_ = from._impl_.silent_;
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000008U)) {
+      _this->_impl_.keep_total_ = from._impl_.keep_total_;
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void AdjustUnsecuredSoulsRequest::CopyFrom(const AdjustUnsecuredSoulsRequest& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:modlock.wasm.players.AdjustUnsecuredSoulsRequest)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void AdjustUnsecuredSoulsRequest::InternalSwap(AdjustUnsecuredSoulsRequest* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::google::protobuf::internal::memswap<
+      PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.keep_total_)
+      + sizeof(AdjustUnsecuredSoulsRequest::_impl_.keep_total_)
+      - PROTOBUF_FIELD_OFFSET(AdjustUnsecuredSoulsRequest, _impl_.player_)>(
+          reinterpret_cast<char*>(&_impl_.player_),
+          reinterpret_cast<char*>(&other->_impl_.player_));
+}
+
+::google::protobuf::Metadata AdjustUnsecuredSoulsRequest::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================

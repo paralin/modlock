@@ -108,7 +108,9 @@ export class ItemHud {
         matched &&
         (matched.override.image ||
           matched.override.name ||
-          matched.override.description)
+          matched.override.description ||
+          matched.override.hideTier ||
+          matched.override.hidePrice)
       ) {
         this.dressTooltip(tip, matched.override)
       } else {
@@ -199,7 +201,16 @@ export class ItemHud {
     const image = override.image ?? ''
     const name = override.name ?? ''
     const desc = override.description ?? ''
-    if (!mark(tip, `${image}|${name}|${desc}`)) return
+    const hideTier = Boolean(override.hideTier)
+    const hidePrice = Boolean(override.hidePrice)
+    if (
+      !mark(
+        tip,
+        `${image}|${name}|${desc}|${hideTier ? 1 : 0}|${hidePrice ? 1 : 0}`,
+      )
+    ) {
+      return
+    }
 
     // Replace the tooltip's header icon.
     const modImage = tip.FindChildTraverse('ModImage')
@@ -268,6 +279,10 @@ export class ItemHud {
       if (existingDesc) existingDesc.DeleteAsync(0)
       if (sections) clearVisibility(sections)
     }
+
+    // Hide or restore the base item's tier indicators and soul price.
+    toggleTooltipTier(tip, hideTier)
+    toggleTooltipPrice(tip, hidePrice)
   }
 
   /** modIcons returns HUD inventory and Tab scoreboard CitadelModIcon panels. */
@@ -381,11 +396,40 @@ function restoreTooltip(tip: GuardPanel): void {
     if (custom) custom.DeleteAsync(0)
   }
 
-  // Restore the stock tooltip's icon, title and sections container.
+  // Restore the stock tooltip's icon, title, sections, tier and price.
   const modImage = tip.FindChildTraverse('ModImage')
   if (modImage) modImage.style.opacity = null
   const modName = tip.FindChildTraverse('ModName')
   if (modName) clearVisibility(modName)
   const sections = tip.FindChildTraverse('SectionsContainer')
   if (sections) clearVisibility(sections)
+  toggleTooltipTier(tip, false)
+  toggleTooltipPrice(tip, false)
+}
+
+/** toggleTooltipTier collapses or restores tier indicators on a mod tooltip. */
+function toggleTooltipTier(tip: GuardPanel, hide: boolean): void {
+  for (const id of [
+    'TierContainer',
+    'TierBonusContainer',
+    'Xmas2026BrokerIcon',
+  ]) {
+    const panel = tip.FindChildTraverse(id)
+    if (!panel) continue
+    if (hide) panel.style.visibility = 'collapse'
+    else clearVisibility(panel)
+  }
+  const brokerTier = firstWithClass(tip, 'ModBrokerTierLabel')
+  if (brokerTier) {
+    if (hide) brokerTier.style.visibility = 'collapse'
+    else clearVisibility(brokerTier)
+  }
+}
+
+/** toggleTooltipPrice collapses or restores the soul cost on a mod tooltip. */
+function toggleTooltipPrice(tip: GuardPanel, hide: boolean): void {
+  const cost = firstWithClass(tip, 'ModCostContainer')
+  if (!cost) return
+  if (hide) cost.style.visibility = 'collapse'
+  else clearVisibility(cost)
 }

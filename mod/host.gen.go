@@ -1666,6 +1666,16 @@ func (p Player) AdjustSouls(delta int32, silent *bool) error {
 	return invoke("AdjustSouls", &playerspb.AdjustSoulsRequest{Player: p.Slot(), Delta: delta, Silent: silent}, nil)
 }
 
+// AdjustUnsecuredSouls gives the player delta unsecured souls, or takes
+// them when delta is negative, updating total souls alongside them unless
+// keep_total is set. With keep_total set, a positive delta converts secured
+// souls into unsecured souls and a negative delta secures them back without
+// changing total souls. Fails without changing anything if the player holds
+// fewer souls or unsecured souls than requested.
+func (p Player) AdjustUnsecuredSouls(delta int32, silent, keepTotal *bool) error {
+	return invoke("AdjustUnsecuredSouls", &playerspb.AdjustUnsecuredSoulsRequest{Player: p.Slot(), Delta: delta, Silent: silent, KeepTotal: keepTotal}, nil)
+}
+
 // AdjustAbilityPoints gives the player ability points and ability unlocks,
 // or takes them when negative, as Pawn.ability_points and
 // Pawn.ability_unlocks read them. A spend larger than the player holds

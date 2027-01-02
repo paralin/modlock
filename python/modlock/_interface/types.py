@@ -564,6 +564,7 @@ class TopBarRow(TypedDict, total=False):
     player: Required[Player]
     portrait: str
     badge: TopBarBadge
+    badges: Sequence[TopBarBadge]
 
 
 class ItemDisplayOverride(TypedDict, total=False):
@@ -575,3 +576,5 @@ class ItemDisplayOverride(TypedDict, total=False):
     image: str
     name: str
     description: str
+    hide_tier: bool
+    hide_price: bool

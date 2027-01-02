@@ -2934,6 +2934,9 @@ export type Pawn = {
 	abilityPoints: number,
 	-- abilityUnlocks is the ability unlocks the player holds unspent.
 	abilityUnlocks: number,
+	-- unsecuredSouls is the unsecured portion of the player's souls, dropped on
+	-- death and secured over time.
+	unsecuredSouls: number,
 }
 
 -- Pawn holds the constructor of a Pawn.
@@ -2961,6 +2964,7 @@ modlock.Pawn = {
 		effectiveMaxHealth: number?,
 		abilityPoints: number?,
 		abilityUnlocks: number?,
+		unsecuredSouls: number?,
 	}?): Pawn
 		local value = wire.decode(schema, "Pawn", "")
 		for name, field in (fields or {}) :: { [string]: any } do
@@ -4102,6 +4106,13 @@ export type Player = {
 	-- negative. A spend larger than the player's souls fails and spends
 	-- nothing. Silent skips the pickup's sound and number.
 	adjustSouls: (self: Player, delta: number, silent: boolean?) -> boolean,
+	-- adjustUnsecuredSouls gives the player delta unsecured souls, or takes
+	-- them when delta is negative, updating total souls alongside them unless
+	-- keep_total is set. With keep_total set, a positive delta converts secured
+	-- souls into unsecured souls and a negative delta secures them back without
+	-- changing total souls. Fails without changing anything if the player holds
+	-- fewer souls or unsecured souls than requested.
+	adjustUnsecuredSouls: (self: Player, delta: number, silent: boolean?, keepTotal: boolean?) -> boolean,
 	-- adjustAbilityPoints gives the player ability points and ability unlocks,
 	-- or takes them when negative, as Pawn.ability_points and
 	-- Pawn.ability_unlocks read them. A spend larger than the player holds
@@ -4595,6 +4606,16 @@ end
 -- nothing. Silent skips the pickup's sound and number.
 function Player.adjustSouls(self: Player, delta: number, silent: boolean?): boolean
 	return call("AdjustSouls", "AdjustSoulsRequest", { player = self, delta = delta, silent = silent }) ~= nil
+end
+
+-- adjustUnsecuredSouls gives the player delta unsecured souls, or takes
+-- them when delta is negative, updating total souls alongside them unless
+-- keep_total is set. With keep_total set, a positive delta converts secured
+-- souls into unsecured souls and a negative delta secures them back without
+-- changing total souls. Fails without changing anything if the player holds
+-- fewer souls or unsecured souls than requested.
+function Player.adjustUnsecuredSouls(self: Player, delta: number, silent: boolean?, keepTotal: boolean?): boolean
+	return call("AdjustUnsecuredSouls", "AdjustUnsecuredSoulsRequest", { player = self, delta = delta, silent = silent, keepTotal = keepTotal }) ~= nil
 end
 
 -- adjustAbilityPoints gives the player ability points and ability unlocks,
@@ -6410,6 +6431,7 @@ schema.Pawn = {
 	{ number = 18, name = "effectiveMaxHealth", kind = "int32", optional = true },
 	{ number = 19, name = "abilityPoints", kind = "int32" },
 	{ number = 20, name = "abilityUnlocks", kind = "int32" },
+	{ number = 21, name = "unsecuredSouls", kind = "int32" },
 }
 schema.PlayerScore = {
 	{ number = 1, name = "kills", kind = "int32" },
@@ -6525,6 +6547,12 @@ schema.AdjustSoulsRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
 	{ number = 2, name = "delta", kind = "int32" },
 	{ number = 3, name = "silent", kind = "bool", optional = true },
+}
+schema.AdjustUnsecuredSoulsRequest = {
+	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
+	{ number = 2, name = "delta", kind = "int32" },
+	{ number = 3, name = "silent", kind = "bool", optional = true },
+	{ number = 4, name = "keepTotal", kind = "bool", optional = true },
 }
 schema.AdjustAbilityPointsRequest = {
 	{ number = 1, name = "player", kind = "int32", class = Player, key = "slot" },
@@ -6768,6 +6796,7 @@ schema.TopBarPlayer = {
 	{ number = 3, name = "hero", kind = "string" },
 	{ number = 4, name = "portrait", kind = "string" },
 	{ number = 5, name = "badge", kind = "message", message = "TopBarBadge" },
+	{ number = 6, name = "badges", kind = "message", repeated = true, message = "TopBarBadge" },
 }
 schema.ItemOverride = {
 	{ number = 1, name = "item", kind = "string" },
@@ -6775,6 +6804,8 @@ schema.ItemOverride = {
 	{ number = 3, name = "image", kind = "string" },
 	{ number = 4, name = "name", kind = "string" },
 	{ number = 5, name = "description", kind = "string" },
+	{ number = 6, name = "hideTier", kind = "bool" },
+	{ number = 7, name = "hidePrice", kind = "bool" },
 }
 schema.Cue = {
 	{ number = 1, name = "number", kind = "uint32" },

@@ -23,6 +23,10 @@ type ItemOverride struct {
 	Name string
 	// Description replaces the item's description body in its tooltip.
 	Description string
+	// HideTier hides the base item's tier badge, tier bonus and broker tier label in its tooltip.
+	HideTier bool
+	// HidePrice hides the base item's soul cost in its tooltip.
+	HidePrice bool
 }
 
 // ItemDisplay swaps base items' icons, names and descriptions in HUD slots and
@@ -59,6 +63,8 @@ func wireItemOverrides(items []ItemOverride) []*uipb.ItemOverride {
 			Image:       item.Image,
 			Name:        item.Name,
 			Description: item.Description,
+			HideTier:    item.HideTier,
+			HidePrice:   item.HidePrice,
 		}
 	}
 	return out

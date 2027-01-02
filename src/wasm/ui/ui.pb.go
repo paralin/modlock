@@ -2584,6 +2584,9 @@ type TopBarPlayer struct {
 	Portrait string `protobuf:"bytes,4,opt,name=portrait,proto3" json:"portrait,omitempty"`
 	// Badge draws a small badge over the player's top-bar portrait when present.
 	Badge *TopBarBadge `protobuf:"bytes,5,opt,name=badge,proto3" json:"badge,omitempty"`
+	// Badges draws additional small badges side-by-side over the player's
+	// top-bar portrait, at most 4 in total including badge.
+	Badges []*TopBarBadge `protobuf:"bytes,6,rep,name=badges,proto3" json:"badges,omitempty"`
 }
 
 func (x *TopBarPlayer) Reset() {
@@ -2627,6 +2630,13 @@ func (x *TopBarPlayer) GetBadge() *TopBarBadge {
 	return nil
 }
 
+func (x *TopBarPlayer) GetBadges() []*TopBarBadge {
+	if x != nil {
+		return x.Badges
+	}
+	return nil
+}
+
 // ItemOverride replaces a base item's icon, name and description on HUD slots
 // and item tooltips.
 type ItemOverride struct {
@@ -2646,6 +2656,11 @@ type ItemOverride struct {
 	// Description replaces the item's description body in its tooltip. Empty
 	// keeps the base item's tooltip body.
 	Description string `protobuf:"bytes,5,opt,name=description,proto3" json:"description,omitempty"`
+	// HideTier hides the base item's tier badge, tier bonus and broker tier
+	// label in its tooltip.
+	HideTier bool `protobuf:"varint,6,opt,name=hide_tier,json=hideTier,proto3" json:"hideTier,omitempty"`
+	// HidePrice hides the base item's soul cost in its tooltip.
+	HidePrice bool `protobuf:"varint,7,opt,name=hide_price,json=hidePrice,proto3" json:"hidePrice,omitempty"`
 }
 
 func (x *ItemOverride) Reset() {
@@ -2687,6 +2702,20 @@ func (x *ItemOverride) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *ItemOverride) GetHideTier() bool {
+	if x != nil {
+		return x.HideTier
+	}
+	return false
+}
+
+func (x *ItemOverride) GetHidePrice() bool {
+	if x != nil {
+		return x.HidePrice
+	}
+	return false
 }
 
 // Cue is one sound played to one player.
@@ -5506,6 +5535,7 @@ func (m *TopBarPlayer) CloneVT() *TopBarPlayer {
 	r.Hero = m.Hero
 	r.Portrait = m.Portrait
 	r.Badge = protobuf_go_lite.CloneVTValue(m.Badge)
+	r.Badges = protobuf_go_lite.CloneVTSlice(m.Badges)
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -5526,6 +5556,8 @@ func (m *ItemOverride) CloneVT() *ItemOverride {
 	r.Image = m.Image
 	r.Name = m.Name
 	r.Description = m.Description
+	r.HideTier = m.HideTier
+	r.HidePrice = m.HidePrice
 	if len(m.unknownFields) > 0 {
 		r.unknownFields = slices.Clone(m.unknownFields)
 	}
@@ -7169,6 +7201,9 @@ func (this *TopBarPlayer) EqualVT(that *TopBarPlayer) bool {
 	if !protobuf_go_lite.IsEqualVT(this.Badge, that.Badge) {
 		return false
 	}
+	if !protobuf_go_lite.EqualVTSliceImplicit(this.Badges, that.Badges, func() *TopBarBadge { return &TopBarBadge{} }) {
+		return false
+	}
 	return string(this.unknownFields) == string(that.unknownFields)
 }
 
@@ -7199,6 +7234,12 @@ func (this *ItemOverride) EqualVT(that *ItemOverride) bool {
 		return false
 	}
 	if this.Description != that.Description {
+		return false
+	}
+	if this.HideTier != that.HideTier {
+		return false
+	}
+	if this.HidePrice != that.HidePrice {
 		return false
 	}
 	return string(this.unknownFields) == string(that.unknownFields)
@@ -11463,6 +11504,17 @@ func (x *TopBarPlayer) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("badge")
 		x.Badge.MarshalProtoJSON(s.WithField("badge"))
 	}
+	if len(x.Badges) > 0 || s.HasField("badges") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("badges")
+		s.WriteArrayStart()
+		var wroteElement bool
+		for _, element := range x.Badges {
+			s.WriteMoreIf(&wroteElement)
+			element.MarshalProtoJSON(s.WithField("badges"))
+		}
+		s.WriteArrayEnd()
+	}
 	s.WriteObjectEnd()
 }
 
@@ -11499,6 +11551,24 @@ func (x *TopBarPlayer) UnmarshalProtoJSON(s *json.UnmarshalState) {
 			}
 			x.Badge = &TopBarBadge{}
 			x.Badge.UnmarshalProtoJSON(s.WithField("badge", true))
+		case "badges":
+			s.AddField("badges")
+			if s.ReadNil() {
+				x.Badges = nil
+				return
+			}
+			s.ReadArray(func() {
+				if s.ReadNil() {
+					x.Badges = append(x.Badges, nil)
+					return
+				}
+				v := &TopBarBadge{}
+				v.UnmarshalProtoJSON(s.WithField("badges", false))
+				if s.Err() != nil {
+					return
+				}
+				x.Badges = append(x.Badges, v)
+			})
 		}
 	})
 }
@@ -11541,6 +11611,16 @@ func (x *ItemOverride) MarshalProtoJSON(s *json.MarshalState) {
 		s.WriteObjectField("description")
 		s.WriteString(x.Description)
 	}
+	if x.HideTier || s.HasField("hideTier") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hideTier")
+		s.WriteBool(x.HideTier)
+	}
+	if x.HidePrice || s.HasField("hidePrice") {
+		s.WriteMoreIf(&wroteField)
+		s.WriteObjectField("hidePrice")
+		s.WriteBool(x.HidePrice)
+	}
 	s.WriteObjectEnd()
 }
 
@@ -11573,6 +11653,12 @@ func (x *ItemOverride) UnmarshalProtoJSON(s *json.UnmarshalState) {
 		case "description":
 			s.AddField("description")
 			x.Description = s.ReadString()
+		case "hide_tier", "hideTier":
+			s.AddField("hide_tier")
+			x.HideTier = s.ReadBool()
+		case "hide_price", "hidePrice":
+			s.AddField("hide_price")
+			x.HidePrice = s.ReadBool()
 		}
 	})
 }
@@ -16186,6 +16272,18 @@ func (m *TopBarPlayer) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
 	}
+	if len(m.Badges) > 0 {
+		for iNdEx := len(m.Badges) - 1; iNdEx >= 0; iNdEx-- {
+			size, err := m.Badges[iNdEx].MarshalToSizedBufferVT(dAtA[:i])
+			if err != nil {
+				return 0, err
+			}
+			i -= size
+			i = protobuf_go_lite.EncodeVarint(dAtA, i, uint64(size))
+			i--
+			dAtA[i] = 0x32
+		}
+	}
 	if m.Badge != nil {
 		size, err := m.Badge.MarshalToSizedBufferVT(dAtA[:i])
 		if err != nil {
@@ -16247,6 +16345,16 @@ func (m *ItemOverride) MarshalToSizedBufferVT(dAtA []byte) (int, error) {
 	_ = l
 	if m.unknownFields != nil {
 		i = protobuf_go_lite.EncodeRawBytes(dAtA, i, m.unknownFields)
+	}
+	if m.HidePrice {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.HidePrice)
+		i--
+		dAtA[i] = 0x38
+	}
+	if m.HideTier {
+		i = protobuf_go_lite.EncodeBool(dAtA, i, m.HideTier)
+		i--
+		dAtA[i] = 0x30
 	}
 	if len(m.Description) > 0 {
 		i = protobuf_go_lite.EncodeString(dAtA, i, m.Description)
@@ -19390,6 +19498,10 @@ func (m *TopBarPlayer) SizeVT() (n int) {
 		l = m.Badge.SizeVT()
 		n += protobuf_go_lite.SizeMessage(1, l)
 	}
+	for _, e := range m.Badges {
+		l = e.SizeVT()
+		n += protobuf_go_lite.SizeMessage(1, l)
+	}
 	n += len(m.unknownFields)
 	return n
 }
@@ -19405,6 +19517,8 @@ func (m *ItemOverride) SizeVT() (n int) {
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Image)
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Name)
 	n += protobuf_go_lite.SizeStringNonEmpty(1, m.Description)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.HideTier)
+	n += protobuf_go_lite.SizeBoolNonZero(1, m.HidePrice)
 	n += len(m.unknownFields)
 	return n
 }
@@ -21199,6 +21313,18 @@ func (x *TopBarPlayer) MarshalProtoText() string {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "badge")
 		protobuf_go_lite.TextWriteTextMarshaler(&sb, x.Badge)
 	}
+	if len(x.Badges) > 0 {
+		protobuf_go_lite.TextWriteListStart(&sb, initialLen, "badges")
+		for i, v := range x.Badges {
+			protobuf_go_lite.TextWriteListSeparator(&sb, i)
+			if v == nil {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, &TopBarBadge{})
+			} else {
+				protobuf_go_lite.TextWriteTextMarshaler(&sb, v)
+			}
+		}
+		protobuf_go_lite.TextWriteListEnd(&sb)
+	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
 
@@ -21231,6 +21357,14 @@ func (x *ItemOverride) MarshalProtoText() string {
 	if x.Description != "" {
 		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "description")
 		protobuf_go_lite.TextWriteString(&sb, x.Description)
+	}
+	if x.HideTier != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "hide_tier")
+		protobuf_go_lite.TextWriteBool(&sb, x.HideTier)
+	}
+	if x.HidePrice != false {
+		protobuf_go_lite.TextWriteFieldPrefix(&sb, initialLen, "hide_price")
+		protobuf_go_lite.TextWriteBool(&sb, x.HidePrice)
 	}
 	return protobuf_go_lite.TextFinishMessage(&sb)
 }
@@ -24676,6 +24810,19 @@ func (m *TopBarPlayer) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			iNdEx = postIndex
+		case 6:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Badges", wireType)
+			}
+			msgStart, postIndex, err := protobuf_go_lite.DecodeLengthDelimited(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.Badges = append(m.Badges, &TopBarBadge{})
+			if err := m.Badges[len(m.Badges)-1].UnmarshalVT(dAtA[msgStart:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])
@@ -24769,6 +24916,26 @@ func (m *ItemOverride) UnmarshalVT(dAtA []byte) error {
 				return err
 			}
 			m.Description = v
+		case 6:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field HideTier", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.HideTier = bool(v)
+		case 7:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field HidePrice", wireType)
+			}
+			var v bool
+			v, iNdEx, err = protobuf_go_lite.DecodeVarintBool(dAtA, iNdEx)
+			if err != nil {
+				return err
+			}
+			m.HidePrice = bool(v)
 		default:
 			iNdEx = preIndex
 			skippy, err := protobuf_go_lite.Skip(dAtA[iNdEx:])

@@ -743,6 +743,8 @@ export type TopBarRow = {
 	portrait: string?,
 	-- badge draws a small badge over the player's portrait.
 	badge: TopBarBadge?,
+	-- badges draws additional small badges side-by-side over the portrait (at most 4 total).
+	badges: { TopBarBadge }?,
 	-- A key of another name is a mistake.
 	[number]: never,
 }
@@ -759,6 +761,10 @@ export type ItemDisplayOverride = {
 	name: string?,
 	-- description replaces the item's description body in its tooltip.
 	description: string?,
+	-- hideTier hides the base item's tier badge, tier bonus and broker tier label in its tooltip.
+	hideTier: boolean?,
+	-- hidePrice hides the base item's soul cost in its tooltip.
+	hidePrice: boolean?,
 	-- A key of another name is a mistake.
 	[number]: never,
 }

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstdio>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -13,6 +14,7 @@ namespace {
 constexpr uint32_t kSouls = 0;
 constexpr uint32_t kAbilityPoints = 1;
 constexpr uint32_t kAbilityUnlocks = 2;
+constexpr uint32_t kUnsecuredSouls = 3;
 
 // What ModifyCurrency records as a change's source: ECheats, or the source
 // of the souls a hero loses by dying.
@@ -32,9 +34,14 @@ void Spend(ModifyCurrency modify, void* pawn, uint32_t currency, int32_t amount,
   modify(pawn, currency, -amount, kFromCheats, silent, false, true, nullptr, nullptr);
 }
 
+// Lose takes amount of one currency from a wallet without booking it as spent.
+void LoseCurrency(ModifyCurrency modify, void* pawn, uint32_t currency, int32_t amount) {
+  modify(pawn, currency, -amount, kFromDeath, true, false, false, nullptr, nullptr);
+}
+
 // Lose takes amount of souls from a wallet as a death does.
 void Lose(ModifyCurrency modify, void* pawn, int32_t amount) {
-  modify(pawn, kSouls, -amount, kFromDeath, true, false, false, nullptr, nullptr);
+  LoseCurrency(modify, pawn, kSouls, amount);
 }
 
 // SamePawn reports whether after is of the player and the pawn of before, and
@@ -102,6 +109,68 @@ std::expected<PawnObserver::Sample, std::string> PawnObserver::AdjustCurrency(
     Spend(modify, PawnForSlot(slot), currency, applied);
   }
   return std::unexpected("native wallet did not apply the adjustment");
+}
+
+std::expected<PawnObserver::Sample, std::string> PawnObserver::AdjustUnsecuredSouls(
+    int32_t slot, int32_t delta, bool silent, bool keep_total, ModifyCurrency modify) {
+  // Read total and unsecured souls and validate bounds before mutating.
+  auto before = Observe(slot);
+  if (!modify || !before || !before->currencies) {
+    return std::unexpected("native wallet unavailable");
+  }
+  if (delta == 0) {
+    return *before;
+  }
+  const int64_t total = (*before->currencies)[kSouls];
+  const int64_t unsecured = (*before->currencies)[kUnsecuredSouls];
+  const int64_t change = delta;
+  if (change > 0) {
+    if (keep_total) {
+      if (total - unsecured < change) {
+        return std::unexpected("the player holds fewer secured souls than the conversion");
+      }
+    } else if (total + change > std::numeric_limits<int32_t>::max() ||
+               unsecured + change > std::numeric_limits<int32_t>::max()) {
+      return std::unexpected("unsecured souls adjustment exceeds integer range");
+    }
+  } else {
+    const int64_t amount = -change;
+    if (amount > std::numeric_limits<int32_t>::max()) {
+      return std::unexpected("unsecured souls adjustment exceeds integer range");
+    }
+    if (unsecured < amount) {
+      return std::unexpected("the player holds fewer unsecured souls than the removal");
+    }
+    if (!keep_total && total < amount) {
+      return std::unexpected("the player holds fewer souls than the removal");
+    }
+  }
+
+  // Apply the native currency changes.
+  void* const pawn = PawnForSlot(slot);
+  if (change > 0) {
+    if (!keep_total) {
+      Grant(modify, pawn, kSouls, delta, silent);
+    }
+    Grant(modify, pawn, kUnsecuredSouls, delta, true);
+  } else {
+    const auto amount = static_cast<int32_t>(-change);
+    LoseCurrency(modify, pawn, kUnsecuredSouls, amount);
+    if (!keep_total) {
+      Spend(modify, pawn, kSouls, amount, silent);
+    }
+  }
+
+  // Verify the pawn still matches and unsecured souls moved as requested.
+  auto after = Observe(slot);
+  if (!SamePawn(after, *before)) {
+    return std::unexpected("native wallet changed owner during adjustment");
+  }
+  const int64_t applied = (*after->currencies)[kUnsecuredSouls] - unsecured;
+  if (change > 0 ? applied > 0 : applied == change) {
+    return *after;
+  }
+  return std::unexpected("native wallet did not apply the unsecured souls adjustment");
 }
 
 std::expected<PawnObserver::Sample, std::string> PawnObserver::HoldLevelSouls(

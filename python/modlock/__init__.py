@@ -3109,6 +3109,9 @@ class Pawn:
     ability_points: int = 0
     # ability_unlocks is the ability unlocks the player holds unspent.
     ability_unlocks: int = 0
+    # unsecured_souls is the unsecured portion of the player's souls, dropped on
+    # death and secured over time.
+    unsecured_souls: int = 0
 
     @classmethod
     def of(cls, **fields: Any) -> Self:
@@ -4287,6 +4290,16 @@ class Player:
         nothing. Silent skips the pickup's sound and number.
         """
         return _call("AdjustSouls", "AdjustSoulsRequest", {"player": self, "delta": delta, "silent": silent}) is not None
+
+    def adjust_unsecured_souls(self, delta: int, silent: bool | None = None, keep_total: bool | None = None) -> bool:
+        """adjust_unsecured_souls gives the player delta unsecured souls, or takes
+        them when delta is negative, updating total souls alongside them unless
+        keep_total is set. With keep_total set, a positive delta converts secured
+        souls into unsecured souls and a negative delta secures them back without
+        changing total souls. Fails without changing anything if the player holds
+        fewer souls or unsecured souls than requested.
+        """
+        return _call("AdjustUnsecuredSouls", "AdjustUnsecuredSoulsRequest", {"player": self, "delta": delta, "silent": silent, "keep_total": keep_total}) is not None
 
     def adjust_ability_points(self, points: int, unlocks: int) -> bool:
         """adjust_ability_points gives the player ability points and ability unlocks,
@@ -6215,6 +6228,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(18, "effective_max_health", "int32", optional=True),
             wire.Field(19, "ability_points", "int32"),
             wire.Field(20, "ability_unlocks", "int32"),
+            wire.Field(21, "unsecured_souls", "int32"),
         ],
     ),
     "PlayerScore": (
@@ -6387,6 +6401,15 @@ _SCHEMA: wire.Schema = {
             wire.Field(1, "player", "int32", cls=Player, key="slot"),
             wire.Field(2, "delta", "int32"),
             wire.Field(3, "silent", "bool", optional=True),
+        ],
+    ),
+    "AdjustUnsecuredSoulsRequest": (
+        None,
+        [
+            wire.Field(1, "player", "int32", cls=Player, key="slot"),
+            wire.Field(2, "delta", "int32"),
+            wire.Field(3, "silent", "bool", optional=True),
+            wire.Field(4, "keep_total", "bool", optional=True),
         ],
     ),
     "AdjustAbilityPointsRequest": (
@@ -6726,6 +6749,7 @@ _SCHEMA: wire.Schema = {
             wire.Field(3, "hero", "string"),
             wire.Field(4, "portrait", "string"),
             wire.Field(5, "badge", "message", message="TopBarBadge"),
+            wire.Field(6, "badges", "message", repeated=True, message="TopBarBadge"),
         ],
     ),
     "ItemOverride": (
@@ -6736,6 +6760,8 @@ _SCHEMA: wire.Schema = {
             wire.Field(3, "image", "string"),
             wire.Field(4, "name", "string"),
             wire.Field(5, "description", "string"),
+            wire.Field(6, "hide_tier", "bool"),
+            wire.Field(7, "hide_price", "bool"),
         ],
     ),
     "Cue": (

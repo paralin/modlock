@@ -71,7 +71,7 @@ export class TopBarHud {
     // Apply matching portrait and badge overrides, restoring unmatched rows.
     for (const [at, row] of rows.entries()) {
       const entry = matched[at]
-      if (entry && (entry.portrait || entry.badge)) {
+      if (entry && (entry.portrait || entryBadges(entry).length > 0)) {
         this.dress(row, entry)
       } else {
         undressRow(row)
@@ -195,22 +195,21 @@ export class TopBarHud {
   private dress(row: TopBarRow, entry: TopBarPlayer): void {
     // Record a combined fingerprint so unchanged ticks do no DOM writes.
     const portrait = entry.portrait ?? ''
-    const badge = entry.badge
-    const key = [
-      portrait,
-      badge?.image ?? '',
-      badge?.color ?? 0,
-      badge?.text ?? '',
-      badge?.size ?? 0,
-    ].join('|')
-    if (!mark(row.row, key)) return
+    const badges = entryBadges(entry)
+    const badgeKey = badges
+      .map(
+        (badge) =>
+          `${badge.image ?? ''}:${badge.color ?? 0}:${badge.text ?? ''}:${badge.size ?? 0}`,
+      )
+      .join(',')
+    if (!mark(row.row, `${portrait}|${badgeKey}`)) return
 
     // Apply or clear the custom portrait overlay over HeroBadge.
     this.drawPortrait(row, portrait)
 
-    // Apply or clear the corner badge overlay inside HeroImageArea.
-    if (badge && (badge.image || badge.text || badge.color)) {
-      this.drawBadge(row, badge)
+    // Apply or clear the corner badge strip inside HeroImageArea.
+    if (badges.length > 0) {
+      this.drawBadges(row, badges)
     } else {
       clearBadge(row)
     }
@@ -243,20 +242,42 @@ export class TopBarHud {
     if (row.badge) row.badge.style.opacity = '0'
   }
 
-  /** drawBadge draws badge at the top-right corner of #HeroImageArea. */
-  private drawBadge(row: TopBarRow, badge: TopBarBadge): void {
-    // Create the corner badge container once per portrait row.
+  /** drawBadges draws one or more badges side-by-side at HeroImageArea's corner. */
+  private drawBadges(row: TopBarRow, badges: readonly TopBarBadge[]): void {
+    // Create the corner badge strip container once per portrait row.
     const host = row.area ?? row.row
-    let box = row.row.FindChildTraverse(PORTRAIT_BADGE_ID)
-    if (!box) {
-      box = this.host.create('Panel', host, PORTRAIT_BADGE_ID, {})
-      box.hittest = false
-      box.style.ignoreParentFlow = 'true'
-      box.style.horizontalAlign = 'right'
-      box.style.verticalAlign = 'top'
-      box.style.zIndex = '20'
+    let strip = row.row.FindChildTraverse(PORTRAIT_BADGE_ID)
+    if (!strip) {
+      strip = this.host.create('Panel', host, PORTRAIT_BADGE_ID, {})
+      strip.hittest = false
+      strip.style.ignoreParentFlow = 'true'
+      strip.style.horizontalAlign = 'right'
+      strip.style.verticalAlign = 'top'
+      strip.style.flowChildren = 'right'
+      strip.style.zIndex = '20'
     }
 
+    // Render each badge slot in order, reusing existing panels.
+    for (const [index, badge] of badges.entries()) {
+      const slotId = `${PORTRAIT_BADGE_ID}_${index}`
+      let box = strip.FindChild(slotId)
+      if (!box) {
+        box = this.host.create('Panel', strip, slotId, {})
+        box.hittest = false
+      }
+      box.style.marginLeft = index > 0 ? '2px' : null
+      this.drawOneBadge(box, badge)
+    }
+
+    // Remove extra badge slots left over from a longer previous list.
+    for (let index = badges.length; index < 8; index++) {
+      const extra = strip.FindChild(`${PORTRAIT_BADGE_ID}_${index}`)
+      if (extra) extra.DeleteAsync(0)
+    }
+  }
+
+  /** drawOneBadge renders one TopBarBadge inside its slot panel. */
+  private drawOneBadge(box: GuardPanel, badge: TopBarBadge): void {
     // Resolve badge sizing, color, icon and text.
     const size = Math.min(40, Math.max(8, badge.size || 20))
     const rgba = badge.color ? rgbaColor(badge.color) : ''
@@ -350,6 +371,21 @@ export class TopBarHud {
     const value = this.host.localize(`{s:${name}}`, panel)
     return value.includes('{s:') ? '' : value
   }
+}
+
+/** hasBadgeContent reports whether badge specifies an icon, text or color. */
+function hasBadgeContent(badge: TopBarBadge): boolean {
+  return Boolean(badge.image || badge.text || badge.color)
+}
+
+/** entryBadges returns all non-empty badges configured for one top-bar row. */
+function entryBadges(entry: TopBarPlayer): TopBarBadge[] {
+  const list: TopBarBadge[] = []
+  if (entry.badge && hasBadgeContent(entry.badge)) list.push(entry.badge)
+  for (const badge of entry.badges ?? []) {
+    if (hasBadgeContent(badge)) list.push(badge)
+  }
+  return list
 }
 
 /** setWidth writes width on panel and marks it for clean restoration. */

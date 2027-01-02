@@ -267,6 +267,10 @@ TEST(UiTrees, ChecksHudOverrides) {
   badge->set_color(0xffd24affU);
   badge->set_text("VIP");
   badge->set_size(18);
+  auto* extra_badge = row->add_badges();
+  extra_badge->set_color(0xff3322ffU);
+  extra_badge->set_text("HUNTED");
+  extra_badge->set_size(18);
   root->set_unsecured_souls(1250);
   auto* item = root->add_item_display();
   item->set_item("upgrade_ability_power_shard");
@@ -274,7 +278,16 @@ TEST(UiTrees, ChecksHudOverrides) {
   item->set_image("file://{images}/{addon}/relic.png");
   item->set_name("Relic");
   item->set_description("Activates a custom mod effect.");
+  item->set_hide_tier(true);
+  item->set_hide_price(true);
   EXPECT_TRUE(trees.Apply(3, valid));
+
+  // More than 4 badges on one top bar row are refused.
+  auto too_many_badges = valid;
+  for (int i = 0; i < 3; ++i) {
+    too_many_badges.mutable_set(0)->mutable_top_bar_display(0)->add_badges()->set_text("X");
+  }
+  EXPECT_FALSE(trees.Apply(3, too_many_badges));
 
   // Invalid marker ids, web image URLs, duplicate marker ids, inverted bounds,
   // negative unsecured souls and bad item names or css classes are refused.

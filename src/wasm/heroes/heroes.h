@@ -65,6 +65,8 @@ class Heroes final : public Module, public HeroesCalls, public PurchaseSource {
   std::expected<void, std::string> ReplaceAbility(
       const abilities::ReplaceAbilityRequest& request) override;
   std::expected<void, std::string> AdjustSouls(const players::AdjustSoulsRequest& request) override;
+  std::expected<void, std::string> AdjustUnsecuredSouls(
+      const players::AdjustUnsecuredSoulsRequest& request) override;
   std::expected<void, std::string> AdjustAbilityPoints(
       const players::AdjustAbilityPointsRequest& request) override;
   std::expected<void, std::string> StartingSouls(

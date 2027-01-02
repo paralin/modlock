@@ -31,6 +31,7 @@ func TestHudTweaks(t *testing.T) {
 		Player:   other,
 		Portrait: "file://{images}/{addon}/admin.png",
 		Badge:    &TopBarBadge{Color: "#ffd24a", Text: "VIP", Size: 18},
+		Badges:   []TopBarBadge{{Color: "#ff3322", Text: "HUNTED", Size: 18}},
 	})
 	souls := int32(1250)
 	UnsecuredSouls(viewer, &souls)
@@ -40,6 +41,8 @@ func TestHudTweaks(t *testing.T) {
 		Image:       "file://{images}/{addon}/relic.png",
 		Name:        "Relic",
 		Description: "Triggers a custom effect.",
+		HideTier:    true,
+		HidePrice:   true,
 	})
 
 	// Check the root node carries each override.
@@ -50,13 +53,13 @@ func TestHudTweaks(t *testing.T) {
 	if bounds := root.GetMinimapBounds(); bounds.GetMaxX() != 10752 || bounds.GetMinX() != -10752 {
 		t.Fatalf("unexpected minimap bounds: %v", bounds)
 	}
-	if rows := root.GetTopBarDisplay(); len(rows) != 1 || rows[0].GetPlayer() != 2 || rows[0].GetBadge().GetText() != "VIP" {
+	if rows := root.GetTopBarDisplay(); len(rows) != 1 || rows[0].GetPlayer() != 2 || rows[0].GetBadge().GetText() != "VIP" || len(rows[0].GetBadges()) != 1 || rows[0].GetBadges()[0].GetText() != "HUNTED" {
 		t.Fatalf("unexpected top bar rows: %v", rows)
 	}
 	if root.UnsecuredSouls == nil || root.GetUnsecuredSouls() != 1250 {
 		t.Fatalf("unexpected unsecured souls: %v", root.UnsecuredSouls)
 	}
-	if items := root.GetItemDisplay(); len(items) != 1 || items[0].GetItem() != "upgrade_ability_power_shard" || items[0].GetCssClass() != "powerShard" {
+	if items := root.GetItemDisplay(); len(items) != 1 || items[0].GetItem() != "upgrade_ability_power_shard" || items[0].GetCssClass() != "powerShard" || !items[0].GetHideTier() || !items[0].GetHidePrice() {
 		t.Fatalf("unexpected item display: %v", items)
 	}
 

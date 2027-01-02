@@ -153,6 +153,7 @@ def _top_bar_rows(rows: Sequence[TopBarRow]) -> list[dict[str, Any]]:
         pawn = row["player"].pawn()
         hero = None if pawn is None else _HERO_NAMES.get(pawn.hero)
         badge = row.get("badge")
+        badges = row.get("badges")
         encoded.append(
             {
                 "player": row["player"],
@@ -167,6 +168,17 @@ def _top_bar_rows(rows: Sequence[TopBarRow]) -> list[dict[str, Any]]:
                     "text": badge.get("text", ""),
                     "size": badge.get("size", 0),
                 },
+                "badges": [
+                    {
+                        "image": item_badge.get("image", ""),
+                        "color": color(item_badge.get("color")) or 0,
+                        "text": item_badge.get("text", ""),
+                        "size": item_badge.get("size", 0),
+                    }
+                    for item_badge in badges
+                ]
+                if badges
+                else [],
             }
         )
     return encoded
@@ -197,6 +209,8 @@ def _item_overrides(overrides: Sequence[ItemDisplayOverride]) -> list[dict[str, 
             "image": override.get("image", ""),
             "name": override.get("name", ""),
             "description": override.get("description", ""),
+            "hide_tier": bool(override.get("hide_tier", False)),
+            "hide_price": bool(override.get("hide_price", False)),
         }
         for override in overrides
     ]
