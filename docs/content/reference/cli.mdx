@@ -46,6 +46,8 @@ In an interactive terminal it also offers to install the extension and open VS C
 
 [Playing together](/reference/play-together) covers hosting and joining.
 `join` also accepts `--ui-port` and `--ui-relay`. Use `--origin` with `login`, `join` or `publish` to change the site from `https://hyperline.gg`.
+`play --host`, `play --lobby` and `join` accept `--stop-daemon-on-exit` to stop
+the daemon when the command ends; see [Daemon](#daemon).
 
 ## Published mods
 
@@ -171,6 +173,9 @@ stops the mod and restores the console variables it changed.
 Some tools need nothing running. They list and read the installed game's
 files, decompile its interface, and render its models and maps to pictures.
 
+Scripts and assistants should run `modlock daemon stop` when they finish; see
+[Daemon](#daemon).
+
 <dl className="cli-list">
 <dt>`--http ADDRESS`</dt>
 <dd>Serve HTTP at a loopback address, such as `127.0.0.1:7778`, instead of standard input and output. The endpoint is `/mcp`. Modlock refuses requests from web pages on other sites, but any program on your computer can use it.</dd>
@@ -185,16 +190,44 @@ files, decompile its interface, and render its models and maps to pictures.
 <dd>Install the extension in the current editor or all installed editors. In a project this also installs the language extension.</dd>
 <dt>`modlock config`</dt>
 <dd>List settings.</dd>
-<dt>`modlock daemon status`</dt>
-<dd>Inspect the daemon that manages the local mod store and peer connections.</dd>
-<dt>`modlock daemon probe PEER`</dt>
-<dd>Measure the link to a peer.</dd>
-<dt>`modlock daemon stop`</dt>
-<dd>Stop the local daemon.</dd>
 </dl>
 
 Use `--editor` to select `code`, `code-insiders`, `cursor`, `windsurf` or `codium`.
 To skip extension offers in `new`, `dev` and `play`, run `modlock config set editor-offer off`.
+
+## Daemon
+
+The daemon is a detached background process that holds this PC's mod store and
+peer connections for hosting, joining and Git LFS. It stops 10 minutes after
+its last client disconnects, and commands that need it start it again.
+
+<dl className="cli-list">
+<dt>`modlock daemon status`</dt>
+<dd>Show the daemon's process, release and connected clients. Starts the daemon when none runs, so it cannot check that a stopped daemon stays stopped.</dd>
+<dt>`modlock daemon probe PEER`</dt>
+<dd>Measure the link to a peer.</dd>
+<dt>`modlock daemon stop`</dt>
+<dd>Stop the daemon and wait for it to exit. Prints a note when none runs.</dd>
+<dt>`modlock daemon --idle DURATION`</dt>
+<dd>Run the daemon in the foreground and stop it after `DURATION` with no client, in place of 10 minutes. Accepts durations such as `30s` or `5m`.</dd>
+<dt>`--stop-daemon-on-exit`</dt>
+<dd>Stop the daemon when a session that uses it ends, for scripts. `play --host`, `play --lobby` and `join` accept it.</dd>
+</dl>
+
+For scripted sessions that host or join, pass `--stop-daemon-on-exit` so the
+daemon stops when the command ends instead of waiting for the idle timeout.
+Otherwise finish with `modlock daemon stop`. Do not run `modlock daemon status`
+first to check whether it runs, because that command starts it when stopped;
+`daemon stop` does nothing when no daemon is running. The daemon's state
+directory is `modlock/state` in the user configuration directory:
+`%AppData%\modlock\state` on Windows, `~/.config/modlock/state` on Linux, and
+`~/Library/Application Support/modlock/state` on macOS.
+
+A development session writes its package to `game/citadel/modlock_dev` in the
+Deadlock installation. The package stays there as a cache after the session
+ends, and the next session prunes old packages, as
+[Layouts](/guides/layouts) describes. Stopping the daemon does not remove that
+package.
 
 ## Environment variables
 

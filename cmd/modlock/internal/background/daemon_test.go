@@ -41,7 +41,8 @@ func run(out *output.Printer, args ...string) error {
 
 // useState keeps the daemon's files in a new directory, whose path is short
 // enough for a socket on every system, and stops the daemon after the test.
-func useState(t *testing.T) {
+func useState(t *testing.T) string {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "modlockd")
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +55,7 @@ func useState(t *testing.T) {
 		_, _ = daemon.Stop(context.Background(), dir)
 		_ = os.RemoveAll(dir)
 	})
+	return dir
 }
 
 // TestDaemonStartsWhenNeeded starts the daemon with the first command that
@@ -91,6 +93,79 @@ func TestDaemonStartsWhenNeeded(t *testing.T) {
 	}
 	if printed := command("stop"); printed != "no modlock daemon is running\n" {
 		t.Errorf("the second stop printed %q", printed)
+	}
+}
+
+// TestStopOnExit stops the daemon when enabled, leaves it running when not,
+// and stops it even when the command's context has already ended.
+func TestStopOnExit(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		enabled bool
+	}{
+		{name: "enabled", enabled: true},
+		{name: "disabled", enabled: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			// Start a daemon as a client command would.
+			dir := useState(t)
+			client, err := Connect(t.Context(), "dev")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := client.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			// End the command with its context canceled, as Ctrl-C does.
+			ctx, cancel := context.WithCancel(t.Context())
+			cancel()
+			StopOnExit(ctx, &output.Printer{Version: "dev"}, test.enabled)()
+
+			// The daemon is gone only when the command asked.
+			running, err := daemon.Stop(t.Context(), dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := !test.enabled; running != want {
+				t.Errorf("daemon running = %v, want %v", running, want)
+			}
+		})
+	}
+}
+
+// TestStopOnExitWithoutDaemon leaves no state directory and prints nothing.
+func TestStopOnExitWithoutDaemon(t *testing.T) {
+	useState(t)
+	dir := filepath.Join(t.TempDir(), "modlock", "state")
+	t.Setenv(daemon.StateEnv, dir)
+	printed, _ := outputtest.Capture(t, func() (string, error) {
+		StopOnExit(t.Context(), &output.Printer{Version: "dev"}, true)()
+		return "", nil
+	})
+	if printed != "" {
+		t.Errorf("StopOnExit printed %q", printed)
+	}
+	if _, err := os.Stat(filepath.Dir(dir)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("StopOnExit made the state directory: %v", err)
+	}
+}
+
+// TestStopOnExitReportsAFailure prints why the daemon did not stop, without
+// failing the command.
+func TestStopOnExitReportsAFailure(t *testing.T) {
+	useState(t)
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(daemon.StateEnv, file)
+	printed, _ := outputtest.Capture(t, func() (string, error) {
+		StopOnExit(t.Context(), &output.Printer{Version: "dev"}, true)()
+		return "", nil
+	})
+	if !strings.Contains(printed, "the modlock daemon did not stop") {
+		t.Errorf("StopOnExit printed %q", printed)
 	}
 }
 

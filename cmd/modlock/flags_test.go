@@ -40,6 +40,49 @@ func TestFlagsFirst(t *testing.T) {
 	}
 }
 
+// TestStopDaemonOnExitFlag gives the flag to the commands that use the daemon,
+// and leaves dev out because it starts no daemon.
+func TestStopDaemonOnExitFlag(t *testing.T) {
+	all := commands(&output.Printer{})
+	lfs := named(all, "lfs")
+	if lfs == nil {
+		t.Fatal("the command line has no lfs command")
+	}
+	for _, command := range []*cli.Command{
+		named(all, "play"),
+		named(all, "join"),
+		named(lfs.Subcommands, "agent"),
+	} {
+		if command == nil {
+			t.Fatal("a command that takes --stop-daemon-on-exit is missing")
+		}
+		if !hasFlag(command, "stop-daemon-on-exit") {
+			t.Errorf("%s lacks --stop-daemon-on-exit", command.Name)
+		}
+	}
+	if dev := named(all, "dev"); dev == nil || hasFlag(dev, "stop-daemon-on-exit") {
+		t.Error("dev has --stop-daemon-on-exit, though it starts no daemon")
+	}
+}
+
+// hasFlag reports whether command has a flag named name.
+func hasFlag(command *cli.Command, name string) bool {
+	for _, flag := range command.Flags {
+		if slices.Contains(flag.Names(), name) {
+			return true
+		}
+	}
+	return false
+}
+
+// TestStopDaemonOnExitParses accepts the flag on play and join.
+func TestStopDaemonOnExitParses(t *testing.T) {
+	keepConfig(t)
+	t.Chdir(t.TempDir())
+	refused(t, "is neither a mod project nor a built mod", "play", "--watch=false", "--stop-daemon-on-exit")
+	refused(t, "pass the join code", "join", "--stop-daemon-on-exit")
+}
+
 // TestCutStartArgs hands the words after "--" to the mods of a command that
 // runs them, and leaves them to any other command.
 func TestCutStartArgs(t *testing.T) {

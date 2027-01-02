@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/aperturerobotics/cli"
+	"github.com/paralin/modlock/cmd/modlock/internal/background"
 	"github.com/paralin/modlock/cmd/modlock/internal/build"
 	"github.com/paralin/modlock/cmd/modlock/internal/output"
 	"github.com/paralin/modlock/cmd/modlock/internal/server"
@@ -35,6 +36,7 @@ func Command(out *output.Printer, offer Offer) *cli.Command {
 			&cli.BoolFlag{Name: "watch", Value: true, Usage: "build one mod project and reload it on each save; --watch=false uses existing builds"},
 			&cli.BoolFlag{Name: "host", Usage: "let friends join this PC's server with a join code"},
 			&cli.BoolFlag{Name: "lobby", Usage: "let friends join this PC's server through a Hyperline lobby"},
+			background.StopOnExitFlag,
 			&cli.UintFlag{Name: "preview-port", Value: previewPort, Usage: "the watched project's browser preview port; 0 turns it off"},
 			&cli.StringFlag{
 				Name:  "forward-services",
@@ -42,6 +44,9 @@ func Command(out *output.Printer, offer Offer) *cli.Command {
 			},
 		),
 		Action: func(c *cli.Context) error {
+			// Stop the daemon a hosted session used when the command ends, if asked.
+			defer background.StopOnExit(c.Context, out, c.Bool("stop-daemon-on-exit") && (c.Bool("host") || c.Bool("lobby")))
+
 			// Watch a source project, or find the built mods.
 			paths := c.Args().Slice()
 			if len(paths) == 0 {
