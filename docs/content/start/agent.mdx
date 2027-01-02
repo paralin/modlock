@@ -1,0 +1,112 @@
+---
+title: Agent quickstart
+description: Create, build and run a mod from scripts and coding assistants with the CLI.
+---
+
+The `modlock` CLI is the primary interface for coding assistants and scripts.
+A script can run the flow below without terminal prompts, Deadlock or a
+hyperline.gg sign-in. [Install](/start/install) first, and open a new terminal
+so `modlock` is on your `PATH`.
+
+## Run the flow
+
+```sh
+modlock new my-mod --language typescript --name "My Mod"
+cd my-mod
+modlock --json build
+modlock --json dev --sandbox --watch=false
+modlock daemon stop
+```
+
+In scripts and with `--json`, `modlock new` asks no questions; pass a
+directory, `--language` and `--name`. The directory is required and the
+language defaults to TypeScript.
+
+`modlock --json build` writes one event per line on standard output. A
+successful build includes lines like these:
+
+```json
+{"building":{"dir":"..."}}
+{"built":{"dir":"...","ok":true}}
+{"note":"built ..."}
+```
+
+Compiler errors and other human-readable tool output go to standard error.
+
+`modlock --json dev --sandbox --watch=false` builds once and starts a local
+server in the sandbox without launching Deadlock. The event stream includes
+`sandbox`, `host.ready` and `host.started`:
+
+```json
+{"note":"preview: http://127.0.0.1:4322/"}
+{"building":{"dir":"..."}}
+{"built":{"dir":"...","ok":true}}
+{"sandbox":{"reason":"--sandbox asked for it"}}
+{"host":{"ready":{}}}
+{"host":{"started":{"mod":"my-mod"}}}
+```
+
+Open the preview address to inspect the mod's interface. With `--json`, each
+line of standard input is a `cli.Input` as protobuf JSON; for example,
+`{"command":"/hello"}` sends `/hello` as the sandbox's stand-in player. The
+session ends when standard input closes, so keep the pipe open while you use
+the server.
+
+## JSON output and exit codes
+
+- Standard output carries one JSON event per line (JSONL), with no other text
+  on it. Events include `note`, `building`, `built`, `sandbox`, `host` and
+  `update`; `host` events include `ready`, `started`, `log` and `joined`.
+- Standard error carries errors and tool output, such as compiler diagnostics.
+  A failed build reports `"ok":false` and its error in the `built` event, with
+  diagnostics when the checks found them.
+- In scripts, a command exits `0` on success and `1` on failure. An unknown
+  command exits `2`.
+
+## Accounts and sign-in
+
+Local development and the sandbox need no account and no `modlock login`.
+Sign-in is for commands that use hyperline.gg, such as `modlock publish`,
+`modlock join`, `modlock play --host` and `modlock play --lobby`. See
+[Publishing](/reference/publishing) and [Playing together](/reference/play-together).
+
+## Windows PATH
+
+On Windows, the installer adds `%LOCALAPPDATA%\Programs\modlock` to your user
+`PATH`. Terminals and editors that were already open keep the `PATH` they
+started with, so open a new terminal or restart your editor before `modlock` is
+found by name. Scripts can call the full path instead:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\modlock\modlock.exe" --json build
+```
+
+## Stop the daemon
+
+Modlock starts a background daemon for its local mod store and peer when a
+command needs it. The daemon stays up for 10 minutes after the last Modlock
+command stops. Run `modlock daemon stop` when you are done.
+
+Do not use `modlock daemon status` just to check that the daemon is stopped:
+`status` starts the daemon if it is not running.
+
+## MCP (optional)
+
+CLI commands with `--json` are the primary interface for agents. MCP-capable
+clients can use Modlock's MCP server as an optional adapter:
+
+```sh
+modlock mcp --http 127.0.0.1:7778
+```
+
+This serves the endpoint `http://127.0.0.1:7778/mcp` on loopback. Without
+`--http`, `modlock mcp [DIR]` speaks MCP over standard input and output for a
+client that starts the process itself. The
+[Command line reference](/reference/cli#coding-assistants) covers both modes
+and the tools the assistant can use.
+
+## Next
+
+See [Your first mod](/start/first-mod) for the editor workflow,
+[Testing](/guides/testing) for the sandbox's limits, and
+[Command line](/reference/cli) for every flag.

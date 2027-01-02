@@ -9,6 +9,25 @@ cd my-mod
 modlock dev
 ```
 
+## Scripts and agents
+
+For scripts and coding assistants, `--json` prints progress on standard output
+as one event per line of JSON. Human-readable output, such as compiler errors,
+goes to standard error.
+
+```sh
+modlock new my-mod --language typescript --name "My Mod"
+cd my-mod
+modlock --json build
+modlock --json dev --sandbox --watch=false
+modlock daemon stop
+```
+
+A command exits `0` on success and `1` on failure; an unknown command exits
+`2`. With `--json`, each line of standard input is a `cli.Input` as JSON, and
+`dev` or `play` stops when standard input closes. See
+[Agent quickstart](/start/agent) for sample events and details.
+
 ## Projects
 
 <dl className="cli-list">
@@ -33,7 +52,7 @@ In an interactive terminal it also offers to install the extension and open VS C
 
 <dl className="cli-list">
 <dt>`modlock login`</dt>
-<dd>Sign in to hyperline.gg in your browser to host, join or publish.</dd>
+<dd>Sign in to hyperline.gg in your browser to host, join or publish. Local development and the sandbox need no sign-in.</dd>
 <dt>`modlock play --host`</dt>
 <dd>Host a session and share the join code.</dd>
 <dt>`modlock play --lobby`</dt>
@@ -149,6 +168,8 @@ the mod will keep running. Only Python mods support the REPL.
 
 ## Coding assistants
 
+The CLI with `--json` is the primary interface for scripts and coding
+assistants; see [Agent quickstart](/start/agent). For MCP-capable clients,
 `modlock mcp [DIR]` lets a coding assistant build, run and inspect your mod
 over the [Model Context Protocol](https://modelcontextprotocol.io). Add it to
 the assistant as a server it starts itself:
@@ -160,6 +181,10 @@ the assistant as a server it starts itself:
   }
 }
 ```
+
+To serve MCP over HTTP instead of standard input and output, run
+`modlock mcp --http 127.0.0.1:7778`. It serves the endpoint `/mcp` on a
+loopback address.
 
 The assistant can start the mod in a local server or the sandbox, reload it,
 read its log, press its buttons and run code in a Python mod. It can also
@@ -186,11 +211,11 @@ files, decompile its interface, and render its models and maps to pictures.
 <dt>`modlock config`</dt>
 <dd>List settings.</dd>
 <dt>`modlock daemon status`</dt>
-<dd>Inspect the daemon that manages the local mod store and peer connections.</dd>
+<dd>Show the daemon that manages the local mod store and peer connections, starting it if it is not running.</dd>
 <dt>`modlock daemon probe PEER`</dt>
 <dd>Measure the link to a peer.</dd>
 <dt>`modlock daemon stop`</dt>
-<dd>Stop the local daemon.</dd>
+<dd>Stop the local daemon. The next command that needs it starts it again.</dd>
 </dl>
 
 Use `--editor` to select `code`, `code-insiders`, `cursor`, `windsurf` or `codium`.
