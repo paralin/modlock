@@ -33,7 +33,8 @@ func lfsCommand(out *output.Printer) *cli.Command {
 				Name:   "agent",
 				Usage:  "serve git-lfs transfers on stdin and stdout (git-lfs runs it)",
 				Hidden: true,
-				Action: func(c *cli.Context) error { return serveLFS(c.Context, out.Version) },
+				Flags:  []cli.Flag{background.StopOnExitFlag},
+				Action: func(c *cli.Context) error { return serveLFS(c, out) },
 			},
 		},
 	}
@@ -71,21 +72,25 @@ func setUpLFS(ctx context.Context, out *output.Printer) error {
 
 // serveLFS moves the files git-lfs asks for on standard input to and from the
 // store of the daemon of release version.
-func serveLFS(ctx context.Context, version string) error {
+func serveLFS(c *cli.Context, out *output.Printer) error {
 	// git-lfs moves downloads into its own store, so they land
 	// on the repository's filesystem.
-	tmpDir, err := git(ctx, "rev-parse", "--path-format=absolute", "--git-path", "lfs/tmp")
+	tmpDir, err := git(c.Context, "rev-parse", "--path-format=absolute", "--git-path", "lfs/tmp")
 	if err != nil {
 		return lfs.Refuse(os.Stdin, os.Stdout, err)
 	}
 
+	// Stop the daemon when the transfer ends, if asked; the client closes
+	// before this cleanup runs.
+	defer background.StopOnExit(c.Context, out, c.Bool("stop-daemon-on-exit"))
+
 	// Serve git-lfs through the daemon.
-	client, err := background.Connect(ctx, version)
+	client, err := background.Connect(c.Context, out.Version)
 	if err != nil {
 		return lfs.Refuse(os.Stdin, os.Stdout, err)
 	}
 	defer client.Close()
-	return lfs.RunAgent(ctx, client.RPC(), tmpDir, os.Stdin, os.Stdout)
+	return lfs.RunAgent(c.Context, client.RPC(), tmpDir, os.Stdin, os.Stdout)
 }
 
 // git runs git with args in the working directory and returns its output.

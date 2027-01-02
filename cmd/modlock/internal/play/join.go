@@ -30,6 +30,7 @@ func JoinCommand(out *output.Printer) *cli.Command {
 		Flags: append([]cli.Flag{
 			&cli.BoolFlag{Name: "no-game", Usage: "only serve the session; join it yourself with the console line"},
 			&cli.StringFlag{Name: "origin", Value: modpublish.DefaultOrigin, Usage: "the Hyperline service whose lobby links join takes"},
+			background.StopOnExitFlag,
 		}, server.InterfaceFlags...),
 		Action: func(c *cli.Context) error {
 			// Read the code, or the lobby link that names it.
@@ -42,6 +43,10 @@ func JoinCommand(out *output.Printer) *cli.Command {
 			if err != nil {
 				return err
 			}
+
+			// Stop the daemon when the join ends, if asked; the client closes
+			// before this cleanup runs.
+			defer background.StopOnExit(c.Context, out, c.Bool("stop-daemon-on-exit"))
 
 			// Ask the daemon to join, streaming this player's screen.
 			steam, steamErr := session.FindSteam()

@@ -234,6 +234,14 @@ The game draws interfaces with the renderer in
   mounted content, and remove it when the session ends. The game reads the
   package at startup, so a game that was already running shows the interfaces
   only after a restart.
+- The package directory and an empty `session.lock` stay after the session
+  ends: `game/citadel/modlock_dev/<hash>/pak01_dir.vpk` is named for its
+  content and acts as a cache for the next session with the same content.
+  Sessions hold `session.lock` while they run. When a new session starts and
+  no other session holds the lock, it removes the packages other than its own;
+  a package a running game still holds stays for a later session. To remove
+  the files manually, delete `game/citadel/modlock_dev` after the game exits;
+  the next session writes the package again.
 - A press runs the console command `modlockpress <mod> <node>` in the player's
   game. `pressCommand` in `panorama/src/wire/commands.ts` builds that command,
   and a host with its own renderer calls it to press the same way. The server

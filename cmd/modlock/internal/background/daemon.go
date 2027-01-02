@@ -25,6 +25,17 @@ import (
 // idle is how long the daemon stays up with no modlock process using it.
 const idle = 10 * time.Minute
 
+// stopTimeout bounds stopping the daemon as a command exits, after the command
+// context may have ended.
+const stopTimeout = 30 * time.Second
+
+// StopOnExitFlag asks a command that connects to the daemon to stop it when the
+// command ends, instead of leaving it for the idle timeout.
+var StopOnExitFlag = &cli.BoolFlag{
+	Name:  "stop-daemon-on-exit",
+	Usage: "stop the daemon when this command ends, instead of leaving it for the idle timeout",
+}
+
 // Command runs, shows and stops the background process that holds this
 // PC's mod store and peer.
 func Command(out *output.Printer) *cli.Command {
@@ -153,24 +164,54 @@ func probe(ctx context.Context, out *output.Printer, remote string) error {
 
 // stop ends the daemon, if one runs.
 func stop(ctx context.Context, out *output.Printer) error {
-	// Find the state directory.
-	dir, err := daemon.Dir()
-	if err != nil {
-		return err
-	}
-
-	// A PC that never ran a daemon has no state directory.
-	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
-		out.Note("no modlock daemon is running")
-		return nil
-	}
-
-	// Stop its daemon.
-	running, err := daemon.Stop(ctx, dir)
+	running, err := stopDaemon(ctx)
 	if err == nil && !running {
 		out.Note("no modlock daemon is running")
 	}
 	return err
+}
+
+// Stop stops the daemon if one runs, waiting for it to exit. It does nothing
+// when no daemon runs and creates no state directory.
+func Stop(ctx context.Context) error {
+	_, err := stopDaemon(ctx)
+	return err
+}
+
+// stopDaemon stops the daemon if one runs, and reports whether one was running.
+func stopDaemon(ctx context.Context) (bool, error) {
+	// Find the state directory.
+	dir, err := daemon.Dir()
+	if err != nil {
+		return false, err
+	}
+
+	// A PC that never ran a daemon has no state directory.
+	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+
+	// Stop its daemon.
+	return daemon.Stop(ctx, dir)
+}
+
+// StopOnExit returns the cleanup a command defers at its start when it accepts
+// StopOnExitFlag. When enabled, it stops the daemon after the command closes
+// its client, and stops even when ctx ended with the command, as Ctrl-C does.
+// It reports a failure as a warning on out and leaves the command's result
+// unchanged.
+func StopOnExit(ctx context.Context, out *output.Printer, enabled bool) func() {
+	return func() {
+		if !enabled {
+			return
+		}
+		// Stop after the command's context ends too, but do not wait forever.
+		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
+		defer cancel()
+		if err := Stop(stopCtx); err != nil {
+			out.Mark(output.Warning, "the modlock daemon did not stop: "+err.Error())
+		}
+	}
 }
 
 // Connect connects to this PC's daemon of the release version, starting it from
