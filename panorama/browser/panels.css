@@ -419,6 +419,25 @@
   max-height: min(var(--max-height), var(--room));
 }
 
+/* A translucent color blends with what it covers, and a faint picture with the
+   color under it, below all the panel holds. */
+:is(.blends, .fades)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.blends::before {
+  backdrop-filter: var(--blend);
+}
+.fades::before {
+  background: inherit;
+  background-color: transparent;
+  filter: var(--fade);
+}
+
 /* One wholly outside a parent that lets its children out is not drawn. */
 .p.unseen {
   visibility: hidden;

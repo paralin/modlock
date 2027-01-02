@@ -1,7 +1,7 @@
 // What the stand-in does to a panel's picture: where its file is, its scaling,
 // its color filters and the shape it is clipped to.
 
-import { type Color, parseColor, toLinear } from './color.js'
+import { type Color, formatColor, parseColor, toLinear } from './color.js'
 
 /** backgroundSize maps an image's Panorama scaling to a CSS background size. */
 export function backgroundSize(scaling: string): string {
@@ -78,30 +78,37 @@ export function filter(
   value: string,
   name: string,
 ): void {
-  // Keep the filter as CSS, dropping one that changes nothing.
+  // Keep the filter as CSS, dropping one that changes nothing. An eased blur
+  // takes CSS's own, since a browser moves between no others.
   const each = filters.get(element) ?? new Map<string, string>()
   if (!filters.has(element)) filtered.add(new WeakRef(element))
   filters.set(element, each)
-  const css = value && value !== 'none' ? filterCss(name, value) : ''
+  const eased = /\b(?:filter|all)\b/.test(element.style.transitionProperty)
+  const css = value && value !== 'none' ? filterCss(name, value, eased) : ''
   if (css) each.set(name, css)
   else each.delete(name)
+
+  // Write them all. A blur cuts the panel's children even when it draws none.
   element.style.filter = filterOrder
     .flatMap((key) => each.get(key) ?? [])
     .join(' ')
+  const blurs = name === 'blur' && /\d/.test(value)
+  if (name === 'blur') element.classList.toggle('cuts-blur', blurs)
   element.classList.toggle('cuts-filter', each.size > 0)
 }
 
 /** filterCss writes one filter as CSS, or nothing for one that rests. */
-function filterCss(name: string, value: string): string {
+function filterCss(name: string, value: string, eased: boolean): string {
   // Those CSS measures otherwise than the game does each need their own form.
   switch (name) {
     case 'blur': {
       // The game draws no blur from one argument alone.
       const [x, y] = [...value.matchAll(/[\d.]+/g)].map(Number)
-      return x && y ? `blur(${(x + y) / 2}px)` : ''
+      if (!x || !y) return ''
+      return eased ? `blur(${(x + y) / 2}px)` : blur(x, y)
     }
     case 'hueRotation':
-      return parseFloat(value) ? `hue-rotate(${value})` : ''
+      return parseFloat(value) % 360 ? turnHue(parseFloat(value)) : ''
     case 'washColor': {
       const color = parseColor(value)
       return color ? wash(color) : ''
@@ -190,6 +197,172 @@ function contrast(amount: number): string {
   )
 }
 
+/**
+ * blur softens what a panel draws by x and y pixels. The game blurs the panel's
+ * own box alone, so its edge stays sharp: each point is the average of those
+ * around it in the box, and nothing is drawn past it.
+ */
+function blur(x: number, y: number): string {
+  // Each point takes this much from the box, at least a quarter at a corner.
+  const least = 4
+  const shares = Array.from(
+    { length: 129 },
+    (_, i) => +Math.min(1, 128 / Math.max(i, 1) / least).toFixed(4),
+  ).join(' ')
+  const soft = `stdDeviation="${x} ${y}"`
+  const taken = `<feFlood flood-color="#ffffff"/><feGaussianBlur ${soft}/><feComponentTransfer result="taken"><feFuncA type="table" tableValues="${shares}"/></feComponentTransfer>`
+
+  // Scale the blurred picture up by what the edge has taken from it.
+  return vectorFilter(
+    `${taken}<feGaussianBlur in="SourceGraphic" ${soft} result="soft"/><feComposite in="soft" in2="taken" operator="arithmetic" k1="${least}"/>`,
+    'x="0" y="0" width="100%" height="100%"',
+  )
+}
+
+/**
+ * turnHue turns the hue of each color by degrees, in linear light, and keeps its
+ * brightest and its darkest part, as the game does. CSS's hue-rotate keeps the
+ * luminance instead.
+ *
+ * As a hue turns, each part rises from the darkest to the brightest over a
+ * sixth of the circle, stays for two, falls over one and stays for two. So a part
+ * at a turn between two sixths is the sum of those at both, less a share of the
+ * range, kept between the darkest and the brightest. The share is one for a part
+ * that rises there and the rest of a whole for one that falls.
+ */
+function turnHue(degrees: number): string {
+  // A turn by a third moves the parts around. One by half a circle flips them,
+  // so the parts at the sixths on both sides are one moved by p, and one moved
+  // by q and flipped.
+  const turn = (((degrees / 60) % 6) + 6) % 6
+  const sixth = Math.floor(turn)
+  const even = sixth % 2 === 0
+  const share = turn - sixth
+  const moved = (by: number) =>
+    [0, 1, 2].map((part) => (part + [0, 2, 1][(by % 6) / 2]!) % 3)
+  const p = moved(even ? sixth : sixth + 1)
+  const q = moved(even ? sixth + 4 : sixth + 3)
+
+  // Steps add two results up, each times a number, or weigh the picture's own
+  // parts. All are opaque, since a picture's opacity bounds its color.
+  const add = (
+    from: string,
+    a: number,
+    to: string,
+    b: number,
+    result: string,
+    more = 0,
+  ) =>
+    `<feComposite in="${from}" in2="${to}" operator="arithmetic" k2="${a}" k3="${b}" k4="${more}" result="${result}"/>`
+  const weigh = (
+    weight: (row: number, part: number) => number,
+    result: string,
+  ) => {
+    const rows = [0, 1, 2].map((row) =>
+      [0, 1, 2].map((part) => weight(row, part)).join(' '),
+    )
+    return `<feColorMatrix in="SourceGraphic" values="${rows.join(' 0 0 ')} 0 0 0 0 0 0 1" result="${result}"/>`
+  }
+  const keep = (from: string, to: string, mode: string, result: string) =>
+    `<feBlend in="${from}" in2="${to}" mode="${mode}" result="${result}"/>`
+
+  // Find the brightest and the darkest part of each color.
+  const steps = [0, 1, 2].map((i) =>
+    weigh((_, part) => +(part === i), `part${i}`),
+  )
+  for (const [mode, result] of [
+    ['lighten', 'most'],
+    ['darken', 'least'],
+  ] as const)
+    steps.push(
+      keep('part0', 'part1', mode, 'two'),
+      keep('two', 'part2', mode, result),
+    )
+  steps.push(
+    weigh((row, part) => +(part === p[row]), 'p'),
+    weigh((row, part) => +(part === q[row]), 'q'),
+  )
+
+  // Take the lesser share of the range off, then the greater.
+  const less = +Math.min(share, 1 - share).toFixed(4)
+  for (const [off, result] of [
+    [less, 'high'],
+    [+(1 - less).toFixed(4), 'low'],
+  ] as const)
+    steps.push(
+      add('most', 1 - off, 'least', off, 'range'),
+      add('p', 0.5, 'range', 0.5, 'half'),
+      add('half', 2, 'q', -1, result),
+    )
+
+  // The lesser counts for the parts that fall, or rise when it is the share of
+  // the sixth still to come. Lift the other out of the way there.
+  const lift = (even === share <= 0.5 ? 1 : -1) * 64
+  steps.push(
+    weigh(
+      (row, part) => (+(part === p[row]) + +(part === q[row])) / 2,
+      'sides',
+    ),
+    add('most', 0.5, 'least', 0.5, 'middle'),
+    add('sides', -lift, 'middle', lift, 'stays', 1),
+    add('low', 1, 'stays', -1, 'low', 1),
+    keep('high', 'low', 'darken', 'turned'),
+    keep('turned', 'least', 'lighten', 'turned'),
+    keep('turned', 'most', 'darken', 'turned'),
+  )
+  return vectorFilter(steps.join('') + within)
+}
+
+/**
+ * blendOver gives an element the filter that blends color over whatever it
+ * covers in linear light, as the game does, or takes it away for null.
+ */
+export function blendOver(element: HTMLElement, color: Color | null): void {
+  // The sheet draws it behind what the panel holds.
+  element.classList.toggle('blends', !!color)
+  if (!color) {
+    element.style.removeProperty('--blend')
+    return
+  }
+  filtered.add(new WeakRef(element))
+  const [r, g, b, alpha] = color
+  const rest = +(1 - alpha).toFixed(4)
+  const rows = [r, g, b].map((part, i) =>
+    [0, 1, 2]
+      .map((j) => (i === j ? rest : 0))
+      .concat(0, +(alpha * toLinear(part)).toFixed(5))
+      .join(' '),
+  )
+  const filter = `<feColorMatrix values="${rows.join(' ')} 0 0 0 ${rest} ${+alpha.toFixed(4)}"/>`
+  element.style.setProperty('--blend', vectorFilter(filter))
+}
+
+/**
+ * fadePicture gives an element the filter that blends its background picture at
+ * opacity over an opaque color in linear light, as the game does, or takes it
+ * away for null.
+ */
+export function fadePicture(
+  element: HTMLElement,
+  opacity: number,
+  color: Color | null,
+): void {
+  // The sheet draws the picture with it behind what the panel holds.
+  element.classList.toggle('fades', !!color)
+  if (!color) {
+    element.style.removeProperty('--fade')
+    return
+  }
+  filtered.add(new WeakRef(element))
+  const under = `<feFlood flood-color="${formatColor(color)}" result="under"/>`
+  const faint = `<feComponentTransfer in="SourceGraphic" result="faint"><feFuncA type="linear" slope="${opacity}"/></feComponentTransfer>`
+  const filter = vectorFilter(
+    `${under}${faint}<feComposite in="faint" in2="under" operator="over"/>`,
+    'x="0" y="0" width="100%" height="100%"',
+  )
+  element.style.setProperty('--fade', filter)
+}
+
 /** vectorFilters holds the ids of the SVG filters on the page, by content. */
 const vectorFilters = new Map<string, string>()
 
@@ -201,9 +374,13 @@ let filterCount = 0
 
 /**
  * vectorFilter returns the CSS that runs an SVG filter of steps in linear
- * light, adding it to the page once however many panels use it.
+ * light, adding it to the page once however many panels use it. It reaches past
+ * the panel for children that do, unless told where to end.
  */
-function vectorFilter(steps: string): string {
+function vectorFilter(
+  steps: string,
+  region = 'x="-50%" y="-50%" width="200%" height="200%"',
+): string {
   // Use the one on the page.
   const known = vectorFilters.get(steps)
   if (known) return `url("#${known}")`
@@ -211,10 +388,10 @@ function vectorFilter(steps: string): string {
   // A script that fades a wash makes a filter each frame.
   if (vectorFilters.size >= room) sweepFilters()
 
-  // Add it, reaching past the panel for children that do.
+  // Add it.
   const id = `panorama-filter-${filterCount++}`
   const holder = document.createElement('div')
-  holder.innerHTML = `<svg width="0" height="0"><filter id="${id}" color-interpolation-filters="linearRGB" x="-50%" y="-50%" width="200%" height="200%">${steps}</filter></svg>`
+  holder.innerHTML = `<svg width="0" height="0"><filter id="${id}" color-interpolation-filters="linearRGB" ${region}>${steps}</filter></svg>`
   holder.style.position = 'absolute'
   document.body.append(holder)
   vectorFilters.set(steps, id)
@@ -231,7 +408,7 @@ function sweepFilters(): void {
   filtered = new Set(
     [...filtered].filter((each) => {
       const element = each.deref()
-      for (const [, id = ''] of element?.style.filter.matchAll(
+      for (const [, id = ''] of element?.style.cssText.matchAll(
         /#(panorama-filter-\d+)/g,
       ) ?? [])
         used.add(id)

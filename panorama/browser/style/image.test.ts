@@ -4,7 +4,7 @@ import { backgroundSize, clip, filter, imagePath, imageUrl } from './image.js'
 
 /** bare is an element as far as a picture's styles go. */
 function bare() {
-  const style: Record<string, string> = {}
+  const style: Record<string, string> = { transitionProperty: '' }
   const classList = { toggle: () => true }
   return { style, element: { style, classList } as unknown as HTMLElement }
 }
@@ -34,19 +34,23 @@ test("the game's image paths are the page's", () => {
 })
 
 test('filters add up in the order the game applies them', () => {
-  // The game doubles the light, which is less than twice its encoding.
+  // The game doubles the light, which is less than twice its encoding. A blur
+  // that eases keeps CSS's own.
   const { element, style } = bare()
+  const shadow = 'drop-shadow(1px 2px 2px #000000)'
+  style.transitionProperty = 'filter'
+  filter(element, '1px 2px 4px 1.0 #000000', 'imgShadow')
   filter(element, 'gaussian( 3, 3, 1 )', 'blur')
-  filter(element, '90deg', 'hueRotation')
   filter(element, '2', 'brightness')
-  expect(style.filter).toBe('blur(3px) brightness(1.3704) hue-rotate(90deg)')
+  expect(style.filter).toBe(`blur(3px) brightness(1.3704) ${shadow}`)
 
-  // One, nothing and no blur leave the picture as it is, and the game draws
-  // no blur from one number alone.
+  // One, nothing, a whole turn and no blur leave the picture as it is, and the
+  // game draws no blur from one number alone.
   filter(element, '1', 'brightness')
   filter(element, 'gaussian( 3 )', 'blur')
-  expect(style.filter).toBe('hue-rotate(90deg)')
-  filter(element, 'none', 'hueRotation')
+  filter(element, '360deg', 'hueRotation')
+  expect(style.filter).toBe(shadow)
+  filter(element, 'none', 'imgShadow')
   expect(style.filter).toBe('')
 
   // Another element's filters are its own.

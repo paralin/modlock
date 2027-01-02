@@ -3,6 +3,7 @@
 // and border-image-outset say, and measures a percent of the panel, which CSS
 // refuses for a border's own width.
 
+import { formatColor, matched, parseColor, unknown } from './color.js'
 import { imageUrl } from './image.js'
 import { kebab } from './names.js'
 
@@ -64,18 +65,23 @@ export function borderColor(element: HTMLElement, value: string): void {
 /**
  * borderImage writes the picture a panel's border shows. After the picture the
  * value may cut it. The game ignores how it says the sides fill, which always
- * stretch, and any widths after a slash.
+ * stretch, and takes the widths and the outset after a slash for the slice.
  */
 export function borderImage(element: HTMLElement, value: string): void {
   // Write the picture.
   const [, url = value, rest = ''] =
-    /^\s*(url\((?:"[^"]*"|'[^']*'|[^)]*)\))([^/]*)/.exec(value) ?? []
+    /^\s*(url\((?:"[^"]*"|'[^']*'|[^)]*)\))(.*)/s.exec(value) ?? []
   pictures.set(element, imageUrl(url))
   showPicture(element)
 
   // Cut it as the value says, or else as border-image-slice does.
-  const slice = rest.replace(/\b(?:stretch|repeat|round|space)\b/g, '').trim()
-  cut(element, 'short', slice)
+  const parts = rest
+    .replace(/\b(?:stretch|repeat|round|space)\b/g, '')
+    .split('/')
+    .map((part) => part.trim())
+  const [first = ''] = parts
+  const last = parts.filter((part) => part && !bare.test(part)).at(-1) ?? first
+  cut(element, 'short', bare.test(first) ? first : last)
 }
 
 /**
@@ -98,12 +104,33 @@ function showPicture(element: HTMLElement): void {
   const source = (!hidden && picture) || 'none'
   style.setProperty('border-image-source', source)
   element.classList.toggle('pictured', source !== 'none')
+
+  // Paint a border that lets the picture through over it, as an outline, which
+  // has one width and one color all around.
+  const own = widths.get(element) ?? {}
+  const [width = ''] = sides.map((side) => own[side])
+  const color = style.borderTopColor
+  const over =
+    source !== 'none' &&
+    parseFloat(width) > 0 &&
+    sides.every((side) => own[side] === width) &&
+    color === style.borderLeftColor &&
+    color === style.borderRightColor &&
+    color === style.borderBottomColor &&
+    !/^(?:|transparent)$/.test(color)
+  const read = parseColor(color)
+  const shown = read ? formatColor(matched(read, unknown)) : color
+  style.outline = over ? `${width} solid ${shown}` : ''
+  style.outlineOffset = over ? `-${width}` : ''
 }
 
 /** opaque reports whether a color, as a style holds it, hides what is under it. */
 function opaque(color: string): boolean {
   return !!color && !/^(?:transparent|rgba|#(?:\w{4}|\w{8})$)/.test(color)
 }
+
+/** bare matches a slice with a number that has no unit. */
+const bare = /(?:^|\s)[\d.]+(?=\s|$)/
 
 /** borderImageSlice cuts the picture a panel's border shows. */
 export function borderImageSlice(element: HTMLElement, value: string): void {
@@ -121,8 +148,7 @@ function cut(
   value: string,
 ): void {
   // Read the slice as CSS.
-  const bare = /(?:^|\s)[\d.]+(?=\s|$)/.test(value)
-  const slice = bare ? '' : value.replace(/([\d.]+)px/g, '$1')
+  const slice = bare.test(value) ? '' : value.replace(/([\d.]+)px/g, '$1')
 
   // Write it, or the other form's when this one says nothing.
   const own = slices.get(element) ?? { short: '', long: '', last: form }

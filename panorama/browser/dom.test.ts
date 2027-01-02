@@ -588,7 +588,7 @@ describe('style', () => {
     expect(written('border-image-slice')).toBe('25 fill')
     expect(written('border-image-repeat')).toBe('')
 
-    // The game ignores widths after a slash, and a bare picture sets no slice.
+    // A bare picture sets no slice.
     const wide = drawn({
       borderImageSlice: '5px',
       borderImage: "url('s2r://panorama/images/a.png')",
@@ -613,6 +613,11 @@ describe('style', () => {
     expect(slice(long, short, bareImage)).toBe('5')
     expect(slice(short, long, { borderImageSlice: '' })).toBe('25')
 
+    // The game cuts by what comes after the last slash.
+    expect(slice({ borderImage: `${image} 5px / 4px stretch` })).toBe('4')
+    expect(slice({ borderImage: `${image} 5px / 4px / 2px` })).toBe('2')
+    expect(slice({ borderImage: `${image} 12 / 12px` })).toBe('')
+
     // It cuts nothing by a number without a unit.
     const bare = drawn({ borderImage: 'url("/images/a.png") 25 repeat' }).style
     expect(bare.getPropertyValue('border-image-slice')).toBe('')
@@ -628,6 +633,11 @@ describe('style', () => {
       picture,
     )
     expect(shown({ border: '4px solid #ff000080', borderImage })).toBe(picture)
+
+    // The game paints that color over the picture.
+    const outline = (border: string) => drawn({ border, borderImage }).style
+    expect(outline('4px solid #ff000080').outlineOffset).toBe('-4px')
+    expect(outline('4px solid transparent').outlineOffset).toBe('')
 
     // The color may come after the picture, and go again.
     const clear = { border: '4px solid transparent', borderImage }
