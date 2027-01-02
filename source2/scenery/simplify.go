@@ -2,6 +2,9 @@ package scenery
 
 import (
 	"math"
+	"runtime"
+	"sync"
+	"sync/atomic"
 )
 
 const (
@@ -9,6 +12,10 @@ const (
 	MinComponentDiagonal = 72.0
 	// BorderQuadricWeight penalizes boundary-edge distortion during QEM simplification.
 	BorderQuadricWeight = 10.0
+	// minNormalDot rejects collapses that invert or sharply fold an incident triangle.
+	minNormalDot = 0.2
+	// parallelTriThreshold avoids worker-pool overhead on small meshes.
+	parallelTriThreshold = 2048
 )
 
 // Mesh is a vertex-colored triangle mesh in Source 2 world units.
@@ -45,9 +52,13 @@ func (q *symQuadric) add(other symQuadric) {
 
 func (q symQuadric) eval(p [3]float32) float64 {
 	x, y, z := float64(p[0]), float64(p[1]), float64(p[2])
-	return q[0]*x*x + 2*q[1]*x*y + 2*q[2]*x*z + 2*q[3]*x +
+	v := q[0]*x*x + 2*q[1]*x*y + 2*q[2]*x*z + 2*q[3]*x +
 		q[4]*y*y + 2*q[5]*y*z + 2*q[6]*y +
 		q[7]*z*z + 2*q[8]*z + q[9]
+	if v < 0 {
+		return 0
+	}
+	return v
 }
 
 // AdaptiveErrorBound returns clamp(partDiag * 0.025, 1.0, 6.0).
@@ -55,10 +66,18 @@ func AdaptiveErrorBound(partDiag float64) float64 {
 	return min(6.0, max(1.0, partDiag*0.025))
 }
 
+type sceneryComponent struct {
+	positions [][3]float32
+	colors    [][3]float32
+	tris      [][3]int
+	diag      float64
+}
+
 // SimplifySceneryMesh welds vertices on a 1-unit grid, discards disconnected
-// components with bounding diagonal under 72 units, and runs position-preserving
-// quadric error simplification with adaptive geometric error bound
-// clamp(part_diag * 0.025, 1.0, 6.0) and border weight 10.0.
+// components with bounding diagonal under 72 units, and runs iterative
+// lowest-cost-first position-preserving quadric error simplification with
+// adaptive geometric error bound clamp(part_diag * 0.025, 1.0, 6.0) and
+// border weight 10.0.
 func SimplifySceneryMesh(in Mesh) Mesh {
 	if len(in.Positions) == 0 || len(in.Indices) < 3 {
 		return Mesh{}
@@ -71,13 +90,83 @@ func SimplifySceneryMesh(in Mesh) Mesh {
 	}
 
 	// Step 2: find connected components and discard pieces with diagonal < 72 units.
+	comps, totalTris := extractComponents(welded)
+	if len(comps) == 0 {
+		return Mesh{}
+	}
+
+	// Step 3: simplify each component independently with iterative min-heap QEM.
+	results := make([]Mesh, len(comps))
+	workers := runtime.NumCPU()
+	if len(comps) <= 1 || totalTris < parallelTriThreshold || workers <= 1 {
+		for i := range comps {
+			results[i] = simplifyComponent(&comps[i])
+		}
+	} else {
+		if workers > len(comps) {
+			workers = len(comps)
+		}
+		var next atomic.Int64
+		var wg sync.WaitGroup
+		wg.Add(workers)
+		for range workers {
+			go func() {
+				defer wg.Done()
+				for {
+					idx := int(next.Add(1) - 1)
+					if idx >= len(comps) {
+						return
+					}
+					results[idx] = simplifyComponent(&comps[idx])
+				}
+			}()
+		}
+		wg.Wait()
+	}
+
+	// Merge simplified components in deterministic order.
+	hasColors := len(welded.Colors) == len(welded.Positions)
+	var totalVerts, totalIdx int
+	for i := range results {
+		totalVerts += len(results[i].Positions)
+		totalIdx += len(results[i].Indices)
+	}
+	if totalIdx == 0 {
+		return Mesh{}
+	}
+	out := Mesh{
+		Positions: make([][3]float32, 0, totalVerts),
+		Indices:   make([]uint32, 0, totalIdx),
+	}
+	if hasColors {
+		out.Colors = make([][3]float32, 0, totalVerts)
+	}
+	for i := range results {
+		r := &results[i]
+		if len(r.Indices) == 0 {
+			continue
+		}
+		base := uint32(len(out.Positions))
+		out.Positions = append(out.Positions, r.Positions...)
+		if hasColors {
+			out.Colors = append(out.Colors, r.Colors...)
+		}
+		for _, idx := range r.Indices {
+			out.Indices = append(out.Indices, base+idx)
+		}
+	}
+	return out
+}
+
+// extractComponents partitions welded triangles into connected components,
+// dropping components with bounding-box diagonal below MinComponentDiagonal.
+func extractComponents(welded Mesh) ([]sceneryComponent, int) {
 	nVerts := len(welded.Positions)
 	parent := make([]int, nVerts)
 	for i := range nVerts {
 		parent[i] = i
 	}
-	var find func(int) int
-	find = func(x int) int {
+	find := func(x int) int {
 		for parent[x] != x {
 			parent[x] = parent[parent[x]]
 			x = parent[x]
@@ -98,19 +187,16 @@ func SimplifySceneryMesh(in Mesh) Mesh {
 
 	type aabb struct {
 		minP, maxP [3]float64
-		init       bool
 	}
 	compBounds := make(map[int]*aabb)
 	for i, p := range welded.Positions {
 		r := find(i)
 		b := compBounds[r]
 		if b == nil {
-			b = &aabb{
+			compBounds[r] = &aabb{
 				minP: [3]float64{float64(p[0]), float64(p[1]), float64(p[2])},
 				maxP: [3]float64{float64(p[0]), float64(p[1]), float64(p[2])},
-				init: true,
 			}
-			compBounds[r] = b
 			continue
 		}
 		for c := range 3 {
@@ -132,53 +218,198 @@ func SimplifySceneryMesh(in Mesh) Mesh {
 		compDiag[r] = math.Sqrt(dx*dx + dy*dy + dz*dz)
 	}
 
-	// Keep only triangles belonging to components with diagonal >= 72 units.
-	var keptTris [][3]int
+	hasColors := len(welded.Colors) == len(welded.Positions)
+	rootToComp := make(map[int]int)
+	vertRemap := make([]int, nVerts)
+	for i := range vertRemap {
+		vertRemap[i] = -1
+	}
+
+	var comps []sceneryComponent
+	totalTris := 0
 	for t := 0; t+2 < len(welded.Indices); t += 3 {
 		a, b, c := int(welded.Indices[t]), int(welded.Indices[t+1]), int(welded.Indices[t+2])
-		if compDiag[find(a)] < MinComponentDiagonal {
+		r := find(a)
+		diag := compDiag[r]
+		if diag < MinComponentDiagonal {
 			continue
 		}
-		keptTris = append(keptTris, [3]int{a, b, c})
+		ci, ok := rootToComp[r]
+		if !ok {
+			ci = len(comps)
+			rootToComp[r] = ci
+			comps = append(comps, sceneryComponent{diag: diag})
+		}
+		comp := &comps[ci]
+		var tri [3]int
+		raw := [3]int{a, b, c}
+		for k, gv := range raw {
+			lv := vertRemap[gv]
+			if lv < 0 {
+				lv = len(comp.positions)
+				vertRemap[gv] = lv
+				comp.positions = append(comp.positions, welded.Positions[gv])
+				if hasColors {
+					comp.colors = append(comp.colors, welded.Colors[gv])
+				}
+			}
+			tri[k] = lv
+		}
+		comp.tris = append(comp.tris, tri)
+		totalTris++
 	}
-	if len(keptTris) == 0 {
+	return comps, totalTris
+}
+
+// collapseCand is one candidate edge collapse in the QEM priority queue.
+type collapseCand struct {
+	cost      float64
+	keep      int
+	remove    int
+	verKeep   uint32
+	verRemove uint32
+}
+
+func (a collapseCand) less(b collapseCand) bool {
+	if a.cost != b.cost {
+		return a.cost < b.cost
+	}
+	if a.keep != b.keep {
+		return a.keep < b.keep
+	}
+	return a.remove < b.remove
+}
+
+type collapseHeap []collapseCand
+
+func (h *collapseHeap) push(c collapseCand) {
+	s := append(*h, c)
+	i := len(s) - 1
+	for i > 0 {
+		p := (i - 1) >> 1
+		if !s[i].less(s[p]) {
+			break
+		}
+		s[i], s[p] = s[p], s[i]
+		i = p
+	}
+	*h = s
+}
+
+func (h *collapseHeap) pop() collapseCand {
+	s := *h
+	top := s[0]
+	last := len(s) - 1
+	s[0] = s[last]
+	s = s[:last]
+	i := 0
+	for {
+		l := 2*i + 1
+		if l >= len(s) {
+			break
+		}
+		best := l
+		if r := l + 1; r < len(s) && s[r].less(s[l]) {
+			best = r
+		}
+		if !s[best].less(s[i]) {
+			break
+		}
+		s[i], s[best] = s[best], s[i]
+		i = best
+	}
+	*h = s
+	return top
+}
+
+func edgeKeyU64(a, b int) uint64 {
+	if a > b {
+		a, b = b, a
+	}
+	return (uint64(uint32(a)) << 32) | uint64(uint32(b))
+}
+
+func simplifyComponent(comp *sceneryComponent) Mesh {
+	nV := len(comp.positions)
+	nT := len(comp.tris)
+	if nV == 0 || nT == 0 {
 		return Mesh{}
 	}
 
-	// Step 3: position-preserving QEM edge collapses per component error bound.
-	quadrics := make([]symQuadric, nVerts)
-	type edgeKey [2]int
-	edgeCount := make(map[edgeKey]int, len(keptTris)*3)
-	edgeTri := make(map[edgeKey][3]int, len(keptTris)*3)
-	for _, tri := range keptTris {
-		pa, pb, pc := welded.Positions[tri[0]], welded.Positions[tri[1]], welded.Positions[tri[2]]
-		nx, ny, nz, length := triNormal(pa, pb, pc)
+	maxErr := AdaptiveErrorBound(comp.diag)
+	maxCost := maxErr * maxErr
+
+	pos := comp.positions
+	triVerts := comp.tris
+	triAlive := make([]bool, nT)
+	quadrics := make([]symQuadric, nV)
+	borderQ := make([]symQuadric, nV)
+	planeCnt := make([]float64, nV)
+	vertDeg := make([]int, nV)
+
+	type edgeInfo struct {
+		count int
+		tri   int
+	}
+	edges := make(map[uint64]edgeInfo, nT*2)
+
+	for ti := range nT {
+		tri := triVerts[ti]
+		nx, ny, nz, length := triNormal(pos[tri[0]], pos[tri[1]], pos[tri[2]])
 		if length <= 1e-8 {
 			continue
 		}
-		d := -(nx*float64(pa[0]) + ny*float64(pa[1]) + nz*float64(pa[2]))
+		triAlive[ti] = true
+		d := -(nx*float64(pos[tri[0]][0]) + ny*float64(pos[tri[0]][1]) + nz*float64(pos[tri[0]][2]))
 		quadrics[tri[0]].addPlane(nx, ny, nz, d, 1.0)
 		quadrics[tri[1]].addPlane(nx, ny, nz, d, 1.0)
 		quadrics[tri[2]].addPlane(nx, ny, nz, d, 1.0)
+		planeCnt[tri[0]]++
+		planeCnt[tri[1]]++
+		planeCnt[tri[2]]++
+		vertDeg[tri[0]]++
+		vertDeg[tri[1]]++
+		vertDeg[tri[2]]++
 		for e := range 3 {
 			u, v := tri[e], tri[(e+1)%3]
-			k := edgeKey{min(u, v), max(u, v)}
-			edgeCount[k]++
-			edgeTri[k] = tri
+			k := edgeKeyU64(u, v)
+			info := edges[k]
+			info.count++
+			info.tri = ti
+			edges[k] = info
 		}
 	}
 
-	// Add border-edge penalty planes weighted by BorderQuadricWeight (10.0).
-	for k, cnt := range edgeCount {
-		if cnt != 1 {
+	// Build per-vertex incident triangle lists.
+	vertTris := make([][]int, nV)
+	for v := range nV {
+		if vertDeg[v] > 0 {
+			vertTris[v] = make([]int, 0, vertDeg[v])
+		}
+	}
+	for ti := range nT {
+		if !triAlive[ti] {
 			continue
 		}
-		tri := edgeTri[k]
-		nx, ny, nz, length := triNormal(welded.Positions[tri[0]], welded.Positions[tri[1]], welded.Positions[tri[2]])
+		tri := triVerts[ti]
+		vertTris[tri[0]] = append(vertTris[tri[0]], ti)
+		vertTris[tri[1]] = append(vertTris[tri[1]], ti)
+		vertTris[tri[2]] = append(vertTris[tri[2]], ti)
+	}
+
+	// Add border-edge penalty planes weighted by BorderQuadricWeight (10.0).
+	for k, info := range edges {
+		if info.count != 1 {
+			continue
+		}
+		tri := triVerts[info.tri]
+		nx, ny, nz, length := triNormal(pos[tri[0]], pos[tri[1]], pos[tri[2]])
 		if length <= 1e-8 {
 			continue
 		}
-		pu, pv := welded.Positions[k[0]], welded.Positions[k[1]]
+		u := int(k >> 32)
+		v := int(uint32(k))
+		pu, pv := pos[u], pos[v]
 		ex, ey, ez := float64(pv[0]-pu[0]), float64(pv[1]-pu[1]), float64(pv[2]-pu[2])
 		bx := ey*nz - ez*ny
 		by := ez*nx - ex*nz
@@ -189,67 +420,212 @@ func SimplifySceneryMesh(in Mesh) Mesh {
 		}
 		bx, by, bz = bx/bl, by/bl, bz/bl
 		bd := -(bx*float64(pu[0]) + by*float64(pu[1]) + bz*float64(pu[2]))
-		quadrics[k[0]].addPlane(bx, by, bz, bd, BorderQuadricWeight)
-		quadrics[k[1]].addPlane(bx, by, bz, bd, BorderQuadricWeight)
+		borderQ[u].addPlane(bx, by, bz, bd, BorderQuadricWeight)
+		borderQ[v].addPlane(bx, by, bz, bd, BorderQuadricWeight)
 	}
 
-	// Perform greedy position-preserving collapses within each component's error bound.
-	remap := make([]int, nVerts)
-	for i := range nVerts {
-		remap[i] = i
+	alive := make([]bool, nV)
+	for v := range nV {
+		alive[v] = vertDeg[v] > 0
 	}
-	resolve := func(v int) int {
-		for remap[v] != v {
-			remap[v] = remap[remap[v]]
-			v = remap[v]
+	ver := make([]uint32, nV)
+
+	evalEdge := func(u, v int) (keep, remove int, cost float64, ok bool) {
+		comb := quadrics[u]
+		comb.add(quadrics[v])
+		combB := borderQ[u]
+		combB.add(borderQ[v])
+		invN := 1.0 / max(1.0, planeCnt[u]+planeCnt[v])
+		costU := comb.eval(pos[u])*invN + combB.eval(pos[u])
+		costV := comb.eval(pos[v])*invN + combB.eval(pos[v])
+		if costU < costV || (costU == costV && u < v) {
+			keep, remove, cost = u, v, costU
+		} else {
+			keep, remove, cost = v, u, costV
 		}
-		return v
+		return keep, remove, cost, cost <= maxCost
 	}
 
-	for k := range edgeCount {
-		u, v := resolve(k[0]), resolve(k[1])
-		if u == v {
+	// Populate min-heap with all initial edges within the error bound.
+	heap := make(collapseHeap, 0, len(edges))
+	for k := range edges {
+		u := int(k >> 32)
+		v := int(uint32(k))
+		if keep, remove, cost, ok := evalEdge(u, v); ok {
+			heap.push(collapseCand{
+				cost:      cost,
+				keep:      keep,
+				remove:    remove,
+				verKeep:   0,
+				verRemove: 0,
+			})
+		}
+	}
+
+	// Iteratively collapse lowest-cost valid edges and re-score affected neighbors.
+	seenStamp := make([]uint32, nV)
+	var curStamp uint32
+
+	for len(heap) > 0 {
+		cand := heap.pop()
+		keep, remove := cand.keep, cand.remove
+		if !alive[keep] || !alive[remove] || ver[keep] != cand.verKeep || ver[remove] != cand.verRemove {
 			continue
 		}
-		maxErr := AdaptiveErrorBound(compDiag[find(u)])
-		maxCost := maxErr * maxErr
-		combined := quadrics[u]
-		combined.add(quadrics[v])
-		costU := combined.eval(welded.Positions[u])
-		costV := combined.eval(welded.Positions[v])
-		if costU <= costV && costU <= maxCost {
-			remap[v] = u
-			quadrics[u] = combined
-		} else if costV <= maxCost {
-			remap[u] = v
-			quadrics[v] = combined
+
+		// Guard against face flips / normal inversions on incident triangles.
+		if wouldFlipFace(keep, remove, pos, triVerts, triAlive, vertTris[remove]) {
+			// Check whether collapsing in the reverse direction is valid and within budget.
+			comb := quadrics[keep]
+			comb.add(quadrics[remove])
+			combB := borderQ[keep]
+			combB.add(borderQ[remove])
+			invN := 1.0 / max(1.0, planeCnt[keep]+planeCnt[remove])
+			revCost := comb.eval(pos[remove])*invN + combB.eval(pos[remove])
+			if revCost > maxCost || wouldFlipFace(remove, keep, pos, triVerts, triAlive, vertTris[keep]) {
+				continue
+			}
+			keep, remove = remove, keep
+		}
+
+		// Commit collapse: remove -> keep.
+		alive[remove] = false
+		quadrics[keep].add(quadrics[remove])
+		borderQ[keep].add(borderQ[remove])
+		planeCnt[keep] += planeCnt[remove]
+		ver[keep]++
+
+		for _, ti := range vertTris[remove] {
+			if !triAlive[ti] {
+				continue
+			}
+			t := triVerts[ti]
+			if t[0] == keep || t[1] == keep || t[2] == keep {
+				triAlive[ti] = false
+				continue
+			}
+			if t[0] == remove {
+				t[0] = keep
+			} else if t[1] == remove {
+				t[1] = keep
+			} else if t[2] == remove {
+				t[2] = keep
+			}
+			triVerts[ti] = t
+			vertTris[keep] = append(vertTris[keep], ti)
+		}
+		vertTris[remove] = nil
+
+		// Compact vertTris[keep] to drop dead triangles and collect unique alive neighbors.
+		curStamp++
+		if curStamp == 0 {
+			clear(seenStamp)
+			curStamp = 1
+		}
+		seenStamp[keep] = curStamp
+
+		dst := 0
+		kTris := vertTris[keep]
+		for _, ti := range kTris {
+			if !triAlive[ti] {
+				continue
+			}
+			kTris[dst] = ti
+			dst++
+			t := triVerts[ti]
+			for c := range 3 {
+				nb := t[c]
+				if alive[nb] && seenStamp[nb] != curStamp {
+					seenStamp[nb] = curStamp
+					if nk, nr, ncost, ok := evalEdge(keep, nb); ok {
+						heap.push(collapseCand{
+							cost:      ncost,
+							keep:      nk,
+							remove:    nr,
+							verKeep:   ver[nk],
+							verRemove: ver[nr],
+						})
+					}
+				}
+			}
+		}
+		vertTris[keep] = kTris[:dst]
+		if dst == 0 {
+			alive[keep] = false
 		}
 	}
 
-	// Compact surviving vertices and non-degenerate triangles.
-	hasColors := len(welded.Colors) == len(welded.Positions)
-	newIdx := make(map[int]uint32, nVerts)
+	// Compact surviving vertices and triangles.
+	hasColors := len(comp.colors) == nV
+	remap := make([]int32, nV)
+	for i := range remap {
+		remap[i] = -1
+	}
 	var out Mesh
 	emitVert := func(v int) uint32 {
-		if idx, ok := newIdx[v]; ok {
-			return idx
+		if idx := remap[v]; idx >= 0 {
+			return uint32(idx)
 		}
 		idx := uint32(len(out.Positions))
-		newIdx[v] = idx
-		out.Positions = append(out.Positions, welded.Positions[v])
+		remap[v] = int32(idx)
+		out.Positions = append(out.Positions, pos[v])
 		if hasColors {
-			out.Colors = append(out.Colors, welded.Colors[v])
+			out.Colors = append(out.Colors, comp.colors[v])
 		}
 		return idx
 	}
-	for _, tri := range keptTris {
-		a, b, c := resolve(tri[0]), resolve(tri[1]), resolve(tri[2])
-		if a == b || b == c || c == a {
+	for ti := range nT {
+		if !triAlive[ti] {
 			continue
 		}
-		out.Indices = append(out.Indices, emitVert(a), emitVert(b), emitVert(c))
+		t := triVerts[ti]
+		if t[0] == t[1] || t[1] == t[2] || t[2] == t[0] {
+			continue
+		}
+		out.Indices = append(out.Indices, emitVert(t[0]), emitVert(t[1]), emitVert(t[2]))
 	}
 	return out
+}
+
+// wouldFlipFace reports whether collapsing remove -> keep would invert or
+// collapse to zero area any surviving triangle incident to remove.
+func wouldFlipFace(
+	keep, remove int,
+	pos [][3]float32,
+	triVerts [][3]int,
+	triAlive []bool,
+	incTris []int,
+) bool {
+	pKeep := pos[keep]
+	for _, ti := range incTris {
+		if !triAlive[ti] {
+			continue
+		}
+		t := triVerts[ti]
+		if t[0] == keep || t[1] == keep || t[2] == keep {
+			continue
+		}
+		onx, ony, onz, olen := triNormal(pos[t[0]], pos[t[1]], pos[t[2]])
+		if olen <= 1e-8 {
+			continue
+		}
+		p0, p1, p2 := pos[t[0]], pos[t[1]], pos[t[2]]
+		if t[0] == remove {
+			p0 = pKeep
+		} else if t[1] == remove {
+			p1 = pKeep
+		} else {
+			p2 = pKeep
+		}
+		nnx, nny, nnz, nlen := triNormal(p0, p1, p2)
+		if nlen <= 1e-8 {
+			return true
+		}
+		if onx*nnx+ony*nny+onz*nnz < minNormalDot {
+			return true
+		}
+	}
+	return false
 }
 
 // weldMesh1Unit welds vertices within 1 unit by rounding to integer coordinates.
