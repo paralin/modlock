@@ -10,11 +10,19 @@ import (
 )
 
 const (
-	vertexHeaderMagic   = 0xa0
-	vertexBlockMaxBytes = 8192
-	vertexBlockMaxVerts = 256
-	vertexGroupSize     = 16
-	maxVertexSize       = 256
+	vertexHeaderMagic    = 0xa0
+	vertexBlockMaxBytes  = 8192
+	vertexBlockMaxVerts  = 256
+	vertexGroupSize      = 16
+	byteGroupDecodeLimit = 24
+	tailMinSizeV0        = 32
+	tailMinSizeV1        = 24
+	maxVertexSize        = 256
+)
+
+var (
+	bitsV0 = [4]int{0, 2, 4, 8}
+	bitsV1 = [5]int{0, 1, 2, 4, 8}
 )
 
 // DecodeVertexBuffer decodes a meshoptimizer v0 or v1 compressed vertex stream
@@ -39,209 +47,261 @@ func DecodeVertexBuffer(vertexCount, vertexSize int, data []byte) ([]byte, error
 		return nil, errors.Errorf("meshopt: unsupported vertex codec version %d", version)
 	}
 
+	// Read tail: initial last_vertex (and v1 channel descriptors) live at the end of the buffer.
+	tailSize := vertexSize
+	tailMin := tailMinSizeV0
+	if version == 1 {
+		tailSize += vertexSize / 4
+		tailMin = tailMinSizeV1
+	}
+	tailPad := max(tailSize, tailMin)
+	if len(data)-1 < tailPad {
+		return nil, errors.New("meshopt: truncated vertex tail")
+	}
+	tail := data[len(data)-tailSize:]
+	var lastVertex [maxVertexSize]byte
+	copy(lastVertex[:vertexSize], tail[:vertexSize])
+	var channels []byte
+	if version == 1 {
+		channels = tail[vertexSize:]
+	}
+
 	// Decode blocks of at most 8,192 bytes or 256 vertices in 16-byte groups.
 	out := make([]byte, vertexCount*vertexSize)
-	var lastVertex [maxVertexSize]byte
 	blockSize := vertexBlockSize(vertexSize)
 	pos := 1
-	var colBuf [vertexBlockMaxVerts]byte
-	var colBuf1 [vertexBlockMaxVerts]byte
-	var colBuf2 [vertexBlockMaxVerts]byte
-	var colBuf3 [vertexBlockMaxVerts]byte
+	var buf [vertexBlockMaxVerts*4 + vertexGroupSize]byte
 
 	for offset := 0; offset < vertexCount; offset += blockSize {
 		count := min(vertexCount-offset, blockSize)
 		var err error
-		if version == 0 {
-			pos, err = decodeVertexBlockV0(data, pos, out[offset*vertexSize:], count, vertexSize, &lastVertex, &colBuf)
-		} else {
-			pos, err = decodeVertexBlockV1(data, pos, out[offset*vertexSize:], count, vertexSize, &lastVertex, &colBuf, &colBuf1, &colBuf2, &colBuf3)
-		}
+		pos, err = decodeVertexBlock(data, pos, out[offset*vertexSize:], count, vertexSize, &lastVertex, channels, version, &buf)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if pos != len(data) {
-		return nil, errors.Errorf("meshopt: trailing vertex bytes (%d unread)", len(data)-pos)
+	if len(data)-pos != tailPad {
+		return nil, errors.Errorf("meshopt: trailing vertex bytes (remaining=%d want=%d)", len(data)-pos, tailPad)
 	}
 	return out, nil
 }
 
 // vertexBlockSize returns the number of vertices per codec block for vertexSize.
 func vertexBlockSize(vertexSize int) int {
-	result := vertexBlockMaxBytes / vertexSize
-	result &^= vertexGroupSize - 1
-	if result < vertexGroupSize {
-		return vertexGroupSize
+	result := (vertexBlockMaxBytes / vertexSize) &^ (vertexGroupSize - 1)
+	if result < vertexBlockMaxVerts {
+		return result
 	}
-	return min(result, vertexBlockMaxVerts)
+	return vertexBlockMaxVerts
 }
 
-// decodeVertexBlockV0 decodes one v0 vertex block using per-byte 8-bit zigzag deltas.
-func decodeVertexBlockV0(
+// decodeVertexBlock decodes one v0 or v1 vertex block into out.
+func decodeVertexBlock(
 	data []byte, pos int, out []byte, count, vertexSize int,
-	lastVertex *[maxVertexSize]byte, buf *[vertexBlockMaxVerts]byte,
+	lastVertex *[maxVertexSize]byte, channels []byte, version int,
+	buf *[vertexBlockMaxVerts*4 + vertexGroupSize]byte,
 ) (int, error) {
 	aligned := (count + vertexGroupSize - 1) &^ (vertexGroupSize - 1)
-	for k := range vertexSize {
-		var err error
-		pos, err = decodeBytes(data, pos, buf[:aligned])
-		if err != nil {
-			return 0, err
-		}
-		p := lastVertex[k]
-		for i := range count {
-			p += unzigzag8(buf[i])
-			out[i*vertexSize+k] = p
-		}
-		lastVertex[k] = p
-	}
-	return pos, nil
-}
 
-// decodeVertexBlockV1 decodes one v1 vertex block with per-4-byte channel control
-// modes: 0=constant, 1=byte zigzag deltas, 2=u16 zigzag deltas, 3=rotated-XOR deltas.
-func decodeVertexBlockV1(
-	data []byte, pos int, out []byte, count, vertexSize int,
-	lastVertex *[maxVertexSize]byte,
-	b0, b1, b2, b3 *[vertexBlockMaxVerts]byte,
-) (int, error) {
-	aligned := (count + vertexGroupSize - 1) &^ (vertexGroupSize - 1)
-	channels := vertexSize / 4
-	ctrlSize := (channels + 3) / 4
-	if pos+ctrlSize > len(data) {
-		return 0, errors.New("meshopt: truncated v1 channel control")
+	// In v1, each 4-byte channel begins with a per-block control byte.
+	controlSize := 0
+	if version == 1 {
+		controlSize = vertexSize / 4
 	}
-	ctrl := data[pos : pos+ctrlSize]
-	pos += ctrlSize
+	if len(data)-pos < controlSize {
+		return 0, errors.New("meshopt: truncated v1 block control bytes")
+	}
+	control := data[pos : pos+controlSize]
+	pos += controlSize
 
-	for ch := range channels {
-		mode := (ctrl[ch/4] >> ((ch % 4) * 2)) & 3
-		base := ch * 4
-		switch mode {
+	for k := 0; k < vertexSize; k += 4 {
+		var ctrlByte byte
+		if version == 1 {
+			ctrlByte = control[k/4]
+		}
+		for j := range 4 {
+			ctrl := int((ctrlByte >> (j * 2)) & 3)
+			dst := buf[j*count:]
+			switch ctrl {
+			case 3:
+				// Literal encoding: count verbatim bytes.
+				if len(data)-pos < count {
+					return 0, errors.New("meshopt: truncated literal vertex lane")
+				}
+				copy(dst[:count], data[pos:pos+count])
+				pos += count
+			case 2:
+				// Zero encoding: count zero bytes.
+				clear(dst[:count])
+			default:
+				var bitTable []int
+				if version == 0 {
+					bitTable = bitsV0[:]
+				} else {
+					bitTable = bitsV1[ctrl : ctrl+4]
+				}
+				var err error
+				pos, err = decodeBytes(data, pos, dst[:aligned], bitTable)
+				if err != nil {
+					return 0, err
+				}
+			}
+		}
+
+		var channel byte
+		if version == 1 {
+			channel = channels[k/4]
+		}
+		switch channel & 3 {
 		case 0:
-			// Constant channel: copy lastVertex bytes verbatim.
-			for i := range count {
-				copy(out[i*vertexSize+base:i*vertexSize+base+4], lastVertex[base:base+4])
-			}
+			decodeDeltas4U8(buf[:count*4], out, k, count, vertexSize, lastVertex[k:k+4])
 		case 1:
-			// Four independent 8-bit zigzag delta byte streams.
-			for j := range 4 {
-				var err error
-				pos, err = decodeBytes(data, pos, b0[:aligned])
-				if err != nil {
-					return 0, err
-				}
-				p := lastVertex[base+j]
-				for i := range count {
-					p += unzigzag8(b0[i])
-					out[i*vertexSize+base+j] = p
-				}
-				lastVertex[base+j] = p
-			}
+			decodeDeltas4U16(buf[:count*4], out, k, count, vertexSize, lastVertex[k:k+4])
 		case 2:
-			// Two 16-bit little-endian zigzag delta streams.
-			for pair := range 2 {
-				var err error
-				pos, err = decodeBytes(data, pos, b0[:aligned])
-				if err != nil {
-					return 0, err
-				}
-				pos, err = decodeBytes(data, pos, b1[:aligned])
-				if err != nil {
-					return 0, err
-				}
-				off := base + pair*2
-				p := binary.LittleEndian.Uint16(lastVertex[off : off+2])
-				for i := range count {
-					raw := uint16(b0[i]) | (uint16(b1[i]) << 8)
-					p += unzigzag16(raw)
-					binary.LittleEndian.PutUint16(out[i*vertexSize+off:i*vertexSize+off+2], p)
-				}
-				binary.LittleEndian.PutUint16(lastVertex[off:off+2], p)
-			}
-		case 3:
-			// 32-bit rotated-XOR delta channel: 1 rotation byte followed by 4 byte streams.
-			if pos >= len(data) {
-				return 0, errors.New("meshopt: truncated v1 xor rotation byte")
-			}
-			rot := int(data[pos] & 31)
-			pos++
-			var err error
-			if pos, err = decodeBytes(data, pos, b0[:aligned]); err != nil {
-				return 0, err
-			}
-			if pos, err = decodeBytes(data, pos, b1[:aligned]); err != nil {
-				return 0, err
-			}
-			if pos, err = decodeBytes(data, pos, b2[:aligned]); err != nil {
-				return 0, err
-			}
-			if pos, err = decodeBytes(data, pos, b3[:aligned]); err != nil {
-				return 0, err
-			}
-			p := binary.LittleEndian.Uint32(lastVertex[base : base+4])
-			for i := range count {
-				delta := uint32(b0[i]) | (uint32(b1[i]) << 8) | (uint32(b2[i]) << 16) | (uint32(b3[i]) << 24)
-				p ^= bits.RotateLeft32(delta, rot)
-				binary.LittleEndian.PutUint32(out[i*vertexSize+base:i*vertexSize+base+4], p)
-			}
-			binary.LittleEndian.PutUint32(lastVertex[base:base+4], p)
+			rot := int((32 - (channel >> 4)) & 31)
+			decodeDeltas4U32Xor(buf[:count*4], out, k, count, vertexSize, lastVertex[k:k+4], rot)
+		default:
+			return 0, errors.Errorf("meshopt: invalid v1 channel type %d", channel&3)
 		}
 	}
+
+	// Carry the last decoded vertex of this block into the next block.
+	copy(lastVertex[:vertexSize], out[(count-1)*vertexSize:count*vertexSize])
 	return pos, nil
+}
+
+// decodeDeltas4U8 reconstructs four 8-bit zigzag delta byte lanes.
+func decodeDeltas4U8(buf, out []byte, col, count, vertexSize int, last []byte) {
+	for j := range 4 {
+		p := last[j]
+		off := col + j
+		lane := buf[j*count:]
+		for i := range count {
+			p += unzigzag8(lane[i])
+			out[off] = p
+			off += vertexSize
+		}
+	}
+}
+
+// decodeDeltas4U16 reconstructs two 16-bit little-endian zigzag delta lanes.
+func decodeDeltas4U16(buf, out []byte, col, count, vertexSize int, last []byte) {
+	for pair := range 2 {
+		p := binary.LittleEndian.Uint16(last[pair*2 : pair*2+2])
+		off := col + pair*2
+		lo := buf[(pair*2)*count:]
+		hi := buf[(pair*2+1)*count:]
+		for i := range count {
+			v := uint16(lo[i]) | (uint16(hi[i]) << 8)
+			p += unzigzag16(v)
+			binary.LittleEndian.PutUint16(out[off:off+2], p)
+			off += vertexSize
+		}
+	}
+}
+
+// decodeDeltas4U32Xor reconstructs one 32-bit rotated-XOR delta lane.
+func decodeDeltas4U32Xor(buf, out []byte, col, count, vertexSize int, last []byte, rot int) {
+	p := binary.LittleEndian.Uint32(last[0:4])
+	off := col
+	b0, b1, b2, b3 := buf[0:count], buf[count:count*2], buf[count*2:count*3], buf[count*3:count*4]
+	for i := range count {
+		v := uint32(b0[i]) | (uint32(b1[i]) << 8) | (uint32(b2[i]) << 16) | (uint32(b3[i]) << 24)
+		p ^= bits.RotateLeft32(v, rot)
+		binary.LittleEndian.PutUint32(out[off:off+4], p)
+		off += vertexSize
+	}
 }
 
 // decodeBytes unpacks 16-byte groups preceded by a 2-bit-per-group header.
-func decodeBytes(data []byte, pos int, out []byte) (int, error) {
+func decodeBytes(data []byte, pos int, out []byte, bitTable []int) (int, error) {
 	groups := len(out) / vertexGroupSize
 	hdrSize := (groups + 3) / 4
-	if pos+hdrSize > len(data) {
+	if len(data)-pos < hdrSize {
 		return 0, errors.New("meshopt: truncated byte group header")
 	}
 	hdr := data[pos : pos+hdrSize]
 	pos += hdrSize
 
 	for g := range groups {
-		bitsLog2 := (hdr[g/4] >> ((g % 4) * 2)) & 3
-		dst := out[g*vertexGroupSize : (g+1)*vertexGroupSize]
-		switch bitsLog2 {
-		case 0:
-			clear(dst)
-		case 1:
-			// 2 bits per byte (4 bytes -> 16 values).
-			if pos+4 > len(data) {
-				return 0, errors.New("meshopt: truncated 2-bit group")
-			}
-			for j := range 4 {
-				v := data[pos+j]
-				dst[j*4+0] = (v >> 6) & 3
-				dst[j*4+1] = (v >> 4) & 3
-				dst[j*4+2] = (v >> 2) & 3
-				dst[j*4+3] = v & 3
-			}
-			pos += 4
-		case 2:
-			// 4 bits per byte (8 bytes -> 16 values).
-			if pos+8 > len(data) {
-				return 0, errors.New("meshopt: truncated 4-bit group")
-			}
-			for j := range 8 {
-				v := data[pos+j]
-				dst[j*2+0] = (v >> 4) & 15
-				dst[j*2+1] = v & 15
-			}
-			pos += 8
-		case 3:
-			// 8 bits per byte (16 bytes verbatim).
-			if pos+16 > len(data) {
-				return 0, errors.New("meshopt: truncated 8-bit group")
-			}
-			copy(dst, data[pos:pos+16])
-			pos += 16
+		if len(data)-pos < byteGroupDecodeLimit {
+			return 0, errors.New("meshopt: truncated byte group payload")
+		}
+		bitsk := (hdr[g/4] >> ((g % 4) * 2)) & 3
+		var err error
+		pos, err = decodeBytesGroup(data, pos, out[g*vertexGroupSize:(g+1)*vertexGroupSize], bitTable[bitsk])
+		if err != nil {
+			return 0, err
 		}
 	}
 	return pos, nil
+}
+
+// decodeBytesGroup decodes one 16-byte group of 0, 1, 2, 4, or 8-bit values
+// with inline escape bytes for saturated codes.
+func decodeBytesGroup(data []byte, pos int, dst []byte, bitWidth int) (int, error) {
+	switch bitWidth {
+	case 0:
+		clear(dst)
+		return pos, nil
+	case 1:
+		// 2 bytes of 8 1-bit flags (LSB first); 1-bits consume a following escape byte.
+		varPos := pos + 2
+		for b := range 2 {
+			v := data[pos+b]
+			for bit := range 8 {
+				if (v>>bit)&1 != 0 {
+					dst[b*8+bit] = data[varPos]
+					varPos++
+				} else {
+					dst[b*8+bit] = 0
+				}
+			}
+		}
+		return varPos, nil
+	case 2:
+		// 4 bytes of 4 2-bit values (MSB first); value 3 consumes an escape byte.
+		varPos := pos + 4
+		for b := range 4 {
+			v := data[pos+b]
+			for j := range 4 {
+				enc := (v >> (6 - j*2)) & 3
+				if enc == 3 {
+					dst[b*4+j] = data[varPos]
+					varPos++
+				} else {
+					dst[b*4+j] = enc
+				}
+			}
+		}
+		return varPos, nil
+	case 4:
+		// 8 bytes of 2 4-bit values (MSB first); value 15 consumes an escape byte.
+		varPos := pos + 8
+		for b := range 8 {
+			v := data[pos+b]
+			hi := (v >> 4) & 15
+			if hi == 15 {
+				dst[b*2] = data[varPos]
+				varPos++
+			} else {
+				dst[b*2] = hi
+			}
+			lo := v & 15
+			if lo == 15 {
+				dst[b*2+1] = data[varPos]
+				varPos++
+			} else {
+				dst[b*2+1] = lo
+			}
+		}
+		return varPos, nil
+	case 8:
+		copy(dst, data[pos:pos+16])
+		return pos + 16, nil
+	default:
+		return 0, errors.Errorf("meshopt: unexpected group bit width %d", bitWidth)
+	}
 }
 
 // unzigzag8 decodes an unsigned zigzag-encoded 8-bit delta.

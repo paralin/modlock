@@ -41,14 +41,18 @@ func DecodeIndexBuffer(indexCount, indexSize int, data []byte) ([]byte, error) {
 	codeauxTable := data[len(data)-indexTailSize:]
 	extraPos := 0
 
-	// Initialize 16-edge FIFO, 16-vertex FIFO, and version-specific free-code sentinel.
+	// Initialize 16-edge FIFO and 16-vertex FIFO to ^uint32(0), matching meshoptimizer.
 	var edgeFIFO [16][2]uint32
 	var vertexFIFO [16]uint32
+	for i := range 16 {
+		edgeFIFO[i] = [2]uint32{^uint32(0), ^uint32(0)}
+		vertexFIFO[i] = ^uint32(0)
+	}
 	edgeOffset := 0
 	vertexOffset := 0
 	var next, last uint32
 	fecMax := byte(15)
-	if version == 1 {
+	if version >= 1 {
 		fecMax = 13
 	}
 
@@ -85,98 +89,142 @@ func DecodeIndexBuffer(indexCount, indexSize int, data []byte) ([]byte, error) {
 			fec := codetri & 15
 
 			var c uint32
-			switch {
-			case fec == 0:
-				c = next
-				next++
-				pushVertex(c)
-			case fec < fecMax:
-				c = vertexFIFO[(vertexOffset-1-int(fec))&15]
-			case version == 1 && fec == 13:
-				c = last + 1
-				last = c
-				pushVertex(c)
-			case version == 1 && fec == 14:
-				c = last - 1
-				last = c
-				pushVertex(c)
-			default:
-				var err error
-				c, extraPos, err = decodeIndexDelta(extra, extraPos, last)
-				if err != nil {
-					return nil, err
+			if fec < fecMax {
+				cf := vertexFIFO[(vertexOffset-1-int(fec))&15]
+				if fec == 0 {
+					c = next
+					next++
+					pushVertex(c)
+				} else {
+					c = cf
+				}
+			} else {
+				// fec * 2 - 27 maps 13 -> -1 (last-1) and 14 -> +1 (last+1); 15 reads varint delta.
+				if fec != 15 {
+					c = last + uint32(int32(fec)*2-27)
+				} else {
+					var err error
+					c, extraPos, err = decodeIndexDelta(extra, extraPos, last)
+					if err != nil {
+						return nil, err
+					}
 				}
 				last = c
 				pushVertex(c)
 			}
 
+			pushEdge(c, b)
+			pushEdge(a, c)
 			writeTri(tri, a, b, c)
+			continue
+		}
+
+		// Fast path: read codeaux from the 16-byte tail table.
+		if codetri < 0xfe {
+			codeaux := codeauxTable[codetri&15]
+			feb := codeaux >> 4
+			fec := codeaux & 15
+
+			a := next
+			next++
+
+			bf := vertexFIFO[(vertexOffset-int(feb))&15]
+			var b uint32
+			if feb == 0 {
+				b = next
+				next++
+			} else {
+				b = bf
+			}
+
+			cf := vertexFIFO[(vertexOffset-int(fec))&15]
+			var c uint32
+			if fec == 0 {
+				c = next
+				next++
+			} else {
+				c = cf
+			}
+
+			writeTri(tri, a, b, c)
+			pushVertex(a)
+			if feb == 0 {
+				pushVertex(b)
+			}
+			if fec == 0 {
+				pushVertex(c)
+			}
+			pushEdge(b, a)
 			pushEdge(c, b)
 			pushEdge(a, c)
 			continue
 		}
 
-		// Fresh/slow triangle via 16-byte tail table or explicit codeaux byte.
-		var codeaux byte
-		if codetri < 0xfe {
-			codeaux = codeauxTable[codetri&15]
-		} else {
-			if extraPos >= len(extra) {
-				return nil, errors.New("meshopt: truncated index codeaux")
-			}
-			codeaux = extra[extraPos]
-			extraPos++
+		// Slow path: read an explicit codeaux byte from the extra stream.
+		if extraPos >= len(extra) {
+			return nil, errors.New("meshopt: truncated index codeaux")
+		}
+		codeaux := extra[extraPos]
+		extraPos++
+
+		fea := byte(0)
+		if codetri != 0xfe {
+			fea = 15
+		}
+		feb := codeaux >> 4
+		fec := codeaux & 15
+
+		// codeaux == 0 in slow path resets next to 0.
+		if codeaux == 0 {
+			next = 0
 		}
 
 		var a, b, c uint32
-		var err error
-		if codetri == 0xfe && codeaux == 0 && version == 1 {
-			// Version 1 reset/restart marker.
-			next = 0
+		if fea == 0 {
+			a = next
+			next++
 		}
-		if codetri == 0xff {
+		if feb == 0 {
+			b = next
+			next++
+		} else {
+			b = vertexFIFO[(vertexOffset-int(feb))&15]
+		}
+		if fec == 0 {
+			c = next
+			next++
+		} else {
+			c = vertexFIFO[(vertexOffset-int(fec))&15]
+		}
+
+		var err error
+		if fea == 15 {
 			if a, extraPos, err = decodeIndexDelta(extra, extraPos, last); err != nil {
 				return nil, err
 			}
 			last = a
-			pushVertex(a)
-		} else {
-			a = next
-			next++
-			pushVertex(a)
 		}
-
-		feb := codeaux >> 4
-		if feb == 0 {
-			b = next
-			next++
-			pushVertex(b)
-		} else if feb == 15 {
+		if feb == 15 {
 			if b, extraPos, err = decodeIndexDelta(extra, extraPos, last); err != nil {
 				return nil, err
 			}
 			last = b
-			pushVertex(b)
-		} else {
-			b = vertexFIFO[(vertexOffset-1-int(feb))&15]
 		}
-
-		fec := codeaux & 15
-		if fec == 0 {
-			c = next
-			next++
-			pushVertex(c)
-		} else if fec == 15 {
+		if fec == 15 {
 			if c, extraPos, err = decodeIndexDelta(extra, extraPos, last); err != nil {
 				return nil, err
 			}
 			last = c
-			pushVertex(c)
-		} else {
-			c = vertexFIFO[(vertexOffset-1-int(fec))&15]
 		}
 
 		writeTri(tri, a, b, c)
+		pushVertex(a)
+		if feb == 0 || feb == 15 {
+			pushVertex(b)
+		}
+		if fec == 0 || fec == 15 {
+			pushVertex(c)
+		}
 		pushEdge(b, a)
 		pushEdge(c, b)
 		pushEdge(a, c)
