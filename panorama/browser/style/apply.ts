@@ -2,7 +2,7 @@
 // which writes Panorama's properties as the CSS that draws them alike.
 
 import { border, borderColor, borderImage, borderImageSlice } from './border.js'
-import { face, fit, tracking } from './font.js'
+import { face, fit } from './font.js'
 import { clip, filter } from './image.js'
 import { applyMargin } from './margin.js'
 import { mask } from './mask.js'
@@ -345,7 +345,7 @@ function whiteSpace(element: HTMLElement, value: string): void {
   element.classList.toggle('one-line', value === 'nowrap')
 }
 
-/** letterSpacing keeps the spacing panels.css adds to the game's own. */
+/** letterSpacing keeps the spacing font.ts adds to the game's own. */
 function letterSpacing(element: HTMLElement, value: string): void {
   element.style.setProperty('--spacing', value)
 }
@@ -361,13 +361,16 @@ function pixels(value: string): string {
   return /^[\d.]+$/.test(value) ? `${value}px` : value
 }
 
-/** fontSize writes a font size, and keeps it for a label that shrinks. */
+/**
+ * fontSize writes a font size, and keeps it for a label that shrinks. The game
+ * draws text one pixel smaller than its size, which a label takes off.
+ */
 function fontSize(element: HTMLElement, value: string): void {
-  // The spacing between letters depends on the size too.
-  const size = pixels(value)
+  // A panel that is no text passes its whole size on to the labels in it.
+  const drawn = element.matches('.p-Label, .words')
+  const size = value && drawn ? `calc(${pixels(value)} - 1px)` : pixels(value)
   element.style.fontSize = size
   element.dataset.fontSize = size
-  element.style.setProperty('--tracking', tracking(parseFloat(size)))
   fit(element)
 }
 

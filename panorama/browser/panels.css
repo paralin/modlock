@@ -9,6 +9,7 @@
   --y: 0px;
   --margin-x: 0px;
   --margin-y: 0px;
+  --margin-bottom: 0px;
   --max-width: 100000px;
   --max-height: 100000px;
   --around-x: 0px;
@@ -16,6 +17,7 @@
   --out-x: 0px;
   --out-y: 0px;
   --picture-width: initial;
+  --picture-height: initial;
   --picture-ratio: initial;
 
   box-sizing: border-box;
@@ -83,24 +85,48 @@
 
 .p-Label,
 .p-Label .words {
-  /* Panorama sets a line from the font's metrics, floored to whole pixels, and
+  /* Panorama sets a line from the font's metrics, rounded to whole pixels, and
      a mod's own line height can only raise it; font.ts sets the ratio for each
-     family. Each line after the first adds half a pixel less. */
+     family. A label is a pixel taller than its lines, at the top. */
   line-height: calc(
     max(
         var(--line-height, 0px),
-        round(down, calc(var(--line-ratio, 1.2) * 1em), 1px)
+        round(calc(var(--line-ratio, 1.2) * 1em), 1px) + 1px
       ) -
-      0.5px
+      1px
   );
-  padding-bottom: 0.5px;
-  letter-spacing: calc(var(--spacing, 0px) + var(--tracking, -0.37px));
+  /* font.ts spaces the letters of each run as the game does. */
+  letter-spacing: var(--tracking, var(--spacing, 0px));
   /* It blends the edges of letters in linear light, which draws small ones
      heavier than a browser does, by about this much. */
   -webkit-text-stroke-width: max(0px, 0.36px - 0.0125em);
 }
+
+/* The game changes the case of a whole label, and of no word in one. */
 .p-Label .words {
-  padding-bottom: 0;
+  text-transform: inherit !important;
+}
+
+/* The game draws text one pixel smaller than its size. A label is wider than its
+   text by the ink that reaches out of it, unless it has a width. */
+.p-Label {
+  font-size: calc(1em - 1px);
+  padding-top: var(--lift, 1px);
+  padding-right: var(--ink, 0px);
+  --foot: calc(max(0px, 1px - var(--lift, 1px)) + var(--under, 0px));
+  padding-bottom: var(--foot);
+}
+/* Text drawn lower than that does not make its label taller. */
+.p-Label.dropped::after {
+  content: '';
+  display: block;
+  margin-top: calc(1px - var(--lift));
+}
+.p-Label:is(.sized-width, .grow-width) {
+  --ink: 0px !important;
+}
+.p-Label:is(.sized-height, .grow-height) {
+  --under: 0px !important;
 }
 .p-Label.cut,
 .p-Label.shrink {
@@ -155,23 +181,37 @@
 }
 
 /* A picture in a label's markup sits on the lower edge of its line. One taller
-   than the line grows it downward, and its text stays at the top. */
+   than the line starts at the top of it, and its text stays there. It grows the
+   line by what it has over the line's height, less what the text has under its
+   baseline, and font.ts gives the label the rest. A line height of the mod's own
+   adds its room at the top. */
 .p-Label .p-InlineImage {
+  --line: round(calc(var(--line-ratio, 1.2) * 1em), 1px);
+  --below: calc(
+    var(--line) - round(up, calc(var(--line-ascent, 0.9) * 1em), 1px)
+  );
+  --over: calc(var(--line) - 100% - var(--margin-y));
+  --lead: calc(1lh - max(var(--line), 100% + var(--margin-y) - var(--below)));
   display: inline-block;
   vertical-align: top;
   max-width: none;
-  translate: 0 max(0px, 1lh - 100% - var(--margin-y));
+  margin-bottom: calc(var(--margin-bottom) - var(--below)) !important;
+  translate: 0 calc(max(0px, var(--lead)) + max(0px, var(--over)) - var(--lift));
 }
 .p-Label .p-InlineImage[data-va='center'] {
-  translate: 0 max(0px, (1lh - 100% - var(--margin-y)) * 1.5);
+  translate: 0
+    calc(max(0px, var(--lead)) + max(0px, var(--over) * 1.5) - var(--lift));
 }
 .p-Label .p-InlineImage[data-va='bottom'] {
-  translate: 0 max(0px, (1lh - 100% - var(--margin-y)) * 2);
+  translate: 0
+    calc(max(0px, var(--lead)) + max(0px, var(--over) * 2 + 1px) - var(--lift));
 }
 
-/* One with no height of its own leaves another line under it. */
+/* One with no height of its own keeps its picture's, whatever its width, and
+   leaves another line under it. */
 .p-Label .p-InlineImage:not(.sized-height) {
-  margin-bottom: 1lh;
+  height: var(--picture-height, auto);
+  margin-bottom: calc(var(--margin-bottom) + 1lh - 1px) !important;
 }
 
 .p-Button {
@@ -433,13 +473,13 @@
   flex: 0 1 auto;
 }
 
-/* A share of the parent is not cut to the room inside the parent's padding when
-   the panel lets its own children out. */
-.p.out-x.part-width {
+/* A panel that lets its own children out is not cut to its parent's room, nor is
+   a share of the parent to the room inside the parent's padding. */
+.p.out-x:not(.p-Label) {
   --out-x: 100000px;
   max-width: var(--max-width);
 }
-.p.out-y.part-height {
+.p.out-y:not(.p-Label) {
   --out-y: 100000px;
   max-height: var(--max-height);
 }

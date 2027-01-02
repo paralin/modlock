@@ -88,11 +88,13 @@ export function applyMargin(
  * each axis, which the panel itself must leave.
  */
 function keepRoom(element: HTMLElement): void {
+  // Add up the sides of each axis that have a margin.
   const { marginLeft, marginRight, marginTop, marginBottom } = element.style
   const sum = (a: string, b: string) =>
     a || b ? `calc(${a || '0px'} + ${b || '0px'})` : ''
   element.style.setProperty('--margin-x', sum(marginLeft, marginRight))
   element.style.setProperty('--margin-y', sum(marginTop, marginBottom))
+  element.style.setProperty('--margin-bottom', marginBottom)
 }
 
 /**

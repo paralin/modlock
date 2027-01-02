@@ -690,6 +690,7 @@ export class DomPanel implements Panel {
     if (!picture) {
       this.loaded = ''
       this.element.style.removeProperty('--picture-width')
+      this.element.style.removeProperty('--picture-height')
       this.element.style.removeProperty('--picture-ratio')
       setPaint(this.element, 'backgroundImage', '')
       return
@@ -709,6 +710,7 @@ export class DomPanel implements Panel {
       const { naturalWidth: width, naturalHeight: height } = image
       delete dataset.hero
       style.setProperty('--picture-width', `${width}px`)
+      style.setProperty('--picture-height', `${height}px`)
       style.setProperty('--picture-ratio', `${width} / ${height}`)
     })
     image.src = picture

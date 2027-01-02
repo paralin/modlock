@@ -63,6 +63,17 @@ test.skipIf(!chrome && !process.env.CI)(
       styles: { fontSize: '34px' },
       pictures: style,
     })
+    const words = (text: string, style: Record<string, string> = {}) => ({
+      ...panel('o', size('100%', '100%')),
+      children: [
+        {
+          type: 'Label',
+          id: 'label',
+          text,
+          styles: { fontSize: '34px', ...style },
+        },
+      ],
+    })
     const pages = {
       // A row with no width takes its parent's when a child asks for a share.
       share: panel(
@@ -248,6 +259,14 @@ test.skipIf(!chrome && !process.env.CI)(
         marginBottom: '10px',
         verticalAlign: 'bottom',
       }),
+
+      // One taller than its line, with a line under it, and letters set apart.
+      above: {
+        ...html({ height: '90px' }),
+        text: `Ask <img src="${icon}"><br>10`,
+      },
+      near: words('a b'),
+      apart: words('a b', { letterSpacing: '10px' }),
     } satisfies Record<string, Described>
     const at = await reported<Record<string, Record<string, string>>>(
       'measure.page.ts',
@@ -308,13 +327,24 @@ test.skipIf(!chrome && !process.env.CI)(
     expect(Object.fromEntries(counted)).toEqual(lines)
     expect(tall('joined')).toBe(tall('a'))
 
-    // Measure the pictures from the top of a line 45 pixels high.
+    // Measure the pictures from the top of a label 45 pixels high, whose line
+    // ends a pixel over its lower edge.
     const line = Number(at.plain?.label?.split(' ')[3])
     const picture = (page?: Record<string, string>) =>
       (page?.picture ?? '').split(' ').map(Number).slice(1)
-    expect(picture(at.plain)).toEqual([line - 16, 8, 16])
-    expect(picture(at.over)).toEqual([line - 22, 8, 16])
+    expect(picture(at.plain)).toEqual([line - 17, 8, 16])
+    expect(picture(at.over)).toEqual([line - 23, 8, 16])
     expect(picture(at.bottom)).toEqual([2, 17, 34])
+
+    // The line under a tall picture starts over the picture's lower edge, by as
+    // much as letters reach under their line's baseline.
+    const over = line + 90 - tall('above')
+    expect(over).toBeGreaterThan(line * 0.1)
+    expect(over).toBeLessThan(line * 0.35)
+
+    // Spacing follows each letter, and the last one's twice.
+    const wide = (page: string) => Number(at[page]?.label?.split(' ')[2])
+    expect(wide('apart') - wide('near')).toBeGreaterThanOrEqual(38)
   },
   30000,
 )

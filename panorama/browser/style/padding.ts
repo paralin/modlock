@@ -12,7 +12,25 @@ export function padding(
   name: string,
 ): void {
   element.style.setProperty(kebab(name), value)
+  if (element.classList.contains('p-Label')) keepInk(element)
   for (const child of element.children) takePadding(child)
+}
+
+/**
+ * keepInk adds to a label's own padding the room that font.ts finds its letters
+ * and pictures need.
+ */
+function keepInk({ style }: HTMLElement): void {
+  const sides = [
+    ['padding-top', '--lift, 1px'],
+    ['padding-right', '--ink, 0px'],
+    ['padding-bottom', '--foot, 0px'],
+  ] as const
+  for (const [side, room] of sides) {
+    const own = style.getPropertyValue(side)
+    if (own && !own.includes('var('))
+      style.setProperty(side, `calc(${own} + var(${room}))`)
+  }
 }
 
 /**
