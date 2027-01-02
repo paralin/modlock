@@ -27,6 +27,8 @@ from .heroes import HEROES as HEROES
 from .heroes import Hero as Hero
 from .heroes import find_hero as find_hero
 from .heroes import hero_named as hero_named
+import dataclasses
+import enum
 
 
 class Buttons(enum.IntFlag):
