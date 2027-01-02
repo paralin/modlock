@@ -12,13 +12,15 @@ import (
 
 // TestFontFacesNameTheGameFamilies checks the page's faces take their family,
 // weight and style from each face file's tables, that a family fonts.conf
-// replaces in English draws only with its replacement's faces, and that a
+// replaces in English draws only with its replacement's faces, that the first of
+// two faces alike is the one drawn, and that a
 // family with spaces is found without them too, as Panorama finds it.
 func TestFontFacesNameTheGameFamilies(t *testing.T) {
 	dir := fstest.MapFS{
 		"retaildemo-semibolditalic.otf": {Data: openType("Retail Demo Semibold", "Retail Demo", 600, true, "")},
 		"radiance-regular.otf":          {Data: openType("Radiance", "", 400, false, "")},
 		"valvepulp-bold.ttf":            {Data: openType("VALVE Pulp", "", 700, false, "")},
+		"valvepulpthai-bold.ttf":        {Data: openType("VALVE Pulp", "", 700, false, "")},
 		"readme.txt":                    {Data: []byte("not a face")},
 		"fonts.conf": {Data: []byte(`<?xml version='1.0'?>
 <!DOCTYPE fontconfig SYSTEM 'fonts.dtd'>
@@ -45,7 +47,7 @@ func TestFontFacesNameTheGameFamilies(t *testing.T) {
 			t.Errorf("missing %s in\n%s", want, css)
 		}
 	}
-	if strings.Contains(css, "readme") || strings.Contains(css, "radiance-regular") || strings.Contains(css, "Noto Sans JP") {
+	if strings.Contains(css, "readme") || strings.Contains(css, "thai") || strings.Contains(css, "radiance-regular") || strings.Contains(css, "Noto Sans JP") {
 		t.Errorf("unexpected face in\n%s", css)
 	}
 }

@@ -88,7 +88,16 @@ func fontFaces(dir fs.FS) []byte {
 		if entry.IsDir() || !faceFile(entry.Name()) {
 			continue
 		}
-		if each, err := readFaceFile(dir, entry.Name()); err == nil {
+		each, err := readFaceFile(dir, entry.Name())
+		if err != nil {
+			continue
+		}
+
+		// A browser takes the last of two faces alike, such as VALVE Oracle and
+		// its Thai face, and the game the first.
+		if !slices.ContainsFunc(faces, func(other face) bool {
+			return sameFamily(other.family, each.family) && other.weight == each.weight && other.italic == each.italic
+		}) {
 			faces = append(faces, each)
 		}
 	}
