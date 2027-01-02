@@ -2,6 +2,7 @@
 // describes and reports their boxes.
 
 import { DomPanel } from './dom.js'
+import { control } from './panel/controls.js'
 import { PanelStyle } from './style/panel-style.js'
 
 /** Described is a panel to lay out, with its styles as Panorama writes them. */
@@ -20,9 +21,17 @@ export interface Described {
 function build(described: Described): DomPanel {
   // Style the panel once its children are in it.
   const { type, id, styles, text, pictures, children = [] } = described
-  const panel = new DomPanel(type, id)
+  const panel = new DomPanel(type, id, control(type, {}))
   for (const child of children) build(child).SetParent(panel)
   panel.applyStyle(styles)
+
+  // Name the parts of a number entry as the game's own layout does.
+  const parts = panel.element.querySelectorAll(
+    '.p-NumberEntryField, .p-NumberEntryStep',
+  )
+  const names = ['TextEntry', 'IncrementButton', 'DecrementButton']
+  if (type === 'NumberEntry')
+    parts.forEach((part, i) => part.setAttribute('data-id', names[i]!))
 
   // Style a label's pictures as a sheet would by their class.
   if (text !== undefined) {

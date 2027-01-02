@@ -651,9 +651,16 @@
   content: attr(data-account);
 }
 
-/* Inputs draw on the page's own form controls, in the game's dark look. */
-.p-TextEntry,
-.p-NumberEntry,
+/* Inputs draw on the page's own form controls. A text entry has no box until a
+   sheet gives it one, as in the game. */
+.p-TextEntry {
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
 .p-DropDown {
   box-sizing: border-box;
   min-height: 28px;
@@ -673,45 +680,60 @@
   text-align: inherit;
 }
 
-/* A number entry is a text field beside stacked + and - buttons, as the
-   game draws it. The wrapper holds both, so it drops the input padding. */
+/* A number entry is a text field beside stacked + and - buttons. The game
+   draws one by a layout and sheet of its own, whatever sheets a mod has, so
+   these are the numbers of that sheet, citadel_base_styles.css. The field takes
+   the room the buttons leave, and keeps its own color and size of text. */
 .p-NumberEntry {
   display: flex;
   flex-flow: row nowrap;
-  align-items: stretch;
-  padding: 0;
-  min-height: 0;
+  align-items: flex-start;
+  width: 100px;
+  height: 36px;
 }
 .p-NumberEntryField {
   box-sizing: border-box;
-  width: 48px;
+  flex: 1 1 0;
+  height: 100%;
   min-width: 0;
-  padding: 2px 4px;
+  padding: 8px 16px;
   border: 0;
   outline: none;
-  background: transparent;
-  color: inherit;
+  background: #000000;
+  color: #ffefd766;
   font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+}
+.p-NumberEntryField:focus {
+  color: #ffefd7;
 }
 .p-NumberEntryButtons {
   display: flex;
+  flex: none;
   flex-flow: column nowrap;
-  border-left: 1px solid #ffffff33;
+  margin-left: 2px;
 }
 .p-NumberEntryStep {
-  flex: 1 1 0;
-  min-width: 16px;
-  padding: 0 3px;
-  border: 0;
-  background: #ffffff14;
+  box-sizing: border-box;
+  display: grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0 0 3px;
+  border: 1px solid #444444;
+  overflow: hidden;
+  background: linear-gradient(#111111, #222222);
   color: inherit;
   font: inherit;
-  font-size: 10px;
   line-height: 1;
   cursor: pointer;
 }
-.p-NumberEntryStep + .p-NumberEntryStep {
-  border-top: 1px solid #ffffff33;
+.p-NumberEntryStep:hover {
+  filter: brightness(2);
+}
+.p-NumberEntryStep:active {
+  filter: brightness(1.5);
 }
 .p-Slider {
   accent-color: #efd71a;

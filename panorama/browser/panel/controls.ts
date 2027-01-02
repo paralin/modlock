@@ -63,7 +63,7 @@ function numberEntry(properties: Record<string, string>): HTMLElement {
   buttons.className = 'p-NumberEntryButtons'
   for (const [sign, label] of [
     [1, '+'],
-    [-1, '\u2212'],
+    [-1, '-'],
   ] as const) {
     const button = document.createElement('button')
     button.type = 'button'

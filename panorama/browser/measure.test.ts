@@ -219,6 +219,15 @@ test.skipIf(!chrome && !process.env.CI)(
         ],
       },
 
+      // A number entry's field takes the room its buttons leave. No capture of
+      // the game has one, so its boxes come from the game's own sheet.
+      amount: { type: 'NumberEntry', id: 'amount', styles: {} },
+      money: {
+        type: 'NumberEntry',
+        id: 'amount',
+        styles: { ...size('142px', '40px'), border: '1px solid #ffefd724' },
+      },
+
       // A child in front of its own parent stays under the parent's neighbor.
       order: panel(
         'o',
@@ -372,6 +381,19 @@ test.skipIf(!chrome && !process.env.CI)(
     expect(at.floored).toMatchObject({ a: '0 0 40 80', b: '0 80 40 20' })
     const drawn = ['a', 'b', 'c'].map((id) => at.outside?.[`${id} drawn`])
     expect(drawn).toEqual(['visible', 'visible', 'hidden'])
+
+    expect(at.amount).toMatchObject({
+      amount: '0 0 100 36',
+      TextEntry: '0 0 80 36',
+      IncrementButton: '82 0 18 18',
+      DecrementButton: '82 18 18 18',
+    })
+    expect(at.money).toMatchObject({
+      amount: '0 0 142 40',
+      TextEntry: '1 1 120 38',
+      IncrementButton: '123 1 18 18',
+      DecrementButton: '123 19 18 18',
+    })
 
     // Then how each cuts, and whether its mask hides it.
     const cuts = [at.bare, at.filled, at.faded, at.turned]
