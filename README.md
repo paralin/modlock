@@ -98,6 +98,41 @@ the generated files and how live reload works. For a complete game mode, try
 [`arena`](examples/arena) in TypeScript, [`bounty`](examples/bounty) in Luau or
 [`race`](examples/race) in Go. You'll find more in [`examples`](examples).
 
+## Agent quickstart
+
+Coding assistants and scripts can drive Modlock with the CLI alone. In scripts
+and with `--json`, `modlock new` with a directory, `--language` and `--name`
+asks no questions. Add `--json` for one JSON event per line on standard
+output.
+
+```sh
+modlock new my-mod --language typescript --name "My Mod"
+cd my-mod
+modlock --json build
+modlock --json dev --sandbox --watch=false
+modlock daemon stop
+```
+
+`modlock --json build` reports `building` and `built` events such as
+`{"built":{"dir":"...","ok":true}}`. `modlock --json dev --sandbox
+--watch=false` builds once and runs the mod in the sandbox without Deadlock or
+a Hyperline sign-in, emitting `sandbox`, `host.ready` and `host.started`
+events. With `--json`, each line of standard input is a `cli.Input` as JSON,
+and `dev` ends when standard input closes. A command exits `0` on success and
+non-zero on failure, with errors on standard error.
+
+Local development and the sandbox need no account; `modlock login` is for
+publishing and multiplayer (`publish`, `join`, `play --host` and
+`play --lobby`). On Windows, open a new terminal after installing so `modlock`
+is on `PATH`, or call `$env:LOCALAPPDATA\Programs\modlock\modlock.exe` from
+scripts. `modlock daemon stop` stops the background daemon; `modlock daemon
+status` starts it again if it is not running.
+
+MCP-capable clients can use `modlock mcp --http 127.0.0.1:7778` as an optional
+adapter. CLI commands with `--json` are the primary path for agents. See
+[Agent quickstart](https://docs.hyperline.gg/start/agent) for the event
+stream and details.
+
 ## Documentation
 
 Choose a language in the [documentation](https://docs.hyperline.gg/).
