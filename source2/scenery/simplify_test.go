@@ -157,3 +157,65 @@ func TestSimplifyDeterministic(t *testing.T) {
 		}
 	}
 }
+
+// TestSimplifyWithOptionsTightError verifies that a tight MaxError and WeldGrid
+// preserve fine geometric steps that the default 6-unit error bound collapses.
+func TestSimplifyWithOptionsTightError(t *testing.T) {
+	// Build a 16x16 grid (320x320 units, diag ~452) with a 2-unit-tall raised ridge
+	// along the interior columns. Default MaxError=6.0 collapses the 2-unit step;
+	// MaxError=0.25 with WeldGrid=0.25 must preserve the ridge elevation.
+	grid := makeFlatGrid(16, 16, 320, 320, [3]float32{0, 0, 0})
+	for i := range grid.Positions {
+		x := grid.Positions[i][0]
+		if x >= 100 && x <= 220 {
+			grid.Positions[i][2] = 2.0
+		}
+	}
+
+	coarse := SimplifySceneryMesh(grid)
+	fine := SimplifySceneryMeshWithOptions(grid, SimplifyOptions{
+		WeldGrid: 0.25,
+		MaxError: 0.25,
+	})
+
+	maxZ := func(m Mesh) float32 {
+		var hi float32
+		for _, p := range m.Positions {
+			if p[2] > hi {
+				hi = p[2]
+			}
+		}
+		return hi
+	}
+	if len(fine.Indices) <= len(coarse.Indices) {
+		t.Fatalf("expected tight MaxError=0.25 to retain more detail than default: fine=%d tris, coarse=%d tris",
+			len(fine.Indices)/3, len(coarse.Indices)/3)
+	}
+	if got := maxZ(fine); got < 1.9 {
+		t.Fatalf("expected tight MaxError=0.25 to preserve 2-unit ridge, got maxZ=%.3f", got)
+	}
+}
+
+// TestSimplifyWithOptionsSkipQEM verifies that SkipQEM preserves triangle count
+// on a clean mesh and that negative MinComponentDiagonal disables culling.
+func TestSimplifyWithOptionsSkipQEM(t *testing.T) {
+	grid := makeFlatGrid(4, 4, 40, 40, [3]float32{0, 0, 0}) // 32 tris, diag ~56.6 < 72
+	// With MinComponentDiagonal=-1 and SkipQEM=true, all 32 triangles survive.
+	out := SimplifySceneryMeshWithOptions(grid, SimplifyOptions{
+		WeldGrid:             0.25,
+		MinComponentDiagonal: -1,
+		SkipQEM:              true,
+	})
+	if got, want := len(out.Indices)/3, len(grid.Indices)/3; got != want {
+		t.Fatalf("SkipQEM triangle count = %d, want %d", got, want)
+	}
+
+	// Default MinComponentDiagonal=72 drops the 56.6-unit component even with SkipQEM=true.
+	culled := SimplifySceneryMeshWithOptions(grid, SimplifyOptions{
+		WeldGrid: 0.25,
+		SkipQEM:  true,
+	})
+	if len(culled.Indices) != 0 {
+		t.Fatalf("expected 56.6-unit component to be culled by default cutoff, got %d tris", len(culled.Indices)/3)
+	}
+}

@@ -66,6 +66,87 @@ func AdaptiveErrorBound(partDiag float64) float64 {
 	return min(6.0, max(1.0, partDiag*0.025))
 }
 
+// SimplifyOptions configures scenery mesh welding, small-component culling,
+// and iterative quadric error simplification. Zero-valued numeric fields use
+// the package defaults.
+type SimplifyOptions struct {
+	// WeldGrid is the vertex welding grid spacing in world units.
+	// Values <= 0 default to 1.0.
+	WeldGrid float64
+	// MinComponentDiagonal discards disconnected components whose bounding
+	// diagonal is smaller than this threshold. Zero defaults to
+	// MinComponentDiagonal (72.0); negative values disable component culling.
+	MinComponentDiagonal float64
+	// ErrorScale multiplies each component's bounding diagonal to form the
+	// adaptive QEM error bound. Values <= 0 default to 0.025.
+	ErrorScale float64
+	// MinError is the minimum QEM error bound in world units. Values <= 0
+	// default to 1.0 (clamped to MaxError when MaxError is smaller).
+	MinError float64
+	// MaxError is the maximum QEM error bound in world units. Values <= 0
+	// default to 6.0.
+	MaxError float64
+	// BorderQuadricWeight penalizes boundary-edge distortion during QEM.
+	// Values <= 0 default to BorderQuadricWeight (10.0).
+	BorderQuadricWeight float64
+	// SkipQEM skips iterative edge collapse after welding and component culling.
+	SkipQEM bool
+}
+
+type resolvedSimplifyOptions struct {
+	weldGrid            float64
+	minDiag             float64
+	errorScale          float64
+	minError            float64
+	maxError            float64
+	borderQuadricWeight float64
+	skipQEM             bool
+}
+
+func resolveSimplifyOptions(opts SimplifyOptions) resolvedSimplifyOptions {
+	weldGrid := opts.WeldGrid
+	if weldGrid <= 0 {
+		weldGrid = 1.0
+	}
+	minDiag := opts.MinComponentDiagonal
+	if minDiag == 0 {
+		minDiag = MinComponentDiagonal
+	} else if minDiag < 0 {
+		minDiag = 0
+	}
+	errorScale := opts.ErrorScale
+	if errorScale <= 0 {
+		errorScale = 0.025
+	}
+	maxErr := opts.MaxError
+	if maxErr <= 0 {
+		maxErr = 6.0
+	}
+	minErr := opts.MinError
+	if minErr <= 0 {
+		minErr = min(1.0, maxErr)
+	} else if minErr > maxErr {
+		minErr = maxErr
+	}
+	borderWeight := opts.BorderQuadricWeight
+	if borderWeight <= 0 {
+		borderWeight = BorderQuadricWeight
+	}
+	return resolvedSimplifyOptions{
+		weldGrid:            weldGrid,
+		minDiag:             minDiag,
+		errorScale:          errorScale,
+		minError:            minErr,
+		maxError:            maxErr,
+		borderQuadricWeight: borderWeight,
+		skipQEM:             opts.SkipQEM,
+	}
+}
+
+func (o resolvedSimplifyOptions) errorBound(partDiag float64) float64 {
+	return min(o.maxError, max(o.minError, partDiag*o.errorScale))
+}
+
 type sceneryComponent struct {
 	positions [][3]float32
 	colors    [][3]float32
@@ -79,49 +160,63 @@ type sceneryComponent struct {
 // adaptive geometric error bound clamp(part_diag * 0.025, 1.0, 6.0) and
 // border weight 10.0.
 func SimplifySceneryMesh(in Mesh) Mesh {
+	return SimplifySceneryMeshWithOptions(in, SimplifyOptions{})
+}
+
+// SimplifySceneryMeshWithOptions runs scenery vertex welding, connected
+// component culling, and optional iterative QEM simplification using opts.
+func SimplifySceneryMeshWithOptions(in Mesh, opts SimplifyOptions) Mesh {
 	if len(in.Positions) == 0 || len(in.Indices) < 3 {
 		return Mesh{}
 	}
+	cfg := resolveSimplifyOptions(opts)
 
-	// Step 1: 1-unit grid weld, averaging colors of welded vertices.
-	welded := weldMesh1Unit(in)
+	// Step 1: grid weld, averaging colors of welded vertices.
+	welded := weldMesh(in, cfg.weldGrid)
 	if len(welded.Indices) < 3 {
 		return Mesh{}
 	}
 
-	// Step 2: find connected components and discard pieces with diagonal < 72 units.
-	comps, totalTris := extractComponents(welded)
+	// Step 2: find connected components and discard pieces below minDiag.
+	comps, totalTris := extractComponents(welded, cfg.minDiag)
 	if len(comps) == 0 {
 		return Mesh{}
 	}
 
-	// Step 3: simplify each component independently with iterative min-heap QEM.
+	// Step 3: simplify each component independently with iterative min-heap QEM,
+	// or emit the welded components directly when SkipQEM is set.
 	results := make([]Mesh, len(comps))
-	workers := runtime.NumCPU()
-	if len(comps) <= 1 || totalTris < parallelTriThreshold || workers <= 1 {
+	if cfg.skipQEM {
 		for i := range comps {
-			results[i] = simplifyComponent(&comps[i])
+			results[i] = componentToMesh(&comps[i])
 		}
 	} else {
-		if workers > len(comps) {
-			workers = len(comps)
-		}
-		var next atomic.Int64
-		var wg sync.WaitGroup
-		wg.Add(workers)
-		for range workers {
-			go func() {
-				defer wg.Done()
-				for {
-					idx := int(next.Add(1) - 1)
-					if idx >= len(comps) {
-						return
+		workers := runtime.NumCPU()
+		if len(comps) <= 1 || totalTris < parallelTriThreshold || workers <= 1 {
+			for i := range comps {
+				results[i] = simplifyComponent(&comps[i], cfg)
+			}
+		} else {
+			if workers > len(comps) {
+				workers = len(comps)
+			}
+			var next atomic.Int64
+			var wg sync.WaitGroup
+			wg.Add(workers)
+			for range workers {
+				go func() {
+					defer wg.Done()
+					for {
+						idx := int(next.Add(1) - 1)
+						if idx >= len(comps) {
+							return
+						}
+						results[idx] = simplifyComponent(&comps[idx], cfg)
 					}
-					results[idx] = simplifyComponent(&comps[idx])
-				}
-			}()
+				}()
+			}
+			wg.Wait()
 		}
-		wg.Wait()
 	}
 
 	// Merge simplified components in deterministic order.
@@ -159,8 +254,8 @@ func SimplifySceneryMesh(in Mesh) Mesh {
 }
 
 // extractComponents partitions welded triangles into connected components,
-// dropping components with bounding-box diagonal below MinComponentDiagonal.
-func extractComponents(welded Mesh) ([]sceneryComponent, int) {
+// dropping components with bounding-box diagonal below minDiag.
+func extractComponents(welded Mesh, minDiag float64) ([]sceneryComponent, int) {
 	nVerts := len(welded.Positions)
 	parent := make([]int, nVerts)
 	for i := range nVerts {
@@ -231,7 +326,7 @@ func extractComponents(welded Mesh) ([]sceneryComponent, int) {
 		a, b, c := int(welded.Indices[t]), int(welded.Indices[t+1]), int(welded.Indices[t+2])
 		r := find(a)
 		diag := compDiag[r]
-		if diag < MinComponentDiagonal {
+		if diag < minDiag {
 			continue
 		}
 		ci, ok := rootToComp[r]
@@ -329,14 +424,32 @@ func edgeKeyU64(a, b int) uint64 {
 	return (uint64(uint32(a)) << 32) | uint64(uint32(b))
 }
 
-func simplifyComponent(comp *sceneryComponent) Mesh {
+func componentToMesh(comp *sceneryComponent) Mesh {
+	if len(comp.positions) == 0 || len(comp.tris) == 0 {
+		return Mesh{}
+	}
+	out := Mesh{
+		Positions: comp.positions,
+		Colors:    comp.colors,
+		Indices:   make([]uint32, 0, len(comp.tris)*3),
+	}
+	for _, t := range comp.tris {
+		if t[0] == t[1] || t[1] == t[2] || t[2] == t[0] {
+			continue
+		}
+		out.Indices = append(out.Indices, uint32(t[0]), uint32(t[1]), uint32(t[2]))
+	}
+	return out
+}
+
+func simplifyComponent(comp *sceneryComponent, cfg resolvedSimplifyOptions) Mesh {
 	nV := len(comp.positions)
 	nT := len(comp.tris)
 	if nV == 0 || nT == 0 {
 		return Mesh{}
 	}
 
-	maxErr := AdaptiveErrorBound(comp.diag)
+	maxErr := cfg.errorBound(comp.diag)
 	maxCost := maxErr * maxErr
 
 	pos := comp.positions
@@ -420,8 +533,8 @@ func simplifyComponent(comp *sceneryComponent) Mesh {
 		}
 		bx, by, bz = bx/bl, by/bl, bz/bl
 		bd := -(bx*float64(pu[0]) + by*float64(pu[1]) + bz*float64(pu[2]))
-		borderQ[u].addPlane(bx, by, bz, bd, BorderQuadricWeight)
-		borderQ[v].addPlane(bx, by, bz, bd, BorderQuadricWeight)
+		borderQ[u].addPlane(bx, by, bz, bd, cfg.borderQuadricWeight)
+		borderQ[v].addPlane(bx, by, bz, bd, cfg.borderQuadricWeight)
 	}
 
 	alive := make([]bool, nV)
@@ -628,9 +741,11 @@ func wouldFlipFace(
 	return false
 }
 
-// weldMesh1Unit welds vertices within 1 unit by rounding to integer coordinates.
-func weldMesh1Unit(in Mesh) Mesh {
-	type gridKey [3]int32
+// weldMesh welds vertices on a uniform grid of spacing grid, averaging colors
+// of merged vertices.
+func weldMesh(in Mesh, grid float64) Mesh {
+	type gridKey [3]int64
+	invGrid := 1.0 / grid
 	hasColors := len(in.Colors) == len(in.Positions)
 	indexMap := make(map[gridKey]uint32, len(in.Positions))
 	remap := make([]uint32, len(in.Positions))
@@ -639,9 +754,9 @@ func weldMesh1Unit(in Mesh) Mesh {
 
 	for i, p := range in.Positions {
 		k := gridKey{
-			int32(math.Round(float64(p[0]))),
-			int32(math.Round(float64(p[1]))),
-			int32(math.Round(float64(p[2]))),
+			int64(math.Round(float64(p[0]) * invGrid)),
+			int64(math.Round(float64(p[1]) * invGrid)),
+			int64(math.Round(float64(p[2]) * invGrid)),
 		}
 		if idx, ok := indexMap[k]; ok {
 			remap[i] = idx
